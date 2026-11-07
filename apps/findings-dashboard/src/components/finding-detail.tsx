@@ -23,7 +23,7 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { formatLabel, shortenPath } from "@/lib/dashboard-ui";
+import { cleanRuleId, formatLabel, formatVulnerabilityTitle, shortenPath } from "@/lib/dashboard-ui";
 import type {
   NormalizedFinding,
   ReviewerDisposition,
@@ -134,13 +134,18 @@ export function FindingDetail({
             {finding.severity}
           </span>
           <div>
-            <h1 className="text-[16px] font-bold text-slate-900 dark:text-slate-100">
-              {finding.cweId}: {formatLabel(finding.family)} in {finding.sinkFunction || "cursor.execute"}
+            <h1 className="text-[15px] font-bold text-slate-900 dark:text-slate-100">
+              {finding.cweId ? `${finding.cweId}: ` : ""}{formatVulnerabilityTitle(finding)}{finding.sinkFunction ? ` in ${finding.sinkFunction}` : ""}
             </h1>
             <p className="mt-1 text-[12px] leading-5 text-slate-600 dark:text-slate-400">
               {finding.message ||
-                "Potential unvalidated user input reaching sensitive execution sink."}
+                "Sensitive security finding flagged by detection engine."}
             </p>
+            <div className="mt-2 flex items-center gap-2 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              <span>Rule: {cleanRuleId(finding.ruleId) || formatLabel(finding.family)}</span>
+              <span>·</span>
+              <span>Target: {shortenPath(finding.filePath, 2)}:{finding.line || 1}</span>
+            </div>
           </div>
         </div>
 
@@ -199,8 +204,8 @@ export function FindingDetail({
               </div>
               <div className="rounded-lg border border-border bg-slate-50/70 p-2.5 dark:bg-slate-800/40">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sink Function</span>
-                <div className="mt-0.5 font-mono font-medium text-blue-600 dark:text-blue-400 truncate">
-                  {finding.sinkFunction || "dangerous_sink()"}
+                <div className="mt-0.5 font-mono font-medium text-slate-800 dark:text-slate-200 truncate">
+                  {finding.sinkFunction || "-"}
                 </div>
               </div>
             </div>
@@ -216,7 +221,7 @@ export function FindingDetail({
                     Taint Flow Trace
                   </span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                    {steps.length || 3} Steps
+                    {steps.length} {steps.length === 1 ? "Step" : "Steps"}
                   </span>
                 </div>
                 {taintTraceOpen ? (
@@ -228,24 +233,30 @@ export function FindingDetail({
 
               {taintTraceOpen && (
                 <div className="space-y-3 p-4">
-                  {steps.map((step, idx) => (
-                    <div key={step.stepNumber} className="relative flex items-start gap-3">
-                      <div className="flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold text-white shadow-xs bg-blue-600">
-                        {step.stepNumber}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-[12px] text-slate-900 dark:text-slate-100">
-                            {step.label}
-                          </span>
-                          <span className="text-[10.5px] text-slate-400">Line {step.line}</span>
+                  {steps.length === 0 ? (
+                    <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                      Static rule finding without multi-step taint propagation trace.
+                    </p>
+                  ) : (
+                    steps.map((step) => (
+                      <div key={step.stepNumber} className="relative flex items-start gap-3">
+                        <div className="flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold text-white shadow-xs bg-blue-600">
+                          {step.stepNumber}
                         </div>
-                        <div className="mt-1 rounded border border-border bg-slate-50 p-2 font-mono text-[11px] text-slate-800 dark:bg-slate-950 dark:text-slate-200">
-                          {step.codeSnippet}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-[12px] text-slate-900 dark:text-slate-100">
+                              {step.label}
+                            </span>
+                            <span className="text-[10.5px] text-slate-400">Line {step.line}</span>
+                          </div>
+                          <div className="mt-1 rounded border border-border bg-slate-50 p-2 font-mono text-[11px] text-slate-800 dark:bg-slate-950 dark:text-slate-200">
+                            {step.codeSnippet}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               )}
             </div>

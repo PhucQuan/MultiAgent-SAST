@@ -621,116 +621,75 @@ function buildTaintFlowSteps(
   const rawSink = asRecord(evidence?.sink);
   const rawIntermediates = asArray(evidence?.intermediate_steps);
 
-  const upperFam = family.toUpperCase();
-  let defaultSourceSnippet = `filename = request.args.get('file')`;
-  let defaultSourceSubLabel = "User-controlled input from HTTP request";
-  if (upperFam.includes("SSRF")) {
-    defaultSourceSnippet = `target_url = request.args.get('url')`;
-    defaultSourceSubLabel = "Untrusted URL query parameter 'url'";
-  } else if (upperFam.includes("COMMAND")) {
-    defaultSourceSnippet = `user_ip = request.args.get('ip')`;
-    defaultSourceSubLabel = "Untrusted host parameter 'ip'";
-  } else if (upperFam.includes("SQL")) {
-    defaultSourceSnippet = `user_id = request.args.get('id')`;
-    defaultSourceSubLabel = "Untrusted parameter 'id' from query string";
-  } else if (upperFam.includes("DESER")) {
-    defaultSourceSnippet = `raw_payload = request.data`;
-    defaultSourceSubLabel = "Untrusted serialized blob from request body";
-  }
-
-  const sourceFile = firstString([rawSource?.file, filePath]) ?? filePath;
-  const sourceLine = firstNumber([rawSource?.line]) ?? (line ? Math.max(1, line - 15) : 12);
-  const sourceSnippet = firstString([rawSource?.snippet]) ?? defaultSourceSnippet;
-  steps.push({
-    stepNumber: 1,
-    role: "source",
-    label: "Source (Untrusted Input)",
-    subLabel: defaultSourceSubLabel,
-    file: sourceFile,
-    line: sourceLine,
-    column: firstNumber([rawSource?.column]),
-    codeSnippet: sourceSnippet,
-    description: "External untrusted parameter entering the application context.",
-  });
-
-  let propFile = sourceFile;
-  let propLine = line ? Math.max(sourceLine + 2, line - 5) : 28;
-  let propSnippet = `target_path = os.path.join(UPLOAD_DIR, filename)`;
-  let propDesc = "Taint flows through variable assignment and concatenation (without validation).";
-
-  if (rawIntermediates.length > 0) {
-    const firstInter = asRecord(rawIntermediates[0]);
-    if (firstInter) {
-      propFile = firstString([firstInter.file, propFile]) ?? propFile;
-      propLine = firstNumber([firstInter.line]) ?? propLine;
-      propSnippet = firstString([firstInter.snippet]) ?? propSnippet;
+  // If structured multi-step taint evidence is present, format it accurately
+  if (rawSource || rawSink || rawIntermediates.length > 0) {
+    if (rawSource) {
+      steps.push({
+        stepNumber: 1,
+        role: "source",
+        label: "Source (Untrusted Input)",
+        subLabel: asString(rawSource.type) || "Entrypoint parameter",
+        file: firstString([rawSource.file, filePath]) ?? filePath,
+        line: firstNumber([rawSource.line]) ?? line ?? 1,
+        column: firstNumber([rawSource.column]),
+        codeSnippet: asString(rawSource.snippet) || asString(rawSource.code) || "source_input",
+        description: asString(rawSource.description) || "External untrusted parameter entering application context.",
+      });
     }
-  } else {
-    const upper = family.toUpperCase();
-    if (upper.includes("SSRF")) {
-      propSnippet = `url = target`;
-      propDesc = "Untrusted destination URL passed to HTTP client without allowlist validation.";
-    } else if (upper.includes("COMMAND")) {
-      propSnippet = `cmd = f"ping -c 1 {user_ip}"`;
-      propDesc = "User input formatted directly into shell command string.";
-    } else if (upper.includes("SQL")) {
-      propSnippet = `query = f"SELECT * FROM users WHERE id = '{user_id}'"`;
-      propDesc = "Untrusted input interpolated into raw SQL query.";
-    } else if (upper.includes("DESER")) {
-      propSnippet = `payload = base64.b64decode(raw_payload)`;
-      propDesc = "Encoded untrusted byte buffer passed into deserializer.";
-    } else {
-      propSnippet = `target_path = os.path.join(UPLOAD_DIR, filename)`;
-      propDesc = "Taint flows through variable assignment and concatenation (without validation).";
+
+    rawIntermediates.forEach((inter, idx) => {
+      const rec = asRecord(inter);
+      if (rec) {
+        steps.push({
+          stepNumber: steps.length + 1,
+          role: "propagation",
+          label: `Propagation (Step ${idx + 1})`,
+          subLabel: asString(rec.operation) || "Dataflow propagation",
+          file: firstString([rec.file, filePath]) ?? filePath,
+          line: firstNumber([rec.line]) ?? line ?? 1,
+          codeSnippet: asString(rec.snippet) || asString(rec.code) || "",
+          description: asString(rec.description) || "Tainted data propagated through dataflow path.",
+        });
+      }
+    });
+
+    if (rawSink) {
+      steps.push({
+        stepNumber: steps.length + 1,
+        role: "sink",
+        label: "Sink (Vulnerable Function)",
+        subLabel: sinkFn ? `Sink: ${sinkFn}` : "Execution sink",
+        file: firstString([rawSink.file, filePath]) ?? filePath,
+        line: firstNumber([rawSink.line]) ?? line ?? 1,
+        column: firstNumber([rawSink.column]),
+        codeSnippet: asString(rawSink.snippet) || asString(rawSink.code) || (sinkFn ? `${sinkFn}(...)` : ""),
+        description: asString(rawSink.description) || "Sensitive sink executes with tainted argument.",
+      });
     }
+
+    return steps;
   }
 
-  const propSubLabel = upperFam.includes("SSRF")
-    ? "Untrusted URL passed to outbound HTTP client without validation"
-    : upperFam.includes("COMMAND")
-    ? "Shell string concatenation without escaping"
-    : upperFam.includes("SQL")
-    ? "String interpolation into raw SQL query"
-    : "Taint flows through path concatenation (without validation)";
+  // If no multi-step trace, check for concrete code snippet at line
+  const concreteSnippet = firstString([
+    rawFinding.code,
+    rawFinding.snippet,
+    getPath(rawFinding, ["evidence", "snippet"]),
+    getPath(rawFinding, ["evidence", "code"]),
+  ]);
 
-  steps.push({
-    stepNumber: 2,
-    role: "propagation",
-    label: "Propagation (Taint Flow)",
-    subLabel: propSubLabel,
-    file: propFile,
-    line: propLine,
-    codeSnippet: propSnippet,
-    description: propDesc,
-  });
-
-  const sinkFile = firstString([rawSink?.file, filePath]) ?? filePath;
-  const sinkLine = firstNumber([rawSink?.line, line]) ?? (line ?? 54);
-  let sinkSnippet = firstString([rawSink?.snippet]);
-  if (!sinkSnippet) {
-    const fn = sinkFn ?? "send_file()";
-    sinkSnippet = `return ${fn}(target_path)`;
+  if (concreteSnippet) {
+    steps.push({
+      stepNumber: 1,
+      role: "sink",
+      label: "Detection Site",
+      subLabel: sinkFn ? `Sink: ${sinkFn}` : "Matched code pattern",
+      file: filePath,
+      line: line ?? 1,
+      codeSnippet: concreteSnippet,
+      description: asString(rawFinding.message) || "AST detector flagged this code location.",
+    });
   }
-
-  const sinkSubLabel = upperFam.includes("SSRF")
-    ? `Outbound HTTP request (${sinkFn || "requests.get"})`
-    : upperFam.includes("COMMAND")
-    ? `Operating system command execution (${sinkFn || "os.system"})`
-    : upperFam.includes("SQL")
-    ? `Database query execution (${sinkFn || "cursor.execute"})`
-    : `Arbitrary file access (${sinkFn || "File Read/Execute"})`;
-
-  steps.push({
-    stepNumber: 3,
-    role: "sink",
-    label: "Sink (Vulnerable Function)",
-    subLabel: sinkSubLabel,
-    file: sinkFile,
-    line: sinkLine,
-    column: firstNumber([rawSink?.column]),
-    codeSnippet: sinkSnippet,
-    description: "Dangerous sink executes with unvalidated tainted data.",
-  });
 
   return steps;
 }
@@ -992,19 +951,32 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
   const family =
     firstString([rawFinding.type, rawFinding.vulnerability_type, rawFinding.rule_id]) ??
     "UNKNOWN";
-  const ruleId =
+  const rawRuleId =
     firstString([
       rawFinding.rule_id,
       rawFinding.ruleId,
       getPath(rawFinding, ["rule", "id"]),
     ]) ?? family;
-  const title =
+  const ruleId = rawRuleId
+    .replace(/^aegis[-._](python[-._])?/i, "")
+    .replace(/^python[-._]lang[-._]security[-._]/i, "")
+    .replace(/^aegis[-._]/i, "")
+    .trim();
+
+  const rawTitle =
     firstString([
       rawFinding.rule_title,
       rawFinding.title,
       getPath(rawFinding, ["rule", "title"]),
       rawFinding.message,
     ]) ?? family;
+  const title = rawTitle
+    .replace(/Â·/g, "·")
+    .replace(/[\u00C2\u00A0]/g, " ")
+    .replace(/^aegis[-._](python[-._])?/i, "")
+    .replace(/^python[-._]lang[-._]security[-._]/i, "")
+    .replace(/^aegis[-._]/i, "")
+    .trim();
   const severity = normalizeSeverity(firstString([rawFinding.severity]));
   const status = normalizeTriageStatus(
     firstString([

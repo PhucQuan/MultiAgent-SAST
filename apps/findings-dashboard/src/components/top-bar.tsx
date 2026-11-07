@@ -69,62 +69,26 @@ export function TopBar({
 
   return (
     <header className="flex h-16 w-full items-center justify-between border-b border-border bg-white px-5 select-none dark:bg-slate-900">
-      {/* Left: Breadcrumbs & Quick Filters */}
-      <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden pr-3">
+      {/* Left: Breadcrumbs */}
+      <div className="flex min-w-0 items-center gap-3 pr-3">
         {/* Breadcrumb */}
         <div className="flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-slate-500 dark:text-slate-400">
           <FolderGit2 className="h-4 w-4 text-slate-400 shrink-0" />
           <span className="hover:text-slate-800 dark:hover:text-slate-200">
             Repositories
           </span>
-          <ChevronRight className="h-3.5 w-3.5 text-slate-300 shrink-0" />
+          <ChevronRight className="h-3.5 w-3.5 text-slate-300 dark:text-slate-600 shrink-0" />
           <span
-            title={report ? `${report.scanProfile} Â· ${report.timestamp ?? ""}` : undefined}
-            className="font-semibold text-slate-900 dark:text-slate-100 max-w-[220px] truncate"
+            title={report ? `${report.scanProfile} · ${report.timestamp ?? ""}` : undefined}
+            className="font-semibold text-slate-900 dark:text-slate-100 max-w-[260px] truncate"
           >
-            {report?.shortName || "No report selected"}
+            {(report?.shortName || "Scan Workspace").replace(/^aegis[-._]/i, "")}
           </span>
-        </div>
-
-        {/* Divider */}
-        <div className="h-5 w-px shrink-0 bg-slate-200 dark:bg-slate-700" />
-
-        {/* Quick Vulnerability Families Pills */}
-        <div className="hidden min-w-0 items-center gap-1.5 overflow-x-auto xl:flex">
-          <span className="shrink-0 text-[11.5px] font-semibold uppercase tracking-wider text-slate-400">
-            Families:
-          </span>
-          {familyPills.map((pill) => {
-            const isSelected = selectedFamily === pill.id;
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => onSelectFamily?.(isSelected ? null : pill.id)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
-                  isSelected
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                }`}
-              >
-                <span>{pill.name}</span>
-                <span
-                  className={`rounded-full px-1.5 text-[10.5px] ${
-                    isSelected
-                      ? "bg-blue-700 text-blue-100"
-                      : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400"
-                  }`}
-                >
-                  {pill.count}
-                </span>
-              </button>
-            );
-          })}
         </div>
       </div>
 
-      {/* Right: Metrics, Theme Switcher, Search, and Profile */}
-      <div className="flex shrink-0 items-center gap-3">
+      {/* Right: Telemetry Badges, Theme Toggle, Actions */}
+      <div className="flex shrink-0 items-center gap-2.5">
         <button
           type="button"
           onClick={onOpenExplorer}
