@@ -639,3 +639,64 @@ def test_nodes_keep_dynamic_prepared_statement_sqli_visible():
         assert not skeptic_review.mitigation_signals
         assert final_record.decision.status.value == "likely"
         assert judge_review.final_status.value == "likely"
+
+
+def test_nodes_do_not_suppress_path_traversal_when_realpath_lacks_boundary_check():
+    """Anti-sycophancy: realpath without directory boundary check must NOT suppress path traversal."""
+    with TemporaryDirectory() as tmp_dir:
+        target = Path(tmp_dir) / "vuln_file.py"
+        target.write_text(
+            "\n".join(
+                [
+                    "import os",
+                    "user_path = request.args.get('path')",
+                    "canonical = os.path.realpath(user_path)",
+                    "with open(canonical, 'r') as f:",
+                    "    data = f.read()",
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+        vuln = Vulnerability(
+            id="VULN-PT-001",
+            vuln_type=VulnerabilityType.PATH_TRAVERSAL,
+            severity=Severity.HIGH,
+            dataflow=DataFlowPath(
+                source=TaintSource(
+                    CodeLocation(str(target), 2, 1, "user_path = request.args.get('path')"),
+                    "HTTP_PARAM",
+                    "user_path",
+                    "request.args.get",
+                ),
+                sink=TaintSink(
+                    CodeLocation(str(target), 4, 1, "with open(canonical, 'r') as f:"),
+                    VulnerabilityType.PATH_TRAVERSAL,
+                    "open",
+                    "open(",
+                ),
+            ),
+        )
+
+        engine = TriageEngine()
+        record = engine.triage_vulnerability(vuln)
+        cards = KnowledgeLoader().filter_cards(
+            engine.cards,
+            language="python",
+            finding_type="PATH_TRAVERSAL",
+        )
+        repo_profile = RepoIntake().analyze_target(target)
+
+        auditor_review = AuditorNode().review(record, cards, repo_profile)
+        skeptic_review = SkepticValidatorNode().review(record, cards, auditor_review)
+        final_record, judge_review = JudgeNode().finalize(
+            record,
+            auditor_review,
+            skeptic_review,
+        )
+
+        assert skeptic_review.executed is True
+        # Must NOT falsely claim mitigation without startswith / boundary check
+        assert not skeptic_review.mitigation_signals
+        assert final_record.decision.status.value != "suppressed"
+        assert judge_review.final_status.value != "suppressed"
