@@ -1,97 +1,135 @@
 "use client";
 
-import { CheckCircle2, ExternalLink, GitBranch, Layers, Plus, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { Check, Copy, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
+interface IntegrationSnippet {
+  id: string;
+  title: string;
+  runtime: string;
+  command: string;
+}
+
+const SNIPPETS: IntegrationSnippet[] = [
+  {
+    id: "cli",
+    title: "CLI scan & SARIF export",
+    runtime: "Terminal / Bash",
+    command: "python -m aegis_sast.cli scan . --engine semgrep --format sarif -o aegis-report.sarif",
+  },
+  {
+    id: "github-actions",
+    title: "GitHub Actions code scanning",
+    runtime: ".github/workflows/aegis-sast.yml",
+    command: `name: Aegis-SAST Scan
+on: [push, pull_request]
+jobs:
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - run: python -m aegis_sast.cli scan . --format sarif -o results.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: results.sarif`,
+  },
+  {
+    id: "pre-commit",
+    title: "Git pre-commit hook",
+    runtime: ".pre-commit-config.yaml",
+    command: `repos:
+  - repo: local
+    hooks:
+      - id: aegis-sast
+        name: Aegis SAST Security Guard
+        entry: python -m aegis_sast.cli scan
+        language: system
+        pass_filenames: false
+        stages: [pre-push]`,
+  },
+  {
+    id: "api",
+    title: "REST API scan trigger",
+    runtime: "HTTP POST /api/v1/scan",
+    command: `curl -X POST http://localhost:8000/api/v1/scan \\
+  -H "Content-Type: application/json" \\
+  -d '{"path": ".", "config": {"enable_ai_verification": true, "max_analysis_depth": 5}}'`,
+  },
+];
+
 export function IntegrationsPage() {
-  const integrations = [
-    {
-      id: "github",
-      name: "GitHub Actions & Code Scanning",
-      description: "Automate AST taint scans on Pull Requests and upload SARIF reports to GitHub Security Advisories.",
-      status: "Connected",
-      badgeColor: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
-    },
-    {
-      id: "gitlab",
-      name: "GitLab CI/CD",
-      description: "Run Aegis-SAST as a security analyzer step in .gitlab-ci.yml pipeline.",
-      status: "Available",
-      badgeColor: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    },
-    {
-      id: "jira",
-      name: "Jira Issue Tracker",
-      description: "Automatically create security tickets for verified Critical and High vulnerability exploits.",
-      status: "Available",
-      badgeColor: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    },
-    {
-      id: "slack",
-      name: "Slack Security Alerts",
-      description: "Send instant notifications to the security operations channel when new actionable findings are flagged.",
-      status: "Connected",
-      badgeColor: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
-    },
-    {
-      id: "defectdojo",
-      name: "DefectDojo Vulnerability Management",
-      description: "Synchronize triage dispositions and suppressed false positive records into centralized AppSec portal.",
-      status: "Available",
-      badgeColor: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    },
-  ];
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopy = (id: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    toast.success("Copied to clipboard");
+    setTimeout(() => setCopiedId(null), 1600);
+  };
 
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto bg-slate-50/50 p-8 dark:bg-[#0b0f19]">
-      <div className="mx-auto w-full max-w-[1200px] space-y-7">
+    <div className="flex flex-1 flex-col overflow-y-auto bg-slate-50/50 p-6 dark:bg-[#0b0f19]">
+      <div className="mx-auto w-full max-w-[1100px] space-y-5">
         <div>
-          <div className="flex items-center gap-2">
-            <Layers className="h-6 w-6 text-blue-600" />
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              CI/CD & DevOps Integrations
-            </h1>
-          </div>
-          <p className="mt-1 text-[13.5px] text-slate-500">
-            Connect Aegis-SAST to your version control, CI/CD runners, alert webhooks, and issue tracking platforms.
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Pipeline integration
+          </h1>
+          <p className="mt-0.5 text-[12.5px] text-slate-500">
+            CI/CD runners, git hooks, and REST endpoints for automated scanning.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {integrations.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col justify-between dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div>
-                <div className="flex items-center justify-between pb-3">
-                  <h3 className="font-bold text-[15px] text-slate-900 dark:text-slate-100">
-                    {item.name}
-                  </h3>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${item.badgeColor}`}>
-                    {item.status}
-                  </span>
-                </div>
-                <p className="text-[12.5px] leading-relaxed text-slate-600 dark:text-slate-400">
-                  {item.description}
-                </p>
-              </div>
+        <div className="space-y-4">
+          {SNIPPETS.map((snippet) => {
+            const isCopied = copiedId === snippet.id;
+            return (
+              <div
+                key={snippet.id}
+                className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="flex items-center justify-between pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <Terminal className="h-4 w-4 text-slate-500" />
+                    <span className="font-semibold text-[13px] text-slate-900 dark:text-slate-100">
+                      {snippet.title}
+                    </span>
+                    <span className="font-mono text-[11px] text-slate-400">
+                      ({snippet.runtime})
+                    </span>
+                  </div>
 
-              <div className="mt-6 flex items-center justify-between pt-4 border-t border-border">
-                <span className="text-[11.5px] text-slate-400">v1.2 Protocol</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled
-                  title="Feature in preview"
-                  className="h-8 rounded-lg text-[12px]"
-                >
-                  Preview
-                </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleCopy(snippet.id, snippet.command)}
+                    className="h-7 gap-1.5 rounded-md text-[11.5px]"
+                  >
+                    {isCopied ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-600" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                <pre className="overflow-x-auto rounded-md bg-slate-950 p-3 font-mono text-[11.5px] leading-relaxed text-slate-200">
+                  <code>{snippet.command}</code>
+                </pre>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

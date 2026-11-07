@@ -73,18 +73,18 @@ export function AppRail({
           onClick={() => onTabChange?.("dashboard")}
           className="flex cursor-pointer items-center gap-3 px-1 transition-opacity hover:opacity-90"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md shadow-blue-500/25">
-            <ShieldCheck className="h-5 w-5" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white">
+            <ShieldCheck className="h-4.5 w-4.5" />
           </div>
           {!collapsed && (
-            <span className="truncate text-[14.5px] font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            <span className="truncate text-[14px] font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Aegis-SAST
             </span>
           )}
         </div>
 
         {/* Navigation List */}
-        <nav className="flex flex-col gap-1">
+        <nav className="flex flex-col gap-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -94,11 +94,11 @@ export function AppRail({
                 type="button"
                 onClick={() => onTabChange?.(item.id)}
                 title={item.label}
-                className={`group relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-[12.5px] font-medium transition-all ${
+                className={`group relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                   isActive
-                    ? "bg-blue-600/10 font-semibold text-blue-600 shadow-xs dark:bg-blue-500/15 dark:text-blue-400"
+                    ? "bg-slate-200/80 font-semibold text-slate-900 dark:bg-slate-800 dark:text-slate-100"
                     : "text-slate-600 hover:bg-slate-200/50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200"
-                } ${collapsed ? "justify-center px-0 py-2.5" : "justify-start"}`}
+                } ${collapsed ? "justify-center px-0 py-2" : "justify-start"}`}
               >
                 <Icon
                   className={`h-4.5 w-4.5 shrink-0 transition-colors ${

@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Shield,
   ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { NormalizedReport, ReportSummaryCard } from "@/lib/report-types";
@@ -157,124 +158,126 @@ export function DashboardOverviewPage({
         {/* 2-Column: OWASP Top 10 Coverage & Active Pipeline Target */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Left: OWASP Top 10 Coverage */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between pb-4 border-b border-border/80">
-              <h3 className="font-bold text-[15px] text-slate-900 dark:text-slate-100">
-                OWASP Top 10 distribution
+          <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between pb-3 border-b border-border/80">
+              <h3 className="font-semibold text-[14px] text-slate-900 dark:text-slate-100">
+                OWASP distribution
               </h3>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => onNavigateTab("vulnerabilities")}
-                className="gap-1 text-[12px] text-blue-600 dark:text-blue-400"
+                className="h-7 gap-1 text-[12px] text-blue-600 dark:text-blue-400"
               >
                 <span>View all</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </div>
 
-            <div className="mt-4 space-y-4">
-              {owaspCategories.length ? owaspCategories.map((cat) => (
-                <div key={cat.name} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[12.5px]">
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {cat.name}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
+            <div className="mt-4 space-y-3.5">
+              {owaspCategories.length ? (
+                owaspCategories.map((cat) => (
+                  <div key={cat.name} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span className="font-medium text-slate-700 dark:text-slate-300">
+                        {cat.name}
+                      </span>
+                      <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                         {cat.count}
                       </span>
                     </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        className="h-full rounded-full bg-blue-600"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            (cat.count / Math.max(1, activeFindings.length)) * 100,
+                          )}%`,
+                        }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                    <div
-                      className="h-full rounded-full bg-blue-600"
-                      style={{ width: `${Math.min(100, (cat.count / Math.max(1, activeFindings.length)) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              )) : <p className="text-[12px] text-slate-500">No OWASP category data in the selected report.</p>}
+                ))
+              ) : (
+                <p className="text-[12px] text-slate-500">No OWASP data reported.</p>
+              )}
             </div>
           </div>
 
-          {/* Right: AI Dual-Agent Verification Engine Status */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+          {/* Right: Triage & Verification Status */}
+          <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between pb-4 border-b border-border/80">
+              <div className="flex items-center justify-between pb-3 border-b border-border/80">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-                  <h3 className="font-bold text-[15px] text-slate-900 dark:text-slate-100">
-                    AI Dual-Agent Triage Engine
+                  <ShieldCheck className="h-4.5 w-4.5 text-blue-600 dark:text-blue-400" />
+                  <h3 className="font-semibold text-[14px] text-slate-900 dark:text-slate-100">
+                    Triage & verification
                   </h3>
                 </div>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                  {activeReport?.metrics.aiEnabled === true ? "AI enabled for report" : "AI status unavailable"}
+                <span className="rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                  {activeReport?.metrics.aiEnabled === true ? "AI active" : "Static only"}
                 </span>
               </div>
 
-              <div className="mt-5 grid grid-cols-2 gap-4">
-                <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 dark:border-rose-900/40 dark:bg-rose-950/20">
-                  <div className="flex items-center gap-1.5 font-bold text-[13px] text-rose-700 dark:text-rose-400">
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-md border border-rose-200 bg-rose-50/30 p-3.5 dark:border-rose-900/40 dark:bg-rose-950/20">
+                  <div className="flex items-center gap-1.5 font-semibold text-[12.5px] text-rose-700 dark:text-rose-400">
                     <ShieldAlert className="h-4 w-4" />
-                    <span>Auditor Agent</span>
+                    <span>Auditor</span>
                   </div>
-                  <p className="mt-2 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
-                    Attempts exploit payload generation against AST taint paths to prove reproducibility.
-                  </p>
-                  <div className="mt-3 font-mono text-[11px] font-bold text-rose-800 dark:text-rose-300">
-                    Evidence records: {aiReviewed}
+                  <div className="mt-2 text-2xl font-bold font-mono text-rose-900 dark:text-rose-200">
+                    {totalConfirmed + totalLikely}
+                  </div>
+                  <div className="mt-0.5 text-[11.5px] text-slate-500">
+                    Actionable findings
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 dark:border-blue-900/40 dark:bg-blue-950/20">
-                  <div className="flex items-center gap-1.5 font-bold text-[13px] text-blue-700 dark:text-blue-400">
+                <div className="rounded-md border border-emerald-200 bg-emerald-50/30 p-3.5 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+                  <div className="flex items-center gap-1.5 font-semibold text-[12.5px] text-emerald-700 dark:text-emerald-400">
                     <Shield className="h-4 w-4" />
-                    <span>Skeptic Agent</span>
+                    <span>Skeptic</span>
                   </div>
-                  <p className="mt-2 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
-                    Audits sanitizers, allowlists, and early returns to filter out false positive noise.
-                  </p>
-                  <div className="mt-3 font-mono text-[11px] font-bold text-blue-800 dark:text-blue-300">
-                    Evidence records: {aiReviewed}
+                  <div className="mt-2 text-2xl font-bold font-mono text-emerald-900 dark:text-emerald-200">
+                    {totalSuppressed}
+                  </div>
+                  <div className="mt-0.5 text-[11.5px] text-slate-500">
+                    Suppressed false positives
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="mt-5 rounded-xl border border-border bg-slate-50/70 p-3.5 text-[12px] text-slate-600 dark:bg-slate-950/40 dark:text-slate-400 flex items-center justify-between">
-              <span>Agent evidence available: <strong className="text-slate-900 dark:text-slate-100 font-mono">{aiReviewed}</strong></span>
+            <div className="mt-4 flex items-center justify-between rounded-md border border-border bg-slate-50/80 px-3 py-2 text-[12px] text-slate-600 dark:bg-slate-950/40 dark:text-slate-400">
+              <span>Evidence records: <strong className="font-mono text-slate-900 dark:text-slate-100">{aiReviewed}</strong></span>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => onNavigateTab("ai")}
-                className="h-7 text-[11.5px] rounded-lg"
+                className="h-7 rounded-md text-[11.5px]"
               >
-                Inspect AI Logs
+                Triage queue
               </Button>
             </div>
           </div>
         </div>
 
         {/* Recent Scan Inventories Table */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between pb-4">
-            <div>
-              <h3 className="font-bold text-[15px] text-slate-900 dark:text-slate-100">
-                Recent Scans & Project Repositories
-              </h3>
-              <p className="mt-0.5 text-[12px] text-slate-500">
-                Loaded from local report store with automated taint propagation tracking.
-              </p>
-            </div>
+        <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between pb-3">
+            <h3 className="font-semibold text-[14px] text-slate-900 dark:text-slate-100">
+              Recent scans
+            </h3>
 
             <Button
               variant="outline"
               size="sm"
               onClick={() => onNavigateTab("reports")}
-              className="gap-1.5 rounded-lg text-[12px]"
+              className="h-8 gap-1.5 rounded-md text-[12px]"
             >
-              <FileCheck2 className="h-4 w-4" />
-              <span>All Reports ({reports.length})</span>
+              <FileCheck2 className="h-3.5 w-3.5" />
+              <span>All reports ({reports.length})</span>
             </Button>
           </div>
 
@@ -282,12 +285,12 @@ export function DashboardOverviewPage({
             <table className="w-full text-left text-[12.5px]">
               <thead>
                 <tr className="border-b border-border bg-slate-50/60 font-semibold text-slate-500 dark:bg-slate-800/40 dark:text-slate-400">
-                  <th className="py-2.5 pl-4 pr-3">Target Repository</th>
-                  <th className="px-3 py-2.5">Scan Engine</th>
-                  <th className="px-3 py-2.5">Total Findings</th>
-                  <th className="px-3 py-2.5">Confirmed Actionable</th>
+                  <th className="py-2.5 pl-3 pr-3">Target</th>
+                  <th className="px-3 py-2.5">Engine</th>
+                  <th className="px-3 py-2.5">Findings</th>
+                  <th className="px-3 py-2.5">Actionable</th>
                   <th className="px-3 py-2.5">Status</th>
-                  <th className="py-2.5 pl-3 pr-4 text-right">Action</th>
+                  <th className="py-2.5 pl-3 pr-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -296,37 +299,32 @@ export function DashboardOverviewPage({
                     key={report.sourcePath}
                     className="hover:bg-slate-50/80 transition-colors dark:hover:bg-slate-800/50"
                   >
-                    <td className="py-3 pl-4 pr-3">
-                      <div className="flex items-center gap-2.5">
+                    <td className="py-2.5 pl-3 pr-3">
+                      <div className="flex items-center gap-2">
                         <FolderGit2 className="h-4 w-4 text-slate-400 shrink-0" />
-                        <div>
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
-                            {report.shortName}
-                          </span>
-                          <span className="ml-2 font-mono text-[11px] text-slate-400">
-                            main
-                          </span>
-                        </div>
+                        <span className="font-medium text-slate-900 dark:text-slate-100">
+                          {report.shortName}
+                        </span>
                       </div>
                     </td>
-                    <td className="px-3 py-3 font-mono text-[11.5px] text-slate-600 dark:text-slate-300">
-                      Tree-sitter DFG + AI
+                    <td className="px-3 py-2.5 font-mono text-[11.5px] text-slate-600 dark:text-slate-300">
+                      {report.scanProfile || "AST DFG"}
                     </td>
-                    <td className="px-3 py-3 font-mono font-semibold text-slate-900 dark:text-slate-100">
+                    <td className="px-3 py-2.5 font-mono font-semibold text-slate-900 dark:text-slate-100">
                       {report.totalFindings}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2.5">
                       <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
-                        {(report.triageSummary.confirmed ?? 0) + (report.triageSummary.likely ?? 0)} Actionable
+                        {(report.triageSummary.confirmed ?? 0) + (report.triageSummary.likely ?? 0)}
                       </span>
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2.5">
                       <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-emerald-600 dark:text-emerald-400">
-                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                         Completed
                       </span>
                     </td>
-                    <td className="py-3 pl-3 pr-4 text-right">
+                    <td className="py-2.5 pl-3 pr-3 text-right">
                       <Button
                         size="sm"
                         variant="outline"
@@ -334,9 +332,9 @@ export function DashboardOverviewPage({
                           onOpenReport(report.sourcePath);
                           onNavigateTab("scans");
                         }}
-                        className="h-7.5 gap-1 rounded-lg text-[11.5px] font-medium"
+                        className="h-7 gap-1 rounded-md text-[11.5px] font-medium"
                       >
-                        <span>Open Workbench</span>
+                        <span>Open</span>
                         <ArrowRight className="h-3 w-3" />
                       </Button>
                     </td>

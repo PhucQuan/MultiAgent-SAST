@@ -19,7 +19,6 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 

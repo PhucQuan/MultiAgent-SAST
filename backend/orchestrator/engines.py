@@ -6,6 +6,8 @@ parses their outputs into a unified finding format.
 from __future__ import annotations
 
 import json
+import os
+import re
 import subprocess
 import sys
 import time
@@ -112,27 +114,47 @@ class EngineRunner:
                     model: str = "", timeout: int = 900) -> EngineResult:
         result = EngineResult(engine="agentgg")
         t0 = time.time()
-        cmd = ["npx", "agentgg", "scan", target, "--output", output_dir]
+        agentgg_dir = self.project_root / "integrations" / "agentgg"
+        agentgg_home = agentgg_dir / "agentgg-home"
+        env = dict(os.environ)
+        env["AGENTGG_HOME"] = str(agentgg_home)
+        env["AGENTGG_DISABLE_THINKING"] = "1"
+        if base_url:
+            env["OPENROUTER_BASE_URL"] = base_url
+            env["OPENAI_BASE_URL"] = base_url
+        if api_key:
+            env["OPENROUTER_API_KEY"] = api_key
+            env["OPENAI_API_KEY"] = api_key
+        if model:
+            env["OPENROUTER_MODEL"] = model
+
+        # Prefer local pnpm workspace if available, else npx agentgg
+        if (agentgg_dir / "package.json").exists():
+            cmd = ["pnpm", "--prefix", str(agentgg_dir), "agentgg", "scan",
+                   target, "-o", output_dir, "--concurrency", "3"]
+        else:
+            cmd = ["npx", "agentgg", "scan", target, "--output", output_dir, "--concurrency", "3"]
         if base_url:
             cmd += ["--base-url", base_url]
         if api_key:
             cmd += ["--api-key", api_key]
         if model:
             cmd += ["--model", model]
+
         try:
             proc = subprocess.run(cmd, capture_output=True,
                                   text=True, timeout=timeout,
-                                  cwd=str(self.project_root))
+                                  cwd=str(self.project_root), env=env)
             result.raw_output = proc.stdout[-3000:]
             result.status = "completed" if proc.returncode == 0 else "error"
             if proc.returncode != 0:
-                result.error = proc.stderr[-1000:]
+                result.error = (proc.stderr or proc.stdout or "")[-1000:]
         except subprocess.TimeoutExpired:
             result.status = "timeout"
             result.error = f"Timed out after {timeout}s"
         except FileNotFoundError:
             result.status = "error"
-            result.error = "npx not found. Install Node.js 18+"
+            result.error = "pnpm or npx not found. Install Node.js 18+"
         result.duration_sec = round(time.time() - t0, 2)
         result.findings = self._parse_agentgg(output_dir)
         return result
@@ -142,22 +164,37 @@ class EngineRunner:
                     model: str = "", timeout: int = 600) -> EngineResult:
         result = EngineResult(engine="shannon")
         t0 = time.time()
-        cmd = ["npx", "@keygraph/shannon", target,
-               "--output-dir", output_dir, "--format", "json"]
+        is_url = str(target).startswith("http://") or str(target).startswith("https://")
+        cmd = ["npx", "@keygraph/shannon"]
+        if is_url:
+            cmd += ["start", "-u", target, "-r", output_dir, "--format", "json"]
+        else:
+            cmd += [target, "--output-dir", output_dir, "--format", "json"]
         if base_url:
             cmd += ["--base-url", base_url]
         if api_key:
             cmd += ["--api-key", api_key]
         if model:
             cmd += ["--model", model]
+
+        env = dict(os.environ)
+        if base_url:
+            env["SHANNON_AI_BASE_URL"] = base_url
+            env["OPENAI_BASE_URL"] = base_url
+        if api_key:
+            env["SHANNON_AI_API_KEY"] = api_key
+            env["OPENAI_API_KEY"] = api_key
+        if model:
+            env["SHANNON_AI_MODEL"] = model
+
         try:
             proc = subprocess.run(cmd, capture_output=True,
                                   text=True, timeout=timeout,
-                                  cwd=str(self.project_root))
+                                  cwd=str(self.project_root), env=env)
             result.raw_output = proc.stdout[-3000:]
             result.status = "completed" if proc.returncode == 0 else "error"
             if proc.returncode != 0:
-                result.error = proc.stderr[-1000:]
+                result.error = (proc.stderr or proc.stdout or "")[-1000:]
         except subprocess.TimeoutExpired:
             result.status = "timeout"
             result.error = f"Timed out after {timeout}s"
@@ -193,14 +230,42 @@ class EngineRunner:
         findings = []
         out = Path(output_dir)
         fdir = out / "findings"
-        if fdir.exists():
-            for f in fdir.glob("*.md"):
+        if not fdir.exists():
+            return findings
+
+        for f in fdir.glob("*.md"):
+            try:
+                text = f.read_text(encoding="utf-8", errors="replace")
+
+                def get_field(pat: str, default: str = "") -> str:
+                    m = re.search(pat, text, re.MULTILINE)
+                    return m.group(1).strip() if m else default
+
+                agent = get_field(r"^\*\*Agent:\*\*\s*`?([^`\n]+?)`?\s*$", f.stem)
+                vuln_class = get_field(r"^\*\*Vuln class:\*\*\s*`?([^`\n]+?)`?\s*$", "")
+                file_path = get_field(r"^\*\*File:\*\*\s*`?([^`\n]+?)`?\s*$", "")
+                line_str = get_field(r"^\*\*Lines?:\*\*\s*([0-9]+)", "0")
+                confidence_str = get_field(r"^\*\*Confidence:\*\*\s*([0-9]+)\s*%", "50")
+                severity = get_field(r"^\*\*Severity:\*\*\s*([A-Za-z]+)", "medium").lower()
+                validation = get_field(r"^\*\*Validation:\*\*\s*`?([^`\n]+?)`?\s*$", "").lower()
+
+                title_match = re.search(r"^#\s+(.+?)\s*$", text, re.MULTILINE)
+                title = title_match.group(1).strip() if title_match else f.stem.replace("-", " ").title()
+
                 findings.append({
-                    "id": f.stem, "title": f.stem.replace("-", " ").title(),
-                    "severity": "medium", "file": "", "line": 0,
-                    "description": f.read_text(encoding="utf-8",
-                                               errors="replace")[:500],
+                    "id": f.stem,
+                    "rule_id": agent,
+                    "title": title,
+                    "severity": severity or "medium",
+                    "file": file_path,
+                    "line": int(line_str) if line_str.isdigit() else 0,
+                    "confidence": float(confidence_str) / 100.0 if confidence_str.isdigit() else 0.5,
+                    "vuln_type": vuln_class or agent,
+                    "triage_status": validation,
+                    "description": text[:800],
                 })
+            except Exception:
+                pass
         return findings
 
     def _parse_shannon(self, output_dir: str) -> list:
@@ -210,17 +275,24 @@ class EngineRunner:
             p = out / name
             if p.exists():
                 try:
-                    data = json.loads(p.read_text())
+                    data = json.loads(p.read_text(encoding="utf-8", errors="replace"))
                     for v in data.get("vulnerabilities",
                                       data.get("findings", [])):
+                        poc = v.get("poc", "") or v.get("exploit", "") or ""
                         findings.append({
                             "id": v.get("id", ""),
+                            "rule_id": v.get("cwe") or v.get("type") or "SHANNON_EXPLOIT",
                             "title": v.get("title", v.get("name", "")),
-                            "severity": v.get("severity", "medium"),
+                            "severity": v.get("severity", "medium").lower(),
                             "file": v.get("file", ""),
                             "line": v.get("line", 0),
+                            "confidence": 0.95 if poc else 0.70,
+                            "triage_status": "confirmed" if poc else "likely",
+                            "vuln_type": v.get("type") or v.get("cwe") or "DYNAMIC_PENTEST",
                             "description": v.get("description", ""),
-                            "exploit": v.get("poc", ""),
+                            "exploit": poc,
+                            "request": v.get("request", ""),
+                            "response": v.get("response", ""),
                         })
                 except (json.JSONDecodeError, KeyError):
                     pass

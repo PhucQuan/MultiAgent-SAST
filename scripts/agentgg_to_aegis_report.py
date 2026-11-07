@@ -172,9 +172,14 @@ def convert(agentgg_out: Path, families: set[str] | None) -> dict[str, Any]:
             continue
         family = AGENT_TO_FAMILY.get(parsed["agent"])
         if family is None:
-            skipped_unmapped.append(f"{parsed['agent']} -> {parsed['file']}")
-            continue
-        if families and family not in families:
+            if families is not None:
+                # Curated family filter active (e.g. 4-family benchmark)
+                skipped_unmapped.append(f"{parsed['agent']} -> {parsed['file']}")
+                continue
+            # Universal mode: keep any vulnerability using vuln_class or agent slug
+            raw = parsed.get("vuln_class") or parsed.get("agent") or "OTHER"
+            family = raw.strip().replace("-", "_").upper()
+        elif families and family not in families:
             continue
 
         verdict = parsed["validation"] or ""

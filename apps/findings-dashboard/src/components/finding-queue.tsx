@@ -78,16 +78,28 @@ export function FindingQueue({
   const startIndex = findings.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
   const endIndex = Math.min(currentPage * rowsPerPage, findings.length);
 
+  const handleExportFiltered = () => {
+    const blob = new Blob([JSON.stringify(findings, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "aegis-findings-export.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="flex flex-1 flex-col border-r border-border bg-white dark:bg-slate-900">
       {/* Table Header Controls */}
       <div className="border-b border-border p-4">
         <div className="flex items-center justify-between pb-3">
           <div className="flex items-center gap-2">
-            <h2 className="text-[16px] font-bold text-slate-900 dark:text-slate-100">
+            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">
               Findings
             </h2>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[12px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
               {total}
             </span>
           </div>
@@ -95,7 +107,9 @@ export function FindingQueue({
           <Button
             variant="outline"
             size="sm"
-            className="h-8 gap-1.5 rounded-lg border-slate-200 text-[12px] font-medium text-slate-700 dark:border-slate-800 dark:text-slate-300"
+            onClick={handleExportFiltered}
+            title="Export filtered findings as JSON"
+            className="h-7.5 gap-1.5 rounded-md border-slate-200 text-[11.5px] font-medium text-slate-700 dark:border-slate-800 dark:text-slate-300"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export</span>
@@ -124,7 +138,7 @@ export function FindingQueue({
             onChange={(e) =>
               onFiltersChange({ ...filters, severity: e.target.value })
             }
-            className="h-8.5 rounded-lg border border-border bg-white px-2.5 text-[12px] font-medium text-slate-700 focus:outline-hidden dark:bg-slate-800 dark:text-slate-200"
+            className="h-8 rounded-md border border-border bg-white px-2.5 text-[12px] font-medium text-slate-700 focus:outline-hidden dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="all">All Severities</option>
             {severities.map((sev) => (
@@ -140,7 +154,7 @@ export function FindingQueue({
             onChange={(e) =>
               onFiltersChange({ ...filters, family: e.target.value })
             }
-            className="h-8.5 rounded-lg border border-border bg-white px-2.5 text-[12px] font-medium text-slate-700 focus:outline-hidden dark:bg-slate-800 dark:text-slate-200"
+            className="h-8 rounded-md border border-border bg-white px-2.5 text-[12px] font-medium text-slate-700 focus:outline-hidden dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="all">All Families</option>
             {families.map((fam) => (
@@ -156,7 +170,7 @@ export function FindingQueue({
             onChange={(e) =>
               onFiltersChange({ ...filters, status: e.target.value })
             }
-            className="h-8.5 rounded-lg border border-border bg-white px-2.5 text-[12px] font-medium text-slate-700 focus:outline-hidden dark:bg-slate-800 dark:text-slate-200"
+            className="h-8 rounded-md border border-border bg-white px-2.5 text-[12px] font-medium text-slate-700 focus:outline-hidden dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="all">All Statuses</option>
             {statuses.map((st) => (
@@ -236,7 +250,7 @@ export function FindingQueue({
                   {/* Rule / Title */}
                   <td className="px-2 py-2.5">
                     <div className="font-semibold text-slate-900 dark:text-slate-100">
-                      {finding.ruleId} · {finding.cweId || "CWE-22"}
+                      {finding.ruleId} Â· {finding.cweId || "CWE-22"}
                     </div>
                     <div className="text-[11px] text-slate-500 truncate max-w-[130px]">
                       {finding.title || formatLabel(finding.family)}

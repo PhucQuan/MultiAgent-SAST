@@ -303,3 +303,33 @@ def test_pipeline_blocks_out_of_root_target(tmp_path, monkeypatch):
             engines=["aegis"],
             allowed_roots=[str(allowed)],
         )
+
+
+def test_parse_agentgg_full_markdown(tmp_path):
+    runner = EngineRunner(tmp_path)
+    fdir = tmp_path / "findings"
+    fdir.mkdir(parents=True)
+    md_content = """# Path Traversal in File Serve
+**Agent:** `path-traversal`
+**Vuln class:** `arbitrary-file-read`
+**File:** `app/views.py`
+**Lines:** 42
+**Confidence:** 85%
+**Severity:** HIGH
+**CVSS:** 7.5
+**Validation:** confirmed
+
+### Summary
+User parameter reaches open() without sanitization.
+"""
+    (fdir / "001-path-traversal.md").write_text(md_content, encoding="utf-8")
+    findings = runner._parse_agentgg(str(tmp_path))
+    assert len(findings) == 1
+    f = findings[0]
+    assert f["id"] == "001-path-traversal"
+    assert f["file"] == "app/views.py"
+    assert f["line"] == 42
+    assert f["severity"] == "high"
+    assert f["confidence"] == 0.85
+    assert f["rule_id"] == "path-traversal"
+    assert f["triage_status"] == "confirmed"

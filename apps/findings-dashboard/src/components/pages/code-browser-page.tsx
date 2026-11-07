@@ -141,7 +141,7 @@ export function CodeBrowserPage({
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Active Findings in this file */}
           {fileFindings.length > 0 && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50/30 p-5 shadow-xs dark:border-rose-900/40 dark:bg-rose-950/20 space-y-3">
+            <div className="rounded-lg border border-rose-200 bg-rose-50/30 p-4 shadow-xs dark:border-rose-900/40 dark:bg-rose-950/20 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 font-bold text-[13.5px] text-rose-800 dark:text-rose-300">
                   <ShieldAlert className="h-4.5 w-4.5 text-rose-600" />
@@ -160,21 +160,21 @@ export function CodeBrowserPage({
                     className="cursor-pointer rounded-xl border border-rose-200 bg-white p-3.5 shadow-2xs transition-all hover:border-rose-400 hover:shadow-xs dark:border-rose-900/60 dark:bg-slate-900"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white uppercase">
+                      <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
                         {finding.severity}
                       </span>
                       <span className="font-mono text-[11px] text-slate-400">
-                        Line {finding.line || 42}
+                        Line {finding.line ?? "-"}
                       </span>
                     </div>
-                    <div className="mt-2 font-bold text-[13px] text-slate-900 dark:text-slate-100">
-                      {finding.cweId}: {finding.sinkFunction || "dangerous_sink()"}
+                    <div className="mt-2 font-semibold text-[13px] text-slate-900 dark:text-slate-100">
+                      {finding.cweId}: {finding.sinkFunction || "sink"}
                     </div>
                     <p className="mt-1 line-clamp-2 text-[11.5px] text-slate-600 dark:text-slate-400">
                       {finding.message}
                     </p>
-                    <div className="mt-3 flex items-center justify-between text-[11px] font-semibold text-blue-600 dark:text-blue-400">
-                      <span>View Deep Dive & Exploit Path →</span>
+                    <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-blue-600 dark:text-blue-400">
+                      <span>Inspect finding</span>
                     </div>
                   </div>
                 ))}
@@ -183,18 +183,18 @@ export function CodeBrowserPage({
           )}
 
           {/* Code Viewer Block */}
-          <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-5 font-mono text-[12px] leading-relaxed text-slate-200 shadow-xl overflow-x-auto">
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-800 text-slate-400 text-[11px]">
-              <span># Tree-sitter AST Scanned Buffer</span>
-              <span>{activeFinding?.language || "Language unavailable"}</span>
+          <div className="rounded-lg border border-slate-800 bg-[#0F172A] p-4 font-mono text-[12px] leading-relaxed text-slate-200 shadow-xs overflow-x-auto">
+            <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-800 text-slate-400 text-[11px]">
+              <span># AST buffer</span>
+              <span>{activeFinding?.language || "plain"}</span>
             </div>
 
             {activeFinding?.taintFlowSteps && activeFinding.taintFlowSteps.length > 0 ? (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {activeFinding.taintFlowSteps.map((step) => (
                   <div
                     key={step.stepNumber}
-                    className="rounded-lg border border-slate-800/80 bg-slate-900/60 p-3"
+                    className="rounded-md border border-slate-800/80 bg-slate-900/60 p-3"
                   >
                     <div className="flex items-center justify-between text-slate-400 text-[11px] mb-1.5">
                       <span className="font-bold text-amber-400">
@@ -209,9 +209,9 @@ export function CodeBrowserPage({
                 ))}
               </div>
             ) : (
-              <pre className="whitespace-pre text-slate-300">
+              <pre className="whitespace-pre text-slate-300 font-mono text-[11.5px]">
                 {activeFinding?.sinkContext?.snippet ||
-                  `# Source file: ${selectedFile}\n\ndef process_request(request):\n    data = request.args.get('param')\n    # Vulnerability sink execution\n    execute_sink(data)\n`}
+                  `# Source file: ${selectedFile}\n# No code snippet available in report for this finding.\n`}
               </pre>
             )}
           </div>

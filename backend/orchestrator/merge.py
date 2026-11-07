@@ -34,11 +34,20 @@ FAMILIES = (
     "SSRF",
     "OPEN_REDIRECT",
     "XSS",
+    "XXE",
     "LDAP_INJECTION",
     "XPATH_INJECTION",
     "HARDCODED_SECRET",
     "WEAK_CRYPTO",
     "TRUST_BOUNDARY",
+    "BROKEN_AUTHENTICATION",
+    "BROKEN_ACCESS_CONTROL",
+    "CSRF",
+    "CORS_MISCONFIGURATION",
+    "RACE_CONDITION",
+    "PROMPT_INJECTION",
+    "INFO_EXPOSURE",
+    "RATE_LIMITING",
     "OTHER",
 )
 
@@ -55,6 +64,9 @@ _CWE_TO_FAMILY = {
     "CWE-918": "SSRF",
     "CWE-601": "OPEN_REDIRECT",
     "CWE-79": "XSS",
+    "CWE-611": "XXE",
+    "CWE-776": "XXE",
+    "CWE-827": "XXE",
     "CWE-90": "LDAP_INJECTION",
     "CWE-643": "XPATH_INJECTION",
     "CWE-798": "HARDCODED_SECRET",
@@ -64,6 +76,20 @@ _CWE_TO_FAMILY = {
     "CWE-338": "WEAK_CRYPTO",
     "CWE-501": "TRUST_BOUNDARY",
     "CWE-916": "TRUST_BOUNDARY",
+    "CWE-287": "BROKEN_AUTHENTICATION",
+    "CWE-306": "BROKEN_AUTHENTICATION",
+    "CWE-284": "BROKEN_ACCESS_CONTROL",
+    "CWE-862": "BROKEN_ACCESS_CONTROL",
+    "CWE-863": "BROKEN_ACCESS_CONTROL",
+    "CWE-639": "BROKEN_ACCESS_CONTROL",
+    "CWE-942": "CORS_MISCONFIGURATION",
+    "CWE-352": "CSRF",
+    "CWE-362": "RACE_CONDITION",
+    "CWE-1336": "CODE_INJECTION",
+    "CWE-799": "RATE_LIMITING",
+    "CWE-1384": "PROMPT_INJECTION",
+    "CWE-209": "INFO_EXPOSURE",
+    "CWE-522": "HARDCODED_SECRET",
 }
 
 # Keyword rules, evaluated in order (specific -> general). First hit wins,
@@ -83,7 +109,7 @@ _KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
                        "unvalidated_redirect", "redirect")),
     ("CODE_INJECTION", ("code_injection", "code-injection",
                         "expression_injection", "unsafe_eval",
-                        "template_injection")),
+                        "template_injection", "ssti")),
     ("HARDCODED_SECRET", ("hardcoded_secret", "hardcoded-password",
                           "hardcoded_password", "credentials", "api_key",
                           "secret", "token")),
@@ -91,6 +117,17 @@ _KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
                      "md5", "sha1", "weak_hash", "insecure_random",
                      "des_cbc", "rc4")),
     ("TRUST_BOUNDARY", ("trust_boundary", "trust-boundary")),
+    ("XXE", ("xxe", "xml_external_entity", "entity_expansion")),
+    ("BROKEN_AUTHENTICATION", ("missing_auth", "missing-auth", "authentication",
+                               "broken_auth", "auth_bypass")),
+    ("BROKEN_ACCESS_CONTROL", ("access_control", "authorization", "idor",
+                               "privilege_escalation")),
+    ("CSRF", ("csrf", "cross_site_request", "cross-site-request")),
+    ("CORS_MISCONFIGURATION", ("cors", "cross_origin")),
+    ("RACE_CONDITION", ("race_condition", "concurrency", "time_of_check")),
+    ("PROMPT_INJECTION", ("prompt_injection", "jailbreak", "prompt_leak")),
+    ("INFO_EXPOSURE", ("information_disclosure", "info_leak", "stack_trace")),
+    ("RATE_LIMITING", ("rate_limit", "missing_rate_limit", "brute_force")),
 )
 
 _SEVERITY_ORDER = {"critical": 5, "high": 4, "medium": 3, "low": 2,
@@ -99,7 +136,7 @@ _SEVERITY_ORDER = {"critical": 5, "high": 4, "medium": 3, "low": 2,
 
 def map_family(rule_id: str = "", title: str = "", cwe: str = "",
                vuln_type: str = "") -> str:
-    """Map an engine-specific rule to a canonical Aegis family."""
+    """Map an engine-specific rule to a canonical Aegis family or dynamic family."""
     cwe_norm = (cwe or "").strip().upper()
     marker = cwe_norm.find("CWE-")
     if marker >= 0:
@@ -120,6 +157,14 @@ def map_family(rule_id: str = "", title: str = "", cwe: str = "",
         return "LDAP_INJECTION"
     if "xpath" in text:
         return "XPATH_INJECTION"
+
+    # Dynamic family preservation: if vuln_type is explicitly provided and not generic,
+    # normalize into uppercase family slug instead of hiding under OTHER.
+    if vuln_type:
+        candidate = vuln_type.strip().replace("-", "_").upper()
+        if candidate and candidate not in ("UNKNOWN", "RULE", "AGENT", "DEFAULT", "OTHER"):
+            return candidate
+
     return "OTHER"
 
 
