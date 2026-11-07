@@ -79,8 +79,13 @@ AGENTS.md
 aegis-scan-triage/
 scratch/
 
-# Vendored third-party integrations (full clones, tracked separately)
-# Provenance: integrations/agentgg (v0.1.29), integrations/shannon,
-# integrations/skillspector. Local patches live in integrations-patches/.
-integrations/
+# Core-v2 runtimes (first-party: developed directly in this repo, not just vendored)
+# Upstream provenance: AgentGG v0.1.29, Shannon, SkillSpector.
+# Local patches: integrations-patches/.
+# (node_modules/ and dist/ are already ignored globally above.)
+# NOTE: .gitignore has no inline comments - patterns must stay clean.
+# Runtime HOME dirs: semgrep binary cache (~230MB), agent state.
+integrations/agentgg/agentgg-home/
+integrations/agentgg/agentgg-home-v1/
+integrations/**/.git/
 
