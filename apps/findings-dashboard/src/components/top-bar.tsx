@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Bell,
   ChevronRight,
   Download,
   FileCode,
@@ -81,12 +80,11 @@ export function TopBar({
             Repositories
           </span>
           <ChevronRight className="h-3.5 w-3.5 text-slate-300 shrink-0" />
-          <span className="font-semibold text-slate-900 dark:text-slate-100 max-w-[200px] truncate">
-            {report?.shortName || "vulnerable-python-suite"}
-          </span>
-          <ChevronRight className="h-3.5 w-3.5 text-slate-300 shrink-0" />
-            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[12px] font-mono font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-            {report ? `${report.scanProfile} · ${report.timestamp ?? "timestamp unavailable"}` : "No report selected"}
+          <span
+            title={report ? `${report.scanProfile} · ${report.timestamp ?? ""}` : undefined}
+            className="font-semibold text-slate-900 dark:text-slate-100 max-w-[220px] truncate"
+          >
+            {report?.shortName || "No report selected"}
           </span>
         </div>
 
@@ -184,11 +182,8 @@ export function TopBar({
           <input
             type="text"
             placeholder="Search anything..."
-            className="h-9 w-44 rounded-lg border border-border bg-slate-50 pl-8 pr-9 text-[12.5px] text-slate-800 placeholder-slate-400 transition-all focus:w-60 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 dark:bg-slate-800 dark:text-slate-200"
+            className="h-9 w-44 rounded-lg border border-border bg-slate-50 pl-8 pr-3 text-[12.5px] text-slate-800 placeholder-slate-400 transition-all focus:w-60 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 dark:bg-slate-800 dark:text-slate-200"
           />
-          <kbd className="absolute right-2 top-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-700 dark:text-slate-400">
-            ⌘K
-          </kbd>
         </div>
 
         {/* Export Actions */}
@@ -235,28 +230,13 @@ export function TopBar({
           </span>
         </Button>
 
-        {/* Notification bell */}
-        <button
-          type="button"
-          title="Notifications"
-          className="relative flex h-8.5 w-8.5 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-        >
-          <Bell className="h-4 w-4" />
-          <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />
-        </button>
-
         {/* User Avatar */}
         <div className="flex items-center gap-2 border-l border-border pl-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-[12px] font-semibold text-white dark:bg-blue-600">
+          <div
+            title="Local operator"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-[12px] font-semibold text-white dark:bg-blue-600"
+          >
             PQ
-          </div>
-          <div className="hidden flex-col text-left xl:flex">
-            <span className="text-[12px] font-semibold leading-tight text-slate-900 dark:text-slate-100">
-              Phuc Quan
-            </span>
-            <span className="text-[10.5px] leading-tight text-slate-400">
-              Lead Security
-            </span>
           </div>
         </div>
       </div>

@@ -10,13 +10,11 @@ import {
   ExternalLink,
   FileCheck2,
   FolderGit2,
+  Gauge,
   Play,
   RefreshCw,
   Shield,
   ShieldAlert,
-  Sparkles,
-  TrendingDown,
-  TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { NormalizedReport, ReportSummaryCard } from "@/lib/report-types";
@@ -57,44 +55,39 @@ export function DashboardOverviewPage({
 
   const kpis = [
     {
-      label: "Total Repos Scanned",
+      label: "Reports loaded",
       value: reports.length,
-      change: "+2 this week",
-      trend: "up",
+      note: "in workspace",
       icon: FolderGit2,
-      color: "text-blue-600 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-400",
+      color: "text-slate-600 bg-slate-100 dark:bg-slate-800 dark:text-slate-300",
     },
     {
-      label: "Total Vulnerabilities",
+      label: "Total findings",
       value: totalFindings,
-      change: "Across all pipelines",
-      trend: "neutral",
+      note: "raw matches",
       icon: AlertOctagon,
       color: "text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400",
     },
     {
-      label: "Actionable Exploits",
+      label: "Actionable",
       value: totalConfirmed + totalLikely,
-      change: "Validated by Multi-Agent",
-      trend: "up",
+      note: "confirmed + likely",
       icon: ShieldAlert,
       color: "text-amber-600 bg-amber-50 dark:bg-amber-950/50 dark:text-amber-400",
     },
     {
-      label: "Suppressed False Positives",
+      label: "Suppressed",
       value: totalSuppressed,
-      change: "68% noise reduction",
-      trend: "down",
+      note: "triaged out",
       icon: CheckCircle2,
       color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-400",
     },
     {
-      label: "Detection Precision",
+      label: "Precision",
       value: activeReport?.metrics.precision == null ? "n/a" : `${(activeReport.metrics.precision * 100).toFixed(1)}%`,
-      change: activeReport?.metrics.precision == null ? "No benchmark metric in report" : "Report-backed precision",
-      trend: "up",
-      icon: Sparkles,
-      color: "text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 dark:text-indigo-400",
+      note: "report-backed metric",
+      icon: Gauge,
+      color: "text-blue-600 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-400",
     },
   ];
 
@@ -104,34 +97,31 @@ export function DashboardOverviewPage({
         {/* Welcome Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Security Posture & Findings Overview
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Findings
             </h1>
-            <p className="mt-1 text-[13.5px] text-slate-500 dark:text-slate-400">
-              Continuous AST-based taint analysis powered by dual-agent verification (Auditor vs Skeptic).
-            </p>
           </div>
 
           <div className="flex items-center gap-3">
             <Button
               onClick={() => onNavigateTab("scans")}
               variant="outline"
-              className="h-9.5 gap-2 rounded-xl text-[13px] font-medium"
+              className="h-9 gap-2 rounded-md text-[13px] font-medium"
             >
               <Shield className="h-4 w-4" />
-              <span>Open Scans Workbench</span>
+              <span>Scans</span>
             </Button>
             <Button
               onClick={onRunScan}
               disabled={scanPending}
-              className="h-9.5 gap-2 rounded-xl bg-blue-600 text-[13px] font-semibold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700"
+              className="h-9 gap-2 rounded-md bg-blue-600 text-[13px] font-semibold text-white hover:bg-blue-700"
             >
               {scanPending ? (
                 <RefreshCw className="h-4 w-4 animate-spin" />
               ) : (
                 <Play className="h-4 w-4 fill-current" />
               )}
-              <span>{scanPending ? "Scanning..." : "Trigger New Scan"}</span>
+              <span>{scanPending ? "Scanning..." : "New scan"}</span>
             </Button>
           </div>
         </div>
@@ -143,27 +133,21 @@ export function DashboardOverviewPage({
             return (
               <div
                 key={idx}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-transform hover:-translate-y-0.5 dark:border-slate-800 dark:bg-slate-900"
+                className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] font-medium text-slate-500 dark:text-slate-400">
                     {kpi.label}
                   </span>
-                  <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${kpi.color}`}>
-                    <Icon className="h-4.5 w-4.5" />
+                  <div className={`flex h-8 w-8 items-center justify-center rounded-md ${kpi.color}`}>
+                    <Icon className="h-4 w-4" />
                   </div>
                 </div>
-                <div className="mt-3 text-2xl font-bold text-slate-900 dark:text-slate-100">
+                <div className="num mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
                   {kpi.value}
                 </div>
-                <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] font-medium text-slate-500">
-                  {kpi.trend === "up" && (
-                    <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
-                  )}
-                  {kpi.trend === "down" && (
-                    <TrendingDown className="h-3.5 w-3.5 text-blue-600" />
-                  )}
-                  <span>{kpi.change}</span>
+                <div className="mt-1 text-[11.5px] text-slate-500 dark:text-slate-400">
+                  {kpi.note}
                 </div>
               </div>
             );
@@ -175,14 +159,9 @@ export function DashboardOverviewPage({
           {/* Left: OWASP Top 10 Coverage */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between pb-4 border-b border-border/80">
-              <div>
-                <h3 className="font-bold text-[15px] text-slate-900 dark:text-slate-100">
-                  OWASP Top 10 Category Distribution
-                </h3>
-                <p className="mt-0.5 text-[12px] text-slate-500">
-                  Breakdown of active vulnerability clusters detected across AST analysis.
-                </p>
-              </div>
+              <h3 className="font-bold text-[15px] text-slate-900 dark:text-slate-100">
+                OWASP Top 10 distribution
+              </h3>
               <Button
                 variant="ghost"
                 size="sm"
@@ -204,9 +183,6 @@ export function DashboardOverviewPage({
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
                         {cat.count}
-                      </span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        Observed
                       </span>
                     </div>
                   </div>

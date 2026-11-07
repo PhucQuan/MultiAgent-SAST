@@ -1482,8 +1482,6 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           activeTab={activeAppTab}
           onTabChange={setActiveAppTab}
           findingsCount={allFindings.length}
-          activeProjectName={selectedReportSummary?.shortName}
-          lastScanDuration="n/a"
         />
       </div>
 

@@ -21,27 +21,23 @@ interface AppRailProps {
   activeTab?: string;
   onTabChange?: (tab: string) => void;
   findingsCount?: number;
-  activeProjectName?: string;
-  lastScanDuration?: string;
 }
 
 export function AppRail({
   activeTab = "scans",
   onTabChange,
-  findingsCount = 30,
-  activeProjectName = "vulnerable-python-suite",
-  lastScanDuration = "4.2s",
+  findingsCount = 0,
 }: AppRailProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "scans", label: "Scans", icon: Shield, badge: "Live", badgeColor: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" },
+    { id: "scans", label: "Scans", icon: Shield },
     {
       id: "vulnerabilities",
       label: "Vulnerabilities",
       icon: AlertTriangle,
-      badge: String(findingsCount || 30),
+      badge: findingsCount > 0 ? String(findingsCount) : "",
       badgeColor: "bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold",
     },
     { id: "code", label: "Code Browser", icon: Code2 },
@@ -81,14 +77,9 @@ export function AppRail({
             <ShieldCheck className="h-5 w-5" />
           </div>
           {!collapsed && (
-            <div className="flex flex-col overflow-hidden">
-              <span className="truncate text-[14.5px] font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                Aegis-SAST
-              </span>
-              <span className="truncate text-[10.5px] font-medium text-slate-400">
-                Code Security Workbench
-              </span>
-            </div>
+            <span className="truncate text-[14.5px] font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Aegis-SAST
+            </span>
           )}
         </div>
 
@@ -139,60 +130,12 @@ export function AppRail({
         </nav>
       </div>
 
-      {/* Bottom: Project Status & Version Info */}
+      {/* Bottom: version */}
       <div className="flex flex-col gap-3 pt-3 border-t border-border/80">
         {!collapsed ? (
-          <>
-            {/* Scan Status Card */}
-            <div className="rounded-xl border border-border/70 bg-white/60 p-2.5 text-[11px] shadow-2xs dark:bg-slate-900/40">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Scan Status
-              </div>
-              <div className="mt-1 flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
-                <span className="truncate">Last scan completed</span>
-              </div>
-              <div className="mt-0.5 text-[10px] text-slate-400">
-                {lastScanDuration} · {findingsCount} findings
-              </div>
-            </div>
-
-            {/* Active Project Card */}
-            <div className="rounded-xl border border-border/70 bg-white/60 p-2.5 text-[11px] shadow-2xs dark:bg-slate-900/40">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Active Project
-              </div>
-              <div className="mt-1 flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
-                <span className="truncate font-mono text-[11px]">
-                  {activeProjectName}
-                </span>
-              </div>
-              <div className="mt-0.5 text-[10px] text-slate-400">Language from report</div>
-            </div>
-
-            {/* Footer Links & Badge */}
-            <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">
-              <button
-                type="button"
-                onClick={() => onTabChange?.("settings")}
-                className="hover:text-slate-700 dark:hover:text-slate-200"
-              >
-                Docs
-              </button>
-              <span>·</span>
-              <button
-                type="button"
-                onClick={() => onTabChange?.("settings")}
-                className="hover:text-slate-700 dark:hover:text-slate-200"
-              >
-                Support
-              </button>
-              <span>·</span>
-              <span className="font-semibold text-slate-600 dark:text-slate-300">
-                v0.1-beta
-              </span>
-            </div>
-          </>
+          <div className="px-1 text-[11px] text-slate-400">
+            v2.0.0
+          </div>
         ) : (
           <div className="flex flex-col items-center gap-2.5">
             <button
