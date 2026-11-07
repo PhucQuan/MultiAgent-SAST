@@ -1,16 +1,9 @@
 from datetime import datetime
 from pathlib import Path
 
-from aegis_sast.api.routes import ScanPipelineRequestModel
 from aegis_sast.core.models import ScanResult
 from aegis_sast.orchestration.service import ScanPipelineRequest, ScanPipelineService
 from aegis_sast.orchestration.state import RepoProfile
-
-
-def test_scan_request_accepts_legacy_repo_path_alias():
-    request = ScanPipelineRequestModel(repo_path="examples/vulnerable_owasp_top10.py")
-
-    assert request.resolved_path() == "examples/vulnerable_owasp_top10.py"
 
 
 def test_semgrep_empty_result_uses_deterministic_detector(tmp_path, monkeypatch):

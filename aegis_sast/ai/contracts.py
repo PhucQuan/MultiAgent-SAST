@@ -1,7 +1,7 @@
 """Contract giữa Core SAST và tầng AI.
 
 Đây là ranh giới duy nhất mà hai bên được phép biết về nhau. Trước khi có nó,
-`orchestration` gọi thẳng client Gemini còn benchmark gọi thẳng graph NVIDIA —
+`orchestration` từng gọi thẳng client Gemini còn benchmark gọi thẳng graph —
 đổi provider phải sửa nhiều chỗ, và không ai trả lời được câu hỏi "verdict này
 do model nào, prompt phiên bản nào sinh ra".
 

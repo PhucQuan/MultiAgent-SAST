@@ -1,13 +1,15 @@
-"""Chạy thử end-to-end với NVIDIA NIM thật (theo mục 13 của build guide).
+"""Chạy thử end-to-end với endpoint OpenAI-compatible thật.
 
     python -m ai.e2e_demo
 
-Cần `NVIDIA_API_KEY` trong `.env`. Script này GỌI API THẬT và tốn credit —
+Cần `OPENAI_COMPATIBLE_API_KEY` trong `.env.local`. Script này GỌI API THẬT —
 test tự động trong `ai/tests/` đều dùng LLM giả, không chạm mạng.
 """
 
+import sys
+
 from ai.graph.build import run_triage
-from ai.llm.nvidia_client import llm_client
+from ai.llm.openai_compatible_client import llm_client
 from ai.schemas.finding import (
     DataFlowStep,
     EvidenceBundle,
@@ -42,6 +44,9 @@ finding = NormalizedFinding(
 
 
 def main() -> None:
+    # Console Windows có thể mặc định là cp1252 và lỗi khi model trả tiếng Việt.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     final = run_triage(finding)
 
     print(f"Triage: {final.triage_state}")

@@ -273,3 +273,130 @@ Tai lieu chi tiet cho dot nay nam o:
 
 - `docs/thesis/67-tue-triage-mode-separation-2026-08-17.md`
 - `docs/thesis/68-tue-core4-visible-separation-2026-08-17.md`
+
+## 13. Cap nhat 2026-11-06: pipeline enterprise multi-engine + multi-agent
+
+Dot nay hoan thanh 2 viec lon:
+
+1. **Dan code**: xoa REST API legacy (`aegis_sast/api/`, `main.py`,
+   `tests/test_api_endpoints.py`, `DEMO_INTEGRATION_CHECKLIST.md`), 21 docs
+   van hanh/docx cu, temp/cache. Test cu lien quan duoc viet lai de chi
+   test core (khong thuoc thu legacy API nua).
+2. **Pipeline enterprise day du** (`backend/orchestrator/`):
+   - `pipeline.py`: 5 layer (Detection -> Merge -> Discovery -> AI Triage -> Gate)
+   - `merge.py`: cross-engine dedup theo (file, line±2, family) + consensus
+     confidence (1/2/≥3 engine -> 0.5/0.7/0.85) — tín hiệu giảm FP deterministic
+   - `discovery.py`: Shannon-entropy chon vùng code chua duoc flag -> LLM
+     (fail-soft, `skipped` neu thu thieu LLM)
+   - `ai_triage.py`: AITriageService + triage_findings chung voi benchmark,
+     chi apply cho finding cua Aegis core
+   - `engines.py`: them `run_aegis()` — core chay song song voi Semgrep/
+     AgentGG/Shannon/SkillSpector
+   - `api.py` + `ui/index.html`: choon engine + AI layers, LLM chi tuu env
+     (`AEGIS_LLM_*`), SARIF co agreement/triage, UI co cot Status + Consensus
+3. **Bao mat**: xoa API key + endpoint LLM hardcode khoi
+   `scripts/enterprise_scan.py` va `backend/api.py`.
+4. **Test**: `tests/test_enterprise_pipeline.py` (15 test hermetic),
+   full suite 306 passed.
+
+Chi tiet: `docs/thesis/96-kien-truc-pipeline-enterprise-multi-engine-multi-agent-2026-11-06.md`
+
+## 14. Cap nhat 2026-11-06 (tiep): self-scan codebase + hardening
+
+Pipeline enterprise duoc chay nguuoc lai chinh vao codebase Aegis-SAST
+(`scripts/self_scan.py`), va tung ra 2 nhom ket qua:
+
+1. **Fix 2 rong thu that** (Semgrep tim thay, da verify bien mat sau rescan):
+   - CORS wildcard trong `backend/api.py` -> allow-list env
+     `AEGIS_ALLOWED_ORIGINS` (mac dinh localhost).
+   - SHA-1 trong `merge.py::_stable_id` -> SHA-256 (dedup id, khong phai
+     security context — giu sach linter).
+2. **Hardening API**: `run_enterprise_scan(..., allowed_roots)` — API confine
+   target vao root tin cay (`AEGIS_ALLOWED_SCAN_ROOTS`, mac dinh project
+   root) de HTTP client khong chi engines vao path tuy y. +4 test.
+3. **Fix bug cua chinh scanner**: `run_semgrep` truoc day bao `completed`
+   du output rong (khong check exit code) — nay bao `error` + stderr.
+   Them exclude end-to-end (`.venv*`, `integrations`, ...) vao ca 2 runner.
+4. **Ket qua self-scan final**: 8/8 engine runs completed, 43 findings
+   (high 7 / medium 33 / warning 3), gate PASS, 345s. Moi finding duoc
+   disposition (2 FIXED, 3 MITIGATED, con lai ACCEPTED/ACCEPTED-FP co ly
+   do). 310/310 test passed.
+
+
+Bao cao chi tiet: `docs/thesis/97-bao-cao-self-scan-aegis-sast-2026-11-06.md`
+
+## 15. Cap nhat 2026-11-06 (toi): AI triage chay that tren benchmark OWASP
+
+Lan dau tieng chay duoc luoi AI triage (multi-agent debate prompt) tren
+toan bo 423 findings 4 ho thesis cua report OWASP 880 findings, voi LLM
+thuc (vLLM Qwen3.8-27B-FP8, endpoint trong `.env.local`, path `/llm3/v1`):
+
+- Driver: `scripts/run_ai_triage_benchmark.py` — enrich code context
+  (±15 dong quanh dong bi flag) vao triage_input, 6 worker song song,
+  log JSONL resumable, ~35 phut cho 423 findings (3 fallback).
+- Yeu to tot nghiep ve toc do: model la Qwen3 thinking model — phai tat
+  `enable_thinking` (chat_template_kwargs) + `max_tokens: 3000`, khong
+  thi moi call ~124-155s thay vi ~6-17s.
+- Verdict: 112 confirmed, 292 suppressed, 18 needs-review, 1 likely.
+
+Ket qua chom (case-level, 4 ho CI/PT/IDS/SQL):
+
+| Mode | P | R | F1 |
+|---|---:|---:|---:|
+| Raw T1 (all findings) | 0.1675 | 0.6931 | 0.2697 |
+| Visible after triage | 0.5476 | 0.6832 | **0.6079** |
+| High confidence | 0.6182 | 0.6733 | **0.6445** |
+
+FP giam 83.6% (348 -> 57), recall giu gan nguon (mot so ca TP bi
+suppress sai — can audit truoc khi cong bo). So high-confidence
+**0.6445 da vuot 0.5865** cua pipeline T1+T2+T3 thoi ky T10 — tuy nhien
+day la post-filter LLM thay the, khong phai T2 logistic cu (khong con
+trong repo). Chi tiet: muc 9 cua `97-bao-cao-self-scan-aegis-sast-2026-11-06.md`,
+artifacts o `reports/benchmark/owasp/triaged_4fam/` + `triaged_score_4fam/`.
+
+### 15.1. Bo sung 2026-11-07: triage day du 10 ho (880/880 findings)
+
+Trieage toan bo 880 findings (10 ho), verdict: 331 confirmed, 525
+suppressed, 23 needs-review, 1 likely (22 fallback giu status goc).
+
+| Scope | Raw F1 | Visible F1 | High-conf F1 |
+|---|---:|---:|---:|
+| 4 ho CI/PT/IDS/SQL | 0.2697 | 0.6079 | **0.6445** |
+| 10 ho toan bo | 0.2574 | 0.4599 | **0.4741** |
+
+- PATH_TRAVERSAL la ho thuong loi nhon nhat: F1 0.1589 -> 0.5289
+  (FP 329 -> 24). XXE recall giu 1.0, F1 0.1720 -> 0.3636.
+- So tong 10 ho 0.4741 bi keo thap boi 3 ho yeu tai tang T1 detection
+  (LDAP recall 0.25, XPATH 38 FN, XSS P 0.18) — khong phai gioi han
+  cua triage.
+- Artifacts: `reports/benchmark/owasp/triaged_all10/` +
+  `triaged_score_10fam_full/`.
+## 16. Cap nhat 2026-11-07 (chieu): AgentGG core v2 — model, toc do, 4-family run, Shannon
+
+Chi tiet trong `98-core-v2-agentgg-shannon-2026-11-07.md` (muc 5). Tom tat:
+
+- **Tim thay nguyen nhan scan cham**: vLLM chay Qwen3 mac dinh **thinking
+  ON** (toan bo token budget bi reasoning an). Patch `openrouter.ts` cua
+  agentgg inject `chat_template_kwargs` khi `AGENTGG_DISABLE_THINKING=1`
+  → **45.8s/file thay vi 184s/file** (~4x nhanh), chat luong findings
+  giu nguyen (pilot5: 4/4 TRUE PT case duoc bat, 12 findings/5 files).
+- **Kho model thuc te** (117.1.29.208:8236): chi 2 Qwen —
+  `Qwen3.8-27B-FP8` @ `/llm3/v1` (dang dung) va
+  `Qwen3.6-35B-A3B-FP8` @ `/v1` (MoE nhanh). `MiniMax-M3` va
+  `GLM-5.3-Flash` tra 403 — khong co tren server nay.
+- **Adapter AgentGG→Aegis report** (`scripts/agentgg_to_aegis_report.py`)
+  validate xong tren pilot5, chay duoc `score_owasp_benchmark.py`
+  end-to-end (ke ca 3 mode all/visible/high-confidence nhom validation
+  verdict cua agentgg).
+- **4-family benchmark (258 files) dang chay**: 3 chunks tuan tu,
+  `--concurrency 3` de tuong duoi rate limit 60 req/phut cua gateway
+  (lan 1 chay 3 song song bi rate limit, 0 findings). Du kien ~3h.
+- **Shannon**: Docker Desktop da chay; con can **WSL Ubuntu** (Shannon
+  tu choi native Windows; may khong co admin → user chay
+  `wsl --install -d Ubuntu`). Flask target 5 file PT da san sang tai
+  `reports/benchmark/shannon/target/` (port 8765) + runbook
+  `scripts/_run_shannon.sh`.
+- **Chon** (chay sau khi 4-family xong, tranh canh tranh 60 RPM):
+  re-triage 4+10 ho voi context extractor da fix (BenchmarkTest00667),
+  score 4-family AgentGG, thich nghi agentgg `--live-validate` voi
+  Flask target.

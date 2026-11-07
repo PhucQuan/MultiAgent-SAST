@@ -83,6 +83,11 @@ class GraphState(BaseModel):
     tokens_used: int = 0
     elapsed_ms: int = 0
 
+    # ---- Active Discovery (entropy-guided) ----------------------------
+    discovery_targets: list[dict] = Field(default_factory=list)
+    discovery_findings: list[dict] = Field(default_factory=list)
+    discovery_metadata: dict = Field(default_factory=dict)
+
     # ---- Trạng thái lỗi và vết policy ----------------------------------
     llm_failed: bool = False
     tool_calls_made: list[dict] = Field(default_factory=list)

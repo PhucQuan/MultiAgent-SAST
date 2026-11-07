@@ -1,4 +1,4 @@
-"""Khai báo tool theo định dạng OpenAI function calling cho NVIDIA NIM.
+"""Khai báo tool theo định dạng OpenAI function calling.
 
 Danh sách ở đây là allowlist cứng: `dispatch_tool_call` chỉ chạy tool có tên
 trùng một mục trong `InvestigationAction`, nên model không thể gọi ra ngoài

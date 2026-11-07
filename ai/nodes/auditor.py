@@ -3,7 +3,7 @@
 import json
 
 from ..config import settings
-from ..llm.nvidia_client import llm_client
+from ..llm.openai_compatible_client import llm_client
 from ..prompts.auditor import build_auditor_prompt
 from ..schemas.state import GraphState
 from ..schemas.verdict import AgentVerdict
@@ -33,7 +33,7 @@ def auditor_node(state: GraphState) -> GraphState:
         skeptic_feedback=skeptic_feedback,
     )
 
-    # Tool-use loop (dùng NVIDIA NIM native tools param)
+    # Vòng tool-use dùng tham số tools chuẩn OpenAI-compatible.
     # Trần tool call tính theo FINDING, không theo từng vòng debate. Guide ghi
     # "tối đa 5 tool call/finding", nhưng auditor_reround gọi lại node nên trần
     # cũ bị nhân với số vòng: đo 2026-09-06 có finding dùng tới 20 tool call.

@@ -1,7 +1,7 @@
 """Judge — chốt triage_state. Policy được enforce ở CẢ prompt VÀ Python code."""
 
 from ..config import get_settings, settings
-from ..llm.nvidia_client import llm_client
+from ..llm.openai_compatible_client import llm_client
 from ..policies.suppression import apply_suppression_policy
 from ..prompts.judge import SENSITIVE_CWES, build_judge_prompt
 from ..schemas.state import GraphState

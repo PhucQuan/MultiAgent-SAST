@@ -1,7 +1,7 @@
 """API công khai của tầng AI.
 
 Core, orchestration, CLI và script benchmark chỉ được import từ đây. Import
-thẳng `ai.graph` hay `ai.llm.nvidia_client` từ bên ngoài tầng AI là đi vòng qua
+thẳng `ai.graph` hay client LLM từ bên ngoài tầng AI là đi vòng qua
 eligibility gate và policy suppression — tức là bỏ qua đúng hai cơ chế giữ cho
 verdict an toàn và chi phí có trần.
 """
@@ -19,7 +19,7 @@ from .gateway import (
     MockGateway,
     ModelPolicy,
     ModelResponse,
-    NvidiaGateway,
+    OpenAICompatibleGateway,
     available_gateways,
     get_gateway,
     register_gateway,
@@ -38,7 +38,7 @@ __all__ = [
     "ModelPolicy",
     "ModelResponse",
     "MockGateway",
-    "NvidiaGateway",
+    "OpenAICompatibleGateway",
     "get_gateway",
     "register_gateway",
     "available_gateways",

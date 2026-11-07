@@ -11,7 +11,12 @@ VALID_OUTPUT_FORMATS = {"json", "markdown", "sarif", "html"}
 VALID_LLM_PROVIDERS = {"gemini", "openai-compatible", "ollama"}
 
 
-def _load_dotenv(path: Path = Path(".env")) -> None:
+def _load_dotenv(
+    path: Path = Path(".env"),
+    *,
+    override: bool = False,
+    protected_keys: set[str] | None = None,
+) -> None:
     """Load simple KEY=VALUE pairs from a local .env file if present."""
     if not path.exists():
         return
@@ -28,7 +33,10 @@ def _load_dotenv(path: Path = Path(".env")) -> None:
         key, value = line.split("=", 1)
         key = key.strip()
         value = value.strip().strip("'\"")
-        os.environ.setdefault(key, value)
+        if override and key not in (protected_keys or set()):
+            os.environ[key] = value
+        else:
+            os.environ.setdefault(key, value)
 
 
 def _get_env(name: str) -> Optional[str]:
@@ -181,7 +189,15 @@ class AegisConfig:
     @classmethod
     def from_env(cls) -> "AegisConfig":
         """Build configuration from environment variables and .env."""
+        # Biến môi trường do tiến trình truyền vào có ưu tiên cao nhất. `.env.local`
+        # chỉ ghi đè `.env`, không được ghi đè cấu hình tạm của CLI hoặc test.
+        process_env_keys = set(os.environ)
         _load_dotenv()
+        _load_dotenv(
+            Path(".env.local"),
+            override=True,
+            protected_keys=process_env_keys,
+        )
         return cls(
             llm_provider=_infer_llm_provider_from_env(),
             gemini_api_key=_get_first_env(

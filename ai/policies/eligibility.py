@@ -1,6 +1,6 @@
 """Eligibility gate — chặn finding trước khi tốn một token nào.
 
-Đây là cơ chế tiết kiệm quota quan trọng nhất của tầng AI: NVIDIA Build free
+Đây là cơ chế tiết kiệm quota quan trọng nhất của tầng AI: endpoint LLM
 tier vừa chậm vừa giới hạn request, nên gửi mọi finding sang LLM là không khả
 thi. Gate này hoàn toàn tất định (không gọi LLM) và trả về lý do từ chối cụ
 thể để báo cáo còn truy vết được vì sao một finding không được AI xem xét.

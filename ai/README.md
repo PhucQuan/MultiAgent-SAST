@@ -1,6 +1,6 @@
 # `ai/` — Multi-agent triage layer
 
-Tầng multi-agent chạy trên NVIDIA NIM + LangGraph, nhận `NormalizedFinding` từ
+Tầng multi-agent chạy trên endpoint OpenAI-compatible + LangGraph, nhận `NormalizedFinding` từ
 Core SAST và trả về `triage_state` cuối cùng. Không chứa detector, benchmark
 hay SARIF — những phần đó thuộc `aegis_sast/`.
 
@@ -11,7 +11,7 @@ ra.
 
 ## Chế độ chạy
 
-NVIDIA Build free tier là tài nguyên khan hiếm, nên mặc định **không** phải
+Endpoint LLM là tài nguyên có chi phí và độ trễ, nên mặc định **không** phải
 `active`. Đặt bằng `AEGIS_AI_MODE`:
 
 | Mode | Hành vi | Dùng khi |
@@ -38,7 +38,7 @@ verdict = service.triage(TriageRequest(
 ))
 ```
 
-Import thẳng `ai.graph` hay `ai.llm.nvidia_client` từ bên ngoài là đi vòng qua
+Import thẳng `ai.graph` hay `ai.llm.openai_compatible_client` từ bên ngoài là đi vòng qua
 eligibility gate và policy suppression — bỏ qua đúng hai cơ chế giữ cho verdict
 an toàn và chi phí có trần.
 
@@ -85,7 +85,7 @@ tiếp tục bằng `--resume <checkpoint.jsonl>`. Nó cũng xuất một report
 
 ```bash
 pip install -r requirements-ai.txt
-cp .env.example .env          # rồi điền NVIDIA_API_KEY=nvapi-...
+cp .env.example .env.local    # rồi điền OPENAI_COMPATIBLE_BASE_URL và API key
 python -m ai.e2e_demo         # chạy 1 finding mẫu, xác nhận API thông
 pytest ai/tests -q            # 154 test, toàn bộ dùng LLM giả, không chạm mạng
 ```
@@ -105,10 +105,10 @@ biến đó lên nếu con số này cao.
 ### Nhiều API key để chia tải
 
 Một key bị 4 worker dội vào sẽ xếp hàng phía server. Nếu có nhiều key trên cùng
-tài khoản NVIDIA, khai báo hết vào `NVIDIA_API_KEYS`, client sẽ xoay vòng:
+nhà cung cấp, khai báo hết vào `OPENAI_COMPATIBLE_API_KEYS`, client sẽ xoay vòng:
 
 ```bash
-NVIDIA_API_KEYS=nvapi-KEY1,nvapi-KEY2
+OPENAI_COMPATIBLE_API_KEYS=KEY1,KEY2
 ```
 
 Đo thực tế 2026-09-11, 8 lời gọi song song vào cùng một model:
@@ -118,7 +118,7 @@ NVIDIA_API_KEYS=nvapi-KEY1,nvapi-KEY2
 | 1 key | 150,5s | 53,4s |
 | 2 key | **84,6s** | **36,0s** |
 
-Không khai báo thì hệ thống dùng `NVIDIA_API_KEY` như cũ.
+Không khai báo thì hệ thống dùng `OPENAI_COMPATIBLE_API_KEY`.
 
 ## Cơ chế chịu lỗi
 
@@ -127,7 +127,7 @@ phải phòng xa lý thuyết.
 
 | Cơ chế | Chống lỗi gì |
 |---|---|
-| Retry 5xx, timeout, rate-limit (tenacity) | 503 thoáng qua của NVIDIA |
+| Retry 5xx, timeout, rate-limit (tenacity) | 503 thoáng qua của endpoint |
 | `call_raw()` có retry riêng | vòng tool-use gọi thẳng SDK nên mất retry khi đặt `max_retries=0` |
 | Vòng tool-use hỏng thì bỏ tool, vẫn chốt verdict | một lỗi tool không được giết cả finding |
 | Nới trần token khi `finish_reason=length` | JSON dở dang làm mọi nấc parse trượt |
@@ -152,7 +152,7 @@ trần khi bị cắt 16384, `AEGIS_FINDING_BUDGET_SEC=1200`, `AEGIS_TIMEOUT_SEC
   agent chỉ suy luận trên evidence của detector.
 - **Chưa tái lập được.** `AEGIS_TEMP_HYPOTHESIS=0.5` khiến cùng một input có thể
   ra kết luận khác nhau giữa hai lần chạy. Hạ về 0 nếu cần số liệu cho báo cáo.
-- **Endpoint NVIDIA có lúc trả 503.** Client đã retry 5xx, nhưng khi dịch vụ quá
+- **Endpoint có thể trả 503.** Client đã retry 5xx, nhưng khi dịch vụ quá
   tải kéo dài thì tỉ lệ fail-open sẽ tăng. Chạy lại sau là cách xử lý.
 - **Chi phí.** Đo trên OWASP BenchmarkPython 2026-09-06: 8,85 LLM call và ~43k
   token mỗi finding, khoảng 49 giây mỗi finding với 4 worker.

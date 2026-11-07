@@ -228,8 +228,10 @@ class TaintBridge:
         if has_effective_sanitizer:
             triage_status = TriageStatus.SUPPRESSED
             confidence = 0.92
-        elif not has_untrusted_source:
-            # Sinks receiving only static/internal data (no reaching untrusted input) are suppressed
+        elif dfg_trace_success and not has_untrusted_source:
+            # Chỉ suppress khi DFG đã dựng được đường đi và chứng minh nguồn là
+            # static/internal. Không dựng được trace là "chưa biết", tuyệt đối
+            # không đồng nghĩa với "không có nguồn không tin cậy".
             triage_status = TriageStatus.SUPPRESSED
             confidence = 0.88
         elif dfg_trace_success and has_untrusted_source and source_loc.line_number != sink_loc.line_number:
@@ -254,6 +256,13 @@ class TaintBridge:
             "column": match.end_col,
         }
         evidence_meta["dfg_trace_success"] = dfg_trace_success
+        evidence_meta["untrusted_source_status"] = (
+            "confirmed"
+            if has_untrusted_source
+            else "not-found-in-trace"
+            if dfg_trace_success
+            else "unknown"
+        )
         evidence_meta["metavars"] = match.metavars
 
         evidence = EvidenceBundle(
@@ -270,6 +279,9 @@ class TaintBridge:
         metadata["cwe"] = match.metadata.get("cwe", [])
         metadata["owasp"] = match.metadata.get("owasp", [])
         metadata["dfg_trace_success"] = dfg_trace_success
+        metadata["untrusted_source_status"] = evidence_meta[
+            "untrusted_source_status"
+        ]
 
         return NormalizedFinding(
             id=match.fingerprint or str(uuid.uuid4()),

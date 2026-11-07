@@ -1,6 +1,6 @@
 """Provider giả lập — dùng trong test và khi chạy thử không có API key.
 
-Tồn tại để hai việc không bao giờ xảy ra: CI gọi ra NVIDIA và tiêu quota của
+Tồn tại để hai việc không bao giờ xảy ra: CI gọi endpoint thật và tiêu quota của
 người dùng, và test bị đỏ vì mạng chập chờn chứ không phải vì code sai.
 
 Provider này cố tình mô phỏng cả các kiểu hỏng thật, không chỉ đường thành
@@ -111,7 +111,7 @@ class MockProvider:
         return len(self.calls)
 
     def install(self, client) -> "MockProvider":
-        """Gắn vào `NvidiaLLMClient`, thay toàn bộ pool client thật."""
+        """Gắn vào `OpenAICompatibleLLMClient`, thay toàn bộ pool client thật."""
         provider = self
 
         class _Completions:

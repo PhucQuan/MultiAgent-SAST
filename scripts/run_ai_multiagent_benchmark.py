@@ -29,7 +29,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 
 from aegis_sast.ai.api import AITriageService, TriageRequest  # noqa: E402
 from ai.config import get_settings  # noqa: E402
-from ai.llm.nvidia_client import llm_client, time_budget  # noqa: E402
+from ai.llm.openai_compatible_client import llm_client, time_budget  # noqa: E402
 from ai.schemas.finding import (  # noqa: E402
     DataFlowStep,
     EvidenceBundle,
@@ -196,6 +196,7 @@ def triage_findings(
     service: AITriageService | None = None,
     commit_sha: str = "",
     run_id: str = "",
+    repo_profile: dict | None = None,
 ) -> tuple[dict[str, dict], float]:
     """Chạy danh sách finding qua tầng AI, đi qua `AITriageService`.
 
@@ -243,6 +244,7 @@ def triage_findings(
                 repository_id=run_id,
                 commit_sha=commit_sha,
                 normalized_finding=ai_finding.model_dump(),
+                repo_profile=repo_profile or {},
             )
             # Trần thời gian cho mỗi finding: một model kẹt không được phép kéo
             # cả lần chạy đi hàng giờ.
@@ -379,7 +381,7 @@ def _run_metadata(results: dict[str, dict]) -> dict:
     return {
         "generated_at": datetime.now().isoformat(),
         "ai_mode": s.ai_mode,
-        "provider": "nvidia_nim",
+        "provider": "openai_compatible",
         "models": {
             "hypothesis": s.model_hypothesis,
             "auditor": s.model_auditor,
@@ -512,6 +514,7 @@ def main() -> None:
         service=service,
         commit_sha=args.commit_sha,
         run_id=run_id,
+        repo_profile=report.get("workflow_summary") or {},
     )
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")

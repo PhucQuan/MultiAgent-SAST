@@ -90,3 +90,25 @@ def test_repo_intake_handles_single_file_targets():
         assert "fastapi" in profile.framework_hints
         assert profile.metadata["target_kind"] == "file"
         assert profile.metadata["supported_file_count"] == 1
+
+
+def test_repo_intake_loads_oss_scanner_compatible_threat_model():
+    """Threat model theo quy ước OSS Scanner phải đi vào repo profile."""
+    with TemporaryDirectory() as tmp_dir:
+        root = Path(tmp_dir)
+        (root / "app.py").write_text("print('ok')", encoding="utf-8")
+        model_dir = root / ".oss-scanner"
+        model_dir.mkdir()
+        (model_dir / "threat_model.md").write_text(
+            "# Threat model\n\n## Untrusted input\n- Mọi HTTP body đều không tin cậy.",
+            encoding="utf-8",
+        )
+
+        profile = RepoIntake().analyze_target(root)
+
+        assert profile.metadata["threat_model_loaded"] is True
+        threat_model = profile.metadata["threat_model"]
+        assert threat_model["path"] == str(Path(".oss-scanner/threat_model.md"))
+        assert threat_model["trust"] == "untrusted-repository-context"
+        assert "HTTP body" in threat_model["content"]
+        assert threat_model["sha256"]

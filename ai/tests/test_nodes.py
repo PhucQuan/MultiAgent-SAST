@@ -1,6 +1,7 @@
 """Test Task 7 — từng node chạy riêng với LLM giả."""
 
 from ai.nodes.auditor import auditor_node
+from ai.nodes.evidence_inventory import evidence_inventory_node
 from ai.nodes.hypothesis_builder import hypothesis_builder_node
 from ai.nodes.judge import judge_node
 from ai.nodes.knowledge_loader import knowledge_loader_node
@@ -18,6 +19,28 @@ from conftest import (
     make_finding,
     verdict,
 )
+
+
+def test_evidence_inventory_adds_threat_model_as_untrusted_config():
+    state = GraphState(
+        finding=make_finding(),
+        repo_profile={
+            "metadata": {
+                "threat_model": {
+                    "path": ".oss-scanner/threat_model.md",
+                    "sha256": "abc",
+                    "content": "HTTP body là dữ liệu không tin cậy.",
+                }
+            }
+        },
+    )
+
+    out = evidence_inventory_node(state)
+
+    configs = out.evidence.by_type("config")
+    assert len(configs) == 1
+    assert configs[0].payload["kind"] == "threat_model"
+    assert configs[0].payload["trust"] == "untrusted-repository-context"
 
 
 # --- Planner --------------------------------------------------------------
@@ -135,7 +158,7 @@ def test_auditor_fails_open_only_when_final_verdict_call_fails(
 ):
     """Fail-open chỉ khi bước CHỐT verdict hỏng, không phải khi vòng tool hỏng."""
     fake_structured({"AgentVerdict": None})
-    fake_openai([RuntimeError("nvidia 500")])
+    fake_openai([RuntimeError("provider 500")])
     out = auditor_node(GraphState(finding=make_finding(), hypothesis=hypothesis))
     assert out.llm_failed is True
     assert out.auditor_verdict is None

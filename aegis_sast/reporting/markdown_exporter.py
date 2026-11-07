@@ -94,6 +94,12 @@ class MarkdownExporter:
         if workflow_metadata.get("framework_hints"):
             hints = ", ".join(workflow_metadata["framework_hints"])
             lines.append(f"- **Framework Hints**: {hints}\n")
+        threat_model = workflow_metadata.get("threat_model")
+        if isinstance(threat_model, dict):
+            lines.append(
+                f"- **Threat Model**: `{threat_model.get('path', 'unknown')}` "
+                f"(sha256: `{threat_model.get('sha256', 'unknown')}`)\n"
+            )
         if workflow_metadata.get("knowledge_card_count") is not None:
             lines.append(
                 f"- **Knowledge Cards Loaded**: {workflow_metadata['knowledge_card_count']}\n"

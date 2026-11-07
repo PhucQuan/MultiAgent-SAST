@@ -9,8 +9,9 @@ from ai.config import Settings, get_settings, settings
 
 def test_settings_load_from_env():
     s = get_settings(reload=True)
-    assert s.nvidia_api_key.startswith("nvapi-")
-    assert s.model_judge == "nvidia/llama-3.3-nemotron-super-49b-v1.5"
+    assert s.api_key == "test-key"
+    assert s.base_url == "http://127.0.0.1:9999/v1"
+    assert s.model_judge == "test/judge"
     assert s.debate_round_max == 3
 
 
@@ -18,13 +19,13 @@ def test_fallback_parsed_into_list():
     s = get_settings(reload=True)
     assert isinstance(s.model_fallback, list)
     assert s.model_fallback == [
-        "meta/llama-3.1-405b-instruct",
-        "mistralai/mistral-large-3-675b-instruct-2512",
+        "test/fallback-1",
+        "test/fallback-2",
     ]
 
 
-def test_api_key_prefix_is_validated(monkeypatch):
-    monkeypatch.setenv("NVIDIA_API_KEY", "sk-wrong-prefix")
+def test_blank_api_key_is_rejected(monkeypatch):
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "   ")
     config_module.reset_settings()
     with pytest.raises(ValidationError):
         get_settings(reload=True)
@@ -41,4 +42,4 @@ def test_extra_env_keys_are_ignored(monkeypatch):
     """`.env` của Core SAST còn chứa GEMINI_API_KEY... không được làm hỏng load."""
     monkeypatch.setenv("GEMINI_API_KEY", "irrelevant")
     config_module.reset_settings()
-    assert Settings().model_auditor.startswith("qwen/")
+    assert Settings().model_auditor == "test/auditor"

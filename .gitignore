@@ -3,6 +3,8 @@
 
 # Environment variables
 .env
+.env.local
+.env.*.local
 
 # Python
 __pycache__/
@@ -76,3 +78,9 @@ AGENTS.md
 .tmp*
 aegis-scan-triage/
 scratch/
+
+# Vendored third-party integrations (full clones, tracked separately)
+# Provenance: integrations/agentgg (v0.1.29), integrations/shannon,
+# integrations/skillspector. Local patches live in integrations-patches/.
+integrations/
+

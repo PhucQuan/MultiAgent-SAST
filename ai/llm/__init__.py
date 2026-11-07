@@ -1,5 +1,5 @@
-"""Tầng LLM: client NVIDIA NIM."""
+"""Tầng LLM: client cho endpoint OpenAI-compatible."""
 
-from .nvidia_client import NvidiaLLMClient, llm_client
+from .openai_compatible_client import OpenAICompatibleLLMClient, llm_client
 
-__all__ = ["NvidiaLLMClient", "llm_client"]
+__all__ = ["OpenAICompatibleLLMClient", "llm_client"]

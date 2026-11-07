@@ -98,12 +98,14 @@ class ScanPipelineService:
         registry_factory: Callable[[], Any] = get_registry,
         workflow_factory: Optional[Callable[[], ScanWorkflow]] = None,
         ai_client_factory: Optional[Callable[[], Any]] = None,
+        multi_agent_service_factory: Optional[Callable[[], Any]] = None,
     ) -> None:
         self.registry_factory = registry_factory
         self.workflow_factory = workflow_factory or (
             lambda: ScanWorkflow(KnowledgeLoader())
         )
         self.ai_client_factory = ai_client_factory
+        self.multi_agent_service_factory = multi_agent_service_factory
 
     def run(
         self,
@@ -189,12 +191,22 @@ class ScanPipelineService:
 
         ai_requested = request.enable_ai_verification
         ai_client = None
+        multi_agent_service = None
         ai_error = None
         ai_enabled = False
 
         if ai_requested:
-            ai_client, ai_error = self._build_ai_client(config)
-            ai_enabled = ai_client is not None
+            # Factory legacy chỉ còn dành cho tương thích/test. Đường mặc định
+            # phải đi qua façade multi-agent duy nhất để eligibility, budget và
+            # suppression policy luôn được thực thi.
+            if self.ai_client_factory is not None:
+                ai_client, ai_error = self._build_ai_client(config)
+                ai_enabled = ai_client is not None
+            else:
+                multi_agent_service, ai_error = self._build_multi_agent_service(
+                    config
+                )
+                ai_enabled = multi_agent_service is not None
             if ai_enabled:
                 self._emit_progress(
                     progress_callback,
@@ -232,7 +244,30 @@ class ScanPipelineService:
             )
             triage_records = list(workflow_state.triage_records)
             workflow_metadata = dict(workflow_state.metadata)
-            if ai_client and workflow_metadata.get("ai_triage_applied"):
+            if multi_agent_service and triage_records:
+                self._emit_progress(
+                    progress_callback,
+                    {
+                        "event": "stage",
+                        "stage": "multi-agent-triage",
+                        "message": "Running evidence-grounded multi-agent triage.",
+                    },
+                )
+                triage_records, workflow_metadata = self._apply_multi_agent_triage(
+                    multi_agent_service,
+                    triage_records,
+                    workflow_metadata,
+                    repo_profile=repo_profile,
+                )
+                workflow_state.triage_records = list(triage_records)
+                workflow_state.findings = [record.finding for record in triage_records]
+                workflow_state.metadata = dict(workflow_metadata)
+                workflow_state.add_trace(
+                    "multi_agent_triage",
+                    "Applied AITriageService verdicts under the configured AI mode.",
+                    metadata=workflow_metadata.get("multi_agent_triage_summary", {}),
+                )
+            elif ai_client and workflow_metadata.get("ai_triage_applied"):
                 self._emit_progress(
                     progress_callback,
                     {
@@ -259,6 +294,13 @@ class ScanPipelineService:
                 workflow_state.findings = [record.finding for record in triage_records]
                 workflow_state.metadata = dict(workflow_metadata)
         workflow_metadata = {**engine_metadata, **workflow_metadata}
+        workflow_metadata.setdefault(
+            "threat_model", repo_profile.metadata.get("threat_model")
+        )
+        workflow_metadata.setdefault(
+            "threat_model_loaded",
+            bool(repo_profile.metadata.get("threat_model_loaded")),
+        )
 
         exported_reports: dict[str, Path] = {}
         if request.export_reports:
@@ -661,6 +703,27 @@ class ScanPipelineService:
 
         return client, None
 
+    def _build_multi_agent_service(
+        self,
+        config: AegisConfig,
+    ) -> tuple[Any | None, Optional[str]]:
+        """Khởi tạo façade multi-agent mới mà không làm hỏng chế độ no-AI."""
+        if not config.enable_ai_verification:
+            return None, None
+        try:
+            if self.multi_agent_service_factory is not None:
+                return self.multi_agent_service_factory(), None
+
+            # Validate cấu hình tại ranh giới khởi tạo để lỗi thiếu key/model
+            # trở thành ai_error có thể báo cáo, không làm hỏng scan tất định.
+            from ai.config import get_settings
+            from aegis_sast.ai.api import AITriageService
+
+            settings = get_settings()
+            return AITriageService(), None
+        except Exception as exc:
+            return None, f"Multi-agent unavailable: {exc}"
+
     @staticmethod
     def _run_scan(detector: Any, target: Path, request: ScanPipelineRequest) -> ScanResult:
         """Run the detector against the provided target."""
@@ -725,6 +788,69 @@ class ScanPipelineService:
         updated_metadata["ai_provider"] = provider_name
         updated_metadata["ai_model"] = model_name or "custom-provider"
         updated_metadata["ai_triage_summary"] = ai_triage_summary
+        return reviewed_records, updated_metadata
+
+    @staticmethod
+    def _apply_multi_agent_triage(
+        service: Any,
+        triage_records: list[TriageRecord],
+        workflow_metadata: dict[str, Any],
+        *,
+        repo_profile: RepoProfile,
+    ) -> tuple[list[TriageRecord], dict[str, Any]]:
+        """Đưa finding qua AITriageService và áp verdict theo contract an toàn."""
+        from aegis_sast.ai.adapter import apply_verdict, build_triage_request
+
+        reviewed_records: list[TriageRecord] = []
+        verdicts = []
+        profile_payload = repo_profile.to_dict()
+        repository_id = repo_profile.target_path
+
+        for record in triage_records:
+            request = build_triage_request(
+                record,
+                repository_id=repository_id,
+                repo_profile=profile_payload,
+            )
+            verdict = service.triage(request)
+            verdicts.append(verdict)
+            reviewed_records.append(apply_verdict(record, verdict))
+
+        updated_metadata = dict(workflow_metadata)
+        updated_metadata["deterministic_triage_summary"] = (
+            ScanPipelineService._summarize_triage_records(triage_records)
+        )
+        updated_metadata["triage_summary"] = (
+            ScanPipelineService._summarize_triage_records(reviewed_records)
+        )
+        mode = verdicts[0].ai_mode if verdicts else "disabled"
+        updated_metadata["ai_triage_applied"] = any(
+            verdict.applies_to_output for verdict in verdicts
+        )
+        updated_metadata["ai_provider"] = (
+            verdicts[0].provider if verdicts else "openai_compatible"
+        )
+        updated_metadata["ai_mode"] = mode
+        updated_metadata["multi_agent_triage_summary"] = {
+            "mode": mode,
+            "findings_reviewed": len(verdicts),
+            "verdicts_applied": sum(
+                1 for verdict in verdicts if verdict.applies_to_output
+            ),
+            "safe_suppressions": sum(
+                1 for verdict in verdicts if verdict.safe_suppression
+            ),
+            "status_counts": {
+                status: sum(1 for verdict in verdicts if verdict.status.value == status)
+                for status in sorted({verdict.status.value for verdict in verdicts})
+            },
+            "base_triage_summary": ScanPipelineService._summarize_triage_records(
+                triage_records
+            ),
+            "final_triage_summary": ScanPipelineService._summarize_triage_records(
+                reviewed_records
+            ),
+        }
         return reviewed_records, updated_metadata
 
     @staticmethod

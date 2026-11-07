@@ -1,38 +1,79 @@
-"""Cấu hình NVIDIA NIM cho multi-agent layer của Aegis-SAST.
+"""Cấu hình OpenAI-compatible cho multi-agent layer của Aegis-SAST.
 
 Đọc toàn bộ tham số từ biến môi trường / `.env`. Không hard-code API key,
 không hard-code model name trong node code (Quy tắc 6, mục 0 của guide).
 """
 
+import os
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # `.env` cạnh gốc repo, để import được từ bất kỳ CWD nào.
-_REPO_ENV = Path(__file__).resolve().parent.parent / ".env"
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_REPO_ENV = _REPO_ROOT / ".env"
+_REPO_LOCAL_ENV = _REPO_ROOT / ".env.local"
+
+
+def _load_local_overrides() -> None:
+    """Đưa `.env.local` lên trên `.env`, nhưng không đè biến của tiến trình.
+
+    `AliasChoices` có thể chọn `OPENAI_API_KEY` trong `.env` trước
+    `OPENAI_COMPATIBLE_API_KEY` ở file khác. Nạp file local vào môi trường giúp
+    cấu hình riêng của máy có ưu tiên đúng; `setdefault` vẫn giữ quyền ưu tiên
+    cao nhất cho CLI, CI và test đã truyền biến môi trường trực tiếp.
+    """
+    if not _REPO_LOCAL_ENV.exists():
+        return
+    try:
+        lines = _REPO_LOCAL_ENV.read_text(
+            encoding="utf-8", errors="replace"
+        ).splitlines()
+    except OSError:
+        return
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip("'\""))
 
 
 class Settings(BaseSettings):
     """Tham số runtime cho toàn bộ multi-agent workflow."""
 
     model_config = SettingsConfigDict(
-        env_file=(".env", str(_REPO_ENV)),
+        env_file=(".env", str(_REPO_ENV), ".env.local", str(_REPO_LOCAL_ENV)),
         env_file_encoding="utf-8",
         extra="ignore",           # .env còn chứa key của Core SAST (GEMINI_*, ...)
         populate_by_name=True,
         protected_namespaces=(),  # cho phép field bắt đầu bằng `model_`
     )
 
-    nvidia_api_key: str = Field(..., alias="NVIDIA_API_KEY")
+    api_key: str = Field(
+        ...,
+        validation_alias=AliasChoices(
+            "OPENAI_COMPATIBLE_API_KEY",
+            "OPENAI_API_KEY",
+        ),
+    )
     # Nhiều key trên cùng tài khoản để chia tải: 4 worker dội vào một key gây
     # 503 và xếp hàng phía server. Xoay vòng key giúp giãn tải.
-    nvidia_api_keys: Annotated[list[str], NoDecode] = Field(
-        default_factory=list, alias="NVIDIA_API_KEYS"
+    configured_api_keys: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices(
+            "OPENAI_COMPATIBLE_API_KEYS",
+            "OPENAI_API_KEYS",
+        ),
     )
-    nvidia_base_url: str = Field(
-        default="https://integrate.api.nvidia.com/v1", alias="NVIDIA_BASE_URL"
+    base_url: str = Field(
+        default="http://127.0.0.1:11434/v1",
+        validation_alias=AliasChoices(
+            "OPENAI_COMPATIBLE_BASE_URL",
+            "OPENAI_BASE_URL",
+        ),
     )
 
     model_hypothesis: str = Field(..., alias="AEGIS_MODEL_HYPOTHESIS")
@@ -69,7 +110,7 @@ class Settings(BaseSettings):
 
     # ------------------------------------------------------------------
     # Chế độ chạy tầng AI (mục 3.2 của kế hoạch nâng cấp).
-    # NVIDIA Build free tier là tài nguyên khan hiếm: mặc định KHÔNG phải
+    # API/model là tài nguyên có chi phí: mặc định KHÔNG phải
     # `active`, để không bao giờ vô tình đốt quota cho toàn bộ finding.
     #   disabled    - không gọi LLM, chỉ static SAST
     #   heuristic   - chỉ chạy Skeptic/filter tất định, không tốn API
@@ -130,34 +171,34 @@ class Settings(BaseSettings):
         """Chỉ `active` mới được ghi verdict của AI vào output chính."""
         return self.ai_mode == "active"
 
-    @field_validator("nvidia_api_key")
+    @field_validator("api_key")
     @classmethod
     def validate_key(cls, v: str) -> str:
-        """API key NVIDIA NIM luôn có tiền tố `nvapi-`."""
-        if not v.startswith("nvapi-"):
-            raise ValueError("NVIDIA_API_KEY phải bắt đầu bằng 'nvapi-'")
-        return v
+        """API key phải có giá trị nhưng không áp đặt định dạng nhà cung cấp."""
+        if not v.strip():
+            raise ValueError("OPENAI_COMPATIBLE_API_KEY không được để trống")
+        return v.strip()
 
-    @field_validator("nvidia_api_keys", mode="before")
+    @field_validator("configured_api_keys", mode="before")
     @classmethod
     def parse_keys(cls, v):
-        """`NVIDIA_API_KEYS` là chuỗi key phân tách bằng dấu phẩy."""
+        """Danh sách API key được phân tách bằng dấu phẩy."""
         if isinstance(v, str):
             return [k.strip() for k in v.split(",") if k.strip()]
         return v or []
 
-    @field_validator("nvidia_api_keys")
+    @field_validator("configured_api_keys")
     @classmethod
     def validate_keys(cls, v: list[str]) -> list[str]:
         for k in v:
-            if not k.startswith("nvapi-"):
-                raise ValueError("Mọi key trong NVIDIA_API_KEYS phải bắt đầu bằng 'nvapi-'")
-        return v
+            if not k.strip():
+                raise ValueError("API key bổ sung không được để trống")
+        return [k.strip() for k in v]
 
     @property
     def api_keys(self) -> list[str]:
-        """Danh sách key thực dùng: NVIDIA_API_KEYS nếu có, không thì key đơn."""
-        return self.nvidia_api_keys or [self.nvidia_api_key]
+        """Danh sách key thực dùng: key pool nếu có, không thì key đơn."""
+        return self.configured_api_keys or [self.api_key]
 
     @field_validator("model_fallback", mode="before")
     @classmethod
@@ -175,6 +216,7 @@ def get_settings(reload: bool = False) -> Settings:
     """Trả về `Settings` singleton, khởi tạo lần đầu khi thực sự cần."""
     global _cached
     if _cached is None or reload:
+        _load_local_overrides()
         _cached = Settings()
     return _cached
 
@@ -189,7 +231,7 @@ class _LazySettings:
     """Proxy để `from ai.config import settings` không nổ lúc import.
 
     Settings chỉ được validate ở lần truy cập thuộc tính đầu tiên, nhờ vậy
-    `import ai...` vẫn chạy được trên máy chưa cấu hình `NVIDIA_API_KEY`.
+    `import ai...` vẫn chạy được trên máy chưa cấu hình API key.
     """
 
     def __getattr__(self, name: str):
