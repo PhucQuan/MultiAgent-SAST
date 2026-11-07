@@ -79,7 +79,8 @@ AGENTS.md
 aegis-scan-triage/
 scratch/
 
-# Core-v2 runtimes (first-party: developed directly in this repo, not just vendored)
+# Main product core (developed directly in this repo — this IS the core,
+# not a secondary integration): AgentGG, Shannon, SkillSpector.
 # Upstream provenance: AgentGG v0.1.29, Shannon, SkillSpector.
 # Local patches: integrations-patches/.
 # (node_modules/ and dist/ are already ignored globally above.)

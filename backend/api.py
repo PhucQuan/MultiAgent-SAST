@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 from typing import Optional
 
@@ -29,6 +29,7 @@ _ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
         "AEGIS_ALLOWED_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000,"
         "http://localhost:8000,http://127.0.0.1:8000",
     ).split(",")
     if origin.strip()
@@ -65,10 +66,27 @@ class ScanRequest(BaseModel):
 
 @app.get("/")
 def index():
+    """Redirect to the main product UI (Next.js dashboard on :3000)."""
+    return RedirectResponse(url="http://localhost:3000/")
+
+
+@app.get("/legacy-ui", include_in_schema=False)
+def legacy_ui():
+    """Old minimal UI (kept for reference; the main UI is on :3000)."""
     ui = UI_DIR / "index.html"
     if ui.exists():
         return FileResponse(str(ui))
-    return {"name": "Aegis-SAST Enterprise API", "version": "2.0"}
+    return {"error": "ui/index.html not found"}
+
+
+@app.get("/api/info", include_in_schema=False)
+def api_info():
+    return {
+        "name": "Aegis-SAST Enterprise API",
+        "version": "2.0",
+        "ui": "http://localhost:3000/",
+        "legacy_ui": "/legacy-ui",
+    }
 
 
 @app.get("/api/status")
