@@ -116,6 +116,7 @@ export interface MultiAgentLedger {
 }
 
 export interface NormalizedFinding {
+  fingerprint?: string | null;
   evidenceGraph?: InvestigationGraph | null;
   evidenceDiagnostic?: string | null;
   id: string;
@@ -225,6 +226,9 @@ export interface BackendEvidenceBundle {
 }
 
 export interface NormalizedReport {
+  scanCompleteness?: "COMPLETE" | "PARTIAL" | "FAILED" | "UNKNOWN";
+  scanId?: string | null;
+  sourceKind?: "api" | "filesystem" | "imported";
   id: string;
   sourcePath: string;
   shortName: string;
@@ -249,6 +253,9 @@ export interface ReportMetrics {
 }
 
 export interface ReportSummaryCard {
+  scanCompleteness?: "COMPLETE" | "PARTIAL" | "FAILED" | "UNKNOWN";
+  scanId?: string | null;
+  sourceKind?: "api" | "filesystem" | "imported";
   id: string;
   sourcePath: string;
   shortName: string;

@@ -171,6 +171,9 @@ def scan(
 
     console.print("\n" + "=" * 60 + "\n")
     res = pipeline_result.scan_result
+    if res.errors or pipeline_result.workflow_metadata.get("scan_completeness") in {"PARTIAL", "FAILED"}:
+        console.print("[red bold]Scan incomplete: retained findings are not a clean scan result.[/red bold]")
+        sys.exit(3)
     confirmed_count = sum(
         1 for v in res.vulnerabilities
         if getattr(v, "triage_status", None) == "confirmed"

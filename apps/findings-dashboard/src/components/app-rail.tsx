@@ -23,6 +23,7 @@ interface AppRailProps {
   findingsCount?: number;
   activeProjectName?: string;
   lastScanDuration?: string;
+  lastScanStatus?: string;
 }
 
 export function AppRail({
@@ -31,6 +32,7 @@ export function AppRail({
   findingsCount = 0,
   activeProjectName = "No scan selected",
   lastScanDuration = "Unavailable",
+  lastScanStatus = "Unavailable",
 }: AppRailProps) {
   const [collapsed, setCollapsed] = useState(true);
 
@@ -150,7 +152,7 @@ export function AppRail({
               </div>
               <div className="mt-1 flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
-                <span className="truncate">Last scan completed</span>
+                <span className="truncate">Scan status: {lastScanStatus}</span>
               </div>
               <div className="mt-0.5 text-[10px] text-slate-400">
                 {lastScanDuration} · {findingsCount} findings

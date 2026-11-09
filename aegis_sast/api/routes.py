@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -11,9 +12,12 @@ from typing import Any
 
 from fastapi import APIRouter, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from aegis_sast.orchestration import ScanPipelineRequest, ScanPipelineService
+
+REPORTS_ROOT = Path(os.environ.get("AEGIS_REPORTS_DIR", "reports"))
+REVIEWER_MEMORY_FILE = REPORTS_ROOT / "reviewer_memory.json"
 
 
 class ScanPipelineConfig(BaseModel):
@@ -64,6 +68,12 @@ class ScanPipelineRequestModel(BaseModel):
     language: str | None = None
     config: ScanPipelineConfig = Field(default_factory=ScanPipelineConfig)
 
+    @model_validator(mode="after")
+    def validate_target(self):
+        if not any(value and value.strip() for value in (self.path, self.repo_path, self.target_path)):
+            raise ValueError("path, repo_path, or target_path is required.")
+        return self
+
     def resolved_path(self) -> str:
         """Accept the names used by both the dashboard and older API clients."""
         value = self.path or self.repo_path or self.target_path
@@ -102,9 +112,9 @@ class DispositionPayload(BaseModel):
 class ScanJobStore:
     """Thread-safe persistent job store for scans."""
 
-    def __init__(self, storage_dir: Path = Path("reports/scans")) -> None:
+    def __init__(self, storage_dir: Path | None = None) -> None:
         self.jobs: dict[str, ScanJob] = {}
-        self.storage_dir = storage_dir
+        self.storage_dir = storage_dir if storage_dir is not None else REPORTS_ROOT / "scans"
         self.lock = threading.Lock()
         self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="aegis-scan")
         self._load_from_disk()
@@ -160,9 +170,19 @@ class ScanJobStore:
         with self.lock:
             return self.jobs.get(scan_id)
 
+    @staticmethod
+    def public_metadata(job: ScanJob) -> ScanJob:
+        """Return status metadata without embedding the potentially large result."""
+        return job.model_copy(update={"result": None})
+
     def list_all(self) -> list[ScanJob]:
         with self.lock:
-            return sorted(self.jobs.values(), key=lambda j: j.started_at, reverse=True)
+            return [
+                job
+                for job in sorted(
+                    self.jobs.values(), key=lambda j: j.started_at, reverse=True
+                )
+            ]
 
     def _append_progress(self, scan_id: str, event: dict[str, Any]) -> None:
         with self.lock:
@@ -231,10 +251,14 @@ class ScanJobStore:
             }
             with self.lock:
                 job = self.jobs[scan_id]
-                job.status = "completed"
+                completeness = result.workflow_metadata.get("scan_completeness", "COMPLETE")
+                job.status = "partial" if completeness == "PARTIAL" or result.scan_result.errors else "completed"
                 job.finished_at = _now()
+                job.error = "; ".join(result.scan_result.errors) or None
                 job.result = {
                     "scan_id": scan_id,
+                    "started_at": job.started_at,
+                    "finished_at": job.finished_at,
                     "scanned_files": result.scan_result.scanned_files,
                     "finding_counts": {
                         "total": len(findings),
@@ -261,6 +285,9 @@ class ScanJobStore:
                 job.status = "failed"
                 job.finished_at = _now()
                 job.error = str(exc)
+                metadata = getattr(exc, "metadata", None)
+                if metadata:
+                    job.progress.append({"event": "engine-failed", **metadata})
                 self._save_to_disk(job)
 
 
@@ -277,7 +304,7 @@ def start_scan(payload: ScanPipelineRequestModel) -> ScanJob:
 @router.get("/scans", response_model=list[ScanJob])
 def list_scans() -> list[ScanJob]:
     """Return all past scan jobs ordered by start date."""
-    return store.list_all()
+    return [store.public_metadata(job) for job in store.list_all()]
 
 
 @router.get("/scan/{scan_id}/status", response_model=ScanJob)
@@ -286,7 +313,7 @@ def scan_status(scan_id: str) -> ScanJob:
     job = store.get(scan_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Scan not found.")
-    return job
+    return store.public_metadata(job)
 
 
 @router.get("/scan/{scan_id}/results")
@@ -297,7 +324,7 @@ def scan_results(scan_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Scan not found.")
     if job.status == "failed":
         raise HTTPException(status_code=422, detail=job.error or "Scan failed.")
-    if job.status != "completed" or job.result is None:
+    if job.status not in {"completed", "partial"} or job.result is None:
         raise HTTPException(status_code=409, detail="Scan is not complete.")
     return job.result
 
@@ -386,7 +413,7 @@ def export_patch(scan_id: str) -> Response:
 @router.post("/findings/{fingerprint}/disposition")
 def update_finding_disposition(fingerprint: str, payload: DispositionPayload) -> dict[str, str]:
     """Persist human-in-the-loop reviewer disposition to disk."""
-    memory_file = Path("reports/reviewer_memory.json")
+    memory_file = REVIEWER_MEMORY_FILE
     memory_file.parent.mkdir(parents=True, exist_ok=True)
     memory = {}
     if memory_file.exists():
@@ -412,7 +439,7 @@ def update_finding_disposition(fingerprint: str, payload: DispositionPayload) ->
 @router.get("/reviewer-memory")
 def get_reviewer_memory() -> dict[str, Any]:
     """Retrieve all persisted reviewer feedback memory."""
-    memory_file = Path("reports/reviewer_memory.json")
+    memory_file = REVIEWER_MEMORY_FILE
     if not memory_file.exists():
         return {}
     try:

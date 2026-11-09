@@ -10,8 +10,8 @@ export function IntegrationsPage() {
       id: "github",
       name: "GitHub Actions & Code Scanning",
       description: "Automate AST taint scans on Pull Requests and upload SARIF reports to GitHub Security Advisories.",
-      status: "Connected",
-      badgeColor: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
+      status: "Not configured",
+      badgeColor: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
     },
     {
       id: "gitlab",
@@ -31,8 +31,8 @@ export function IntegrationsPage() {
       id: "slack",
       name: "Slack Security Alerts",
       description: "Send instant notifications to the security operations channel when new actionable findings are flagged.",
-      status: "Connected",
-      badgeColor: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
+      status: "Not configured",
+      badgeColor: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
     },
     {
       id: "defectdojo",

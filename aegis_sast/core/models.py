@@ -10,6 +10,7 @@ from enum import Enum
 from pathlib import Path
 from typing import List, Optional, Dict, Any
 from datetime import datetime
+import hashlib
 
 
 class Severity(str, Enum):
@@ -362,8 +363,15 @@ class NormalizedFinding:
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert the normalized finding to a JSON-friendly dictionary."""
+        # A UI selection key and a per-run finding ID must not become review identity.
+        fingerprint = self.metadata.get("fingerprint") or self.metadata.get("semgrep_fingerprint")
+        if not fingerprint:
+            fingerprint = hashlib.sha256(
+                f"{self.tool}|{self.rule_id}|{self.file_path.replace(chr(92), '/')}|{self.line_number}".encode("utf-8")
+            ).hexdigest()
         return {
             "id": self.id,
+            "fingerprint": fingerprint,
             "tool": self.tool,
             "language": self.language,
             "rule_id": self.rule_id,

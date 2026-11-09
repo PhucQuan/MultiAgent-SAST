@@ -59,7 +59,7 @@ export function DashboardOverviewPage({
     {
       label: "Total Repos Scanned",
       value: reports.length,
-      change: "+2 this week",
+      change: "Backend scan history",
       trend: "up",
       icon: FolderGit2,
       color: "text-blue-600 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-400",
@@ -75,7 +75,7 @@ export function DashboardOverviewPage({
     {
       label: "Actionable Exploits",
       value: totalConfirmed + totalLikely,
-      change: "Validated by Multi-Agent",
+      change: "Backend triage status",
       trend: "up",
       icon: ShieldAlert,
       color: "text-amber-600 bg-amber-50 dark:bg-amber-950/50 dark:text-amber-400",
@@ -83,7 +83,7 @@ export function DashboardOverviewPage({
     {
       label: "Suppressed False Positives",
       value: totalSuppressed,
-      change: "68% noise reduction",
+      change: "Backend triage status",
       trend: "down",
       icon: CheckCircle2,
       color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-400",
@@ -347,7 +347,7 @@ export function DashboardOverviewPage({
                     <td className="px-3 py-3">
                       <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-emerald-600 dark:text-emerald-400">
                         <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                        Completed
+                        {report.scanCompleteness ?? "Unknown"}
                       </span>
                     </td>
                     <td className="py-3 pl-3 pr-4 text-right">

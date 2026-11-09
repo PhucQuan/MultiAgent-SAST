@@ -70,11 +70,12 @@ export function AiTriagePage({
           </div>
 
           <Button
-            onClick={() => toast.success("AI Triage batch re-evaluation triggered")}
+            disabled
+            title="Batch AI triage is not exposed by the backend API."
             className="h-9.5 gap-2 rounded-xl bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700"
           >
             <RefreshCw className="h-4 w-4" />
-            <span>Re-run AI Triage Batch</span>
+            <span>Re-run AI Triage Batch (Unavailable)</span>
           </Button>
         </div>
 
@@ -91,7 +92,7 @@ export function AiTriagePage({
               {confirmedCount}
             </div>
             <p className="mt-1 text-[12px] text-slate-500">
-              Verified reproducible attack payloads reaching vulnerable sinks.
+              Backend triage statuses; runtime exploit validation is not provided.
             </p>
           </div>
 

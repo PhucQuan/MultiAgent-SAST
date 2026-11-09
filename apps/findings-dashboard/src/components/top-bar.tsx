@@ -24,7 +24,7 @@ interface TopBarProps {
 export function TopBar({report, onImport, onRefresh, onExport, onExportSarif, onExportPatch, onRunScan, scanPending, findings}: TopBarProps) {
  const {toggleTheme}=useTheme();
  return <header className="flex min-h-16 flex-wrap items-center gap-3 border-b px-4 py-2">
-  <strong>Aegis</strong><div className="min-w-0 flex-1"><div title={report?.target} className="truncate font-semibold">{report?.target || "Select a scan"}</div><div className="text-xs text-muted-foreground">{scanPending ? "Scanning" : report ? "Completed report" : "Ready"} / {findings.length} findings</div></div>
+  <strong>Aegis</strong><div className="min-w-0 flex-1"><div title={report?.target} className="truncate font-semibold">{report?.target || "Select a scan"}</div><div className="text-xs text-muted-foreground">{scanPending ? "Scanning" : report ? `Report: ${report.scanCompleteness ?? "Unknown completeness"}` : "Ready"} / {findings.length} findings</div></div>
   <Button onClick={onRunScan}>{scanPending ? "Scan progress" : "Run Scan"}</Button>
   <Button variant="outline" onClick={onExport}>Export scan JSON</Button>
   <details className="relative"><summary className="cursor-pointer">More</summary><div className="absolute right-0 z-50 w-52 rounded border bg-background p-3 shadow-lg flex flex-col gap-3 text-sm">

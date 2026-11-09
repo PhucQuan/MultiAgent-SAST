@@ -46,6 +46,7 @@ type ScanResultPayload = {
   selectedReportPath?: string | null;
   summary?: {
     files_scanned?: number;
+    errors?: string[];
     total_vulnerabilities?: number;
   };
   ai?: {
@@ -88,7 +89,7 @@ type ProgressPayload = {
   path?: string;
 };
 
-type ScanJobStatus = "queued" | "running" | "completed" | "failed";
+type ScanJobStatus = "queued" | "running" | "completed" | "partial" | "failed";
 
 type ScanJobProgress = {
   stage: string | null;
@@ -313,12 +314,15 @@ function applyProgressEvent(job: ScanJobState, payload: ProgressPayload): void {
 }
 
 function completeJob(job: ScanJobState, result: ScanResultPayload): void {
-  job.status = "completed";
+  const errors = result.summary?.errors ?? [];
+  const partial = errors.length > 0 || result.workflowSummary?.scan_completeness === "PARTIAL";
+  job.status = partial ? "partial" : "completed";
   job.result = result;
-  job.error = null;
+  job.error = errors.join("; ") || null;
+  job.progress.errors = errors.length;
   job.finishedAt = new Date().toISOString();
-  job.progress.stage = "completed";
-  job.progress.message = "Local scan completed.";
+  job.progress.stage = job.status;
+  job.progress.message = partial ? "Scan incomplete; findings retained." : "Local scan completed.";
 
   const filesScanned = result.summary?.files_scanned ?? 0;
   const findings = result.summary?.total_vulnerabilities ?? 0;
@@ -328,7 +332,7 @@ function completeJob(job: ScanJobState, result: ScanResultPayload): void {
 
   appendLog(
     job,
-    `Local scan complete: ${filesScanned} files scanned, ${findings} findings.`,
+    `Local scan ${job.status}: ${filesScanned} files scanned, ${findings} findings.`,
   );
 
   if (result.ai?.requested && !result.ai?.enabled && result.ai.error) {
@@ -469,7 +473,7 @@ function startScanJob(payload: ScanBridgePayload): ScanJobState {
   const timeout =
     BRIDGE_TIMEOUT_MS > 0
       ? setTimeout(() => {
-          if (job.status === "completed" || job.status === "failed") {
+          if (job.status === "completed" || job.status === "partial" || job.status === "failed") {
             return;
           }
 
@@ -491,7 +495,7 @@ function startScanJob(payload: ScanBridgePayload): ScanJobState {
       clearTimeout(timeout);
     }
 
-    if (job.status === "completed" || job.status === "failed") {
+    if (job.status === "completed" || job.status === "partial" || job.status === "failed") {
       return;
     }
 
@@ -503,7 +507,7 @@ function startScanJob(payload: ScanBridgePayload): ScanJobState {
       clearTimeout(timeout);
     }
 
-    if (job.status === "completed" || job.status === "failed") {
+    if (job.status === "completed" || job.status === "partial" || job.status === "failed") {
       return;
     }
 

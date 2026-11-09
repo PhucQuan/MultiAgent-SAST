@@ -49,6 +49,10 @@ class MarkdownExporter:
         lines.append(f"**Date**: {scan_result.start_time.strftime('%Y-%m-%d %H:%M:%S')}  ")
         lines.append(f"**Duration**: {scan_result.duration:.2f}s  ")
         lines.append(f"**Files Scanned**: {scan_result.files_scanned}\n")
+        completeness = "PARTIAL" if scan_result.errors else (workflow_metadata or {}).get("scan_completeness", "COMPLETE")
+        lines.append(f"**Scan Completeness**: {completeness}\n")
+        if completeness != "COMPLETE":
+            lines.append("> Analysis is incomplete. Retained findings must not be interpreted as a clean scan result.\n")
 
         summary = self._get_summary_line(scan_result)
         lines.append(f"**Total Findings**: {scan_result.total_vulnerabilities} ({summary})\n")

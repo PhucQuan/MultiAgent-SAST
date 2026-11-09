@@ -16,6 +16,7 @@ import { toast } from "sonner";
 
 import { ReviewWorkspace } from "@/components/review-workspace";
 import { ScanExplorer } from "@/components/scan-explorer";
+import { reportSarif, saveJsonDownload } from "@/lib/report-download";
 import { listBackendScans } from "@/lib/aegis-api";
 import { FindingDetail } from "@/components/finding-detail";
 import { FindingQueue, type QueueFilters } from "@/components/finding-queue";
@@ -52,8 +53,6 @@ import {
 import {
   getBackendScanResults,
   getBackendScanStatus,
-  getExportSarifUrl,
-  getExportPatchUrl,
   syncReviewerDisposition,
   startBackendScan,
   type BackendScanJob,
@@ -110,7 +109,7 @@ type ScanApiResponse = {
   error?: string;
 };
 
-type ScanJobStatus = "queued" | "running" | "completed" | "failed";
+type ScanJobStatus = "queued" | "running" | "completed" | "partial" | "failed";
 
 type ScanJobProgress = {
   stage: string | null;
@@ -218,7 +217,7 @@ function backendJobToUiJob(job: BackendScanJob): NonNullable<ScanJobResponse["jo
     finishedAt: job.finished_at ?? null,
     progress: {
       ...emptyScanJobProgress,
-      stage: stringValue("stage") ?? (job.status === "completed" ? "completed" : job.status),
+      stage: ["completed", "partial", "failed"].includes(job.status) ? job.status : stringValue("stage") ?? job.status,
       message: stringValue("message"),
       totalFiles: numberValue("total_files"),
       filesScanned: numberValue("files_scanned") ?? summary?.files_scanned ?? null,
@@ -500,10 +499,10 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   useEffect(() => { let cancelled = false; listBackendScans().then(jobs => {if(!cancelled) setScanHistory(jobs);}).catch(error=>{if(!cancelled)setHistoryError(String(error));}); return ()=>{cancelled=true;}; }, []);
   async function selectSavedScan(job: BackendScanJob) {
     const version = ++scanSelectionVersion.current;
-    setLoadingSavedScan(job.status === "completed");
+    setLoadingSavedScan((job.status === "completed" || job.status === "partial"));
     setSelectedFindingKey(null); setSelectedPath(null); setFilters(emptyFilters);
     setSelectedReportId(`api:${job.scan_id}`); setLoadedWorkspaceReport(null); setReportError(null);
-    if(job.status !== "completed") {
+    if((job.status !== "completed" && job.status !== "partial")) {
       setReportError(job.error || `Scan ${job.status}`);
       if(job.status === "queued" || job.status === "running") {
         setScanJobId(job.scan_id); setScanJobStatus(job.status);
@@ -839,8 +838,8 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       const finalErrors = result.summary.errors ?? [];
       const finalProgress: ScanJobProgress = {
         ...scanJobProgress,
-        stage: "completed",
-        message: "Scan completed.",
+        stage: job.status,
+        message: job.status === "partial" ? "Scan incomplete; findings retained." : "Scan completed.",
         totalFiles: result.summary.files_scanned,
         filesScanned: result.summary.files_scanned,
         filesProcessed: result.summary.files_scanned,
@@ -899,6 +898,11 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             : "AI triage unavailable for this run."
         : "Deterministic triage only.";
 
+      if (job.status === "partial" || finalErrors.length) {
+        toast.warning("Scan incomplete", {description: finalErrors.join(" ") || "Analysis only partially completed."});
+        return;
+      }
+
       if (filesScanned === 0) {
         toast("Scan finished with no supported files", {
           description: `Check the target path or local analyzer availability. ${aiDetail}`,
@@ -948,7 +952,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         setScanHistory(current=>[backendJob,...current.filter(j=>j.scan_id!==backendJob.scan_id)]);
         applyScanJob(data);
 
-        if (data.status === "completed") {
+        if (data.status === "completed" || data.status === "partial") {
           await finalizeCompletedScan(data);
         } else if (data.status === "failed") {
           finalizeFailedScan(data);
@@ -1410,55 +1414,18 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     });
   }
 
-  function handleExportSarif() {
+  async function handleExportSarif() {
     if (!selectedReport) {
       toast.error("No active report selected to export.");
       return;
     }
-    const record = selectedReport as unknown as Record<string, unknown>;
-    const scanId = (record.scanId || record.id || record.scan_id) as string | undefined;
-    if (scanId && typeof scanId === "string") {
-      window.open(getExportSarifUrl(scanId), "_blank");
-      toast.success("SARIF export started", {
-        description: "Downloading standardized SARIF v2.1.0 document.",
-      });
-      return;
+    try {
+      const data = await reportSarif(selectedReport);
+      saveJsonDownload(data, `aegis-report-${selectedReport.scanId || "local"}.sarif`);
+      toast.success("SARIF ready; download requested");
+    } catch (error) {
+      toast.error("SARIF export failed", { description: String(error) });
     }
-
-    // Client-side fallback if running against legacy static JSON
-    const sarifDoc = {
-      $schema: "https://json.schemastore.org/sarif-2.1.0.json",
-      version: "2.1.0",
-      runs: [
-        {
-          tool: { driver: { name: "Aegis-SAST", version: "1.0.0" } },
-          results: allFindings.map((f) => ({
-            ruleId: f.ruleId,
-            message: { text: f.message },
-            locations: [
-              {
-                physicalLocation: {
-                  artifactLocation: { uri: f.filePath },
-                  region: { startLine: f.line || 1, startColumn: 1 },
-                },
-              },
-            ],
-          })),
-        },
-      ],
-    };
-    const blob = new Blob([JSON.stringify(sarifDoc, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `aegis-report-${Date.now()}.sarif`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success("SARIF downloaded", {
-      description: `Exported ${allFindings.length} findings as SARIF v2.1.0.`,
-    });
   }
 
   function handleExportPatch() {
@@ -1507,7 +1474,14 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       updateReviewStore(current, findingKey, { disposition }),
     );
     if (disposition) {
-      void syncReviewerDisposition(findingKey, disposition);
+      const fingerprint = allFindings.find(finding => finding.key === findingKey)?.fingerprint;
+      if (fingerprint) {
+        void syncReviewerDisposition(fingerprint, disposition).catch(error => {
+          toast.error("Review saved locally; backend sync failed", { description: String(error) });
+        });
+      } else {
+        toast.warning("Review saved locally; stable fingerprint unavailable in this report.");
+      }
     }
   }
 
@@ -1549,6 +1523,8 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         ? "Running"
         : scanJobStatus === "completed"
           ? "Completed"
+          : scanJobStatus === "partial"
+            ? "Partial — review scan errors"
           : scanJobStatus === "failed"
             ? "Failed"
             : "Idle";
@@ -1638,6 +1614,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           findingsCount={allFindings.length}
           activeProjectName={selectedReportSummary?.shortName}
           lastScanDuration="n/a"
+          lastScanStatus={scanHistory.find(job => job.scan_id === selectedReport?.scanId)?.status ?? selectedReport?.scanCompleteness ?? "Unavailable"}
         />
       </div>
 
@@ -1668,6 +1645,12 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         />
 
         {/* Dynamic Page Router based on activeAppTab */}
+        {selectedReport && (selectedReport.errors.length > 0 || selectedReport.scanCompleteness === "PARTIAL") && (
+          <div role="alert" className="border-b border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            Scan incomplete. Findings are retained; this is not a clean scan result.
+            {selectedReport.errors.map((error, index) => <p key={index}>{error}</p>)}
+          </div>
+        )}
         {activeAppTab === "dashboard" ? (
           <DashboardOverviewPage
             reports={reportEntries}
@@ -1713,6 +1696,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         ) : activeAppTab === "reports" ? (
           <ReportsPage
             reports={reportEntries}
+            loadedReports={importedReports}
             onOpenReport={(p) => handleSelectReport(p)}
             onNavigateTab={setActiveAppTab}
             onRunScan={handleOpenScanSheet}

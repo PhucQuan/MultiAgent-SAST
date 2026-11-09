@@ -13,7 +13,7 @@ export function SettingsPage() {
   const [crossFileTracking, setCrossFileTracking] = useState(true);
 
   const handleSave = () => {
-    toast.success("Settings saved successfully");
+    toast.info("Settings are not connected to a backend configuration endpoint yet.");
   };
 
   return (

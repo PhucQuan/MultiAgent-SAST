@@ -57,6 +57,13 @@ class SARIFFormatter:
                         }
                     },
                     "automationDetails": {"id": "aegis-sast/manual-scan"},
+                    "invocations": [{
+                        "executionSuccessful": not scan_result.errors and (workflow_metadata or {}).get("scan_completeness", "COMPLETE") == "COMPLETE",
+                        "toolExecutionNotifications": [
+                            {"level": "error", "message": {"text": error}}
+                            for error in scan_result.errors
+                        ],
+                    }],
                     "properties": {
                         "workflow_summary": self._build_workflow_summary(
                             workflow_metadata or {}
@@ -90,6 +97,7 @@ class SARIFFormatter:
                 },
                 "fullDescription": {"text": finding.message},
                 "properties": {
+                    "cwe": finding.metadata.get("cwe", []),
                     "tags": [
                         "security",
                         finding.language or "unknown-language",
@@ -121,11 +129,13 @@ class SARIFFormatter:
             "message": {"text": finding.message},
             "locations": [self._sarif_location(sink, "Sink location")],
             "partialFingerprints": {
+                "aegis/v1": finding.to_dict()["fingerprint"],
                 "primaryLocationLineHash": (
                     f"{finding.rule_id}:{finding.file_path}:{finding.line_number}"
                 )
             },
             "properties": {
+                "cwe": finding.metadata.get("cwe", []),
                 "severity": finding.severity.value,
                 "triage_status": finding.triage_status.value,
                 "confidence": finding.confidence,
@@ -154,11 +164,13 @@ class SARIFFormatter:
             "message": {"text": finding.explanation or finding.message},
             "locations": [self._sarif_location(sink, "Sink location")],
             "partialFingerprints": {
+                "aegis/v1": finding.to_dict()["fingerprint"],
                 "primaryLocationLineHash": (
                     f"{finding.rule_id}:{finding.file_path}:{finding.line_number}"
                 )
             },
             "properties": {
+                "cwe": finding.metadata.get("cwe", []),
                 "severity": finding.severity.value,
                 "triage_status": record.decision.status.value,
                 "confidence": record.decision.confidence,
@@ -281,6 +293,10 @@ class SARIFFormatter:
     def _build_workflow_summary(workflow_metadata: Dict[str, object]) -> Dict[str, object]:
         """Keep the most relevant workflow metadata inside the SARIF run."""
         keys = [
+            "scan_completeness", "semgrep_exit_code", "semgrep_errors", "semgrep_results",
+            "semgrep_stderr", "semgrep_version", "semgrep_paths", "semgrep_config",
+            "scan_engine_requested", "scan_engine_used", "scan_fallback",
+            "semgrep_command", "semgrep_match_count",
             "scan_profile",
             "framework_hints",
             "knowledge_card_count",

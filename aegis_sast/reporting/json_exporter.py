@@ -100,6 +100,8 @@ class JSONExporter:
     def _build_workflow_summary(workflow_metadata: Dict[str, object]) -> dict:
         """Keep the most relevant workflow metadata for report consumers."""
         keys = [
+            "scan_completeness", "semgrep_exit_code", "semgrep_errors", "semgrep_results",
+            "semgrep_stderr", "semgrep_version", "semgrep_paths", "semgrep_config",
             "scan_profile",
             "framework_hints",
             "knowledge_card_count",

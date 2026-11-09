@@ -1,4 +1,5 @@
 import { readInvestigationGraph } from "@/lib/investigation-evidence";
+import { requireScanId } from "./report-identity";
 import type {
   AgentReview,
   EvidenceContext,
@@ -869,6 +870,8 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
     firstString([
       rawFinding.cwe,
       rawFinding.cwe_id,
+      ...asStringArray(rawFinding.cwe),
+      ...asStringArray(getPath(rawFinding, ["metadata", "cwe"])),
       getPath(rawFinding, ["metadata", "cwe"]),
       getPath(rawFinding, ["metadata", "cwe_id"]),
     ]) ?? deriveCweId(family);
@@ -909,6 +912,11 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
 
   return {
     id,
+    fingerprint: firstString([
+      rawFinding.fingerprint,
+      getPath(rawFinding, ["metadata", "fingerprint"]),
+      getPath(rawFinding, ["metadata", "semgrep_fingerprint"]),
+    ]) ?? null,
     key: `${reportId}:${id}:${filePath}:${line ?? "?"}`,
     ruleId,
     title,
@@ -1080,9 +1088,14 @@ export function normalizeReport(rawReport: unknown, sourcePath: string): Normali
       getPath(rawReport, ["metadata", "timestamp"]),
     ]) ?? null;
   const reportKind = detectReportKind(rawReport, findings);
+  const completeness = getPath(rawReport, ["workflow_summary", "scan_completeness"]);
 
   return {
     id: reportId,
+    scanCompleteness: collectErrors(rawReport).length ? "PARTIAL" :
+      completeness === "COMPLETE" || completeness === "PARTIAL" || completeness === "FAILED" ? completeness : "UNKNOWN",
+    sourceKind: sourcePath.startsWith("api:") ? "api" : sourcePath.startsWith("imported/") ? "imported" : "filesystem",
+    scanId: sourcePath.startsWith("api:") ? requireScanId(sourcePath.slice(4)) : null,
     sourcePath,
     shortName,
     target,
@@ -1102,6 +1115,8 @@ export function normalizeReport(rawReport: unknown, sourcePath: string): Normali
 export function normalizeBackendScanResult(
   result: {
     scan_id: string;
+    started_at?: string;
+    finished_at?: string | null;
     summary: {
       target: string;
       files_scanned: number;
@@ -1125,6 +1140,7 @@ export function normalizeBackendScanResult(
         .filter((finding): finding is JsonRecord => isRecord(finding));
   const rawReport = {
     id: result.scan_id,
+    scan_metadata: { timestamp: result.started_at ?? result.finished_at ?? null },
     target: result.summary.target,
     summary: result.summary,
     findings,
@@ -1139,12 +1155,14 @@ export function normalizeBackendScanResult(
       ai_enabled: result.ai.enabled,
     },
   };
-  return normalizeReport(rawReport, `api:${result.scan_id}`) ?? {
+  return normalizeReport(rawReport, `api:${requireScanId(result.scan_id)}`) ?? {
     id: result.scan_id,
+    scanId: result.scan_id,
+    sourceKind: "api",
     sourcePath: `api:${result.scan_id}`,
     shortName: result.summary.target.split(/[\\/]/).pop() || "API scan",
     target: result.summary.target,
-    timestamp: new Date().toISOString(),
+    timestamp: result.started_at ?? result.finished_at ?? null,
     scanProfile: "api",
     frameworkHints: [],
     reportKind: "workflow",
@@ -1164,6 +1182,9 @@ export function normalizeBackendScanResult(
 export function summarizeReport(report: NormalizedReport): ReportSummaryCard {
   return {
     id: report.id,
+    scanCompleteness: report.scanCompleteness,
+    scanId: report.scanId,
+    sourceKind: report.sourceKind,
     sourcePath: report.sourcePath,
     shortName: report.shortName,
     target: report.target,

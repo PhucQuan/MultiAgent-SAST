@@ -67,7 +67,7 @@ class AuditorNode:
 
         summary = (
             f"Auditor rated evidence at score {evidence_score:.2f} "
-            f"with route {route_id} and validated attack reachability."
+            f"with route {route_id}; static review does not validate exploit execution."
         )
         return AuditorReview(
             finding_id=record.finding.id,
@@ -82,90 +82,20 @@ class AuditorNode:
                 "scan_profile": repo_profile.scan_profile,
                 "framework_hints": repo_profile.framework_hints,
                 "attack_observations": attack_observations,
+                "evidence_kind": "inferred_hypothesis",
+                "exploit_validated": False,
             },
         )
 
     @classmethod
     def _build_attack_observations(cls, finding: NormalizedFinding) -> List[str]:
         """Construct offensive penetration testing observations and hypothesized payload."""
-        upper_vuln = (finding.vulnerability_type or "").upper()
-
-        observations = [
-            "Auditor validated attack vector: untrusted input propagates directly into sensitive operation sink."
+        family = finding.vulnerability_type or "unknown"
+        return [
+            f"Inferred hypothesis for {family}: attacker-controlled data may affect the sink.",
+            "This family-based hypothesis is not an observed exploit or proof of reproducibility.",
+            "Inspect the recorded source, sink, guards and trace limitations before confirming reachability.",
         ]
-
-        if "COMMAND" in upper_vuln or "RCE" in upper_vuln:
-            observations.append(
-                "Hypothesized exploit payload: $(whoami) or ; id executes arbitrary system commands."
-            )
-            observations.append(
-                "Control flow confirms unquoted command string reaches system shell execution without parameter isolation."
-            )
-            observations.append(
-                "High security impact with direct potential for complete host server compromise."
-            )
-        elif "SQL" in upper_vuln:
-            observations.append(
-                "Hypothesized exploit payload: ' OR '1'='1' -- bypasses authentication and exposes database records."
-            )
-            observations.append(
-                "Tainted parameter formatted directly into SQL query text without prepared statement binding."
-            )
-            observations.append(
-                "High security impact enabling unauthorized data extraction and database modification."
-            )
-        elif "PATH_TRAVERSAL" in upper_vuln or "FILE" in upper_vuln:
-            observations.append(
-                "Hypothesized exploit payload: ../../../../etc/passwd escapes directory boundaries for arbitrary file disclosure."
-            )
-            observations.append(
-                "File access operation receives uncanonicalized relative path without containment boundary checks."
-            )
-            observations.append(
-                "High security impact allowing unauthorized read access to sensitive host filesystem assets."
-            )
-        elif "SSRF" in upper_vuln:
-            observations.append(
-                "Hypothesized exploit payload: http://169.254.169.254/latest/meta-data/ queries cloud instance metadata."
-            )
-            observations.append(
-                "Outbound HTTP request executes with user-supplied URL without domain or private IP validation."
-            )
-            observations.append(
-                "Critical security impact exposing internal intranet resources and cloud credentials."
-            )
-        elif "DESERIALIZATION" in upper_vuln:
-            observations.append(
-                "Hypothesized exploit payload: serialized object gadget triggers arbitrary command execution upon deserialization."
-            )
-            observations.append(
-                "Untrusted input stream reaches unconstrained deserialization API without type restrictions."
-            )
-            observations.append(
-                "Critical security impact leading directly to remote code execution."
-            )
-        elif "CODE_INJECTION" in upper_vuln:
-            observations.append(
-                "Hypothesized exploit payload: __import__('os').system('id') executes arbitrary Python instructions."
-            )
-            observations.append(
-                "Dynamic code evaluation interprets untrusted string directly inside runtime execution scope."
-            )
-            observations.append(
-                "Critical security impact allowing full process takeover."
-            )
-        else:
-            observations.append(
-                "Hypothesized exploit payload: malicious boundary-breaking characters alter sink execution semantics."
-            )
-            observations.append(
-                "Control flow trace confirms tainted data reaches sink without sanitization barrier."
-            )
-            observations.append(
-                "Security impact requires prompt remediation to prevent unauthorized operations."
-            )
-
-        return observations
 
     @staticmethod
     def _score_evidence(finding: NormalizedFinding, base_confidence: float) -> float:

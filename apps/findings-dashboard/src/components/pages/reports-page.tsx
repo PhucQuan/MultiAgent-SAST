@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import type { ReportSummaryCard } from "@/lib/report-types";
+import type { NormalizedReport, ReportSummaryCard } from "@/lib/report-types";
+import { reportJson, reportSummarySarif, saveJsonDownload } from "@/lib/report-download";
 
 interface ReportsPageProps {
   reports: ReportSummaryCard[];
@@ -23,6 +24,7 @@ interface ReportsPageProps {
   onNavigateTab: (tab: string) => void;
   onRunScan: () => void;
   scanPending: boolean;
+  loadedReports?: NormalizedReport[];
 }
 
 export function ReportsPage({
@@ -31,6 +33,7 @@ export function ReportsPage({
   onNavigateTab,
   onRunScan,
   scanPending,
+  loadedReports = [],
 }: ReportsPageProps) {
   const [search, setSearch] = useState("");
 
@@ -39,22 +42,25 @@ export function ReportsPage({
     r.sourcePath.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleDownloadReport = (report: ReportSummaryCard) => {
-    fetch(`/api/reports?path=${encodeURIComponent(report.sourcePath)}`)
-      .then((res) => res.json())
-      .then((data) => {
-        const blob = new Blob([JSON.stringify(data, null, 2)], {
-          type: "application/json",
-        });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${report.shortName}-report.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        toast.success(`Downloaded ${report.shortName}-report.json`);
-      })
-      .catch(() => toast.error("Failed to download report JSON"));
+  const handleDownloadReport = async (report: ReportSummaryCard) => {
+    try {
+      const data = await reportJson(report, loadedReports.find(item => item.id === report.id));
+      saveJsonDownload(data, `${report.shortName}-report.json`);
+      // Browsers do not expose whether the user saves/cancels the download dialog.
+      toast.success("Report ready; download requested");
+    } catch (error) {
+      toast.error("Failed to download report JSON", { description: String(error) });
+    }
+  };
+
+  const handleDownloadSarif = async (report: ReportSummaryCard) => {
+    try {
+      const data = await reportSummarySarif(report, loadedReports.find(item => item.id === report.id));
+      saveJsonDownload(data, `${report.shortName}-report.sarif`);
+      toast.success("SARIF ready; download requested");
+    } catch (error) {
+      toast.error("Failed to download SARIF", {description: String(error)});
+    }
   };
 
   return (
@@ -186,12 +192,12 @@ export function ReportsPage({
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled
+                          onClick={() => void handleDownloadSarif(report)}
                           className="h-8 gap-1 rounded-lg text-[11.5px]"
-                          title="Feature in preview"
+                          title="Download SARIF Report"
                         >
                           <FileCode className="h-3.5 w-3.5" />
-                          <span>SARIF (Preview)</span>
+                          <span>SARIF</span>
                         </Button>
                         <Button
                           size="sm"

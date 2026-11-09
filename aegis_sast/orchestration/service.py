@@ -88,6 +88,8 @@ class ScanPipelineResult:
     @property
     def exit_code(self) -> int:
         """Return the conventional CLI exit code for the finished scan."""
+        if self.scan_result.errors or self.workflow_metadata.get("scan_completeness") in {"PARTIAL", "FAILED"}:
+            return 3
         if self.scan_result.critical_count > 0:
             return 2
         if self.scan_result.total_vulnerabilities > 0:
@@ -277,6 +279,9 @@ class ScanPipelineService:
         for record in triage_records:
             investigation.enrich(record.finding)
         workflow_metadata = {**engine_metadata, **workflow_metadata}
+        workflow_metadata["scan_completeness"] = (
+            "PARTIAL" if scan_result.errors else engine_metadata.get("scan_completeness", "COMPLETE")
+        )
 
         exported_reports: dict[str, Path] = {}
         if request.export_reports:
@@ -450,8 +455,11 @@ class ScanPipelineService:
                 exclude_globs=request.exclude_globs,
             )
 
-            if runner.last_error:
+            if runner.last_error and getattr(runner, "last_status", "FAILED") != "PARTIAL":
                 raise RuntimeError(runner.last_error)
+
+            scan_errors = [runner.last_error] if runner.last_error else []
+            execution_metadata = runner.execution_metadata() if hasattr(runner, "execution_metadata") else {}
 
             self._emit_progress(
                 progress_callback,
@@ -501,7 +509,10 @@ class ScanPipelineService:
                         )
                         findings = bridge._deduplicate_findings(cross_findings + findings)
                 except Exception as cross_err:
-                    pass
+                    scan_errors.append(f"Cross-file analysis unavailable: {cross_err}")
+                    self._emit_progress(progress_callback, {
+                        "event": "analysis-warning", "message": scan_errors[-1],
+                    })
 
             vulnerabilities = [
                 ImportedNormalizedVulnerability(finding=f) for f in findings
@@ -518,7 +529,10 @@ class ScanPipelineService:
                 vulnerabilities=vulnerabilities,
                 files_scanned=files_scanned,
                 scanned_files=scanned_files,
+                errors=scan_errors,
             ), {
+                **execution_metadata,
+                "scan_completeness": "PARTIAL" if scan_errors else "COMPLETE",
                 "scan_engine_requested": "semgrep",
                 "scan_engine_used": "semgrep",
                 "scan_fallback": False,
