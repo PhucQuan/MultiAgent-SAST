@@ -1,7 +1,7 @@
 """Skeptic — 2 mode: neutral (mặc định) và adversarial (khi Auditor thiếu tự tin)."""
 
 from ..config import settings
-from ..llm.nvidia_client import llm_client
+from ..llm.openai_compatible_client import llm_client
 from ..prompts.skeptic import build_skeptic_prompt
 from ..schemas.state import GraphState
 from ..schemas.verdict import AgentVerdict

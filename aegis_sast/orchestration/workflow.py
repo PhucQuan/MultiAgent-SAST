@@ -50,6 +50,10 @@ class ScanWorkflow:
         state.metadata["total_findings"] = len(scan_result.vulnerabilities)
         state.metadata["scan_profile"] = state.repo_profile.scan_profile
         state.metadata["framework_hints"] = state.repo_profile.framework_hints
+        state.metadata["threat_model"] = state.repo_profile.metadata.get("threat_model")
+        state.metadata["threat_model_loaded"] = bool(
+            state.repo_profile.metadata.get("threat_model_loaded")
+        )
 
         state.add_trace(
             "repo_intake",
@@ -59,6 +63,7 @@ class ScanWorkflow:
                 "detected_languages": state.repo_profile.detected_languages,
                 "framework_hints": state.repo_profile.framework_hints,
                 "analysis_plan": state.repo_profile.metadata.get("analysis_plan", {}),
+                "threat_model_loaded": state.metadata["threat_model_loaded"],
             },
         )
 

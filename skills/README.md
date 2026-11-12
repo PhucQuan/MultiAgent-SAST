@@ -10,6 +10,7 @@ This folder contains a local skill pack for turning the current repository into 
 - `aegis-sast-triage`: finding normalization, evidence scoring, and false-positive control
 - `aegis-sast-remediation`: safe remediation planning and patch writing
 - `aegis-sast-benchmark`: benchmark design, baselines, and thesis evaluation
+- `aegis-frontend-design`: enterprise cybersecurity operational dashboard design standards (anti-AI-slop, no-mock-data, minimal copy, SecOps workbench)
 
 ## Suggested Use Order
 

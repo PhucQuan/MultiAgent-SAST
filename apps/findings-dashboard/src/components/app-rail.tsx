@@ -21,29 +21,23 @@ interface AppRailProps {
   activeTab?: string;
   onTabChange?: (tab: string) => void;
   findingsCount?: number;
-  activeProjectName?: string;
-  lastScanDuration?: string;
-  lastScanStatus?: string;
 }
 
 export function AppRail({
   activeTab = "scans",
   onTabChange,
   findingsCount = 0,
-  activeProjectName = "No scan selected",
-  lastScanDuration = "Unavailable",
-  lastScanStatus = "Unavailable",
 }: AppRailProps) {
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
 
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "scans", label: "Scans", icon: Shield, badge: "Live", badgeColor: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" },
+    { id: "scans", label: "Scans", icon: Shield },
     {
       id: "vulnerabilities",
       label: "Vulnerabilities",
       icon: AlertTriangle,
-      badge: String(findingsCount),
+      badge: findingsCount > 0 ? String(findingsCount) : "",
       badgeColor: "bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold",
     },
     { id: "code", label: "Code Browser", icon: Code2 },
@@ -79,23 +73,18 @@ export function AppRail({
           onClick={() => onTabChange?.("dashboard")}
           className="flex cursor-pointer items-center gap-3 px-1 transition-opacity hover:opacity-90"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md shadow-blue-500/25">
-            <ShieldCheck className="h-5 w-5" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white">
+            <ShieldCheck className="h-4.5 w-4.5" />
           </div>
           {!collapsed && (
-            <div className="flex flex-col overflow-hidden">
-              <span className="truncate text-[14.5px] font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                Aegis-SAST
-              </span>
-              <span className="truncate text-[10.5px] font-medium text-slate-400">
-                Code Security Workbench
-              </span>
-            </div>
+            <span className="truncate text-[14px] font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Aegis-SAST
+            </span>
           )}
         </div>
 
         {/* Navigation List */}
-        <nav className="flex flex-col gap-1">
+        <nav className="flex flex-col gap-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -105,11 +94,11 @@ export function AppRail({
                 type="button"
                 onClick={() => onTabChange?.(item.id)}
                 title={item.label}
-                className={`group relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-[12.5px] font-medium transition-all ${
+                className={`group relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                   isActive
-                    ? "bg-blue-600/10 font-semibold text-blue-600 shadow-xs dark:bg-blue-500/15 dark:text-blue-400"
+                    ? "bg-slate-200/80 font-semibold text-slate-900 dark:bg-slate-800 dark:text-slate-100"
                     : "text-slate-600 hover:bg-slate-200/50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200"
-                } ${collapsed ? "justify-center px-0 py-2.5" : "justify-start"}`}
+                } ${collapsed ? "justify-center px-0 py-2" : "justify-start"}`}
               >
                 <Icon
                   className={`h-4.5 w-4.5 shrink-0 transition-colors ${
@@ -141,60 +130,12 @@ export function AppRail({
         </nav>
       </div>
 
-      {/* Bottom: Project Status & Version Info */}
+      {/* Bottom: version */}
       <div className="flex flex-col gap-3 pt-3 border-t border-border/80">
         {!collapsed ? (
-          <>
-            {/* Scan Status Card */}
-            <div className="rounded-xl border border-border/70 bg-white/60 p-2.5 text-[11px] shadow-2xs dark:bg-slate-900/40">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Scan Status
-              </div>
-              <div className="mt-1 flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
-                <span className="truncate">Scan status: {lastScanStatus}</span>
-              </div>
-              <div className="mt-0.5 text-[10px] text-slate-400">
-                {lastScanDuration} · {findingsCount} findings
-              </div>
-            </div>
-
-            {/* Active Project Card */}
-            <div className="rounded-xl border border-border/70 bg-white/60 p-2.5 text-[11px] shadow-2xs dark:bg-slate-900/40">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Active Project
-              </div>
-              <div className="mt-1 flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
-                <span className="truncate font-mono text-[11px]">
-                  {activeProjectName}
-                </span>
-              </div>
-              <div className="mt-0.5 text-[10px] text-slate-400">Language from report</div>
-            </div>
-
-            {/* Footer Links & Badge */}
-            <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">
-              <button
-                type="button"
-                onClick={() => onTabChange?.("settings")}
-                className="hover:text-slate-700 dark:hover:text-slate-200"
-              >
-                Docs
-              </button>
-              <span>·</span>
-              <button
-                type="button"
-                onClick={() => onTabChange?.("settings")}
-                className="hover:text-slate-700 dark:hover:text-slate-200"
-              >
-                Support
-              </button>
-              <span>·</span>
-              <span className="font-semibold text-slate-600 dark:text-slate-300">
-                v0.1-beta
-              </span>
-            </div>
-          </>
+          <div className="px-1 text-[11px] text-slate-400">
+            v2.0.0
+          </div>
         ) : (
           <div className="flex flex-col items-center gap-2.5">
             <button

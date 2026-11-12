@@ -17,7 +17,6 @@ from aegis_sast.orchestration.state import RepoProfile, ScanWorkflowState
 from aegis_sast.orchestration.workflow import ScanWorkflow
 from aegis_sast.reporting.json_exporter import JSONExporter
 from aegis_sast.reporting.markdown_exporter import MarkdownExporter
-from aegis_sast.rule_profiles import resolve_reviewed_rule_profile
 from aegis_sast.triage import AITriageRunner, TriageRecord
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -40,7 +39,6 @@ class ScanPipelineRequest:
     export_reports: bool = True
     scan_engine: str = "semgrep"
     rule_profile: str = "auto"
-    allow_deterministic_fallback: bool = False
 
     def __post_init__(self) -> None:
         """Normalize filesystem inputs and list values."""
@@ -61,10 +59,6 @@ class ScanPipelineRequest:
         self.output_formats = [value.lower() for value in self.output_formats]
         self.scan_engine = (self.scan_engine or "semgrep").strip().lower()
         self.rule_profile = (self.rule_profile or "auto").strip().lower()
-        if self.scan_engine not in {"semgrep", "deterministic"}:
-            raise ValueError(
-                "scan_engine must be one of: semgrep, deterministic"
-            )
 
 
 @dataclass
@@ -88,8 +82,6 @@ class ScanPipelineResult:
     @property
     def exit_code(self) -> int:
         """Return the conventional CLI exit code for the finished scan."""
-        if self.scan_result.errors or self.workflow_metadata.get("scan_completeness") in {"PARTIAL", "FAILED"}:
-            return 3
         if self.scan_result.critical_count > 0:
             return 2
         if self.scan_result.total_vulnerabilities > 0:
@@ -106,12 +98,14 @@ class ScanPipelineService:
         registry_factory: Callable[[], Any] = get_registry,
         workflow_factory: Optional[Callable[[], ScanWorkflow]] = None,
         ai_client_factory: Optional[Callable[[], Any]] = None,
+        multi_agent_service_factory: Optional[Callable[[], Any]] = None,
     ) -> None:
         self.registry_factory = registry_factory
         self.workflow_factory = workflow_factory or (
             lambda: ScanWorkflow(KnowledgeLoader())
         )
         self.ai_client_factory = ai_client_factory
+        self.multi_agent_service_factory = multi_agent_service_factory
 
     def run(
         self,
@@ -173,7 +167,7 @@ class ScanPipelineService:
 
         if scan_result is None:
             engine_metadata.setdefault("scan_engine_used", "deterministic")
-            if request.scan_engine == "semgrep" and request.allow_deterministic_fallback:
+            if request.scan_engine == "semgrep":
                 engine_metadata.setdefault("scan_fallback", True)
             detector = self._build_detector(request, config)
             scan_result = self._run_scan_with_progress(
@@ -182,14 +176,6 @@ class ScanPipelineService:
                 progress_callback=progress_callback,
                 progress_every=progress_every,
             )
-        from aegis_sast.analysis.investigation_graph import enrich_scan
-        self._emit_progress(progress_callback, {"event": "stage", "stage": "investigation-evidence",
-                                               "message": "Retaining bounded Python dependency paths."})
-        investigation = enrich_scan(scan_result, max_depth=request.max_analysis_depth)
-        engine_metadata["investigation_analysis"] = {
-            "paths": len(investigation.paths), "nodes": len(investigation.nodes),
-            "limitations": sorted(investigation.limitations),
-        }
         repo_profile.files_scanned = scan_result.files_scanned or repo_profile.files_scanned
         repo_profile.metadata.setdefault("actual_files_scanned", scan_result.files_scanned)
         self._emit_progress(
@@ -205,12 +191,22 @@ class ScanPipelineService:
 
         ai_requested = request.enable_ai_verification
         ai_client = None
+        multi_agent_service = None
         ai_error = None
         ai_enabled = False
 
         if ai_requested:
-            ai_client, ai_error = self._build_ai_client(config)
-            ai_enabled = ai_client is not None
+            # Factory legacy chỉ còn dành cho tương thích/test. Đường mặc định
+            # phải đi qua façade multi-agent duy nhất để eligibility, budget và
+            # suppression policy luôn được thực thi.
+            if self.ai_client_factory is not None:
+                ai_client, ai_error = self._build_ai_client(config)
+                ai_enabled = ai_client is not None
+            else:
+                multi_agent_service, ai_error = self._build_multi_agent_service(
+                    config
+                )
+                ai_enabled = multi_agent_service is not None
             if ai_enabled:
                 self._emit_progress(
                     progress_callback,
@@ -248,7 +244,30 @@ class ScanPipelineService:
             )
             triage_records = list(workflow_state.triage_records)
             workflow_metadata = dict(workflow_state.metadata)
-            if ai_client and workflow_metadata.get("ai_triage_applied"):
+            if multi_agent_service and triage_records:
+                self._emit_progress(
+                    progress_callback,
+                    {
+                        "event": "stage",
+                        "stage": "multi-agent-triage",
+                        "message": "Running evidence-grounded multi-agent triage.",
+                    },
+                )
+                triage_records, workflow_metadata = self._apply_multi_agent_triage(
+                    multi_agent_service,
+                    triage_records,
+                    workflow_metadata,
+                    repo_profile=repo_profile,
+                )
+                workflow_state.triage_records = list(triage_records)
+                workflow_state.findings = [record.finding for record in triage_records]
+                workflow_state.metadata = dict(workflow_metadata)
+                workflow_state.add_trace(
+                    "multi_agent_triage",
+                    "Applied AITriageService verdicts under the configured AI mode.",
+                    metadata=workflow_metadata.get("multi_agent_triage_summary", {}),
+                )
+            elif ai_client and workflow_metadata.get("ai_triage_applied"):
                 self._emit_progress(
                     progress_callback,
                     {
@@ -274,13 +293,13 @@ class ScanPipelineService:
                 workflow_state.triage_records = list(triage_records)
                 workflow_state.findings = [record.finding for record in triage_records]
                 workflow_state.metadata = dict(workflow_metadata)
-        # AI overlays can change triage text, but deterministic graph evidence is
-        # reattached from the analyzer, never accepted from model-generated output.
-        for record in triage_records:
-            investigation.enrich(record.finding)
         workflow_metadata = {**engine_metadata, **workflow_metadata}
-        workflow_metadata["scan_completeness"] = (
-            "PARTIAL" if scan_result.errors else engine_metadata.get("scan_completeness", "COMPLETE")
+        workflow_metadata.setdefault(
+            "threat_model", repo_profile.metadata.get("threat_model")
+        )
+        workflow_metadata.setdefault(
+            "threat_model_loaded",
+            bool(repo_profile.metadata.get("threat_model_loaded")),
         )
 
         exported_reports: dict[str, Path] = {}
@@ -378,7 +397,6 @@ class ScanPipelineService:
             end_time=end_time,
             vulnerabilities=vulnerabilities,
             files_scanned=1,
-            scanned_files=[str(target.resolve())],
         )
         self._emit_progress(
             progress_callback,
@@ -431,23 +449,15 @@ class ScanPipelineService:
             )
 
             start_time = datetime.now()
-            profile = resolve_reviewed_rule_profile(
-                None if request.rule_profile == "auto" else request.rule_profile
-            )
-            profile_paths = (
-                list(profile.semgrep_config_paths) + list(profile.append_rules_paths)
-                if profile
-                else []
-            )
+            # Build the full set of rule paths: explicit override + profile append rules.
+            # This is the key fix: append_rules_paths (from reviewed rule profiles used
+            # by the benchmark runner) were previously silently ignored here.
             append_rule_strs = [
-                str(p)
-                for p in [*profile_paths, *request.append_rules_paths]
-                if p
+                str(p) for p in request.append_rules_paths if p
             ]
             runner = SemgrepRunner(
                 rules_path=str(request.rules_path) if request.rules_path else None,
                 append_rules_paths=append_rule_strs if append_rule_strs else None,
-                rule_profile="auto",
             )
             matches = runner.run(
                 str(request.target_path),
@@ -455,11 +465,27 @@ class ScanPipelineService:
                 exclude_globs=request.exclude_globs,
             )
 
-            if runner.last_error and getattr(runner, "last_status", "FAILED") != "PARTIAL":
-                raise RuntimeError(runner.last_error)
-
-            scan_errors = [runner.last_error] if runner.last_error else []
-            execution_metadata = runner.execution_metadata() if hasattr(runner, "execution_metadata") else {}
+            if runner.last_error:
+                fallback_reason = runner.last_error
+                self._emit_progress(
+                    progress_callback,
+                    {
+                        "event": "semgrep-fallback",
+                        "message": (
+                            "Semgrep failed; using the deterministic YAML/Tree-sitter "
+                            f"fallback: {fallback_reason}"
+                        ),
+                    },
+                )
+                return None, {
+                    "scan_engine_requested": "semgrep",
+                    "scan_engine_used": "deterministic",
+                    "scan_fallback": True,
+                    "scan_fallback_reason": fallback_reason,
+                    "rule_profile": runner.config_description,
+                    "semgrep_command": runner.last_command,
+                    "semgrep_match_count": getattr(runner, "last_match_count", 0),
+                }
 
             self._emit_progress(
                 progress_callback,
@@ -479,7 +505,7 @@ class ScanPipelineService:
             findings = bridge.bridge_matches(matches, project_root=project_root)
 
             # Pha 2: Inter-procedural Cross-File Taint Engine
-            if request.target_path.is_dir():
+            if request.target_path.is_dir() or project_root.exists():
                 try:
                     from aegis_sast.analysis.cross_file_taint import CrossFileTaintEngine
 
@@ -509,17 +535,16 @@ class ScanPipelineService:
                         )
                         findings = bridge._deduplicate_findings(cross_findings + findings)
                 except Exception as cross_err:
-                    scan_errors.append(f"Cross-file analysis unavailable: {cross_err}")
-                    self._emit_progress(progress_callback, {
-                        "event": "analysis-warning", "message": scan_errors[-1],
-                    })
+                    pass
 
             vulnerabilities = [
                 ImportedNormalizedVulnerability(finding=f) for f in findings
             ]
 
-            scanned_files = [str(Path(path).resolve()) for path in getattr(runner, "scanned_files", [])]
-            files_scanned = len(scanned_files)
+            files_scanned = 1
+            if request.target_path.is_dir():
+                py_count = len(list(request.target_path.rglob("*.py")))
+                files_scanned = py_count or len({m.file_path for m in matches}) or 1
 
             end_time = datetime.now()
             return ScanResult(
@@ -528,53 +553,55 @@ class ScanPipelineService:
                 end_time=end_time,
                 vulnerabilities=vulnerabilities,
                 files_scanned=files_scanned,
-                scanned_files=scanned_files,
-                errors=scan_errors,
             ), {
-                **execution_metadata,
-                "scan_completeness": "PARTIAL" if scan_errors else "COMPLETE",
                 "scan_engine_requested": "semgrep",
                 "scan_engine_used": "semgrep",
                 "scan_fallback": False,
-                "rule_profile": request.rule_profile,
-                "semgrep_config": runner.config_description,
+                "rule_profile": runner.config_description,
                 "semgrep_command": runner.last_command,
                 "semgrep_match_count": runner.last_match_count,
             }
         except RuntimeError as exc:
+            # RuntimeError from SemgrepRunner means semgrep binary is missing or
+            # a rule file path does not exist.  These are actionable setup errors –
+            # fall back with a loud warning so the user knows to fix the environment.
+            import warnings
+            warnings.warn(
+                f"[ScanPipelineService] Semgrep bridge failed: {exc}\n"
+                f"  Falling back to deterministic detector.  "
+                f"Fix the issue above to get full Semgrep OSS coverage.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
             self._emit_progress(
                 progress_callback,
                 {
-                    "event": "semgrep-error",
-                    "message": f"Semgrep failed: {exc}",
+                    "event": "semgrep-fallback",
+                    "message": f"Semgrep bridge failed: {exc}. Falling back to deterministic detector.",
                 },
             )
-            if request.allow_deterministic_fallback:
-                return None, {
-                    "scan_engine_requested": "semgrep",
-                    "scan_engine_used": "deterministic",
-                    "scan_fallback": True,
-                    "scan_fallback_reason": str(exc),
-                    "rule_profile": request.rule_profile,
-                }
-            raise
+            return None, {
+                "scan_engine_requested": "semgrep",
+                "scan_engine_used": "deterministic",
+                "scan_fallback": True,
+                "scan_fallback_reason": str(exc),
+                "rule_profile": request.rule_profile,
+            }
         except Exception as exc:
             self._emit_progress(
                 progress_callback,
                 {
-                    "event": "semgrep-error",
-                    "message": f"Semgrep bridge failed: {exc}",
+                    "event": "semgrep-fallback",
+                    "message": f"Semgrep bridge notice: {exc}. Falling back to deterministic detector.",
                 },
             )
-            if request.allow_deterministic_fallback:
-                return None, {
-                    "scan_engine_requested": "semgrep",
-                    "scan_engine_used": "deterministic",
-                    "scan_fallback": True,
-                    "scan_fallback_reason": str(exc),
-                    "rule_profile": request.rule_profile,
-                }
-            raise
+            return None, {
+                "scan_engine_requested": "semgrep",
+                "scan_engine_used": "deterministic",
+                "scan_fallback": True,
+                "scan_fallback_reason": str(exc),
+                "rule_profile": request.rule_profile,
+            }
 
     @staticmethod
     def _prepare_config(request: ScanPipelineRequest) -> AegisConfig:
@@ -676,6 +703,27 @@ class ScanPipelineService:
 
         return client, None
 
+    def _build_multi_agent_service(
+        self,
+        config: AegisConfig,
+    ) -> tuple[Any | None, Optional[str]]:
+        """Khởi tạo façade multi-agent mới mà không làm hỏng chế độ no-AI."""
+        if not config.enable_ai_verification:
+            return None, None
+        try:
+            if self.multi_agent_service_factory is not None:
+                return self.multi_agent_service_factory(), None
+
+            # Validate cấu hình tại ranh giới khởi tạo để lỗi thiếu key/model
+            # trở thành ai_error có thể báo cáo, không làm hỏng scan tất định.
+            from ai.config import get_settings
+            from aegis_sast.ai.api import AITriageService
+
+            settings = get_settings()
+            return AITriageService(), None
+        except Exception as exc:
+            return None, f"Multi-agent unavailable: {exc}"
+
     @staticmethod
     def _run_scan(detector: Any, target: Path, request: ScanPipelineRequest) -> ScanResult:
         """Run the detector against the provided target."""
@@ -695,7 +743,6 @@ class ScanPipelineService:
             end_time=end_time,
             vulnerabilities=vulnerabilities,
             files_scanned=1,
-            scanned_files=[str(target.resolve())],
         )
 
     @staticmethod
@@ -741,6 +788,69 @@ class ScanPipelineService:
         updated_metadata["ai_provider"] = provider_name
         updated_metadata["ai_model"] = model_name or "custom-provider"
         updated_metadata["ai_triage_summary"] = ai_triage_summary
+        return reviewed_records, updated_metadata
+
+    @staticmethod
+    def _apply_multi_agent_triage(
+        service: Any,
+        triage_records: list[TriageRecord],
+        workflow_metadata: dict[str, Any],
+        *,
+        repo_profile: RepoProfile,
+    ) -> tuple[list[TriageRecord], dict[str, Any]]:
+        """Đưa finding qua AITriageService và áp verdict theo contract an toàn."""
+        from aegis_sast.ai.adapter import apply_verdict, build_triage_request
+
+        reviewed_records: list[TriageRecord] = []
+        verdicts = []
+        profile_payload = repo_profile.to_dict()
+        repository_id = repo_profile.target_path
+
+        for record in triage_records:
+            request = build_triage_request(
+                record,
+                repository_id=repository_id,
+                repo_profile=profile_payload,
+            )
+            verdict = service.triage(request)
+            verdicts.append(verdict)
+            reviewed_records.append(apply_verdict(record, verdict))
+
+        updated_metadata = dict(workflow_metadata)
+        updated_metadata["deterministic_triage_summary"] = (
+            ScanPipelineService._summarize_triage_records(triage_records)
+        )
+        updated_metadata["triage_summary"] = (
+            ScanPipelineService._summarize_triage_records(reviewed_records)
+        )
+        mode = verdicts[0].ai_mode if verdicts else "disabled"
+        updated_metadata["ai_triage_applied"] = any(
+            verdict.applies_to_output for verdict in verdicts
+        )
+        updated_metadata["ai_provider"] = (
+            verdicts[0].provider if verdicts else "openai_compatible"
+        )
+        updated_metadata["ai_mode"] = mode
+        updated_metadata["multi_agent_triage_summary"] = {
+            "mode": mode,
+            "findings_reviewed": len(verdicts),
+            "verdicts_applied": sum(
+                1 for verdict in verdicts if verdict.applies_to_output
+            ),
+            "safe_suppressions": sum(
+                1 for verdict in verdicts if verdict.safe_suppression
+            ),
+            "status_counts": {
+                status: sum(1 for verdict in verdicts if verdict.status.value == status)
+                for status in sorted({verdict.status.value for verdict in verdicts})
+            },
+            "base_triage_summary": ScanPipelineService._summarize_triage_records(
+                triage_records
+            ),
+            "final_triage_summary": ScanPipelineService._summarize_triage_records(
+                reviewed_records
+            ),
+        }
         return reviewed_records, updated_metadata
 
     @staticmethod

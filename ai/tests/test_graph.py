@@ -43,7 +43,7 @@ def test_route_after_hypothesis():
 def test_route_after_auditor_skips_skeptic_only_above_configured_threshold():
     """Ngưỡng lấy từ settings (mặc định 0.99), không phải hằng số 0.8 của guide.
 
-    Đo thực tế trên NVIDIA NIM: confidence Auditor tự chấm là 0.95/0.98 gần như
+    Đo thực tế trên endpoint LLM: confidence Auditor tự chấm là 0.95/0.98 gần như
     mọi lần, nên ngưỡng 0.8 khiến Skeptic không bao giờ chạy.
     """
     confident = GraphState(finding=make_finding(), auditor_verdict=verdict(confidence=0.99))

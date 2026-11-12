@@ -104,6 +104,8 @@ class JSONExporter:
             "semgrep_stderr", "semgrep_version", "semgrep_paths", "semgrep_config",
             "scan_profile",
             "framework_hints",
+            "threat_model",
+            "threat_model_loaded",
             "knowledge_card_count",
             "triage_summary",
             "deterministic_triage_summary",

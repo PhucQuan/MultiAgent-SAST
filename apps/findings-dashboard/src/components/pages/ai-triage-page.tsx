@@ -10,7 +10,6 @@ import {
   Search,
   Shield,
   ShieldAlert,
-  Sparkles,
   UserCheck,
   XCircle,
 } from "lucide-react";
@@ -53,100 +52,88 @@ export function AiTriagePage({
   const needsReviewCount = findings.filter((f) => ["needs-review", "unknown"].includes(getDisplayStatus(f))).length;
 
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto bg-slate-50/50 p-8 dark:bg-[#0b0f19]">
-      <div className="mx-auto w-full max-w-[1380px] space-y-7">
+    <div className="flex flex-1 flex-col overflow-y-auto bg-slate-50/50 p-6 dark:bg-[#0b0f19]">
+      <div className="mx-auto w-full max-w-[1380px] space-y-6">
         {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="flex items-center gap-2">
-              <Bot className="h-6 w-6 text-blue-600" />
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                AI Multi-Agent Triage Command Center
-              </h1>
-            </div>
-            <p className="mt-1 text-[13.5px] text-slate-500">
-              Dual-agent consensus engine (Auditor Agent vs Skeptic Agent) automatically eliminating false positive noise.
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Triage queue
+            </h1>
+            <p className="mt-0.5 text-[12.5px] text-slate-500">
+              Multi-agent verification dispositions and false-positive suppression.
             </p>
           </div>
-
-          <Button
-            disabled
-            title="Batch AI triage is not exposed by the backend API."
-            className="h-9.5 gap-2 rounded-xl bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700"
-          >
-            <RefreshCw className="h-4 w-4" />
-            <span>Re-run AI Triage Batch (Unavailable)</span>
-          </Button>
         </div>
 
         {/* 3 Overview Stat Cards */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border border-rose-200 bg-white p-5 shadow-xs dark:border-rose-900/40 dark:bg-slate-900">
+          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between">
-              <span className="text-[12px] font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                Auditor: Confirmed Exploits
+              <span className="text-[12px] font-medium text-slate-600 dark:text-slate-400">
+                Confirmed actionable
               </span>
-              <ShieldAlert className="h-5 w-5 text-rose-600" />
+              <ShieldAlert className="h-4.5 w-4.5 text-rose-600" />
             </div>
-            <div className="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">
+            <div className="mt-2 text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">
               {confirmedCount}
             </div>
-            <p className="mt-1 text-[12px] text-slate-500">
-              Backend triage statuses; runtime exploit validation is not provided.
+            <p className="mt-1 text-[11.5px] text-slate-500">
+              Verified attack path
             </p>
           </div>
 
-          <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs dark:border-emerald-900/40 dark:bg-slate-900">
+          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between">
-              <span className="text-[12px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                Skeptic: Suppressed (FP)
+              <span className="text-[12px] font-medium text-slate-600 dark:text-slate-400">
+                Suppressed
               </span>
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600" />
             </div>
-            <div className="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">
+            <div className="mt-2 text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">
               {suppressedCount}
             </div>
-            <p className="mt-1 text-[12px] text-slate-500">
-              Filtered out due to defensive sanitizers, early returns, or safe types.
+            <p className="mt-1 text-[11.5px] text-slate-500">
+              Filtered by guard or sanitizer
             </p>
           </div>
 
-          <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-xs dark:border-amber-900/40 dark:bg-slate-900">
+          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between">
-              <span className="text-[12px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                Needs Review
+              <span className="text-[12px] font-medium text-slate-600 dark:text-slate-400">
+                Needs review
               </span>
-              <UserCheck className="h-5 w-5 text-amber-600" />
+              <UserCheck className="h-4.5 w-4.5 text-amber-600" />
             </div>
-            <div className="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">
+            <div className="mt-2 text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">
               {needsReviewCount}
             </div>
-            <p className="mt-1 text-[12px] text-slate-500">
-              Findings where agent confidence is moderate; pending human sign-off.
+            <p className="mt-1 text-[11.5px] text-slate-500">
+              Pending analyst decision
             </p>
           </div>
         </div>
 
         {/* Triage Queue Table */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4">
+        <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
-              <h3 className="font-bold text-[15px] text-slate-900 dark:text-slate-100">
-                Triage Queue & Multi-Agent Verdicts
+              <h3 className="font-semibold text-[14px] text-slate-900 dark:text-slate-100">
+                Review queue
               </h3>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                {filtered.length} findings
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                {filtered.length}
               </span>
             </div>
 
             {/* Filter pills */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               {["all", "confirmed", "likely", "suppressed", "needs-review"].map((status) => (
                 <button
                   key={status}
                   type="button"
                   onClick={() => setFilterStatus(status)}
-                  className={`rounded-lg px-3 py-1 text-[11.5px] font-medium transition-colors capitalize ${
+                  className={`rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-colors capitalize ${
                     filterStatus === status
                       ? "bg-blue-600 text-white shadow-xs"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
@@ -162,13 +149,13 @@ export function AiTriagePage({
             <table className="w-full text-left text-[12.5px]">
               <thead>
                 <tr className="border-b border-border bg-slate-50/60 font-semibold text-slate-500 dark:bg-slate-800/40 dark:text-slate-400">
-                  <th className="py-2.5 pl-4 pr-2">Rule / CWE</th>
+                  <th className="py-2.5 pl-3 pr-2">CWE / Rule</th>
                   <th className="px-2 py-2.5">Severity</th>
                   <th className="px-2 py-2.5">Location</th>
-                  <th className="px-2 py-2.5">AI Confidence</th>
-                  <th className="px-2 py-2.5">Engine Status</th>
-                  <th className="px-2 py-2.5">Reviewer Disposition</th>
-                  <th className="py-2.5 pl-2 pr-4 text-right">Quick Triage Action</th>
+                  <th className="px-2 py-2.5">Confidence</th>
+                  <th className="px-2 py-2.5">Status</th>
+                  <th className="px-2 py-2.5">Disposition</th>
+                  <th className="py-2.5 pl-2 pr-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -178,39 +165,39 @@ export function AiTriagePage({
                     className="hover:bg-slate-50/80 transition-colors dark:hover:bg-slate-800/40 cursor-pointer"
                     onClick={() => onOpenFindingDeepDive?.(finding)}
                   >
-                    <td className="py-3 pl-4 pr-2 font-medium text-slate-900 dark:text-slate-100">
-                      <div>{finding.cweId || "CWE-22"}</div>
+                    <td className="py-2.5 pl-3 pr-2 font-medium text-slate-900 dark:text-slate-100">
+                      <div>{finding.cweId || "CWE"}</div>
                       <div className="text-[11px] text-slate-400">{formatLabel(finding.family)}</div>
                     </td>
-                    <td className="px-2 py-3">
-                      <span className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white uppercase">
+                    <td className="px-2 py-2.5">
+                      <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
                         {finding.severity}
                       </span>
                     </td>
-                    <td className="px-2 py-3 font-mono text-[11.5px] text-blue-600 dark:text-blue-400">
-                      {shortenPath(finding.filePath, 2)}:{finding.line || 42}
+                    <td className="px-2 py-2.5 font-mono text-[11.5px] text-blue-600 dark:text-blue-400">
+                      {shortenPath(finding.filePath, 2)}:{finding.line ?? "-"}
                     </td>
-                    <td className="px-2 py-3 font-mono text-[12px] font-bold text-slate-700 dark:text-slate-300">
+                    <td className="px-2 py-2.5 font-mono text-[12px] font-semibold text-slate-700 dark:text-slate-300">
                       {finding.confidence == null ? "n/a" : `${(finding.confidence * 100).toFixed(0)}%`}
                     </td>
-                    <td className="px-2 py-3">
+                    <td className="px-2 py-2.5">
                       {finding.status === "suppressed" ? (
-                        <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                          Suppressed (False Positive)
+                        <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          Suppressed
                         </span>
                       ) : (
-                        <span className="rounded-md bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                        <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
                           {finding.status}
                         </span>
                       )}
                     </td>
-                    <td className="px-2 py-3">
-                      <span className="rounded-md border border-border bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-foreground">
+                    <td className="px-2 py-2.5">
+                      <span className="rounded-md border border-border bg-surface-muted px-2 py-0.5 text-[11px] font-semibold text-foreground">
                         {getReviewerDisposition(finding) ?? "Unreviewed"}
                       </span>
                     </td>
                     <td
-                      className="py-3 pl-2 pr-4 text-right"
+                      className="py-2.5 pl-2 pr-3 text-right"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex items-center justify-end gap-1.5">

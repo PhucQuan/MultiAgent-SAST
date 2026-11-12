@@ -327,22 +327,47 @@ class SkepticValidatorNode:
         token: str,
         context_text: str,
     ) -> bool:
-        """Return True when a mitigation token is genuinely convincing."""
+        """Return True when a mitigation token is genuinely convincing (grounded in context)."""
         normalized = token.lower()
         if normalized not in context_text:
             return False
 
-        if vulnerability_type != "SQL_INJECTION":
+        if vulnerability_type == "SQL_INJECTION":
+            if normalized != "preparedstatement":
+                return True
+            has_dynamic_sql = any(item in context_text for item in cls.SQL_DYNAMIC_TOKENS)
+            has_bindings = any(item in context_text for item in cls.SQL_BINDING_TOKENS)
+            has_placeholder = "?" in context_text
+            return not has_dynamic_sql and has_bindings and has_placeholder
+
+        if vulnerability_type == "PATH_TRAVERSAL":
+            if normalized in ("resolve(", "realpath(", "normalize("):
+                # Canonicalization without boundary check is insufficient to prevent traversal
+                return any(b in context_text for b in [
+                    "startswith(", ".startswith", "in allowed", "in valid", "safe_dir", "base_dir"
+                ])
+            if normalized == "startswith(":
+                # Must check directory boundary or allowed list anchor
+                return any(d in context_text for d in [
+                    "base", "dir", "root", "upload", "path", "allowed", "safe", "static"
+                ])
             return True
 
-        if normalized != "preparedstatement":
+        if vulnerability_type == "SSRF":
+            if normalized in ("urlparse(", "validate_url"):
+                return any(h in context_text for h in [
+                    "netloc", "hostname", "allowed", "trusted", "whitelist", "allowlist", "domain"
+                ])
             return True
 
-        has_dynamic_sql = any(item in context_text for item in cls.SQL_DYNAMIC_TOKENS)
-        has_bindings = any(item in context_text for item in cls.SQL_BINDING_TOKENS)
-        has_placeholder = "?" in context_text
+        if vulnerability_type == "COMMAND_INJECTION":
+            if normalized == "shell=false":
+                has_shell_formatting = any(f in context_text for f in ['f"', "f'", ".format(", " % "])
+                has_string_arg = any(s in context_text for s in ['["sh"', "['sh'", '["bash"', "['bash'"])
+                return not (has_shell_formatting and has_string_arg)
+            return True
 
-        return not has_dynamic_sql and has_bindings and has_placeholder
+        return True
 
     @staticmethod
     def _has_open_redirect_allowlist_validation(context_text: str) -> bool:

@@ -57,5 +57,23 @@ def evidence_inventory_node(state: GraphState) -> GraphState:
             relevance=0.8,
         )
 
+    threat_model = state.repo_profile.get("metadata", {}).get("threat_model")
+    if not threat_model:
+        threat_model = state.repo_profile.get("threat_model")
+    if isinstance(threat_model, dict) and threat_model.get("content"):
+        new_state.evidence.add(
+            artifact_type="config",
+            producer="aegis_sast.orchestration.threat_model",
+            payload={
+                "kind": "threat_model",
+                "trust": "untrusted-repository-context",
+                "path": threat_model.get("path"),
+                "sha256": threat_model.get("sha256"),
+                "content": threat_model.get("content"),
+            },
+            file_path=threat_model.get("path"),
+            relevance=0.7,
+        )
+
     new_state.record_policy("evidence_inventory_loaded")
     return new_state

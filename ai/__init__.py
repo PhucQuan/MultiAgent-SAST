@@ -1,4 +1,4 @@
-"""Multi-agent triage layer của Aegis-SAST (NVIDIA NIM + LangGraph).
+"""Tầng multi-agent triage của Aegis-SAST (OpenAI-compatible + LangGraph).
 
 Điểm vào chính:
     from ai.graph.build import run_triage

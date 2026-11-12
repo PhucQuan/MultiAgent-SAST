@@ -7,7 +7,6 @@ import importlib.util
 import subprocess
 from pathlib import Path
 
-from aegis_sast.api.routes import ScanPipelineConfig, ScanPipelineRequestModel
 from aegis_sast.integrations.semgrep_runner import SemgrepRunner
 from aegis_sast.orchestration.service import ScanPipelineRequest, ScanPipelineService
 
@@ -99,12 +98,10 @@ def test_web_scan_defaults_to_semgrep_and_executes_process(monkeypatch, tmp_path
 
 
 def test_web_scan_contract_defaults_to_semgrep():
-    config = ScanPipelineConfig()
-    assert config.scan_engine == "semgrep"
-    assert config.rule_profile == "auto"
-
-    request = ScanPipelineRequestModel(path="examples/vulnerable_express.js")
-    assert request.config.scan_engine == "semgrep"
+    request = ScanPipelineRequest(
+        target_path=Path("examples/vulnerable_express.js"))
+    assert request.scan_engine == "semgrep"
+    assert request.rule_profile == "auto"
 
     bridge_request = _load_bridge().build_request(
         {"targetPath": "examples/vulnerable_express.js"}

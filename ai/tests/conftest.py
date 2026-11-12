@@ -14,7 +14,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from ai import config as config_module  # noqa: E402
-from ai.llm.nvidia_client import llm_client  # noqa: E402
+from ai.llm.openai_compatible_client import llm_client  # noqa: E402
 from ai.schemas.finding import (  # noqa: E402
     DataFlowStep,
     EvidenceBundle,
@@ -30,13 +30,13 @@ from ai.schemas.hypothesis import (  # noqa: E402
 from ai.schemas.verdict import AgentVerdict, JudgeDecision, TriageState  # noqa: E402
 
 ENV = {
-    "NVIDIA_API_KEY": "nvapi-test-key",
-    "NVIDIA_BASE_URL": "https://integrate.api.nvidia.com/v1",
-    "AEGIS_MODEL_HYPOTHESIS": "qwen/qwen3-coder-480b-a35b-instruct",
-    "AEGIS_MODEL_AUDITOR": "qwen/qwen3-coder-480b-a35b-instruct",
-    "AEGIS_MODEL_SKEPTIC": "deepseek-ai/deepseek-v3.1",
-    "AEGIS_MODEL_JUDGE": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
-    "AEGIS_MODEL_FALLBACK": "meta/llama-3.1-405b-instruct,mistralai/mistral-large-3-675b-instruct-2512",
+    "OPENAI_COMPATIBLE_API_KEY": "test-key",
+    "OPENAI_COMPATIBLE_BASE_URL": "http://127.0.0.1:9999/v1",
+    "AEGIS_MODEL_HYPOTHESIS": "test/hypothesis",
+    "AEGIS_MODEL_AUDITOR": "test/auditor",
+    "AEGIS_MODEL_SKEPTIC": "test/skeptic",
+    "AEGIS_MODEL_JUDGE": "test/judge",
+    "AEGIS_MODEL_FALLBACK": "test/fallback-1,test/fallback-2",
     "AEGIS_TEMP_HYPOTHESIS": "0.5",
     "AEGIS_TEMP_AUDITOR": "0.3",
     "AEGIS_TEMP_SKEPTIC": "0.0",
@@ -56,7 +56,7 @@ def env_settings(monkeypatch, tmp_path):
     hình trên máy lập trình viên và API key thật bị kéo vào test.
     """
     monkeypatch.setitem(config_module.Settings.model_config, "env_file", ())
-    for k in ("NVIDIA_API_KEYS", "AEGIS_SEED", "AEGIS_SKIP_SKEPTIC_CONFIDENCE"):
+    for k in ("OPENAI_COMPATIBLE_API_KEYS", "AEGIS_SEED", "AEGIS_SKIP_SKEPTIC_CONFIDENCE"):
         monkeypatch.delenv(k, raising=False)
     for k, v in ENV.items():
         monkeypatch.setenv(k, v)
@@ -261,7 +261,7 @@ def no_network(monkeypatch):
     """Chặn mọi lời gọi mạng: client mặc định là fake không gọi tool nào.
 
     Nếu thiếu fixture này, tool-use loop của Auditor sẽ khởi tạo OpenAI client
-    thật và bắn request ra `integrate.api.nvidia.com` khi chạy test.
+    thật và bắn request ra endpoint đã cấu hình khi chạy test.
     """
     monkeypatch.setattr(llm_client, "_client", FakeOpenAIClient([]))
 

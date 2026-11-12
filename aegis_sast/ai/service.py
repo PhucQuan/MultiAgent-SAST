@@ -1,7 +1,7 @@
 """AITriageService — API công khai duy nhất để Core gọi tầng AI.
 
 Trước khi có lớp này, `orchestration` biết về client Gemini còn script
-benchmark biết về graph NVIDIA. Mỗi thay đổi ở tầng AI lan ra cả hai nơi, và
+benchmark biết trực tiếp về graph. Mỗi thay đổi ở tầng AI lan ra cả hai nơi, và
 không chỗ nào áp được policy một cách nhất quán.
 
 Giờ mọi đường đều đi qua `triage()`. Ba việc luôn xảy ra ở đây, không bỏ qua
@@ -37,7 +37,7 @@ def _lazy_ai_imports():
     """Nạp lớp multi-agent muộn.
 
     `ai/` kéo theo LangGraph và pydantic-settings, và `Settings` yêu cầu
-    NVIDIA_API_KEY. Import ở đầu module sẽ làm `aegis_sast` không import được
+    cấu hình API. Import ở đầu module sẽ làm `aegis_sast` không import được
     trên máy chỉ chạy static SAST — tức là biến một tính năng tuỳ chọn thành
     phụ thuộc bắt buộc.
     """
@@ -191,7 +191,7 @@ class AITriageService:
 
         decision = state.judge_decision
         usage = ModelUsage(
-            provider="nvidia_nim",
+            provider="openai_compatible",
             tool_calls=state.tool_calls_used,
             input_tokens=state.tokens_used,
         )
@@ -210,7 +210,7 @@ class AITriageService:
                 status is TriageStatus.FALSE_POSITIVE
                 and bool(validator and validator.proved_safe_pattern)
             ),
-            provider="nvidia_nim",
+            provider="openai_compatible",
             prompt_version=settings.prompt_version,
             graph_version=settings.graph_version,
             knowledge_version=settings.knowledge_version,

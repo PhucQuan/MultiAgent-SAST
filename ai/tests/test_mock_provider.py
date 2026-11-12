@@ -23,12 +23,12 @@ from ai.llm.mock_provider import (
     MockTimeoutError,
     install_mock,
 )
-from ai.llm.nvidia_client import NvidiaLLMClient, extract_json
+from ai.llm.openai_compatible_client import OpenAICompatibleLLMClient, extract_json
 
 
 @pytest.fixture
 def client():
-    return NvidiaLLMClient()
+    return OpenAICompatibleLLMClient()
 
 
 def test_mock_returns_scripted_json(client):

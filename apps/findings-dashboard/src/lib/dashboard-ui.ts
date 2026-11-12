@@ -22,6 +22,92 @@ export interface ReportSourceDescriptor {
   tone: BadgeTone;
 }
 
+export function cleanRuleId(ruleId: string): string {
+  if (!ruleId) return "";
+  return ruleId
+    .replace(/^aegis[-._](python[-._])?/i, "")
+    .replace(/^python[-._]lang[-._]security[-._]/i, "")
+    .replace(/^aegis[-._]/i, "")
+    .trim();
+}
+
+export function formatVulnerabilityTitle(finding: {
+  title?: string | null;
+  ruleId?: string | null;
+  family?: string | null;
+  cweId?: string | null;
+}): string {
+  let title = (finding.title || "").trim();
+
+  // Clean any corrupted utf-8 characters like Â·
+  title = title.replace(/Â·/g, "·").replace(/[\u00C2\u00A0]/g, " ").trim();
+
+  // Strip internal engine prefixes from title if they leaked through
+  title = title
+    .replace(/^aegis[-._](python[-._])?/i, "")
+    .replace(/^python[-._]lang[-._]security[-._]/i, "")
+    .replace(/^aegis[-._]/i, "")
+    .trim();
+
+  // If title has a "· CWE-..." suffix, clean it up
+  if (title.includes("·")) {
+    const parts = title.split("·");
+    if (parts[0].trim()) {
+      title = parts[0].trim();
+    }
+  }
+
+  // Convert technical slugs like "interprocedural.command_injection" or "cmdi-os-system" into readable title
+  const lower = title.toLowerCase();
+  if (lower.includes("cmdi-os-system") || lower === "os_command" || lower.includes("cmdi")) {
+    return "OS Command Injection";
+  }
+  if (lower.includes("interprocedural.command_injection") || lower.includes("interprocedural_command_injection")) {
+    return "Command Injection (Inter-procedural)";
+  }
+  if (lower.includes("interprocedural.sql_injection") || lower.includes("interprocedural_sql_injection")) {
+    return "SQL Injection (Inter-procedural)";
+  }
+  if (lower.includes("codeinj-eval") || lower.includes("unsafe_eval")) {
+    return "Code Injection via eval()";
+  }
+  if (lower.includes("codeinj-exec") || lower.includes("unsafe_exec")) {
+    return "Code Injection via exec()";
+  }
+  if (lower.includes("subprocess-run") || lower.includes("subprocess_run")) {
+    return "Command Injection via subprocess";
+  }
+  if (lower.includes("reflected-xss") || lower.includes("reflected_xss")) {
+    return "Reflected Cross-Site Scripting (XSS)";
+  }
+  if (lower.includes("string-concat") || lower === "string_concat") {
+    return "Dynamic String Concatenation in Query";
+  }
+  if (lower.includes("path-traversal") || lower.includes("path_traversal")) {
+    return "Path Traversal File Access";
+  }
+  if (lower.includes("insecure-deserialization") || lower.includes("insecure_deserialization")) {
+    return "Insecure Object Deserialization";
+  }
+
+  // If title is just a technical rule ID like "interprocedural.command_injection", convert to friendly title
+  if (!title || (title.includes(".") && !title.includes(" "))) {
+    const cleaned = cleanRuleId(finding.ruleId || title);
+    if (cleaned) {
+      title = formatLabel(cleaned);
+    } else if (finding.family) {
+      title = formatLabel(finding.family);
+    }
+  }
+
+  // Capitalize properly
+  if (/^inter-?procedural/i.test(title)) {
+    title = title.replace(/^inter-?procedural\s+/i, "Inter-procedural ");
+  }
+
+  return title || "Security Vulnerability";
+}
+
 export function formatLabel(value: string): string {
   const acronymSet = new Set([
     "api",

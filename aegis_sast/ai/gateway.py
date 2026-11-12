@@ -1,7 +1,7 @@
 """Provider gateway — lối duy nhất mà tầng AI chạm tới một mô hình ngôn ngữ.
 
 Trước đây có hai đường song song: `orchestration` gọi client Gemini, còn lớp
-multi-agent gọi client NVIDIA. Hệ quả là đổi provider phải sửa code ở nhiều
+multi-agent gọi trực tiếp một client riêng. Hệ quả là đổi provider phải sửa code ở nhiều
 nơi, và một báo cáo không nói được nó đến từ mô hình nào — hai điều đều hỏng
 cho một công trình cần tái lập kết quả.
 
@@ -104,10 +104,10 @@ class MockGateway:
         )
 
 
-class NvidiaGateway:
-    """Adapter quanh `ai.llm.nvidia_client`, đường chạy chính hiện nay."""
+class OpenAICompatibleGateway:
+    """Adapter quanh client OpenAI-compatible, đường chạy chính hiện nay."""
 
-    name = "nvidia_nim"
+    name = "openai_compatible"
 
     def __init__(self, client=None):
         self._client = client
@@ -115,7 +115,7 @@ class NvidiaGateway:
     @property
     def client(self):
         if self._client is None:
-            from ai.llm.nvidia_client import llm_client
+            from ai.llm.openai_compatible_client import llm_client
 
             self._client = llm_client
         return self._client
@@ -158,7 +158,7 @@ class NvidiaGateway:
 
 _REGISTRY: dict[str, Any] = {
     "mock": MockGateway,
-    "nvidia_nim": NvidiaGateway,
+    "openai_compatible": OpenAICompatibleGateway,
 }
 
 

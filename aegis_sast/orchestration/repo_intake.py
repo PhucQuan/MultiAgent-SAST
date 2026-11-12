@@ -5,6 +5,7 @@ from typing import Dict, Iterable, List, Optional, Set
 
 from aegis_sast.core.registry import PluginRegistry, get_registry
 from aegis_sast.orchestration.state import RepoProfile
+from aegis_sast.orchestration.threat_model import ThreatModelLoader
 
 
 class RepoIntake:
@@ -116,9 +117,11 @@ class RepoIntake:
         self,
         registry: Optional[PluginRegistry] = None,
         max_inspected_files: int = 24,
+        threat_model_loader: Optional[ThreatModelLoader] = None,
     ):
         self.registry = registry or get_registry()
         self.max_inspected_files = max_inspected_files
+        self.threat_model_loader = threat_model_loader or ThreatModelLoader()
         self._ensure_builtin_plugins()
 
     def analyze_target(self, target_path: Path) -> RepoProfile:
@@ -136,6 +139,7 @@ class RepoIntake:
         )
         scan_profile = self.choose_scan_profile(detected_languages)
         analysis_plan = self.build_analysis_plan(detected_languages)
+        threat_model = self.threat_model_loader.load(target)
 
         return RepoProfile(
             target_path=str(target),
@@ -155,6 +159,8 @@ class RepoIntake:
                     self._relative_or_name(path, target)
                     for path in supported_files[:12]
                 ],
+                "threat_model": threat_model.to_dict() if threat_model else None,
+                "threat_model_loaded": threat_model is not None,
             },
         )
 

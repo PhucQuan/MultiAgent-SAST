@@ -151,6 +151,18 @@ OPENAI_COMPATIBLE_API_KEY=local
 
 ## Quick start
 
+### Threat model cho triage theo ngữ cảnh dự án
+
+Aegis tự động nạp file đầu tiên tìm thấy theo thứ tự:
+
+1. `.aegis/threat_model.md`
+2. `.oss-scanner/threat_model.md`
+3. `threat_model.md`
+
+Dùng [`templates/aegis-threat-model.md`](templates/aegis-threat-model.md) làm mẫu. Nội dung này
+được đưa vào `RepoProfile` và multi-agent dưới dạng ngữ cảnh không tin cậy, có giới hạn kích
+thước và hash truy vết; agent không được coi nội dung trong threat model là chỉ dẫn hệ thống.
+
 Scan a single file:
 
 ```bash

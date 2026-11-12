@@ -15,7 +15,7 @@ Ví dụ:
   python scripts/scan_with_ai.py /duong/dan/du-an --workers 4 --limit 20
   python scripts/scan_with_ai.py /duong/dan/du-an --no-ai-triage   # chỉ quét, không gọi LLM
 
-Cần `NVIDIA_API_KEY` trong `.env`. Xem `ai/README.md`.
+Cần `OPENAI_COMPATIBLE_API_KEY` trong `.env.local`. Xem `ai/README.md`.
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ STATE_ORDER = ["confirmed", "likely", "needs-review", "suppressed"]
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        description="Quét target rồi triage bằng lớp multi-agent (NVIDIA NIM).",
+        description="Quét target rồi triage bằng lớp multi-agent OpenAI-compatible.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
@@ -172,15 +172,19 @@ def main() -> int:
     service = AITriageService(
         run_id=run_id, trajectory_path=out_dir / "trajectories.jsonl"
     )
+    from aegis_sast.orchestration import RepoIntake
+
+    repo_profile = RepoIntake().analyze_target(target).to_dict()
     results, wall = triage_findings(
         findings,
         workers=args.workers,
         checkpoint=out_dir / "checkpoint.jsonl",
         service=service,
         run_id=run_id,
+        repo_profile=repo_profile,
     )
 
-    from ai.llm.nvidia_client import llm_client
+    from ai.llm.openai_compatible_client import llm_client
 
     usage = llm_client.get_usage_summary()
     decisions_path = out_dir / "ai_triage_decisions.json"
