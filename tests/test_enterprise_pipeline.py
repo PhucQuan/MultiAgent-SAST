@@ -137,6 +137,20 @@ def test_git_version_records_commit_and_dirty_state(tmp_path):
     assert dirty["snapshot_immutable"] is False
 
 
+def test_semgrep_invalid_encoding_is_reported_as_error(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    def fake_run(cmd, **kwargs):
+        assert kwargs["errors"] == "replace"
+        (tmp_path / "semgrep.json").write_bytes(b'\xff')
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("orchestrator.engines.subprocess.run", fake_run)
+    result = EngineRunner(tmp_path).run_semgrep(str(tmp_path), str(tmp_path))
+    assert result.status == "error"
+    assert not result.findings
+
+
 def test_shannon_uses_application_url_and_source_repo(tmp_path, monkeypatch):
     from types import SimpleNamespace
     seen = {}
@@ -153,6 +167,36 @@ def test_shannon_uses_application_url_and_source_repo(tmp_path, monkeypatch):
     assert cmd[cmd.index("-r") + 1] == str(tmp_path)
     assert "--format" not in cmd and "secret" not in cmd
     assert result.status == "partial"
+
+
+def test_shannon_wsl_uses_config_and_does_not_put_key_in_command(tmp_path, monkeypatch):
+    import os
+    from types import SimpleNamespace
+
+    if os.name != "nt":
+        pytest.skip("Kiểm thử chuyển đường dẫn Windows sang WSL")
+    config = tmp_path / "models.json"
+    config.write_text('{}', encoding="utf-8")
+    monkeypatch.setenv("AEGIS_SHANNON_WSL_DISTRO", "Ubuntu-24.04")
+    monkeypatch.setenv("AEGIS_SHANNON_MODELS_CONFIG", str(config))
+    monkeypatch.setenv("AEGIS_SHANNON_MODEL", "aegis:model")
+    seen = {}
+
+    def fake_run(cmd, **kwargs):
+        seen.update(cmd=cmd, env=kwargs["env"])
+        return SimpleNamespace(returncode=1, stdout="", stderr="secret")
+
+    monkeypatch.setattr("orchestrator.engines.subprocess.run", fake_run)
+    result = EngineRunner(tmp_path).run_shannon(
+        "http://target:3000", str(tmp_path / "out"), base_url="http://localhost:8001/v1",
+        api_key="secret", model="model", repo_path=str(tmp_path))
+    assert seen["cmd"][:3] == ["wsl", "-d", "Ubuntu-24.04"]
+    assert seen["cmd"][seen["cmd"].index("-r") + 1].startswith("/mnt/")
+    assert "--models-config" in seen["cmd"] and "secret" not in seen["cmd"]
+    assert seen["env"]["SHANNON_AI_MODEL"] == "aegis:model"
+    assert "host.docker.internal" in seen["env"]["SHANNON_AI_BASE_URL"]
+    assert "SHANNON_AI_API_KEY" in seen["env"]["WSLENV"]
+    assert result.error == "[REDACTED]"
 
 
 def test_enterprise_passes_git_revision_to_ai_and_retains_version(tmp_path, monkeypatch):

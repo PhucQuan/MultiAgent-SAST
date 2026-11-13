@@ -145,6 +145,27 @@ def test_auditor_executes_tool_calls(
     assert "mock: run" in out.tool_calls_made[0]["result"]
 
 
+def test_auditor_retries_without_tool_protocol_and_preserves_budget(monkeypatch, fake_openai, hypothesis):
+    from ai.nodes import auditor
+    tool_call = FakeToolCall("call_1", "get_function_body", '{"function_name": "run"}')
+    fake_openai([
+        FakeResponse(FakeMessage(content=None, tool_calls=[tool_call]), FakeUsage()),
+        FakeResponse(FakeMessage(content="done"), FakeUsage()),
+    ])
+    monkeypatch.setattr(auditor, "dispatch_tool_call", lambda *_args: "tool evidence")
+    prompts = []
+    def structured(**kwargs):
+        prompts.append(kwargs["messages"])
+        return None if len(prompts) == 1 else verdict()
+    monkeypatch.setattr(auditor.llm_client, "call_structured", structured)
+    out = auditor_node(GraphState(finding=make_finding(), hypothesis=hypothesis))
+    assert out.auditor_verdict is not None and not out.llm_failed
+    assert len(out.tool_calls_made) == 1
+    assert any(message["role"] == "tool" for message in prompts[0])
+    assert all(message["role"] != "tool" for message in prompts[1])
+    assert "tool evidence" in prompts[1][-1]["content"]
+
+
 def test_auditor_tool_loop_capped_at_five(fake_structured, fake_openai, hypothesis):
     fake_structured({"AgentVerdict": verdict()})
     always_tool = [

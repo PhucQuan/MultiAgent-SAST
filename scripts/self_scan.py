@@ -68,8 +68,16 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "selfscan")
     parser.add_argument("--ai-triage-limit", type=int, default=5)
     parser.add_argument("--agentgg-local-sast-only", action="store_true")
+    parser.add_argument("--agentgg-timeout", type=int, default=900)
+    parser.add_argument("--agentgg-max-batches", type=int)
+    parser.add_argument("--agentgg-max-turns", type=int, default=6)
+    parser.add_argument("--agentgg-concurrency", type=int, default=3)
+    parser.add_argument("--shannon-target", default="")
     parser.add_argument("--configured-llm-for-engines", action="store_true")
     args = parser.parse_args()
+    if (args.agentgg_timeout < 1 or args.agentgg_max_turns < 1 or args.agentgg_concurrency < 1
+            or (args.agentgg_max_batches is not None and args.agentgg_max_batches < 1)):
+        parser.error("Giới hạn AgentGG phải là số nguyên dương")
 
     from orchestrator.pipeline import EnterpriseOptions, run_enterprise_scan
 
@@ -111,6 +119,11 @@ def main() -> int:
                 max_depth=args.max_depth,
                 ai_triage_limit=args.ai_triage_limit,
                 agentgg_local_sast_only=args.agentgg_local_sast_only,
+                agentgg_timeout_sec=args.agentgg_timeout,
+                agentgg_max_batches=args.agentgg_max_batches,
+                agentgg_max_turns=args.agentgg_max_turns,
+                agentgg_concurrency=args.agentgg_concurrency,
+                shannon_target=args.shannon_target,
                 exclude_dir_names=DEFAULT_EXCLUDE_DIRS,
                 exclude_globs=("*.min.js",),
             ), **engine_llm,

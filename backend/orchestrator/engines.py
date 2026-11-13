@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Sequence
 
 
@@ -89,8 +89,11 @@ class EngineRunner:
                 cmd += ["--exclude", pattern]
         cmd.append(target)
         try:
+            # Semgrep trên Windows có thể ghi thông báo theo bảng mã của hệ
+            # thống. Không để lỗi giải mã stderr che mất trạng thái quét;
+            # báo cáo JSON vẫn được kiểm tra riêng và nghiêm ngặt bên dưới.
             proc = subprocess.run(cmd, capture_output=True,
-                                  text=True, timeout=timeout)
+                                  text=True, errors="replace", timeout=timeout)
             out_file = Path(output_dir) / "semgrep.json"
             ok_file = out_file.exists() and out_file.stat().st_size > 0
             # semgrep exits 0 (clean) or 1 (findings present); anything
@@ -106,7 +109,7 @@ class EngineRunner:
                     result.status = "completed"
                     result.metadata.update(report_path=str(out_file),
                                            files_scanned=len(scanned) if isinstance(scanned, list) else None)
-                except (OSError, json.JSONDecodeError, ValueError) as exc:
+                except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
                     result.status = "error"
                     result.error = str(exc)
             else:
@@ -128,7 +131,8 @@ class EngineRunner:
     def run_agentgg(self, target: str, output_dir: str,
                     base_url: str = "", api_key: str = "",
                     model: str = "", timeout: int = 900,
-                    local_sast_only: bool = False) -> EngineResult:
+                    local_sast_only: bool = False, max_batches: int | None = None,
+                    max_turns: int = 6, concurrency: int = 3) -> EngineResult:
         result = EngineResult(engine="agentgg")
         t0 = time.time()
         if not Path(target).is_dir():
@@ -158,10 +162,10 @@ class EngineRunner:
             local_tsx = agentgg_dir / "node_modules" / "tsx" / "dist" / "cli.mjs"
             if local_tsx.is_file():
                 cmd = ["node", str(local_tsx), str(agentgg_dir / "packages" / "cli" / "src" / "cli.ts"),
-                       "scan", target, "-o", output_dir, "--concurrency", "3"]
+                       "scan", target, "-o", output_dir, "--concurrency", str(concurrency)]
             else:
                 cmd = ["pnpm", "--prefix", str(agentgg_dir), "agentgg", "scan",
-                       target, "-o", output_dir, "--concurrency", "3"]
+                       target, "-o", output_dir, "--concurrency", str(concurrency)]
             # AgentGG's default selection excludes its custom catalog. Select
             # the same official categories explicitly, then add our static
             # review agents. Relative paths avoid the CLI splitting spaces in
@@ -190,7 +194,7 @@ class EngineRunner:
                             except OSError:
                                 result.metadata["skill_selection"].setdefault("unreadable", []).append(skill.name)
         else:
-            cmd = ["npx", "agentgg", "scan", target, "--output", output_dir, "--concurrency", "3"]
+            cmd = ["npx", "agentgg", "scan", target, "--output", output_dir, "--concurrency", str(concurrency)]
         # Gateway OpenAI-compatible được truyền qua biến môi trường;
         # --base-url là tùy chọn riêng cho Ollama trong CLI AgentGG hiện tại.
         if base_url and api_key:
@@ -198,9 +202,12 @@ class EngineRunner:
         cmd += ["--no-auto-exclude"]
         if local_sast_only:
             # Giới hạn chi phí khi chạy bốn tác tử SAST; vẫn giữ bước validate.
-            cmd += ["--no-recon", "--max-turns", "6"]
-            result.metadata["skill_selection"]["max_turns"] = 6
+            cmd += ["--no-recon", "--max-turns", str(max_turns)]
+            result.metadata["skill_selection"]["max_turns"] = max_turns
             result.metadata["skill_selection"]["recon_enabled"] = False
+        if max_batches is not None:
+            cmd += ["--max-batches", str(max_batches)]
+            result.metadata["batch_limit"] = max_batches
         if model:
             cmd += ["--model", model]
 
@@ -233,6 +240,9 @@ class EngineRunner:
             except OSError:
                 result.status = "partial"
                 result.error = "AgentGG chưa tạo báo cáo tổng hợp để xác nhận phạm vi quét"
+        if result.status == "completed" and max_batches is not None:
+            result.status = "partial"
+            result.error = "AgentGG chạy giới hạn số batch; chưa xác minh độ phủ toàn bộ mã"
         return result
 
     def run_shannon(self, target: str, output_dir: str,
@@ -265,14 +275,68 @@ class EngineRunner:
         if model:
             env["SHANNON_AI_MODEL"] = model
 
+        # Shannon 3.x không chạy trực tiếp trên Windows. Người vận hành có
+        # thể chọn WSL và một models.json riêng cho mô hình ngoài danh mục.
+        distro = env.get("AEGIS_SHANNON_WSL_DISTRO", "").strip()
+        models_config = env.get("AEGIS_SHANNON_MODELS_CONFIG", "").strip()
+        custom_model = env.get("AEGIS_SHANNON_MODEL", "").strip()
+        if custom_model:
+            env["SHANNON_AI_MODEL"] = custom_model
+        if models_config and not Path(models_config).is_file():
+            result.status = "error"
+            result.error = "Không tìm thấy tệp cấu hình mô hình Shannon"
+            return result
+        if distro:
+            if os.name != "nt":
+                result.status = "error"
+                result.error = "Tùy chọn WSL chỉ hỗ trợ máy chủ Windows"
+                return result
+
+            def wsl_path(value: str) -> str:
+                path = PureWindowsPath(str(Path(value).resolve()))
+                if not path.drive or not path.drive.endswith(":"):
+                    raise ValueError("WSL cần đường dẫn thuộc ổ đĩa Windows")
+                return "/mnt/" + path.drive[0].lower() + "/" + "/".join(path.parts[1:])
+
+            try:
+                Path(output_dir).mkdir(parents=True, exist_ok=True)
+                cmd = ["wsl", "-d", distro]
+                wsl_user = env.get("AEGIS_SHANNON_WSL_USER", "").strip()
+                if wsl_user:
+                    cmd += ["-u", wsl_user]
+                cmd += ["--", "npx", "--yes",
+                       "--package=node@22", "--package=@keygraph/shannon",
+                       "shannon", "start", "-u", target, "-r", wsl_path(repo_path),
+                       "-o", wsl_path(output_dir), "--follow"]
+                if models_config:
+                    cmd += ["--models-config", wsl_path(models_config)]
+            except (OSError, ValueError) as exc:
+                result.status = "error"
+                result.error = str(exc)
+                return result
+            # Các biến chứa khóa không xuất hiện trong dòng lệnh.
+            names = ("SHANNON_AI_BASE_URL", "SHANNON_AI_API_KEY", "SHANNON_AI_MODEL")
+            existing = [part for part in env.get("WSLENV", "").split(":") if part]
+            existing_names = {part.split("/", 1)[0] for part in existing}
+            env["WSLENV"] = ":".join(existing + [name for name in names if name not in existing_names])
+            if "SHANNON_AI_BASE_URL" in env:
+                env["SHANNON_AI_BASE_URL"] = re.sub(
+                    r"^(https?://)(?:localhost|127\.0\.0\.1)(?=[:/]|$)",
+                    r"\1host.docker.internal", env["SHANNON_AI_BASE_URL"], flags=re.I,
+                )
+            result.metadata["runtime"] = "wsl"
+        elif models_config:
+            cmd += ["--models-config", models_config]
+
         try:
             proc = subprocess.run(cmd, capture_output=True,
                                   text=True, timeout=timeout,
                                   cwd=str(self.project_root), env=env)
-            result.raw_output = proc.stdout[-3000:]
+            result.raw_output = proc.stdout[-3000:].replace(api_key, "[REDACTED]") if api_key else proc.stdout[-3000:]
             result.status = "completed" if proc.returncode == 0 else "error"
             if proc.returncode != 0:
-                result.error = (proc.stderr or proc.stdout or "")[-1000:]
+                error = (proc.stderr or proc.stdout or "")[-1000:]
+                result.error = error.replace(api_key, "[REDACTED]") if api_key else error
         except subprocess.TimeoutExpired:
             result.status = "timeout"
             result.error = f"Timed out after {timeout}s"
@@ -296,7 +360,7 @@ class EngineRunner:
         p = Path(output_dir) / "semgrep.json"
         if p.exists():
             try:
-                data = json.loads(p.read_text())
+                data = json.loads(p.read_text(encoding="utf-8"))
                 for r in data.get("results", []):
                     sev = r.get("extra", {}).get("severity", "INFO").lower()
                     findings.append({
@@ -308,7 +372,7 @@ class EngineRunner:
                         "description": r.get("extra", {}).get("message", ""),
                         "code": r.get("extra", {}).get("lines", "")[:200],
                     })
-            except (json.JSONDecodeError, KeyError):
+            except (OSError, UnicodeError, json.JSONDecodeError, KeyError):
                 pass
         return findings
 

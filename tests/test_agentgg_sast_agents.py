@@ -85,3 +85,22 @@ def test_agentgg_local_only_selects_project_agents(tmp_path, monkeypatch):
     assert result.metadata['skill_selection']['requested_templates'] == ['integrations/agentgg/aegis-sast-agents/']
     assert '--no-recon' in observed['cmd']
     assert observed['cmd'][observed['cmd'].index('--max-turns') + 1] == '6'
+
+
+def test_agentgg_bounded_run_is_not_claimed_as_full_coverage(tmp_path, monkeypatch):
+    agentgg = tmp_path / 'integrations' / 'agentgg'
+    (agentgg / 'aegis-sast-agents').mkdir(parents=True)
+    (agentgg / 'package.json').write_text('{}', encoding='utf-8')
+    observed = {}
+    def run(cmd, **kwargs):
+        observed['cmd'] = cmd
+        observed['timeout'] = kwargs['timeout']
+        return SimpleNamespace(returncode=0, stdout='', stderr='')
+    monkeypatch.setattr('backend.orchestrator.engines.subprocess.run', run)
+    result = EngineRunner(tmp_path).run_agentgg(
+        _target(tmp_path), str(tmp_path / 'out'), local_sast_only=True,
+        timeout=75, max_batches=2, max_turns=1, concurrency=1)
+    assert result.status == 'partial'
+    assert result.metadata['batch_limit'] == 2 and observed['timeout'] == 75
+    assert observed['cmd'][observed['cmd'].index('--concurrency') + 1] == '1'
+    assert observed['cmd'][observed['cmd'].index('--max-batches') + 1] == '2'
