@@ -93,6 +93,8 @@ class TriageVerdict(BaseModel):
     rationale: str = ""
     evidence_ids: list[str] = Field(default_factory=list)
     evidence: list[EvidenceReference] = Field(default_factory=list)
+    evidence_assessments: list[dict] = Field(default_factory=list)
+    hypotheses: list[dict] = Field(default_factory=list)
     unresolved_questions: list[str] = Field(default_factory=list)
     recommended_action: RecommendedAction = RecommendedAction.HUMAN_REVIEW
     # Chỉ True khi policy tất định đã cho phép — không phải khi model nói thế.

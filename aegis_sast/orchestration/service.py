@@ -39,6 +39,7 @@ class ScanPipelineRequest:
     export_reports: bool = True
     scan_engine: str = "semgrep"
     rule_profile: str = "auto"
+    semgrep_no_git_ignore: bool = False
 
     def __post_init__(self) -> None:
         """Normalize filesystem inputs and list values."""
@@ -459,11 +460,11 @@ class ScanPipelineService:
                 rules_path=str(request.rules_path) if request.rules_path else None,
                 append_rules_paths=append_rule_strs if append_rule_strs else None,
             )
-            matches = runner.run(
-                str(request.target_path),
-                exclude_dir_names=request.exclude_dir_names,
-                exclude_globs=request.exclude_globs,
-            )
+            run_options = {"exclude_dir_names": request.exclude_dir_names,
+                           "exclude_globs": request.exclude_globs}
+            if request.semgrep_no_git_ignore:
+                run_options["no_git_ignore"] = True
+            matches = runner.run(str(request.target_path), **run_options)
 
             if runner.last_error:
                 fallback_reason = runner.last_error
@@ -505,6 +506,7 @@ class ScanPipelineService:
             findings = bridge.bridge_matches(matches, project_root=project_root)
 
             # Pha 2: Inter-procedural Cross-File Taint Engine
+            cross_file_error = None
             if request.target_path.is_dir() or project_root.exists():
                 try:
                     from aegis_sast.analysis.cross_file_taint import CrossFileTaintEngine
@@ -535,16 +537,15 @@ class ScanPipelineService:
                         )
                         findings = bridge._deduplicate_findings(cross_findings + findings)
                 except Exception as cross_err:
-                    pass
+                    cross_file_error = f"{type(cross_err).__name__}: {cross_err}"
 
             vulnerabilities = [
                 ImportedNormalizedVulnerability(finding=f) for f in findings
             ]
 
-            files_scanned = 1
-            if request.target_path.is_dir():
-                py_count = len(list(request.target_path.rglob("*.py")))
-                files_scanned = py_count or len({m.file_path for m in matches}) or 1
+            files_scanned = getattr(runner, "last_scanned_count", None)
+            if files_scanned is None:
+                files_scanned = len({m.file_path for m in matches})
 
             end_time = datetime.now()
             return ScanResult(
@@ -560,6 +561,8 @@ class ScanPipelineService:
                 "rule_profile": runner.config_description,
                 "semgrep_command": runner.last_command,
                 "semgrep_match_count": runner.last_match_count,
+                "semgrep_files_scanned": files_scanned,
+                "cross_file_error": cross_file_error,
             }
         except RuntimeError as exc:
             # RuntimeError from SemgrepRunner means semgrep binary is missing or

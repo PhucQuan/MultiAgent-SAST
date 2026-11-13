@@ -6,8 +6,7 @@ phải tồn tại ở đây dưới dạng artifact có `content_hash` và `pro
 
 Ledger là append-only có chủ đích: một tool chạy lại với tham số khác không
 được ghi đè kết quả cũ, vì chuỗi bằng chứng dẫn tới verdict phải còn nguyên
-để phản biện. Trùng lặp được khử bằng chính `content_hash`, nên chạy lại cùng
-một tool với cùng tham số không làm ledger phình ra.
+để phản biện. Chỉ khử trùng lặp khi nội dung và nguồn gốc cùng khớp.
 """
 
 from __future__ import annotations
@@ -66,11 +65,25 @@ class EvidenceReference(BaseModel):
         return self.artifact_id
 
 
+class EvidenceAssessment(BaseModel):
+    """Đánh giá một nhận định cụ thể, không đồng nghĩa kết luận lỗ hổng."""
+
+    claim: str
+    status: Literal["supported", "refuted", "unknown"]
+    artifact_id: str
+    file_path: str
+    line: int
+    source_hash: str | None = None
+    commit_sha: str | None = None
+    reason: str = ""
+
+
 class EvidenceLedger(BaseModel):
     """Tập artifact của một finding, giữ nguyên thứ tự thu thập."""
 
     artifacts: dict[str, EvidenceReference] = Field(default_factory=dict)
     order: list[str] = Field(default_factory=list)
+    assessments: list[EvidenceAssessment] = Field(default_factory=list)
 
     def add(
         self,
@@ -83,10 +96,12 @@ class EvidenceLedger(BaseModel):
         line_end: int | None = None,
         relevance: float = 1.0,
     ) -> EvidenceReference:
-        """Thêm artifact; trả artifact cũ nếu nội dung đã tồn tại."""
+        """Thêm artifact; giữ riêng các nguồn dù nội dung giống nhau."""
         digest = content_hash(payload)
         for existing in self.artifacts.values():
-            if existing.content_hash == digest:
+            if (existing.content_hash == digest and existing.artifact_type == artifact_type
+                    and existing.producer == producer and existing.file_path == file_path
+                    and existing.line_start == line_start and existing.line_end == line_end):
                 return existing
 
         artifact_id = f"ev_{len(self.order) + 1:03d}"
@@ -104,6 +119,11 @@ class EvidenceLedger(BaseModel):
         self.artifacts[artifact_id] = ref
         self.order.append(artifact_id)
         return ref
+
+    def assess(self, assessment: EvidenceAssessment) -> None:
+        if assessment.artifact_id not in self.artifacts:
+            raise ValueError("Đánh giá phải tham chiếu bằng chứng trong ledger")
+        self.assessments.append(assessment)
 
     def get(self, artifact_id: str) -> EvidenceReference | None:
         return self.artifacts.get(artifact_id)

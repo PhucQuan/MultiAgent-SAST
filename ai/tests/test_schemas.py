@@ -53,3 +53,12 @@ def test_graph_state_defaults():
     assert state.llm_failed is False
     assert state.skeptic_mode == "neutral"
     assert state.triage_state is None
+
+
+def test_text_only_assumptions_remain_unverified():
+    from ai.schemas.hypothesis import StructuredHypothesis
+    hypothesis = StructuredHypothesis.model_validate({"assumptions": ["du lieu toi sink"], "trigger_path": []})
+    assert hypothesis.assumptions[0].text == "du lieu toi sink"
+    assert hypothesis.assumptions[0].status == "unknown"
+    assert hypothesis.assumptions[0].verification_status == "unknown"
+    assert hypothesis.assumptions[0].verified_evidence_ids == []

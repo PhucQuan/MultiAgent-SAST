@@ -64,19 +64,29 @@ def _citations_are_grounded(state: GraphState) -> bool:
     if not cited:
         return False
 
-    known = set(state.evidence.citations())
+    known = {a.artifact_id for a in state.evidence.artifacts.values()}
+    known.update(a.citation for a in state.evidence.artifacts.values()
+                 if a.file_path and a.file_path.lower() != "unknown"
+                 and a.line_start and a.line_start > 0)
     ev = state.finding.evidence
-    known.add(f"{ev.source.file}:{ev.source.line}")
-    known.add(f"{ev.sink.file}:{ev.sink.line}")
+    def add_location(file: str, line: int) -> None:
+        if file and file.lower() != "unknown" and line > 0:
+            known.add(f"{file}:{line}")
+
+    add_location(ev.source.file, ev.source.line)
+    add_location(ev.sink.file, ev.sink.line)
     for step in ev.data_flow_path:
-        known.add(f"{step.file}:{step.line}")
+        add_location(step.file, step.line)
 
     # Khớp lỏng theo đuôi đường dẫn: agent thường trích đường dẫn tương đối
     # trong khi evidence giữ đường dẫn tuyệt đối, và ngược lại.
     def matches(citation: str) -> bool:
         if citation in known:
             return True
-        return any(k.endswith(citation) or citation.endswith(k) for k in known)
+        normalized = citation.replace("\\", "/")
+        return any(k.replace("\\", "/").endswith("/" + normalized)
+                   or normalized.endswith("/" + k.replace("\\", "/"))
+                   for k in known)
 
     return any(matches(c) for c in cited)
 
@@ -151,7 +161,7 @@ def apply_suppression_policy(
             triage_state=proposed,
             changed=False,
             events=events,
-            safe_suppression=True,
+            safe_suppression=bool(validator and validator.proved_safe_pattern),
         )
 
     return PolicyOutcome(

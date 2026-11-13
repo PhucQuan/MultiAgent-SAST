@@ -2,8 +2,8 @@
 
 `ai/tools/code_tools.py` chỉ định nghĩa interface; khi chưa gắn backend,
 mọi tool call trả `success=False` kèm lý do. Module này dựng chỉ mục hàm cùng
-flow graph cho một cây thư mục Python rồi gắn vào singleton `code_tools`, để
-tool call trả về mã nguồn và đường dataflow thật.
+flow graph cho một cây thư mục Python, tạo công cụ riêng cho mỗi lần quét.
+Hàm bind toàn cục chỉ còn để tương thích với mã cũ.
 
 Ngoài ba tool call-graph ban đầu, backend còn phục vụ các semantic tool mà
 kết luận TP/FP thực sự dựa vào: `get_dataflow_path`, `get_sanitizer_trace`,
@@ -15,6 +15,7 @@ nên bằng chứng agent trích ra đến từ đúng engine đã sinh ra findi
 from __future__ import annotations
 
 import ast
+import hashlib
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -57,6 +58,55 @@ def _is_literal_expr(node) -> bool:
     return False
 
 
+def _sql_expression_kind(node: ast.AST, values: dict[str, str]) -> str:
+    """Phân loại hình thức biểu thức, không suy ra dữ liệu có bị taint."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return "literal"
+    if isinstance(node, ast.Name):
+        return values.get(node.id, "unknown")
+    if isinstance(node, ast.JoinedStr) and any(isinstance(v, ast.FormattedValue) for v in node.values):
+        return "dynamic"
+    if isinstance(node, ast.BinOp) and not _is_literal_expr(node):
+        return "dynamic"
+    return "unknown"
+
+
+def _sql_local_kind(tree: ast.AST, call: ast.Call, variable: str) -> str:
+    """Theo dõi gán cục bộ và hợp nhất nhánh; cấu trúc khác để chưa biết."""
+    scopes = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+              and n.lineno <= call.lineno <= (n.end_lineno or n.lineno)]
+    if not scopes:
+        return "unknown"
+    scope = max(scopes, key=lambda n: n.lineno)
+    if any(isinstance(n, (ast.Global, ast.Nonlocal)) and variable in n.names for n in ast.walk(scope)):
+        return "unknown"
+
+    def process(statements: list[ast.stmt], values: dict[str, str], stop: bool) -> tuple[dict[str, str], bool]:
+        values = values.copy()
+        for stmt in statements:
+            if stop and stmt.lineno <= call.lineno <= (stmt.end_lineno or stmt.lineno):
+                # Chỉ xử lý sink nằm trong câu lệnh trực tiếp của thân hàm.
+                return values, isinstance(stmt, ast.Expr) and stmt.value is call
+            if isinstance(stmt, ast.Assign) and all(isinstance(t, ast.Name) for t in stmt.targets):
+                kind = _sql_expression_kind(stmt.value, values)
+                for target in stmt.targets:
+                    values[target.id] = kind
+            elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+                values[stmt.target.id] = _sql_expression_kind(stmt.value, values) if stmt.value else "unknown"
+            elif isinstance(stmt, ast.If) and not any(isinstance(n, ast.NamedExpr) for n in ast.walk(stmt.test)):
+                left, _ = process(stmt.body, values, False)
+                right, _ = process(stmt.orelse, values, False)
+                values = {name: left.get(name, "unknown") if left.get(name, "unknown") == right.get(name, "unknown") else "unknown"
+                          for name in left.keys() | right.keys()}
+            else:
+                # Vòng lặp, try, phép gán phức tạp và lời gọi khác chưa mô hình hóa.
+                values.clear()
+        return values, False
+
+    values, found = process(scope.body, {}, True)
+    return values.get(variable, "unknown") if found else "unknown"
+
+
 @dataclass
 class FunctionRecord:
     name: str
@@ -86,7 +136,8 @@ class PythonCodeToolsBackend:
     """Chỉ mục hàm Python phục vụ get_callers / get_callees / get_function_body."""
 
     def __init__(self, root: Path, max_files: int | None = None):
-        self.root = Path(root)
+        root = Path(root).resolve()
+        self.root = root.parent if root.is_file() else root
         self.by_name: dict[str, list[FunctionRecord]] = {}
         self._graph_cache: dict[str, object] = {}
         self._source_cache: dict[str, list[str]] = {}
@@ -98,9 +149,10 @@ class PythonCodeToolsBackend:
             files = files[:max_files]
         for path in files:
             try:
+                path = self._resolve_file(str(path))
                 text = path.read_text(encoding="utf-8", errors="replace")
                 tree = ast.parse(text)
-            except (SyntaxError, OSError):
+            except (SyntaxError, OSError, ValueError):
                 continue
             lines = text.splitlines()
             for node in ast.walk(tree):
@@ -156,13 +208,22 @@ class PythonCodeToolsBackend:
 
 
     # -- semantic tool: dựa trên flow graph của Core SAST -----------------
+    def _resolve_file(self, file: str) -> Path:
+        path = Path(file)
+        path = (path if path.is_absolute() else self.root / path).resolve()
+        if path != self.root and self.root not in path.parents:
+            raise ValueError("đường dẫn nằm ngoài thư mục được quét")
+        if path.suffix.lower() != ".py":
+            raise ValueError("backend chỉ hỗ trợ tệp Python")
+        return path
+
     def _flow_graph(self, file: str):
         """Flow graph của một file, cache theo đường dẫn.
 
         Dựng graph tốn vài chục ms mỗi file; agent thường hỏi nhiều tool trên
         cùng một sink nên cache ở đây cắt hẳn phần lặp đó.
         """
-        path = str(Path(file).resolve())
+        path = str(self._resolve_file(file))
         if path in self._graph_cache:
             return self._graph_cache[path]
         try:
@@ -176,7 +237,7 @@ class PythonCodeToolsBackend:
         return graph
 
     def _source_lines(self, file: str) -> list[str]:
-        path = str(Path(file).resolve())
+        path = str(self._resolve_file(file))
         if path not in self._source_cache:
             try:
                 self._source_cache[path] = Path(path).read_text(
@@ -275,6 +336,7 @@ class PythonCodeToolsBackend:
             "path": steps,
             "step_count": len(steps),
             "reaches_sink": len(steps) > 1,
+            "note": "Các bước là nút DFG đi ngược từ sink, chưa tự xác nhận source của cảnh báo.",
         }
 
     def get_sanitizer_trace(self, file: str, line: int) -> dict:
@@ -611,6 +673,37 @@ class PythonCodeToolsBackend:
             "constant_bound": bool(all_writes) and all(w["is_literal"] for w in all_writes),
         }
 
+    def get_sql_query_analysis(self, file: str, line: int) -> dict:
+        """Quan sát cú pháp tại sink; không chứng nhận an toàn hoặc khai thác."""
+        path = self._resolve_file(file)
+        raw = path.read_bytes()
+        result = {"file": str(path), "line": line,
+                  "source_hash": "sha256:" + hashlib.sha256(raw).hexdigest(),
+                  "status": "unknown", "reason": "Không xác định được lời gọi execute duy nhất tại dòng này."}
+        try:
+            tree = ast.parse(raw)
+        except (SyntaxError, UnicodeDecodeError, ValueError):
+            result["reason"] = "Không phân tích được cú pháp Python."
+            return result
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                 and isinstance(n.func, ast.Attribute)
+                 and n.func.attr in {"execute", "executemany"}
+                 and n.lineno <= line <= (n.end_lineno or n.lineno)]
+        if len(calls) != 1 or not calls[0].args:
+            return result
+        call = calls[0]
+        query = call.args[0]
+        kind = (_sql_local_kind(tree, call, query.id) if isinstance(query, ast.Name)
+                else _sql_expression_kind(query, {}))
+        result["query_kind"] = kind
+        if kind == "literal" and len(call.args) >= 2:
+            result.update(status="supported", reason="Truy vấn được nhận diện là literal và có đối số riêng; chưa xác minh driver hoặc ngữ nghĩa tham số.")
+        elif kind == "dynamic":
+            result.update(status="refuted", reason="Biểu thức SQL được tạo động; chưa xác minh nguồn dữ liệu hoặc khả năng khai thác.")
+        else:
+            result["reason"] = "Truy vấn qua biến, hàm khác hoặc dạng cú pháp chưa được chứng minh."
+        return result
+
     def resolve_symbol(self, symbol: str, file: str = "") -> dict:
         """Mọi định nghĩa trùng tên `symbol`, để phân biệt hàm cùng tên."""
         records = self.by_name.get(symbol) or []
@@ -627,12 +720,12 @@ class PythonCodeToolsBackend:
         }
 
 
-def bind_python_backend(root: Path, max_files: int | None = None) -> PythonCodeToolsBackend:
-    """Dựng chỉ mục rồi gắn toàn bộ tool vào singleton `code_tools`."""
-    from ai.tools.code_tools import code_tools
-
+def create_python_code_tools(root: Path, max_files: int | None = None):
+    """Tạo bộ công cụ độc lập cho một lần quét."""
+    from ai.tools.code_tools import CodeToolsInterface
     backend = PythonCodeToolsBackend(root, max_files=max_files)
-    code_tools.bind(
+    tools = CodeToolsInterface()
+    tools.bind(
         get_callers=backend.get_callers,
         get_callees=backend.get_callees,
         get_body=backend.get_function_body,
@@ -642,6 +735,15 @@ def bind_python_backend(root: Path, max_files: int | None = None) -> PythonCodeT
         get_forward_slice=backend.get_forward_slice,
         get_control_flow_context=backend.get_control_flow_context,
         get_constant_propagation=backend.get_constant_propagation,
+        get_sql_query_analysis=backend.get_sql_query_analysis,
         resolve_symbol=backend.resolve_symbol,
     )
+    return tools, backend
+
+
+def bind_python_backend(root: Path, max_files: int | None = None) -> PythonCodeToolsBackend:
+    """Gắn backend toàn cục cho mã cũ; không dùng cho các lần quét mới."""
+    from ai.tools.code_tools import code_tools
+    tools, backend = create_python_code_tools(root, max_files=max_files)
+    code_tools.bind(**tools._backends)
     return backend

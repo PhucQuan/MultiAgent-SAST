@@ -69,6 +69,17 @@ def test_hypothesis_builder_sets_hypothesis(fake_structured, hypothesis):
     assert fake.calls[0]["schema"] == "StructuredHypothesis"
 
 
+def test_hypothesis_builder_does_not_trust_model_verification(fake_structured):
+    from ai.schemas.hypothesis import Assumption, StructuredHypothesis
+    proposed = StructuredHypothesis(assumptions=[Assumption(
+        id="h", text="khẳng định", verification_status="supported", verified_evidence_ids=["fake"]
+    )], trigger_path=[])
+    fake_structured({"StructuredHypothesis": proposed})
+    assumption = hypothesis_builder_node(GraphState(finding=make_finding())).hypothesis.assumptions[0]
+    assert assumption.verification_status == "unknown"
+    assert not assumption.verified_evidence_ids
+
+
 def test_hypothesis_builder_marks_llm_failed(fake_structured):
     fake_structured({"StructuredHypothesis": None})
     out = hypothesis_builder_node(GraphState(finding=make_finding()))

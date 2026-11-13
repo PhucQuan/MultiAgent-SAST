@@ -138,6 +138,10 @@ class ScanRequest(BaseModel):
     top_k: int = 5
     fail_on: str = "none"
     max_depth: int = 5
+    use_snapshot: bool = False
+    shannon_target: str = ""
+    agentgg_local_sast_only: bool = False
+    parallel_engines: bool = False
     base_url: str = ""
     api_key: str = ""
     model: str = ""
@@ -181,6 +185,8 @@ def _execute_scan_job(
             base_url=base_url,
             api_key=api_key,
             model=model,
+            progress_callback=lambda event: job.add_progress(
+                "engine", f"{event['engine']}: {event['status']}", **event),
             allowed_roots=[
                 os.environ.get("AEGIS_ALLOWED_SCAN_ROOTS", str(PROJECT_ROOT))
             ],
@@ -191,15 +197,26 @@ def _execute_scan_job(
         duration = round(time.time() - t0, 2)
         total_vulns = len(raw_result.get("findings", []))
         by_sev = raw_result.get("summary", {}).get("by_severity", {})
+        gate_result = raw_result.get("gate", {})
+        incomplete = str(gate_result.get("gate", "")).startswith("INCOMPLETE")
+        scan_status = "failed" if incomplete else "completed"
+        scan_error = str(gate_result.get("gate")) if incomplete else None
 
         summary = {
             "target": str(target_path),
-            "files_scanned": raw_result.get("summary", {}).get("files_scanned", 1),
+            "files_scanned": raw_result.get("summary", {}).get("files_scanned"),
             "total_vulnerabilities": total_vulns,
             "by_severity": by_sev,
             "errors": raw_result.get("summary", {}).get("errors", []),
             "duration_seconds": duration,
         }
+
+        triage_data = raw_result.get("triage", {})
+        triage_summary = {k: v for k, v in triage_data.items() if k != "results"}
+        triage_summary["llm_failed_count"] = sum(
+            1 for row in (triage_data.get("results") or {}).values()
+            if row.get("llm_failed")
+        )
 
         job.result = {
             "scan_id": scan_id,
@@ -217,12 +234,26 @@ def _execute_scan_job(
                     "max_depth": options.max_depth,
                 },
             },
+            "engine_metadata": {"engine_results": raw_result.get("engines", [])},
+            "triage_summary": triage_summary,
+            "gate": gate_result,
+            "execution": raw_result.get("execution", {}),
+            "snapshot": raw_result.get("snapshot", {"status": "disabled"}),
+            "source_version": raw_result.get("source_version", {}),
         }
 
         full_record = {
             "scan_id": scan_id,
+            "scan_status": scan_status,
+            "scan_error": scan_error,
+            "gate": gate_result,
+            "execution": raw_result.get("execution", {}),
+            "snapshot": raw_result.get("snapshot", {"status": "disabled"}),
+            "source_version": raw_result.get("source_version", {}),
             "summary": summary,
             "findings": raw_result.get("findings", []),
+            "raw_findings": raw_result.get("raw_findings", []),
+            "triage": raw_result.get("triage", {}),
             "evidence_bundles": [],
             "triage_records": [],
             "repo_profile": {
@@ -249,9 +280,13 @@ def _execute_scan_job(
         report_file = out_dir / "scan_result.json"
         report_file.write_text(json.dumps(full_record, indent=2, default=str), encoding="utf-8")
 
-        job.status = "completed"
+        job.status = scan_status
+        job.error = scan_error
         job.finished_at = time.strftime("%Y-%m-%d %H:%M:%S")
-        job.add_progress("complete", f"Scan finished with {total_vulns} findings in {duration}s.", total=total_vulns)
+        if incomplete:
+            job.add_progress("error", scan_error, total=total_vulns)
+        else:
+            job.add_progress("complete", f"Scan finished with {total_vulns} findings in {duration}s.", total=total_vulns)
 
     except Exception as exc:
         job.status = "failed"
@@ -352,11 +387,25 @@ def _resolve_scan_request(req: ScanRequest) -> tuple[str, list[str], EnterpriseO
         max_depth=max_depth,
         exclude_dir_names=exclude_dirs,
         exclude_globs=exclude_globs,
+        use_snapshot=req.use_snapshot,
+        shannon_target=req.shannon_target,
+        agentgg_local_sast_only=req.agentgg_local_sast_only,
+        parallel_engines=req.parallel_engines,
     )
 
     base_url = req.base_url or os.environ.get("AEGIS_LLM_BASE_URL", "")
     api_key = req.api_key or os.environ.get("AEGIS_LLM_API_KEY", "")
     model = req.model or os.environ.get("AEGIS_LLM_MODEL", "")
+
+    # Reuse explicitly configured local AI settings when external engines need
+    # a provider and their dedicated AEGIS_LLM_* values were not supplied.
+    if any(engine in {"agentgg", "shannon"} for engine in engines) and not any((base_url, api_key, model)):
+        try:
+            from ai.config import get_settings
+            settings = get_settings()
+            base_url, api_key, model = settings.base_url, settings.api_key, settings.model_auditor
+        except Exception:
+            pass  # Engine preflight reports a missing provider without exposing credentials.
 
     return str(target_path), engines, options, base_url, api_key, model
 
@@ -422,16 +471,20 @@ def get_scan_status(scan_id: str):
             data = json.loads(rpt_path.read_text(encoding="utf-8"))
             return JSONResponse({
                 "scan_id": scan_id,
-                "status": "completed",
+                "status": data.get("scan_status", "completed"),
                 "started_at": data.get("repo_profile", {}).get("timestamp", ""),
                 "finished_at": data.get("repo_profile", {}).get("timestamp", ""),
-                "progress": [{"stage": "complete", "message": "Loaded completed scan from disk."}],
+                "progress": [{"stage": "error" if data.get("scan_status") == "failed" else "complete", "message": "Loaded scan from disk."}],
                 "result": {
                     "summary": data.get("summary", {}),
                     "ai": data.get("ai", {"enabled": False}),
                     "workflow_metadata": data.get("workflow_metadata", {}),
+                    "engine_metadata": data.get("engine_metadata", {}),
+                    "triage_summary": {**{k: v for k, v in data.get("triage", {}).items() if k != "results"}, "llm_failed_count": sum(1 for row in (data.get("triage", {}).get("results") or {}).values() if row.get("llm_failed"))},
+                    "gate": data.get("gate", {}),
+                    "execution": data.get("execution", {}),
                 },
-                "error": None,
+                "error": data.get("scan_error"),
             })
         except Exception:
             pass

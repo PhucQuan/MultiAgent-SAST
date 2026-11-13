@@ -1336,7 +1336,7 @@ export function normalizeBackendScanResult(
     scan_id: string;
     summary: {
       target: string;
-      files_scanned: number;
+    files_scanned: number | null;
       total_vulnerabilities: number;
       by_severity: Record<string, number>;
       errors: string[];

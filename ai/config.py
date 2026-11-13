@@ -91,6 +91,7 @@ class Settings(BaseSettings):
     temp_judge: float = Field(0.0, alias="AEGIS_TEMP_JUDGE")
 
     max_tokens: int = Field(2048, alias="AEGIS_MAX_TOKENS")
+    disable_thinking: bool = Field(False, alias="AEGIS_DISABLE_THINKING")
     # Seed cố định cho suy luận. Temperature 0 KHÔNG đủ để tái lập: đo ngày
     # 2026-09-10, hai lần chạy temp=0 chỉ trùng 8/12 vì quỹ đạo tool-use phân kỳ.
     seed: int | None = Field(None, alias="AEGIS_SEED")

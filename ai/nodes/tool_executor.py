@@ -13,7 +13,7 @@ from __future__ import annotations
 from ..config import get_settings
 from ..schemas.state import GraphState
 from ..tools.actions import EVIDENCE_ACTIONS, coerce
-from ..tools.code_tools import code_tools
+from ..tools.code_tools import code_tools, current_code_tools
 
 
 def tool_executor_node(state: GraphState) -> GraphState:
@@ -35,7 +35,7 @@ def tool_executor_node(state: GraphState) -> GraphState:
             new_state.record_policy("action_rejected_not_in_allowlist")
             continue
 
-        result = code_tools.call(action.value, **planned.arguments)
+        result = current_code_tools(code_tools).call(action.value, **planned.arguments)
         new_state.tool_calls_used += 1
 
         record = {

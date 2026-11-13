@@ -75,10 +75,12 @@ class AITriageService:
         graph: Any = None,
         trajectory_path: Optional[Path] = None,
         run_id: str = "",
+        code_tools: Any = None,
     ):
         self._graph = graph
         self.trajectory_path = Path(trajectory_path) if trajectory_path else None
         self.run_id = run_id
+        self._code_tools = code_tools
         # Đếm ngân sách ở phạm vi cả lần quét, không phải từng finding.
         self._scan_llm_used = 0
         self._per_file_used: dict[str, int] = {}
@@ -153,14 +155,19 @@ class AITriageService:
             return self._skipped(request, settings, decision), None
 
         try:
-            state = run_triage(
-                finding,
-                graph=self._graph,
-                run_id=self.run_id,
-                commit_sha=request.commit_sha,
-                repo_id=request.repository_id,
-                repo_profile=request.repo_profile,
-            )
+            from contextlib import nullcontext
+            from ai.tools.code_tools import use_code_tools
+
+            scope = use_code_tools(self._code_tools) if self._code_tools is not None else nullcontext()
+            with scope:
+                state = run_triage(
+                    finding,
+                    graph=self._graph,
+                    run_id=self.run_id,
+                    commit_sha=request.commit_sha,
+                    repo_id=request.repository_id,
+                    repo_profile=request.repo_profile,
+                )
         except Exception as exc:
             return self._insufficient(request, settings, f"graph lỗi: {exc}"), None
 
@@ -204,6 +211,9 @@ class AITriageService:
             rationale=decision.reasoning if decision else "",
             evidence_ids=state.evidence.ids(),
             evidence=evidence,
+            evidence_assessments=[a.model_dump() for a in state.evidence.assessments],
+            hypotheses=([a.model_dump() for a in state.hypothesis.assumptions]
+                        if state.hypothesis else []),
             unresolved_questions=[e.get("error", "") for e in state.errors if e],
             recommended_action=_STATUS_TO_ACTION[status],
             safe_suppression=(

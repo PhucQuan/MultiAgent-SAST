@@ -100,6 +100,10 @@ OWASP_CATEGORY_TO_FAMILY = {
     "xpathi": "XPATH_INJECTION",
     "xss": "XSS",
     "xxe": "XXE",
+    "weakrand": "WEAK_RANDOMNESS",
+    "hash": "WEAK_HASH",
+    "securecookie": "INSECURE_COOKIE",
+    "trustbound": "TRUST_BOUNDARY",
 }
 MODE_FILTERS: dict[str, Callable[[dict[str, Any]], bool]] = {
     "all": lambda finding: True,
@@ -404,6 +408,7 @@ def score_family(
     true_positives = sorted(true_case_ids & detected_case_ids)
     unexpected_case_ids = sorted(detected_case_ids - family_case_ids)
     false_positives = sorted((false_case_ids & detected_case_ids) | set(unexpected_case_ids))
+    labeled_fp = false_case_ids & detected_case_ids
     false_negatives = sorted(true_case_ids - detected_case_ids)
     true_negatives = sorted(false_case_ids - detected_case_ids)
 
@@ -423,6 +428,8 @@ def score_family(
         "detected_case_count": len(detected_case_ids),
         "tp": tp,
         "fp": fp,
+        "fp_within_labeled_category": len(labeled_fp),
+        "out_of_category_count": len(unexpected_case_ids),
         "fn": fn,
         "tn": tn,
         "precision": _rounded_metric(precision),
@@ -445,6 +452,9 @@ def aggregate_family_scores(family_scores: list[dict[str, Any]]) -> dict[str, An
     precision = _safe_divide(tp, tp + fp)
     recall = _safe_divide(tp, tp + fn)
     f1 = _safe_divide(2 * precision * recall, precision + recall)
+    labeled_fp = sum(item["fp_within_labeled_category"] for item in family_scores)
+    labeled_precision = _safe_divide(tp, tp + labeled_fp)
+    labeled_f1 = _safe_divide(2 * labeled_precision * recall, labeled_precision + recall)
 
     return {
         "expected_true_case_count": sum(
@@ -462,6 +472,12 @@ def aggregate_family_scores(family_scores: list[dict[str, Any]]) -> dict[str, An
         "precision": _rounded_metric(precision),
         "recall": _rounded_metric(recall),
         "f1": _rounded_metric(f1),
+        "within_labeled_category": {
+            "tp": tp, "fp": labeled_fp, "fn": fn,
+            "precision": _rounded_metric(labeled_precision),
+            "recall": _rounded_metric(recall), "f1": _rounded_metric(labeled_f1),
+            "out_of_category_unlabeled": sum(item["out_of_category_count"] for item in family_scores),
+        },
     }
 
 
@@ -570,6 +586,7 @@ def render_markdown(summary: dict[str, Any]) -> str:
 
     for mode_name, mode_summary in summary["modes"].items():
         aggregate = mode_summary["aggregate"]
+        labeled = aggregate.get("within_labeled_category")
         lines.extend(
             [
                 f"## Mode: {mode_name}",
@@ -584,6 +601,24 @@ def render_markdown(summary: dict[str, Any]) -> str:
                 f"| Recall | {aggregate['recall']:.4f} |",
                 f"| F1 | {aggregate['f1']:.4f} |",
                 "",
+            ]
+        )
+        if labeled:
+            lines.extend([
+                "### Within labeled category",
+                "",
+                "Only cases labeled for the matching vulnerability family are scored here; "
+                "out-of-category detections have no label for that family and are counted separately.",
+                "",
+                "| TP | FP | FN | Precision | Recall | F1 | Out-of-category unlabeled |",
+                "|---:|---:|---:|---:|---:|---:|---:|",
+                f"| {labeled['tp']} | {labeled['fp']} | {labeled['fn']} | "
+                f"{labeled['precision']:.4f} | {labeled['recall']:.4f} | {labeled['f1']:.4f} | "
+                f"{labeled['out_of_category_unlabeled']} |",
+                "",
+            ])
+        lines.extend(
+            [
                 "| Family | Expected True | Expected False | Detected | TP | FP | FN | Precision | Recall | F1 |",
                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
             ]

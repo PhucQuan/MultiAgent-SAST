@@ -9,7 +9,7 @@ ghi file — toàn bộ đều là truy vấn đọc trên mã nguồn đã lậ
 import json
 
 from .actions import InvestigationAction
-from .code_tools import code_tools
+from .code_tools import code_tools, current_code_tools
 
 # Trần tool call cho MỘT finding, chặn vòng lặp vô tận.
 MAX_TOOL_CALLS = 5
@@ -56,8 +56,8 @@ TOOL_DEFINITIONS = [
     ),
     _fn(
         "get_dataflow_path",
-        "Đường dataflow từ source tới câu lệnh tại file:line. Dùng để xác nhận "
-        "input của người dùng có thực sự chạm tới sink hay không.",
+        "Các bước dataflow được phân tích quanh file:line; kết quả có giới hạn "
+        "và không tự chứng minh khả năng khai thác.",
         dict(_FILE_LINE),
         ["file", "line"],
     ),
@@ -90,7 +90,7 @@ TOOL_DEFINITIONS = [
     _fn(
         "get_constant_propagation",
         "Kiểm tra biến tại sink có bị ràng buộc về hằng số hoặc tập giá trị "
-        "hữu hạn hay không. constant_bound=true là bằng chứng false positive.",
+        "hữu hạn hay không. Đây là heuristic, không đủ chứng minh an toàn.",
         {**_FILE_LINE, "variable": {"type": "string"}},
         ["file", "line"],
     ),
@@ -136,7 +136,7 @@ def dispatch_tool_call(name: str, args: dict) -> str:
             break
     clean_args = {k: v for k, v in args.items() if k in accepted}
 
-    result = code_tools.call(name, **clean_args)
+    result = current_code_tools(code_tools).call(name, **clean_args)
     return json.dumps(result.model_dump(), ensure_ascii=False, default=str)
 
 

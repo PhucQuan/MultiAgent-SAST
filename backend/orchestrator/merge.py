@@ -39,6 +39,9 @@ FAMILIES = (
     "XPATH_INJECTION",
     "HARDCODED_SECRET",
     "WEAK_CRYPTO",
+    "WEAK_HASH",
+    "WEAK_RANDOMNESS",
+    "INSECURE_COOKIE",
     "TRUST_BOUNDARY",
     "BROKEN_AUTHENTICATION",
     "BROKEN_ACCESS_CONTROL",
@@ -72,8 +75,11 @@ _CWE_TO_FAMILY = {
     "CWE-798": "HARDCODED_SECRET",
     "CWE-259": "HARDCODED_SECRET",
     "CWE-327": "WEAK_CRYPTO",
-    "CWE-331": "WEAK_CRYPTO",
-    "CWE-338": "WEAK_CRYPTO",
+    "CWE-328": "WEAK_HASH",
+    "CWE-330": "WEAK_RANDOMNESS",
+    "CWE-331": "WEAK_RANDOMNESS",
+    "CWE-338": "WEAK_RANDOMNESS",
+    "CWE-614": "INSECURE_COOKIE",
     "CWE-501": "TRUST_BOUNDARY",
     "CWE-916": "TRUST_BOUNDARY",
     "CWE-287": "BROKEN_AUTHENTICATION",
@@ -143,6 +149,10 @@ def map_family(rule_id: str = "", title: str = "", cwe: str = "",
         code = cwe_norm[marker:].split()[0].rstrip(",:;)]")
         if code in _CWE_TO_FAMILY:
             return _CWE_TO_FAMILY[code]
+
+    explicit = (vuln_type or "").strip().replace("-", "_").upper()
+    if explicit in FAMILIES:
+        return explicit
 
     text = " ".join(
         part.lower() for part in (rule_id, title, vuln_type) if part

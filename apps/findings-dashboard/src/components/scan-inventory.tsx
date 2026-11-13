@@ -32,7 +32,7 @@ export interface ScannedTarget {
   reportId?: string;
   name: string;
   findings: number;
-  filesScanned: number;
+  filesScanned: number | null;
   errors: number;
   scannedAt: string;
 }
@@ -130,7 +130,7 @@ export function ScanInventory({
                   {target.name}
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  {target.findings} findings | {target.filesScanned} files
+                  {target.findings} findings | {target.filesScanned ?? "—"} files
                 </div>
               </div>
             </div>

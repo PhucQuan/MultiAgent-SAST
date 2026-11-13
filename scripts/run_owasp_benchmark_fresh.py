@@ -44,12 +44,14 @@ def run_benchmark(
     rules_dir: Path,
     output_base_dir: Path,
     family_filter: list[str] | None = None,
+    timeout_sec: int = 900,
+    semgrep_json: Path | None = None,
 ) -> int:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     run_dir = output_base_dir / f"owasp_run_{timestamp}"
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    raw_semgrep_json = run_dir / "semgrep_raw.json"
+    raw_semgrep_json = semgrep_json if semgrep_json is not None else run_dir / "semgrep_raw.json"
     aegis_report_json = run_dir / "aegis_sast_report.json"
 
     print("=" * 65)
@@ -74,13 +76,21 @@ def run_benchmark(
         str(target_dir),
     ]
 
-    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
-    scan_duration = round(time.time() - start_scan, 2)
-    print(f"      Semgrep scan finished in {scan_duration}s.")
-
-    if not raw_semgrep_json.exists():
-        print(f"[-] Error: Semgrep output file not created. Stderr: {res.stderr}", file=sys.stderr)
-        return 1
+    scan_duration = None
+    if semgrep_json is None:
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                                 timeout=timeout_sec)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            print(f"[-] Semgrep could not complete: {exc}", file=sys.stderr)
+            return 1
+        scan_duration = round(time.time() - start_scan, 2)
+        print(f"      Semgrep scan finished in {scan_duration}s.")
+        if res.returncode not in (0, 1) or not raw_semgrep_json.exists():
+            print(f"[-] Semgrep failed or produced no output (exit={res.returncode}). Stderr: {res.stderr}", file=sys.stderr)
+            return 1
+    else:
+        print(f"      Reusing existing Semgrep output: {semgrep_json}; scan time unavailable.")
 
     # 2. Bridge Semgrep matches with Tree-sitter DFG Taint Analysis & Sanitizers
     print("\n[2/3] Bridging Semgrep findings with Tree-sitter DFG & Sanitizer analysis...")
@@ -88,8 +98,15 @@ def run_benchmark(
     from aegis_sast.integrations.taint_bridge import TaintBridge
     from aegis_sast.core.models import Severity
 
-    with open(raw_semgrep_json, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    try:
+        with open(raw_semgrep_json, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"[-] Invalid Semgrep JSON: {exc}", file=sys.stderr)
+        return 1
+    if not isinstance(data.get("results"), list) or data.get("errors"):
+        print("[-] Semgrep returned errors or invalid results; refusing to score an incomplete scan.", file=sys.stderr)
+        return 1
 
     results = data.get("results", [])
     matches = []
@@ -139,7 +156,9 @@ def run_benchmark(
             "timestamp": datetime.now().isoformat(),
             "target": str(target_dir),
             "duration_seconds": scan_duration,
-            "files_scanned": 1230,
+            "files_scanned": len(data["paths"]["scanned"]) if isinstance(data.get("paths", {}).get("scanned"), list) else None,
+            "semgrep_raw_path": str(raw_semgrep_json),
+            "semgrep_reused": semgrep_json is not None,
         },
         "findings": findings,
     }
@@ -198,6 +217,11 @@ def main():
         help="Directory to save fresh benchmark artifacts",
     )
     parser.add_argument(
+        "--timeout-sec", type=int, default=900,
+        help="Maximum seconds for the Semgrep scan.",
+    )
+    parser.add_argument("--semgrep-json", type=Path, help="Reuse an existing complete Semgrep JSON for a controlled comparison.")
+    parser.add_argument(
         "--family",
         action="append",
         dest="families",
@@ -211,6 +235,8 @@ def main():
         rules_dir=args.rules,
         output_base_dir=args.output_dir,
         family_filter=args.families,
+        timeout_sec=args.timeout_sec,
+        semgrep_json=args.semgrep_json,
     )
 
 

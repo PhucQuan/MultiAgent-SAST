@@ -33,6 +33,21 @@ def test_start_scan_validation_failure(client):
     assert res.status_code == 400
 
 
+def test_external_engine_reuses_complete_ai_config_without_mixing_credentials(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import ai.config
+    from backend.api import ScanRequest, _resolve_scan_request
+    for key in ("AEGIS_LLM_BASE_URL", "AEGIS_LLM_API_KEY", "AEGIS_LLM_MODEL"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(ai.config, "get_settings", lambda: SimpleNamespace(
+        base_url="https://example.invalid/v1", api_key="test-only-key", model_auditor="model-a"))
+    _, _, _, base, key, model = _resolve_scan_request(ScanRequest(target=str(tmp_path), engines=["agentgg"]))
+    assert (base, key, model) == ("https://example.invalid/v1", "test-only-key", "model-a")
+    _, _, _, base, key, model = _resolve_scan_request(ScanRequest(
+        target=str(tmp_path), engines=["agentgg"], base_url="https://different.invalid"))
+    assert (base, key, model) == ("https://different.invalid", "", "")
+
+
 def test_save_and_retrieve_disposition(client):
     fingerprint = "fp_test_12345"
     res = client.post(
@@ -52,3 +67,56 @@ def test_list_scans(client):
     data = res.json()
     assert "scans" in data
     assert isinstance(data["scans"], list)
+
+
+def test_incomplete_scan_stays_failed_after_reload(tmp_path, monkeypatch, client):
+    import backend.api as api
+
+    monkeypatch.setattr(api, "OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(api, "JOBS", {})
+    monkeypatch.setattr(api, "run_enterprise_scan", lambda **_kwargs: {
+        "findings": [{"id": "partial-finding"}],
+        "summary": {"by_severity": {"high": 1}},
+        "engines": [{"engine": "aegis", "status": "error"}],
+        "gate": {"gate": "INCOMPLETE: aegis", "exit_code": 2},
+    })
+    scan_id = "incomplete-scan"
+    api.JOBS[scan_id] = api.ScanJob(scan_id, str(tmp_path), ["aegis"])
+    api._execute_scan_job(scan_id, tmp_path, ["aegis"], api.EnterpriseOptions(),
+                          "", "", "", tmp_path / scan_id)
+
+    live = client.get(f"/api/v1/scan/{scan_id}/status").json()
+    assert live["status"] == "failed"
+    assert live["error"] == "INCOMPLETE: aegis"
+    result = client.get(f"/api/v1/scan/{scan_id}/results").json()
+    assert result["findings"][0]["id"] == "partial-finding"
+    assert result["gate"]["exit_code"] == 2
+
+    api.JOBS.clear()
+    restored = client.get(f"/api/v1/scan/{scan_id}/status").json()
+    assert restored["status"] == "failed"
+    assert restored["error"] == "INCOMPLETE: aegis"
+
+
+def test_job_exposes_engine_and_ai_failure_status_after_reload(tmp_path, monkeypatch, client):
+    import backend.api as api
+
+    monkeypatch.setattr(api, "OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(api, "JOBS", {})
+    monkeypatch.setattr(api, "run_enterprise_scan", lambda **_kwargs: {
+        "findings": [], "summary": {},
+        "engines": [{"engine": "agentgg", "status": "timeout", "error": "timeout"}],
+        "triage": {"enabled": True, "total": 2, "triaged": 2,
+                   "results": {"one": {"llm_failed": True}, "two": {"llm_failed": False}}},
+        "gate": {"gate": "INCOMPLETE: agentgg", "exit_code": 2},
+    })
+    scan_id = "engine-status"
+    api.JOBS[scan_id] = api.ScanJob(scan_id, str(tmp_path), ["agentgg"])
+    api._execute_scan_job(scan_id, tmp_path, ["agentgg"], api.EnterpriseOptions(ai_triage=True),
+                          "", "", "", tmp_path / scan_id)
+    for reload_from_disk in (False, True):
+        if reload_from_disk:
+            api.JOBS.clear()
+        result = client.get(f"/api/v1/scan/{scan_id}/status").json()["result"]
+        assert result["engine_metadata"]["engine_results"][0]["status"] == "timeout"
+        assert result["triage_summary"]["llm_failed_count"] == 1

@@ -111,7 +111,22 @@ def run_ai_triage(
         return result
 
     settings = get_settings()
-    service = AITriageService(run_id=run_id or "enterprise")
+    # Luôn dùng bộ công cụ riêng, kể cả khi không thể dựng backend: không
+    # được vô tình kế thừa singleton đã gắn với một dự án khác.
+    from ai.tools.code_tools import CodeToolsInterface
+    scoped_tools = CodeToolsInterface()
+    tool_info = {"status": "unavailable", "reason": "thiếu thư mục mã nguồn"}
+    if target_root:
+        try:
+            from scripts.python_code_tools_backend import create_python_code_tools
+            root = Path(target_root).resolve()
+            if not root.exists():
+                raise ValueError("thư mục mã nguồn không tồn tại")
+            scoped_tools, backend = create_python_code_tools(root)
+            tool_info = {"status": "ready", "functions_indexed": backend.function_count}
+        except (OSError, ValueError) as exc:
+            tool_info = {"status": "unavailable", "reason": str(exc)}
+    service = AITriageService(run_id=run_id or "enterprise", code_tools=scoped_tools)
     try:
         results, elapsed = triage_findings(
             findings,
@@ -138,5 +153,6 @@ def run_ai_triage(
         results=results,
         stats=stats,
         ai_mode=settings.ai_mode,
+        tool_backend=tool_info,
     )
     return result

@@ -57,7 +57,7 @@ export function SettingsPage() {
               Settings
             </h1>
             <p className="mt-0.5 text-[12.5px] text-slate-500">
-              Taint traversal depth, AI model configuration, and triage thresholds.
+              Saved in this browser only. These values are not connected to scan execution.
             </p>
           </div>
 

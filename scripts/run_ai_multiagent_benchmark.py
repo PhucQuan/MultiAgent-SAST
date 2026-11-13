@@ -98,23 +98,25 @@ def to_ai_finding(finding: dict) -> NormalizedFinding:
     source = _location(evidence.get("source") or {})
     sink = _location(evidence.get("sink") or {})
 
-    path: list[DataFlowStep] = [
-        DataFlowStep(file=source.file, line=source.line, kind="source", code=source.code_slice)
-    ]
+    def known(loc: Location) -> bool:
+        return bool(loc.file and loc.file.lower() != "unknown" and loc.line > 0)
+
+    path: list[DataFlowStep] = []
+    if known(source):
+        path.append(DataFlowStep(file=source.file, line=source.line, kind="source", code=source.code_slice))
     for step in evidence.get("intermediate_steps") or []:
         loc = _location(step)
-        path.append(
-            DataFlowStep(file=loc.file, line=loc.line, kind="propagate", code=loc.code_slice)
-        )
+        if known(loc):
+            path.append(DataFlowStep(file=loc.file, line=loc.line, kind="propagate", code=loc.code_slice))
     sanitizers: list[str] = []
     for san in evidence.get("sanitizers") or []:
         loc = _location((san or {}).get("location") or san or {})
         label = (san or {}).get("function_name") or (san or {}).get("sanitizer_type") or "sanitizer"
         sanitizers.append(str(label))
-        path.append(DataFlowStep(file=loc.file, line=loc.line, kind="sanitizer", code=loc.code_slice))
-    path.append(
-        DataFlowStep(file=sink.file, line=sink.line, kind="sink", code=sink.code_slice)
-    )
+        if known(loc):
+            path.append(DataFlowStep(file=loc.file, line=loc.line, kind="sanitizer", code=loc.code_slice))
+    if known(sink):
+        path.append(DataFlowStep(file=sink.file, line=sink.line, kind="sink", code=sink.code_slice))
 
     vuln_type = finding.get("type") or finding.get("rule_id") or "UNKNOWN"
     return NormalizedFinding(
@@ -267,6 +269,10 @@ def triage_findings(
                 "ai_mode": verdict.ai_mode,
                 "confidence": verdict.confidence,
                 "evidence_ids": verdict.evidence_ids,
+                "evidence": [item.model_dump() for item in verdict.evidence],
+                "evidence_assessments": verdict.evidence_assessments,
+                "hypotheses": verdict.hypotheses,
+                "usage": verdict.usage.model_dump(),
                 "policy_events": verdict.policy_events,
                 "safe_suppression": verdict.safe_suppression,
                 "recommended_action": verdict.recommended_action.value,
@@ -280,6 +286,7 @@ def triage_findings(
                 row.update(
                     {
                         "llm_failed": state.llm_failed,
+                        "stage_errors": state.errors,
                         "debate_round": state.debate_round,
                         "skeptic_mode": state.skeptic_mode,
                         "tool_calls": len(state.tool_calls_made),
@@ -462,16 +469,19 @@ def main() -> None:
     if args.limit:
         findings = findings[: args.limit]
 
+    scoped_tools = None
     if args.source_root:
-        from python_code_tools_backend import bind_python_backend
+        from python_code_tools_backend import create_python_code_tools
 
-        backend = bind_python_backend(args.source_root)
+        scoped_tools, backend = create_python_code_tools(args.source_root)
         print(
             f"[i] tool backend: {args.source_root} "
             f"({backend.function_count} hàm đã index)"
         )
     else:
-        print("[i] tool backend: MOCK (Auditor không đọc được mã nguồn)")
+        from ai.tools.code_tools import CodeToolsInterface
+        scoped_tools = CodeToolsInterface()
+        print("[i] tool backend: chưa gắn (Auditor không đọc được mã nguồn)")
 
     print(f"[i] report      : {args.report}")
     print(f"[i] finding chạy: {len(findings)}")
@@ -503,6 +513,7 @@ def main() -> None:
     service = AITriageService(
         run_id=run_id,
         trajectory_path=args.output_dir / "trajectories.jsonl",
+        code_tools=scoped_tools,
     )
 
     # Checkpoint từng dòng: một lần chạy dài bị đứt sẽ không mất sạch kết quả.

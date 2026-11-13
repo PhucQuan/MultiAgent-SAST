@@ -93,6 +93,16 @@ def test_nodes_attach_context_and_allow_skeptical_demotion():
         assert "path_length=2" in auditor_review.notes
         assert "sanitizers=0" in auditor_review.notes
 
+        # Bridge có thể đánh dấu nhầm guard lân cận là sanitizer, nên không
+        # được ẩn kết quả chỉ bằng heuristic đó.
+        bridge_record = engine.triage_vulnerability(vuln)
+        bridge_record.finding.tool = "semgrep-aegis-bridge"
+        bridge_audit = AuditorNode().review(bridge_record, cards, repo_profile)
+        bridge_skeptic = SkepticValidatorNode().review(bridge_record, cards, bridge_audit)
+        bridge_final, _ = JudgeNode().finalize(bridge_record, bridge_audit, bridge_skeptic)
+        assert bridge_skeptic.mitigation_signals
+        assert bridge_final.decision.status.value == "needs-review"
+
 
 def test_nodes_confirm_strong_unmitigated_sqli_when_signals_are_direct():
     """Judge should confirm dynamic SQLi when execution evidence is unambiguous."""

@@ -6,6 +6,7 @@ parses their outputs into a unified finding format.
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import re
 import subprocess
@@ -73,12 +74,15 @@ class EngineRunner:
                     timeout: int = 300,
         exclude_dirs: Sequence[str] = (),
         exclude_globs: Sequence[str] = (),
+        no_git_ignore: bool = False,
     ) -> EngineResult:
         result = EngineResult(engine="semgrep")
         t0 = time.time()
         cmd = ["semgrep", "scan", "--json", "--quiet",
                "--config", "auto", "--output",
                str(Path(output_dir) / "semgrep.json")]
+        if no_git_ignore:
+            cmd.append("--no-git-ignore")
         for pattern in (*exclude_dirs, *exclude_globs):
             pattern = str(pattern).strip()
             if pattern:
@@ -92,7 +96,19 @@ class EngineRunner:
             # semgrep exits 0 (clean) or 1 (findings present); anything
             # else, or an empty output file, is a real failure.
             if proc.returncode in (0, 1) and ok_file:
-                result.status = "completed"
+                try:
+                    data = json.loads(out_file.read_text(encoding="utf-8"))
+                    scanned = (data.get("paths") or {}).get("scanned")
+                    if data.get("errors") or not isinstance(data.get("results"), list):
+                        raise ValueError("Semgrep JSON có lỗi hoặc không có danh sách kết quả")
+                    if isinstance(scanned, list) and not scanned:
+                        raise ValueError("Semgrep không phân tích tệp nào")
+                    result.status = "completed"
+                    result.metadata.update(report_path=str(out_file),
+                                           files_scanned=len(scanned) if isinstance(scanned, list) else None)
+                except (OSError, json.JSONDecodeError, ValueError) as exc:
+                    result.status = "error"
+                    result.error = str(exc)
             else:
                 result.status = "error"
                 result.error = (
@@ -111,11 +127,20 @@ class EngineRunner:
 
     def run_agentgg(self, target: str, output_dir: str,
                     base_url: str = "", api_key: str = "",
-                    model: str = "", timeout: int = 900) -> EngineResult:
+                    model: str = "", timeout: int = 900,
+                    local_sast_only: bool = False) -> EngineResult:
         result = EngineResult(engine="agentgg")
         t0 = time.time()
+        if not Path(target).is_dir():
+            result.status = "error"
+            result.error = "AgentGG cần thư mục mã nguồn; mục tiêu là tệp không được quét tin cậy"
+            return result
         agentgg_dir = self.project_root / "integrations" / "agentgg"
         agentgg_home = agentgg_dir / "agentgg-home"
+        result.metadata["skill_selection"] = {
+            "requested_templates": [], "local_skill_hashes": {},
+            "loaded_by_agent_verified": False,
+        }
         env = dict(os.environ)
         env["AGENTGG_HOME"] = str(agentgg_home)
         env["AGENTGG_DISABLE_THINKING"] = "1"
@@ -130,14 +155,52 @@ class EngineRunner:
 
         # Prefer local pnpm workspace if available, else npx agentgg
         if (agentgg_dir / "package.json").exists():
-            cmd = ["pnpm", "--prefix", str(agentgg_dir), "agentgg", "scan",
-                   target, "-o", output_dir, "--concurrency", "3"]
+            local_tsx = agentgg_dir / "node_modules" / "tsx" / "dist" / "cli.mjs"
+            if local_tsx.is_file():
+                cmd = ["node", str(local_tsx), str(agentgg_dir / "packages" / "cli" / "src" / "cli.ts"),
+                       "scan", target, "-o", output_dir, "--concurrency", "3"]
+            else:
+                cmd = ["pnpm", "--prefix", str(agentgg_dir), "agentgg", "scan",
+                       target, "-o", output_dir, "--concurrency", "3"]
+            # AgentGG's default selection excludes its custom catalog. Select
+            # the same official categories explicitly, then add our static
+            # review agents. Relative paths avoid the CLI splitting spaces in
+            # absolute workspace paths. Do not select the opt-in deep tier.
+            catalog = agentgg_home / "agentgg-agents" / "agents"
+            local_agents = agentgg_dir / "aegis-sast-agents"
+            if local_sast_only and not local_agents.is_dir():
+                result.status = "error"
+                result.error = "Không tìm thấy bộ tác tử SAST cục bộ"
+                return result
+            if local_agents.is_dir() and (catalog.is_dir() or local_sast_only):
+                categories = [] if local_sast_only else sorted(p.name for p in catalog.iterdir()
+                                                               if p.is_dir() and p.name != "deep")
+                if categories or local_sast_only:
+                    for category in categories:
+                        cmd += ["-t", f"agents/{category}/"]
+                        result.metadata["skill_selection"]["requested_templates"].append(f"agents/{category}/")
+                    local_template = "integrations/agentgg/aegis-sast-agents/"
+                    cmd += ["-t", local_template]
+                    result.metadata["skill_selection"]["requested_templates"].append(local_template)
+                    for skill in sorted(local_agents.glob("*.md")):
+                        if skill.is_file() and not skill.is_symlink():
+                            try:
+                                digest = hashlib.sha256(skill.read_bytes()).hexdigest()
+                                result.metadata["skill_selection"]["local_skill_hashes"][skill.name] = "sha256:" + digest
+                            except OSError:
+                                result.metadata["skill_selection"].setdefault("unreadable", []).append(skill.name)
         else:
             cmd = ["npx", "agentgg", "scan", target, "--output", output_dir, "--concurrency", "3"]
-        if base_url:
-            cmd += ["--base-url", base_url]
-        if api_key:
-            cmd += ["--api-key", api_key]
+        # Gateway OpenAI-compatible được truyền qua biến môi trường;
+        # --base-url là tùy chọn riêng cho Ollama trong CLI AgentGG hiện tại.
+        if base_url and api_key:
+            cmd += ["--provider", "openrouter"]
+        cmd += ["--no-auto-exclude"]
+        if local_sast_only:
+            # Giới hạn chi phí khi chạy bốn tác tử SAST; vẫn giữ bước validate.
+            cmd += ["--no-recon", "--max-turns", "6"]
+            result.metadata["skill_selection"]["max_turns"] = 6
+            result.metadata["skill_selection"]["recon_enabled"] = False
         if model:
             cmd += ["--model", model]
 
@@ -157,25 +220,40 @@ class EngineRunner:
             result.error = "pnpm or npx not found. Install Node.js 18+"
         result.duration_sec = round(time.time() - t0, 2)
         result.findings = self._parse_agentgg(output_dir)
+        if result.status == "completed":
+            summary_path = Path(output_dir) / "summary.md"
+            try:
+                summary = summary_path.read_text(encoding="utf-8")
+                count = re.search(r"\*\*Files scanned:\*\*\s*(\d+)", summary)
+                if not count or int(count.group(1)) == 0:
+                    result.status = "partial"
+                    result.error = "AgentGG không xác nhận đã quét tệp nào trong báo cáo"
+                else:
+                    result.metadata["files_scanned"] = int(count.group(1))
+            except OSError:
+                result.status = "partial"
+                result.error = "AgentGG chưa tạo báo cáo tổng hợp để xác nhận phạm vi quét"
         return result
 
     def run_shannon(self, target: str, output_dir: str,
                     base_url: str = "", api_key: str = "",
-                    model: str = "", timeout: int = 600) -> EngineResult:
+                    model: str = "", timeout: int = 600,
+                    repo_path: str = "") -> EngineResult:
         result = EngineResult(engine="shannon")
         t0 = time.time()
         is_url = str(target).startswith("http://") or str(target).startswith("https://")
-        cmd = ["npx", "@keygraph/shannon"]
-        if is_url:
-            cmd += ["start", "-u", target, "-r", output_dir, "--format", "json"]
-        else:
-            cmd += [target, "--output-dir", output_dir, "--format", "json"]
-        if base_url:
-            cmd += ["--base-url", base_url]
-        if api_key:
-            cmd += ["--api-key", api_key]
-        if model:
-            cmd += ["--model", model]
+        if not is_url or not repo_path or not Path(repo_path).exists():
+            result.status = "error"
+            result.error = "Shannon cần URL ứng dụng và đường dẫn mã nguồn tương ứng"
+            return result
+        cmd = ["npx", "--yes", "@keygraph/shannon", "start", "-u", target,
+               "-r", repo_path, "-o", output_dir, "--follow"]
+        if os.name == "nt":
+            import shutil
+            node = shutil.which("node")
+            npm_cli = Path(node).parent / "node_modules" / "npm" / "bin" / "npx-cli.js" if node else None
+            if npm_cli and npm_cli.is_file():
+                cmd = [node, str(npm_cli), *cmd[1:]]
 
         env = dict(os.environ)
         if base_url:
@@ -203,6 +281,14 @@ class EngineRunner:
             result.error = "npx not found. Install Node.js 18+"
         result.duration_sec = round(time.time() - t0, 2)
         result.findings = self._parse_shannon(output_dir)
+        # Shannon hiện xuất Markdown/PDF; parser JSON cũ chưa đọc được.
+        if result.status == "completed":
+            markdown = next(Path(output_dir).rglob("Security-Assessment-Report.md"), None)
+            if markdown is not None:
+                result.metadata["report_path"] = str(markdown)
+            if not result.findings:
+                result.status = "partial"
+                result.error = "Chưa chuẩn hóa được báo cáo Shannon; không thể khẳng định không có cảnh báo"
         return result
 
     def _parse_semgrep(self, output_dir: str) -> list:
@@ -286,8 +372,9 @@ class EngineRunner:
                             "severity": v.get("severity", "medium").lower(),
                             "file": v.get("file", ""),
                             "line": v.get("line", 0),
-                            "confidence": 0.95 if poc else 0.70,
-                            "triage_status": "confirmed" if poc else "likely",
+                            # A described PoC is not evidence of successful execution.
+                            "confidence": 0.5,
+                            "triage_status": "needs-review",
                             "vuln_type": v.get("type") or v.get("cwe") or "DYNAMIC_PENTEST",
                             "description": v.get("description", ""),
                             "exploit": poc,
@@ -327,7 +414,8 @@ class EngineRunner:
     def run_aegis(self, target: str, output_dir: str,
                   max_depth: int = 5,
                   exclude_dir_names: Sequence[str] = (),
-                  exclude_globs: Sequence[str] = ()) -> EngineResult:
+                  exclude_globs: Sequence[str] = (),
+                  no_git_ignore: bool = False) -> EngineResult:
         """Run the Aegis core engine in-process (tree-sitter + DFG + triage)."""
         result = EngineResult(engine="aegis")
         t0 = time.time()
@@ -347,8 +435,11 @@ class EngineRunner:
                 output_formats=["json"],
                 output_dir=out_dir,
                 scan_engine="semgrep",
+                semgrep_no_git_ignore=no_git_ignore,
             )
-            ScanPipelineService().run(request)
+            scan_result = ScanPipelineService().run(request)
+            result.metadata["files_scanned"] = scan_result.scan_result.files_scanned
+            result.metadata["engine_details"] = scan_result.workflow_metadata
             reports = sorted(out_dir.glob("aegis_sast_report_*.json"))
             if not reports:
                 result.status = "error"
@@ -357,7 +448,14 @@ class EngineRunner:
                 data = json.loads(reports[-1].read_text(encoding="utf-8"))
                 result.metadata["report_path"] = str(reports[-1])
                 result.findings = self._parse_aegis(data)
-                result.status = "completed"
+                if scan_result.workflow_metadata.get("scan_fallback"):
+                    result.status = "partial"
+                    result.error = "Semgrep không hoàn tất; đã chạy fallback, cần xem engine_details"
+                elif scan_result.workflow_metadata.get("cross_file_error"):
+                    result.status = "partial"
+                    result.error = "Phân tích liên tệp lỗi; cần xem engine_details"
+                else:
+                    result.status = "completed"
         except Exception as exc:
             result.status = "error"
             result.error = f"{type(exc).__name__}: {exc}"

@@ -5,6 +5,7 @@ import json
 from ..config import settings
 from ..llm.openai_compatible_client import llm_client
 from ..prompts.auditor import build_auditor_prompt
+from ..prompts.evidence_context import add_evidence_context
 from ..schemas.state import GraphState
 from ..schemas.verdict import AgentVerdict
 from ..tools.registry import MAX_TOOL_CALLS, TOOL_DEFINITIONS, dispatch_tool_call
@@ -32,6 +33,7 @@ def auditor_node(state: GraphState) -> GraphState:
         state.knowledge_cards,
         skeptic_feedback=skeptic_feedback,
     )
+    add_evidence_context(messages, state)
 
     # Vòng tool-use dùng tham số tools chuẩn OpenAI-compatible.
     # Trần tool call tính theo FINDING, không theo từng vòng debate. Guide ghi
@@ -92,6 +94,7 @@ def auditor_node(state: GraphState) -> GraphState:
 
     if verdict is None:
         new_state.llm_failed = True
+        new_state.errors.append({"node": "auditor", "error": "structured_output_failed"})
     else:
         new_state.auditor_verdict = verdict
         new_state.tool_calls_made.extend(tool_results)

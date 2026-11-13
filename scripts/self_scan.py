@@ -41,6 +41,7 @@ DEFAULT_EXCLUDE_DIRS = (
     "selfscan",
     "build",
     "dist",
+    ".next",
 )
 
 SOURCE_TREES = ("aegis_sast", "ai", "backend", "scripts")
@@ -64,11 +65,16 @@ def main() -> int:
                         choices=["none", "any", "high", "critical",
                                  "confirmed"])
     parser.add_argument("--max-depth", type=int, default=5)
+    parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "selfscan")
+    parser.add_argument("--ai-triage-limit", type=int, default=5)
+    parser.add_argument("--agentgg-local-sast-only", action="store_true")
+    parser.add_argument("--configured-llm-for-engines", action="store_true")
     args = parser.parse_args()
 
     from orchestrator.pipeline import EnterpriseOptions, run_enterprise_scan
 
-    out_dir = REPO_ROOT / "selfscan"
+    out_dir = args.output_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
     engines = [e.strip() for e in args.engines.split(",") if e.strip()]
     trees = [t.strip() for t in args.trees.split(",") if t.strip()]
     t0 = time.time()
@@ -80,6 +86,12 @@ def main() -> int:
         "findings": [],
     }
     worst_gate = ("PASS", 0, "none")
+    engine_llm = {}
+    if args.configured_llm_for_engines:
+        from ai.config import get_settings
+        settings = get_settings()
+        engine_llm = {"base_url": settings.base_url, "api_key": settings.api_key,
+                      "model": settings.model_auditor}
 
     for tree in trees:
         tree_path = REPO_ROOT / tree
@@ -97,9 +109,11 @@ def main() -> int:
                 top_k=args.top_k,
                 fail_on=args.fail_on,
                 max_depth=args.max_depth,
+                ai_triage_limit=args.ai_triage_limit,
+                agentgg_local_sast_only=args.agentgg_local_sast_only,
                 exclude_dir_names=DEFAULT_EXCLUDE_DIRS,
                 exclude_globs=("*.min.js",),
-            ),
+            ), **engine_llm,
         )
         consolidated["trees"].append({
             "tree": tree,
@@ -117,6 +131,8 @@ def main() -> int:
             if f2.get("file") and not f2["file"].startswith(tree + "/"):
                 f2["file"] = f"{tree}/{f2['file']}"
             consolidated["findings"].append(f2)
+        (out_dir / "self_scan_partial.json").write_text(
+            json.dumps(consolidated, indent=2, default=str), encoding="utf-8")
         g = res["gate"]
         if g["exit_code"] > worst_gate[1]:
             worst_gate = (g["gate"], g["exit_code"], g["fail_on"])

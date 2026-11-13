@@ -3,6 +3,7 @@
 from ..config import settings
 from ..llm.openai_compatible_client import llm_client
 from ..prompts.skeptic import build_skeptic_prompt
+from ..prompts.evidence_context import add_evidence_context
 from ..schemas.state import GraphState
 from ..schemas.verdict import AgentVerdict
 
@@ -23,6 +24,7 @@ def skeptic_node(state: GraphState) -> GraphState:
         state.knowledge_cards,
         mode=mode,
     )
+    add_evidence_context(messages, state)
 
     verdict = llm_client.call_structured(
         model=settings.model_skeptic,
@@ -32,6 +34,7 @@ def skeptic_node(state: GraphState) -> GraphState:
     )
     if verdict is None:
         new_state.llm_failed = True
+        new_state.errors.append({"node": "skeptic", "error": "structured_output_failed"})
     else:
         new_state.skeptic_verdict = verdict
     return new_state

@@ -18,28 +18,30 @@ def evidence_inventory_node(state: GraphState) -> GraphState:
     new_state = state.model_copy(deep=True)
     ev = state.finding.evidence
 
-    new_state.evidence.add(
-        artifact_type="source_snippet",
-        producer=PRODUCER,
-        payload={
-            "role": "source",
-            "symbol": ev.source.symbol,
-            "code": ev.source.code_slice,
-        },
-        file_path=ev.source.file,
-        line_start=ev.source.line,
-    )
-    new_state.evidence.add(
-        artifact_type="source_snippet",
-        producer=PRODUCER,
-        payload={
-            "role": "sink",
-            "symbol": ev.sink.symbol,
-            "code": ev.sink.code_slice,
-        },
-        file_path=ev.sink.file,
-        line_start=ev.sink.line,
-    )
+    if ev.source.file and ev.source.file.lower() != "unknown" and ev.source.line > 0:
+        new_state.evidence.add(
+            artifact_type="source_snippet",
+            producer=PRODUCER,
+            payload={
+                "role": "source",
+                "symbol": ev.source.symbol,
+                "code": ev.source.code_slice,
+            },
+            file_path=ev.source.file,
+            line_start=ev.source.line,
+        )
+    if ev.sink.file and ev.sink.file.lower() != "unknown" and ev.sink.line > 0:
+        new_state.evidence.add(
+            artifact_type="source_snippet",
+            producer=PRODUCER,
+            payload={
+                "role": "sink",
+                "symbol": ev.sink.symbol,
+                "code": ev.sink.code_slice,
+            },
+            file_path=ev.sink.file,
+            line_start=ev.sink.line,
+        )
 
     if ev.data_flow_path:
         new_state.evidence.add(

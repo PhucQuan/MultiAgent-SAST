@@ -242,6 +242,7 @@ class OpenAICompatibleLLMClient:
                 "temperature": temperature,
                 "seed": s.seed,
                 "max_tokens": max_tokens or s.max_tokens,
+                "disable_thinking": s.disable_thinking,
                 "response_format": str(response_format) if response_format else None,
                 # --- provenance ---
                 "provider": "openai_compatible",
@@ -286,6 +287,8 @@ class OpenAICompatibleLLMClient:
             kwargs["seed"] = s.seed
         if response_format:
             kwargs["response_format"] = response_format
+        if s.disable_thinking:
+            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
 
         retryer = Retrying(
             stop=stop_after_attempt(s.max_retries),
@@ -333,6 +336,8 @@ class OpenAICompatibleLLMClient:
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = tool_choice
+        if s.disable_thinking:
+            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
 
         retryer = Retrying(
             stop=stop_after_attempt(s.max_retries),

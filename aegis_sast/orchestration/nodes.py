@@ -270,7 +270,11 @@ class SkepticValidatorNode:
         confidence_cap = None
 
         if mitigation_signals:
-            if record.finding.severity in (Severity.CRITICAL, Severity.HIGH):
+            if getattr(record.finding, "tool", "") == "semgrep-aegis-bridge":
+                # Bridge chỉ cung cấp tín hiệu gần đúng, chưa chứng minh an toàn.
+                suggested_status = TriageStatus.NEEDS_REVIEW
+                confidence_cap = 0.65
+            elif record.finding.severity in (Severity.CRITICAL, Severity.HIGH):
                 if record.decision.status == TriageStatus.CONFIRMED:
                     suggested_status = TriageStatus.NEEDS_REVIEW
                     confidence_cap = 0.65
@@ -290,9 +294,14 @@ class SkepticValidatorNode:
 
         defense_notes: List[str] = []
         if mitigation_signals:
-            defense_notes.append("Sanitization guard or defensive type validation detected in dataflow.")
-            defense_notes.append("Input handling effectively neutralizes hostile payload characters before sink.")
-            defense_notes.append("Recommend SUPPRESSED status due to verified active defense barrier.")
+            if getattr(record.finding, "tool", "") == "semgrep-aegis-bridge":
+                defense_notes.append("Possible guard or sanitizer observed in nearby context.")
+                defense_notes.append("Effectiveness and coverage of all paths have not been proven.")
+                defense_notes.append("Keep the finding visible for manual review.")
+            else:
+                defense_notes.append("Sanitization guard or defensive type validation detected in dataflow.")
+                defense_notes.append("Input handling effectively neutralizes hostile payload characters before sink.")
+                defense_notes.append("Recommend SUPPRESSED status due to verified active defense barrier.")
         elif objections:
             defense_notes.append("Evidence is ambiguous and context does not conclusively confirm vulnerability.")
             defense_notes.append("Flagged for manual security review before marking as actionable.")

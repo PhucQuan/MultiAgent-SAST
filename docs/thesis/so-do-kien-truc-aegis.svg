@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1020" viewBox="0 0 1500 1020" role="img" aria-labelledby="title desc">
+<title id="title">Kiến trúc Aegis-SAST, AgentGG và Shannon</title>
+<desc id="desc">Sơ đồ mục tiêu gồm nhánh quét tĩnh, kiểm thử động, bằng chứng, AI, web và benchmark. Một số kết nối đang phát triển.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#687995"/></marker><style>
+.bg{fill:#f6f8fc}.box{fill:white;stroke:#c5d2e3;stroke-width:2}.core{fill:#eaf2ff;stroke:#71a3e8}.ai{fill:#f0edff;stroke:#a699e5}.dynamic{fill:#fff3df;stroke:#dbad65}.eval{fill:#e8f6f0;stroke:#7cbea6}.edge{fill:none;stroke:#687995;stroke-width:2.5;marker-end:url(#arrow)}.dash{stroke-dasharray:7 6}.h{font:700 30px 'Segoe UI',sans-serif;fill:#14213a}.sub{font:17px 'Segoe UI',sans-serif;fill:#54647a}.t{font:700 20px 'Segoe UI',sans-serif;fill:#172840}.s{font:16px 'Segoe UI',sans-serif;fill:#485b75}.note{font:15px 'Segoe UI',sans-serif;fill:#5d6d83}.label{font:700 16px 'Segoe UI',sans-serif;fill:#456283}
+</style></defs>
+<rect class="bg" width="1500" height="1020" rx="24"/>
+<text class="h" x="56" y="57">Aegis-SAST: kiến trúc hệ thống</text>
+<text class="sub" x="56" y="88">Luồng mục tiêu • Một số kết nối cần tiếp tục phát triển và kiểm thử thực tế</text>
+
+<rect class="box" x="525" y="116" width="450" height="78" rx="14"/><text class="t" x="750" y="148" text-anchor="middle">Người dùng • Web / CLI / API</text><text class="s" x="750" y="174" text-anchor="middle">Chọn dự án, engine và phạm vi quét</text>
+<path class="edge" d="M750 194 V222"/>
+<rect class="box core" x="470" y="224" width="560" height="88" rx="14"/><text class="t" x="750" y="257" text-anchor="middle">Điều phối lượt quét + snapshot tùy chọn</text><text class="s" x="750" y="284" text-anchor="middle">Cấu hình • phiên bản mã • trạng thái từng engine</text>
+
+<path class="edge" d="M580 312 V335 H190 V360"/><path class="edge" d="M690 312 V335 H500 V360"/><path class="edge" d="M810 312 V335 H810 V360"/><path class="edge dash" d="M920 312 V335 H1260 V360"/>
+<rect class="box core" x="52" y="363" width="276" height="112" rx="14"/><text class="t" x="190" y="395" text-anchor="middle">Aegis Core</text><text class="s" x="190" y="422" text-anchor="middle">Tree-sitter AST • DFG</text><text class="s" x="190" y="448" text-anchor="middle">Taint Python liên tệp</text>
+<rect class="box core" x="363" y="363" width="276" height="112" rx="14"/><text class="t" x="501" y="395" text-anchor="middle">Semgrep</text><text class="s" x="501" y="422" text-anchor="middle">Engine + bộ luật</text><text class="s" x="501" y="448" text-anchor="middle">Lưu cấu hình đã chạy</text>
+<rect class="box core" x="672" y="363" width="276" height="112" rx="14"/><text class="t" x="810" y="395" text-anchor="middle">AgentGG + skill</text><text class="s" x="810" y="422" text-anchor="middle">Tác tử đọc mã nguồn</text><text class="s" x="810" y="448" text-anchor="middle">Hướng dẫn SAST theo loại lỗi</text>
+<rect class="box dynamic" x="1090" y="363" width="340" height="112" rx="14"/><text class="t" x="1260" y="395" text-anchor="middle">Shannon • tùy chọn</text><text class="s" x="1260" y="422" text-anchor="middle">Ứng dụng / URL đang chạy</text><text class="s" x="1260" y="448" text-anchor="middle">Kiểm thử động được cho phép</text>
+
+<path class="edge" d="M190 475 V510 H650 V540"/><path class="edge" d="M500 475 V510 H650"/><path class="edge" d="M810 475 V510 H650"/><path class="edge dash" d="M1260 475 V510 H850 V540"/>
+<rect class="box" x="418" y="542" width="665" height="83" rx="14"/><text class="t" x="750" y="575" text-anchor="middle">Kết quả gốc → chuẩn hóa → kho bằng chứng</text><text class="s" x="750" y="602" text-anchor="middle">Nguồn engine • tệp/dòng • hash • trạng thái • giới hạn</text>
+<path class="edge" d="M750 625 V656"/>
+<rect class="box ai" x="315" y="659" width="870" height="104" rx="14"/><text class="t" x="750" y="691" text-anchor="middle">Kiểm duyệt AI dựa trên bằng chứng</text><text class="s" x="750" y="718" text-anchor="middle">Giả thuyết → Auditor / Skeptic → validator SQL → Judge / policy</text><text class="s" x="750" y="745" text-anchor="middle">Được hỗ trợ • bị phản bác • chưa đủ thông tin</text>
+
+<path class="edge" d="M550 763 V805 H390 V837"/><path class="edge" d="M950 763 V805 H1110 V837"/>
+<rect class="box" x="130" y="840" width="520" height="95" rx="14"/><text class="t" x="390" y="874" text-anchor="middle">Web / báo cáo / người kiểm duyệt</text><text class="s" x="390" y="903" text-anchor="middle">Xem bằng chứng, bất đồng và trạng thái engine</text>
+<rect class="box eval" x="850" y="840" width="520" height="95" rx="14"/><text class="t" x="1110" y="874" text-anchor="middle">Benchmark tách biệt</text><text class="s" x="1110" y="903" text-anchor="middle">Phát hiện + kiểm duyệt trên tập có nhãn</text>
+<text class="note" x="56" y="980">Nét đứt: nhánh tùy chọn. Shannon chưa được kiểm thử thực tế trong lượt triển khai gần nhất; sơ đồ không khẳng định mọi chức năng đã hoàn thiện.</text>
+</svg>

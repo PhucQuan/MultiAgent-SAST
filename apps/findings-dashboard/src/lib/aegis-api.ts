@@ -19,6 +19,12 @@ export interface StartBackendScanRequest {
   path: string;
   repo_path?: string;
   language?: string;
+  engines?: string[];
+  ai_triage?: boolean;
+  max_depth?: number;
+  shannon_target?: string;
+  agentgg_local_sast_only?: boolean;
+  parallel_engines?: boolean;
   config?: BackendScanConfig;
 }
 
@@ -31,7 +37,7 @@ export interface BackendScanJob {
   result?: {
     summary: {
       target: string;
-      files_scanned: number;
+      files_scanned: number | null;
       total_vulnerabilities: number;
       by_severity: Record<string, number>;
       errors: string[];
@@ -43,7 +49,17 @@ export interface BackendScanJob {
       error?: string | null;
     };
     workflow_metadata?: Record<string, unknown>;
+    engine_metadata?: { engine_results?: BackendEngineResult[] };
+    triage_summary?: { enabled?: boolean; skipped?: boolean; reason?: string; total?: number; triaged?: number; llm_failed_count?: number };
   } | null;
+  error?: string | null;
+}
+
+export interface BackendEngineResult {
+  engine: string;
+  status: string;
+  findings_count?: number;
+  duration_sec?: number;
   error?: string | null;
 }
 
@@ -51,7 +67,7 @@ export interface BackendScanResult {
   scan_id: string;
   summary: {
     target: string;
-    files_scanned: number;
+    files_scanned: number | null;
     total_vulnerabilities: number;
     by_severity: Record<string, number>;
     errors: string[];

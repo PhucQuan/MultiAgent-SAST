@@ -72,6 +72,7 @@ class SemgrepRunner:
         self.last_error: Optional[str] = None
         self.last_command: List[str] = []
         self.last_match_count = 0
+        self.last_scanned_count: Optional[int] = None
         self.config_description = ""
 
     @staticmethod
@@ -166,6 +167,7 @@ class SemgrepRunner:
         *,
         exclude_dir_names: Optional[List[str]] = None,
         exclude_globs: Optional[List[str]] = None,
+        no_git_ignore: bool = False,
     ) -> List[SemgrepMatch]:
         """Execute Semgrep on ``target_path`` and return parsed matches.
 
@@ -189,6 +191,8 @@ class SemgrepRunner:
             *config_args,
             "--no-rewrite-rule-ids",
         ]
+        if no_git_ignore:
+            cmd.append("--no-git-ignore")
         for directory in exclude_dir_names or []:
             cmd.extend(["--exclude", directory])
         for pattern in exclude_globs or []:
@@ -217,6 +221,16 @@ class SemgrepRunner:
                     result.stderr.strip()
                     or "Semgrep returned invalid JSON output."
                 )
+                return []
+
+            if result.returncode not in (0, 1) or output.get("errors"):
+                self.last_error = f"Semgrep không hoàn tất (exit={result.returncode}, errors={len(output.get('errors') or [])})"
+                return []
+            paths = output.get("paths") or {}
+            scanned = paths.get("scanned") if isinstance(paths, dict) else None
+            self.last_scanned_count = len(scanned) if isinstance(scanned, list) else None
+            if self.last_scanned_count == 0 and Path(target_path).exists():
+                self.last_error = "Semgrep không phân tích tệp nào; không thể coi kết quả là sạch"
                 return []
 
             matches: List[SemgrepMatch] = []

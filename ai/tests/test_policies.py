@@ -118,6 +118,28 @@ def _state(severity="medium", **kwargs) -> GraphState:
     return GraphState(finding=make_finding(severity=severity), **kwargs)
 
 
+def test_unknown_location_cannot_ground_citation():
+    from ai.policies.suppression import _citations_are_grounded
+    state = _state(auditor_verdict=verdict(exploitable=False))
+    state.finding.evidence.source.file = "unknown"
+    state.finding.evidence.source.line = 0
+    state.finding.evidence.sink.file = "unknown"
+    state.finding.evidence.sink.line = 0
+    state.finding.evidence.data_flow_path = []
+    state.auditor_verdict.grounded_citations = ["unknown:0"]
+    assert not _citations_are_grounded(state)
+
+
+def test_path_suffix_does_not_match_part_of_filename():
+    from ai.policies.suppression import _citations_are_grounded
+    state = _state(auditor_verdict=verdict(exploitable=False))
+    state.finding.evidence.source.file = "/project/ba.py"
+    state.finding.evidence.source.line = 10
+    state.finding.evidence.data_flow_path = []
+    state.auditor_verdict.grounded_citations = ["a.py:10"]
+    assert not _citations_are_grounded(state)
+
+
 def test_high_severity_is_never_auto_suppressed():
     state = _state(
         severity="high",

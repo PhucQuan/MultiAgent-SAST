@@ -27,6 +27,11 @@ def hypothesis_builder_node(state: GraphState) -> GraphState:
 
     if hypothesis is None:
         new_state.llm_failed = True
+        new_state.errors.append({"node": "hypothesis_builder", "error": "structured_output_failed"})
     else:
+        # Mô hình không được tự xác nhận giả thuyết hoặc tự gắn ID bằng chứng.
+        for assumption in hypothesis.assumptions:
+            assumption.verification_status = "unknown"
+            assumption.verified_evidence_ids = []
         new_state.hypothesis = hypothesis
     return new_state

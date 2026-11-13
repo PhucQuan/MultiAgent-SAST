@@ -216,7 +216,7 @@ export function DashboardOverviewPage({
                   </h3>
                 </div>
                 <span className="rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                  {activeReport?.metrics.aiEnabled === true ? "AI active" : "Static only"}
+                  {activeReport ? "Selected report" : "No report selected"}
                 </span>
               </div>
 
@@ -224,7 +224,7 @@ export function DashboardOverviewPage({
                 <div className="rounded-md border border-rose-200 bg-rose-50/30 p-3.5 dark:border-rose-900/40 dark:bg-rose-950/20">
                   <div className="flex items-center gap-1.5 font-semibold text-[12.5px] text-rose-700 dark:text-rose-400">
                     <ShieldAlert className="h-4 w-4" />
-                    <span>Auditor</span>
+                    <span>Confirmed / likely</span>
                   </div>
                   <div className="mt-2 text-2xl font-bold font-mono text-rose-900 dark:text-rose-200">
                     {totalConfirmed + totalLikely}
@@ -237,13 +237,13 @@ export function DashboardOverviewPage({
                 <div className="rounded-md border border-emerald-200 bg-emerald-50/30 p-3.5 dark:border-emerald-900/40 dark:bg-emerald-950/20">
                   <div className="flex items-center gap-1.5 font-semibold text-[12.5px] text-emerald-700 dark:text-emerald-400">
                     <Shield className="h-4 w-4" />
-                    <span>Skeptic</span>
+                    <span>Suppressed</span>
                   </div>
                   <div className="mt-2 text-2xl font-bold font-mono text-emerald-900 dark:text-emerald-200">
                     {totalSuppressed}
                   </div>
                   <div className="mt-0.5 text-[11.5px] text-slate-500">
-                    Suppressed false positives
+                    Marked suppressed
                   </div>
                 </div>
               </div>
@@ -308,7 +308,7 @@ export function DashboardOverviewPage({
                       </div>
                     </td>
                     <td className="px-3 py-2.5 font-mono text-[11.5px] text-slate-600 dark:text-slate-300">
-                      {report.scanProfile || "AST DFG"}
+                      {report.scanProfile || "—"}
                     </td>
                     <td className="px-3 py-2.5 font-mono font-semibold text-slate-900 dark:text-slate-100">
                       {report.totalFindings}
@@ -319,10 +319,7 @@ export function DashboardOverviewPage({
                       </span>
                     </td>
                     <td className="px-3 py-2.5">
-                      <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-emerald-600 dark:text-emerald-400">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        Completed
-                      </span>
+                      <span className="text-[11.5px] text-slate-500">Report available</span>
                     </td>
                     <td className="py-2.5 pl-3 pr-3 text-right">
                       <Button

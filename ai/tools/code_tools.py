@@ -19,6 +19,8 @@ lập luận mà tầng này sinh ra để loại bỏ.
 from __future__ import annotations
 
 import inspect
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any, Callable
 
 from pydantic import BaseModel
@@ -71,6 +73,7 @@ class CodeToolsInterface:
         "resolve_symbol": "symbol_resolution",
         "get_control_flow_context": "cfg_context",
         "get_constant_propagation": "constant_propagation",
+        "get_sql_query_analysis": "tool_result",
         "read_config_context": "config",
         "run_targeted_rule": "tool_result",
     }
@@ -187,6 +190,10 @@ class CodeToolsInterface:
             )
 
         data, truncated = _truncate(raw)
+        if isinstance(raw, dict) and raw.get("error"):
+            return ToolResult(success=False, tool_name=tool_name,
+                              error=str(raw["error"]), artifact_type=artifact_type,
+                              elapsed_ms=int((time.perf_counter() - start) * 1000))
         file_path = line_start = line_end = None
         if isinstance(raw, dict):
             file_path = raw.get("file") or raw.get("file_path")
@@ -276,3 +283,23 @@ def make_mock_tools(**overrides) -> CodeToolsInterface:
 
 
 code_tools = CodeToolsInterface()
+
+# Backend riêng cho một lượt triage; ContextVar được LangGraph truyền theo
+# ngữ cảnh thực thi, không bị thay thế bởi lượt quét đồng thời khác.
+_scoped_tools: ContextVar[CodeToolsInterface | None] = ContextVar(
+    "aegis_scoped_code_tools", default=None
+)
+
+
+def current_code_tools(default: CodeToolsInterface | None = None) -> CodeToolsInterface:
+    scoped = _scoped_tools.get()
+    return scoped if scoped is not None else (default if default is not None else code_tools)
+
+
+@contextmanager
+def use_code_tools(tools: CodeToolsInterface):
+    token = _scoped_tools.set(tools)
+    try:
+        yield
+    finally:
+        _scoped_tools.reset(token)

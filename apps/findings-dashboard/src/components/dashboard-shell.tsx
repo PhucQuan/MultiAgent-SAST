@@ -54,6 +54,7 @@ import {
   syncReviewerDisposition,
   startBackendScan,
   type BackendScanJob,
+  type BackendEngineResult,
 } from "@/lib/aegis-api";
 import {
   clearReviewEntry,
@@ -93,7 +94,7 @@ type ScanApiResponse = {
   scan?: {
     selectedReportPath?: string | null;
     summary?: {
-      files_scanned?: number;
+      files_scanned?: number | null;
       total_vulnerabilities?: number;
       duration_seconds?: number;
       errors?: string[];
@@ -137,6 +138,8 @@ type ScanJobResponse = {
     logs: string[];
     result: ScanApiResponse["scan"] | null;
     error: string | null;
+    engineResults?: BackendEngineResult[];
+    triageSummary?: NonNullable<BackendScanJob["result"]>["triage_summary"];
   };
   error?: string;
 };
@@ -245,6 +248,15 @@ function backendJobToUiJob(job: BackendScanJob): NonNullable<ScanJobResponse["jo
       .filter((message): message is string => Boolean(message)),
     result: null,
     error: job.error ?? null,
+    engineResults: job.result?.engine_metadata?.engine_results ?? Array.from(
+      job.progress.reduce((items, event) => {
+        if (event.stage === "engine" && typeof event.engine === "string" && typeof event.status === "string") {
+          items.set(event.engine, { engine: event.engine, status: event.status, error: typeof event.error === "string" ? event.error : null });
+        }
+        return items;
+      }, new Map<string, BackendEngineResult>()).values(),
+    ),
+    triageSummary: job.result?.triage_summary,
   };
 }
 
@@ -498,6 +510,10 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   const [scanSheetOpen, setScanSheetOpen] = useState(false);
   const [scanTargetPath, setScanTargetPath] = useState("");
   const [scanEnableAi, setScanEnableAi] = useState(false);
+  const [scanEngines, setScanEngines] = useState<string[]>(["aegis"]);
+  const [shannonTarget, setShannonTarget] = useState("");
+  const [engineResults, setEngineResults] = useState<BackendEngineResult[]>([]);
+  const [triageSummary, setTriageSummary] = useState<NonNullable<BackendScanJob["result"]>["triage_summary"]>();
   const [scanMaxDepth, setScanMaxDepth] = useState("5");
   const [scanJobId, setScanJobId] = useState<string | null>(null);
   const [scanJobStatus, setScanJobStatus] = useState<ScanJobStatus | null>(null);
@@ -750,6 +766,8 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     setScanJobLogs(job.logs ?? []);
     setScanJobResult(job.result ?? null);
     setScanJobError(job.error ?? null);
+    setEngineResults(job.engineResults ?? []);
+    setTriageSummary(job.triageSummary);
   }
 
   const finalizeCompletedScan = useEffectEvent(
@@ -764,8 +782,8 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       const finalErrors = result.summary.errors ?? [];
       const finalProgress: ScanJobProgress = {
         ...scanJobProgress,
-        stage: "completed",
-        message: "Scan completed.",
+        stage: job.status === "failed" ? "incomplete" : "completed",
+        message: job.status === "failed" ? "Partial results; check engine status." : "Scan completed.",
         totalFiles: result.summary.files_scanned,
         filesScanned: result.summary.files_scanned,
         filesProcessed: result.summary.files_scanned,
@@ -815,11 +833,18 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       const aiEnabled = result.ai.enabled === true;
       const aiDetail = aiRequested
         ? aiEnabled
-          ? "AI triage overlay applied."
+          ? "AI triage was requested; check its status for results."
           : result.ai.error
             ? `AI unavailable: ${result.ai.error}`
             : "AI triage unavailable for this run."
         : "Deterministic triage only.";
+
+      if (job.status === "failed") {
+        toast.error("Scan incomplete", {
+          description: `${findings} findings were retained. ${job.error ?? "Check engine status."}`,
+        });
+        return;
+      }
 
       if (filesScanned === 0) {
         toast("Scan finished with no supported files", {
@@ -829,9 +854,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       }
 
       toast.success("Local scan complete", {
-        description: `${filesScanned} file${
-          filesScanned === 1 ? "" : "s"
-        } scanned, ${findings} finding${
+        description: `${filesScanned === null ? "File count unavailable" : `${filesScanned} file${filesScanned === 1 ? "" : "s"} scanned`}, ${findings} finding${
           findings === 1 ? "" : "s"
         }. ${aiDetail}`,
       });
@@ -872,7 +895,11 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         if (data.status === "completed") {
           await finalizeCompletedScan(data);
         } else if (data.status === "failed") {
-          finalizeFailedScan(data);
+          if (backendJob.result) {
+            await finalizeCompletedScan(data);
+          } else {
+            finalizeFailedScan(data);
+          }
         }
       } catch (error) {
         if (cancelled) {
@@ -1142,6 +1169,14 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     }
 
     const parsedDepth = Number(scanMaxDepth);
+    if (!scanEngines.length) {
+      toast.error("Select at least one engine.");
+      return;
+    }
+    if (scanEngines.includes("shannon") && !/^https?:\/\//i.test(shannonTarget.trim())) {
+      toast.error("Enter an HTTP(S) target URL for Shannon.");
+      return;
+    }
     const maxDepth = Number.isFinite(parsedDepth)
       ? Math.max(1, Math.min(parsedDepth, 20))
       : 5;
@@ -1156,19 +1191,19 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     setScanJobLogs(["Preparing local scan request..."]);
     setScanJobResult(null);
     setScanJobError(null);
+    setEngineResults([]);
+    setTriageSummary(undefined);
     handledScanJobRef.current = null;
 
     try {
       const backendJob = await startBackendScan({
         path: targetPath,
-        language: "auto",
-        config: {
-          enable_ai_verification: scanEnableAi,
-          max_analysis_depth: maxDepth,
-          scan_engine: "semgrep",
-          rule_profile: "auto",
-          rules_path: null,
-        },
+        engines: scanEngines,
+        ai_triage: scanEnableAi,
+        max_depth: maxDepth,
+        shannon_target: shannonTarget.trim(),
+        agentgg_local_sast_only: true,
+        parallel_engines: true,
       });
       applyScanJob(backendJobToUiJob(backendJob));
       toast("Backend scan started", {
@@ -1732,19 +1767,19 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
                   <div>
                     <span className="text-current/75">Findings:</span>{" "}
                     <span className="num font-medium">
-                      {scanJobProgress.findings ?? 0}
+                      {scanJobProgress.findings ?? "—"}
                     </span>
                   </div>
                   <div>
                     <span className="text-current/75">Files scanned:</span>{" "}
                     <span className="num font-medium">
-                      {scanJobProgress.filesScanned ?? 0}
+                      {scanJobProgress.filesScanned ?? "—"}
                     </span>
                   </div>
                   <div>
                     <span className="text-current/75">Errors:</span>{" "}
                     <span className="num font-medium">
-                      {scanJobProgress.errors ?? 0}
+                      {scanJobProgress.errors ?? "—"}
                     </span>
                   </div>
                 </div>
@@ -1817,16 +1852,35 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
                     />
                     <div>
                       <div className="text-[13px] font-medium text-foreground">
-                        Enable AI triage overlay
+                        AI triage
                       </div>
                       <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
-                        Keep deterministic detection as the source of truth, then
-                        let AI re-review each triage record if Gemini is available.
+                        Review Aegis findings with the configured model. Results can be incomplete.
                       </p>
                     </div>
                   </label>
                 </div>
               </div>
+
+              <fieldset className="space-y-3 rounded-lg border border-border bg-surface px-4 py-3" disabled={scanRunning}>
+                <legend className="px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Engines</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {["aegis", "semgrep", "agentgg", "shannon"].map((engine) => (
+                    <label key={engine} className="flex items-center gap-2 text-[13px]">
+                      <Checkbox checked={scanEngines.includes(engine)} onCheckedChange={(checked) => setScanEngines((current) => checked === true ? [...current, engine] : current.filter((name) => name !== engine))} />
+                      {engine === "aegis" ? "Aegis" : engine === "semgrep" ? "Semgrep" : engine === "agentgg" ? "AgentGG" : "Shannon"}
+                    </label>
+                  ))}
+                </div>
+                {scanEngines.includes("agentgg") && <p className="text-[12px] text-muted-foreground">AgentGG uses the local SAST profile and may incur model costs.</p>}
+                {scanEngines.includes("shannon") && <label className="block space-y-1 text-[12px]">Authorized target URL<Input value={shannonTarget} onChange={(event) => setShannonTarget(event.target.value)} placeholder="http://127.0.0.1:3000" /></label>}
+              </fieldset>
+
+              {(engineResults.length > 0 || triageSummary?.enabled) && <div className="rounded-lg border border-border bg-surface px-4 py-3 text-[12px]">
+                <div className="mb-2 font-semibold">Execution results</div>
+                {engineResults.map((engine) => <div key={engine.engine} className="border-t border-border py-2"><div className="flex justify-between gap-2"><span className="font-medium">{engine.engine}</span><span>{engine.status}{typeof engine.findings_count === "number" ? ` · ${engine.findings_count} findings` : ""}</span></div>{engine.error && <p className="mt-1 break-words text-destructive">{engine.error}</p>}</div>)}
+                {triageSummary?.enabled && <div className="border-t border-border pt-2">AI triage: {triageSummary.skipped ? `skipped — ${triageSummary.reason ?? "no reason provided"}` : `${triageSummary.triaged ?? 0}/${triageSummary.total ?? 0} processed; ${triageSummary.llm_failed_count ?? 0} with LLM errors`}</div>}
+              </div>}
 
               <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">

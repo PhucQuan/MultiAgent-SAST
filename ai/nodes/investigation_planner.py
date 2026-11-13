@@ -21,7 +21,7 @@ from __future__ import annotations
 from ..config import get_settings
 from ..schemas.state import GraphState, PlannedAction
 from ..tools.actions import InvestigationAction
-from ..tools.code_tools import code_tools
+from ..tools.code_tools import code_tools, current_code_tools
 
 
 def _already_tried(state: GraphState, action: str, args: dict) -> bool:
@@ -49,7 +49,7 @@ def plan_next_actions(state: GraphState, limit: int = 2) -> list[PlannedAction]:
             return
         if _already_tried(state, action.value, arguments):
             return
-        if not code_tools.is_bound(action.value):
+        if not current_code_tools(code_tools).is_bound(action.value):
             # Tool chưa có backend: ghi nhận là bị chặn chứ không âm thầm bỏ,
             # để báo cáo cho thấy câu hỏi nào không trả lời được vì thiếu tool.
             state.blocked_actions.append(

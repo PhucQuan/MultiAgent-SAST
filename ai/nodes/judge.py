@@ -4,6 +4,7 @@ from ..config import get_settings, settings
 from ..llm.openai_compatible_client import llm_client
 from ..policies.suppression import apply_suppression_policy
 from ..prompts.judge import SENSITIVE_CWES, build_judge_prompt
+from ..prompts.evidence_context import add_evidence_context
 from ..schemas.state import GraphState
 from ..schemas.verdict import JudgeDecision, TriageState
 
@@ -31,6 +32,7 @@ def judge_node(state: GraphState) -> GraphState:
         debate_hard_stopped=debate_hard_stopped,
         cwe=state.finding.cwe,
     )
+    add_evidence_context(messages, state, include_validator=True)
 
     decision = llm_client.call_structured(
         model=settings.model_judge,
@@ -42,6 +44,7 @@ def judge_node(state: GraphState) -> GraphState:
     # HARD-CODED FAIL-OPEN nếu LLM Judge fail
     if decision is None:
         new_state.llm_failed = True
+        new_state.errors.append({"node": "judge", "error": "structured_output_failed"})
         new_state.triage_state = TriageState.NEEDS_REVIEW
         new_state.judge_decision = JudgeDecision(
             reasoning="LLM Judge failed. Fail-open policy applied.",

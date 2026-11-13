@@ -222,18 +222,14 @@ class TaintBridge:
         if dfg_trace_success and trace_nodes:
             has_untrusted_source = any(self._is_untrusted_source(n) for n in trace_nodes)
 
-        # Injection & Traversal vulnerabilities require user-controlled data flow.
-        # If DFG analysis confirms that no untrusted input reaches the sink,
-        # or if an effective sanitizer/guard is applied along the path:
+        # Danh sách sanitizer và trace là heuristic: chưa chứng minh đúng
+        # biến, ngữ cảnh và mọi nhánh, nên không được tự ẩn cảnh báo.
         if has_effective_sanitizer:
-            triage_status = TriageStatus.SUPPRESSED
-            confidence = 0.92
+            triage_status = TriageStatus.NEEDS_REVIEW
+            confidence = 0.65
         elif dfg_trace_success and not has_untrusted_source:
-            # Chỉ suppress khi DFG đã dựng được đường đi và chứng minh nguồn là
-            # static/internal. Không dựng được trace là "chưa biết", tuyệt đối
-            # không đồng nghĩa với "không có nguồn không tin cậy".
-            triage_status = TriageStatus.SUPPRESSED
-            confidence = 0.88
+            triage_status = TriageStatus.NEEDS_REVIEW
+            confidence = 0.65
         elif dfg_trace_success and has_untrusted_source and source_loc.line_number != sink_loc.line_number:
             triage_status = TriageStatus.CONFIRMED
             confidence = 0.88
@@ -434,27 +430,55 @@ class TaintBridge:
     def _map_cwe_to_vuln_type(self, cwe_list: List[str], check_id: str) -> Optional[VulnerabilityType]:
         """Map CWE identifier or rule name to VulnerabilityType enum."""
         combined = f"{cwe_list} {check_id}".upper()
-        if "CWE-89" in combined or "SQL" in combined:
+        # Chỉ so mã CWE đầy đủ: CWE-798 không phải CWE-79, CWE-780 không phải CWE-78.
+        codes = set(re.findall(r"\bCWE-(\d+)\b", combined))
+        if codes:
+            exact = {
+                "89": VulnerabilityType.SQL_INJECTION,
+                "78": VulnerabilityType.COMMAND_INJECTION,
+                "94": VulnerabilityType.CODE_INJECTION,
+                "95": VulnerabilityType.CODE_INJECTION,
+                "22": VulnerabilityType.PATH_TRAVERSAL,
+                "611": VulnerabilityType.XXE,
+                "643": VulnerabilityType.XPATH_INJECTION,
+                "90": VulnerabilityType.LDAP_INJECTION,
+                "918": VulnerabilityType.SSRF,
+                "79": VulnerabilityType.XSS,
+                "502": VulnerabilityType.INSECURE_DESERIALIZATION,
+                "601": VulnerabilityType.OPEN_REDIRECT,
+                "330": VulnerabilityType.WEAK_RANDOMNESS,
+                "338": VulnerabilityType.WEAK_RANDOMNESS,
+                "328": VulnerabilityType.WEAK_HASH,
+                "614": VulnerabilityType.INSECURE_COOKIE,
+                "501": VulnerabilityType.TRUST_BOUNDARY,
+            }
+            for code, family in exact.items():
+                if code in codes:
+                    return family
+            if "327" in codes and any(word in check_id.upper() for word in ("HASH", "MD5", "SHA1", "SHA-1")):
+                return VulnerabilityType.WEAK_HASH
+            return None
+        if "SQL" in combined:
             return VulnerabilityType.SQL_INJECTION
-        if "CWE-78" in combined or "COMMAND" in combined or "SHELL" in combined or "SYSTEM-CALL" in combined or "SUBPROCESS" in combined:
+        if "COMMAND" in combined or "SHELL" in combined or "SYSTEM-CALL" in combined or "SUBPROCESS" in combined:
             return VulnerabilityType.COMMAND_INJECTION
-        if "CWE-94" in combined or "CWE-95" in combined or "EVAL" in combined or "EXEC" in combined or "CODE-INJECTION" in combined:
+        if "EVAL" in combined or "EXEC" in combined or "CODE-INJECTION" in combined:
             return VulnerabilityType.CODE_INJECTION
-        if "CWE-22" in combined or "TRAVERSAL" in combined or "PATH-TRAVERSAL" in combined:
+        if "TRAVERSAL" in combined or "PATH-TRAVERSAL" in combined:
             return VulnerabilityType.PATH_TRAVERSAL
-        if "CWE-611" in combined or "XXE" in combined or "DEFUSED-XML" in combined:
+        if "XXE" in combined or "DEFUSED-XML" in combined:
             return VulnerabilityType.XXE
-        if "CWE-643" in combined or "XPATH" in combined:
+        if "XPATH" in combined:
             return VulnerabilityType.XPATH_INJECTION
-        if "CWE-90" in combined or "LDAP" in combined:
+        if "LDAP" in combined:
             return VulnerabilityType.LDAP_INJECTION
-        if "CWE-918" in combined or "SSRF" in combined:
+        if "SSRF" in combined:
             return VulnerabilityType.SSRF
-        if "CWE-79" in combined or "XSS" in combined:
+        if "XSS" in combined:
             return VulnerabilityType.XSS
-        if "CWE-502" in combined or "DESERIALIZATION" in combined or "PICKLE" in combined:
+        if "DESERIALIZATION" in combined or "PICKLE" in combined:
             return VulnerabilityType.INSECURE_DESERIALIZATION
-        if "CWE-601" in combined or "OPEN_REDIRECT" in combined or "OPEN-REDIRECT" in combined or "REDIRECT" in combined:
+        if "OPEN_REDIRECT" in combined or "OPEN-REDIRECT" in combined or "REDIRECT" in combined:
             return VulnerabilityType.OPEN_REDIRECT
         return None
 
@@ -500,8 +524,8 @@ class TaintBridge:
         if is_sanitized:
             return (
                 f"Potentially sensitive function matched by Semgrep rule '{rule_id}', "
-                f"but an effective sanitizer was detected along the dataflow path. "
-                f"Marked as SUPPRESSED."
+                f"with a possible sanitizer or guard detected nearby. "
+                f"Its effectiveness is not proven; manual review is required."
             )
         if dfg_traced:
             return (

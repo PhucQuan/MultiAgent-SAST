@@ -101,6 +101,7 @@ def bound_backend(tmp_path, monkeypatch):
             get_forward_slice=backend.get_forward_slice,
             get_control_flow_context=backend.get_control_flow_context,
             get_constant_propagation=backend.get_constant_propagation,
+            get_sql_query_analysis=backend.get_sql_query_analysis,
             resolve_symbol=backend.resolve_symbol,
         )
         monkeypatch.setattr(validator_mod, "code_tools", tools)
@@ -120,19 +121,93 @@ def test_validator_confirms_real_dataflow(bound_backend):
     assert assessment.dataflow_confirmed is True
     assert assessment.constant_bound is False
     assert assessment.proved_safe_pattern is False
-    # Bằng chứng phải được ghi vào ledger với đủ provenance.
     assert assessment.evidence_ids
     artifact = out.evidence.get(assessment.evidence_ids[0])
     assert artifact.producer.startswith("validator/")
     assert artifact.content_hash.startswith("sha256:")
 
 
-def test_validator_proves_constant_bound_case_safe(bound_backend):
-    """Ca an toàn thật: biến tại sink chỉ nhận một trong ba literal.
+def test_dfg_predecessor_alone_does_not_confirm_a_different_source(bound_backend):
+    root = bound_backend({"unsafe.py": UNSAFE_SOURCE})
+    finding = _finding(str(root / "unsafe.py"), 1, 9)
+    assessment = validator_node(GraphState(finding=finding)).validator_assessment
+    assert assessment.dataflow_confirmed is False
+    assert any("chưa nối được source" in note for note in assessment.notes)
 
-    Đây là loại false positive mà không lượng tranh luận nào giữa hai mô hình
-    giải quyết được — chỉ phân tích hằng số trả lời dứt điểm.
-    """
+
+@pytest.mark.parametrize(("body", "status"), [
+    ("cur.execute('SELECT * FROM users WHERE name=?', (raw,))", "supported"),
+    ("cur.execute(f'SELECT * FROM users WHERE name={raw}')", "refuted"),
+    ("cur.execute('SELECT * FROM users WHERE name=' + raw)", "refuted"),
+    ("query = 'SELECT * FROM users WHERE name=?'\n    if raw:\n        query = raw\n    cur.execute(query)", "unknown"),
+    ("query = make_query(raw)\n    cur.execute(query)", "unknown"),
+    ("query = 'SELECT * FROM users WHERE name=?'\n    cur.execute(query, (raw,))", "supported"),
+    ("query = f'SELECT * FROM users WHERE name={raw}'\n    cur.execute(query)", "refuted"),
+    ("query = 'a'\n    query = 'b'\n    cur.execute(query, (raw,))", "supported"),
+    ("if raw:\n        query = 'a'\n    else:\n        query = 'b'\n    cur.execute(query, (raw,))", "supported"),
+    ("query = 'safe'\n    if raw:\n        query = f'unsafe {raw}'\n    cur.execute(query, (raw,))", "unknown"),
+    ("query = 'safe'\n    for x in raw:\n        query = x\n    cur.execute(query, (raw,))", "unknown"),
+])
+def test_sql_observations_preserve_uncertainty(bound_backend, body, status):
+    source = "def lookup(cur, raw):\n    " + body + "\n"
+    root = bound_backend({"case.py": source})
+    line = len(source.splitlines())
+    state = GraphState(finding=_finding(str(root / "case.py"), 1, line), commit_sha="abc123")
+    out = validator_node(state)
+    observation = out.evidence.assessments[0]
+    assert observation.status == status
+    assert observation.commit_sha == "abc123"
+    assert observation.source_hash.startswith("sha256:")
+    assert observation.line == line
+    assert out.evidence.get(observation.artifact_id) is not None
+    assert out.validator_assessment.proved_safe_pattern is False
+
+
+def test_missing_locations_do_not_create_dataflow():
+    from scripts.run_ai_multiagent_benchmark import to_ai_finding
+    finding = to_ai_finding({"id": "x", "type": "SQL_INJECTION"})
+    assert finding.evidence.data_flow_path == []
+    from ai.nodes.evidence_inventory import evidence_inventory_node
+    assert not evidence_inventory_node(GraphState(finding=finding)).evidence.artifacts
+
+
+def test_sql_cross_file_return_is_not_guessed(bound_backend):
+    root = bound_backend({
+        "query.py": "def build(raw):\n    return f'SELECT {raw}'\n",
+        "app.py": "from query import build\ndef lookup(cur, raw):\n    query = build(raw)\n    cur.execute(query)\n",
+    })
+    out = validator_node(GraphState(finding=_finding(str(root / "app.py"), 2, 4)))
+    assert out.evidence.assessments[0].status == "unknown"
+    assert out.validator_assessment.proved_safe_pattern is False
+
+
+def test_validator_links_only_exact_supported_claim_to_evidence(bound_backend):
+    from ai.schemas.hypothesis import Assumption, StructuredHypothesis
+    source = "def lookup(cur, raw):\n    cur.execute('SELECT ?', (raw,))\n"
+    root = bound_backend({"case.py": source})
+    hypothesis = StructuredHypothesis(assumptions=[
+        Assumption(id="sql", text="SQL dùng literal và đối số riêng", claim_key="sql_literal_or_local_literal_with_separate_argument"),
+        Assumption(id="other", text="Toàn bộ ứng dụng an toàn"),
+    ], trigger_path=[])
+    out = validator_node(GraphState(finding=_finding(str(root / "case.py"), 1, 2), hypothesis=hypothesis))
+    verified, other = out.hypothesis.assumptions
+    assert verified.verification_status == "supported"
+    assert out.evidence.get(verified.verified_evidence_ids[0]) is not None
+    assert other.verification_status == "unknown"
+    assert not other.verified_evidence_ids
+    assert not out.validator_assessment.proved_safe_pattern
+
+
+def test_equal_payloads_from_different_locations_keep_provenance():
+    from ai.schemas.evidence import EvidenceLedger
+    ledger = EvidenceLedger()
+    first = ledger.add(artifact_type="source_snippet", producer="core", payload={}, file_path="a.py", line_start=1)
+    second = ledger.add(artifact_type="source_snippet", producer="core", payload={}, file_path="b.py", line_start=1)
+    assert first.artifact_id != second.artifact_id
+
+
+def test_validator_keeps_constant_candidate_for_review(bound_backend):
+    """Literal là gợi ý, chưa phải chứng minh đầy đủ mọi đường đi."""
     root = bound_backend({"safe.py": SAFE_SOURCE})
     file = str(root / "safe.py")
     state = GraphState(finding=_finding(file, 6, 15))
@@ -140,9 +215,9 @@ def test_validator_proves_constant_bound_case_safe(bound_backend):
     out = validator_node(state)
     assessment = out.validator_assessment
 
-    assert assessment.constant_bound is True
-    assert assessment.proved_safe_pattern is True
-    assert assessment.sink_reachable is False
+    assert assessment.constant_bound is False
+    assert assessment.proved_safe_pattern is False
+    assert any("chưa chứng minh" in note for note in assessment.notes)
     # Sink nằm SAU khối if chứ không nằm trong nó, nên không có guard nào bao
     # quanh sink. Tính an toàn ở đây đến từ ràng buộc hằng số của biến, và
     # phân biệt này quan trọng: hai cơ chế cần hai loại bằng chứng khác nhau.
@@ -166,8 +241,11 @@ def test_validator_reports_unavailable_tools_instead_of_guessing():
     assert assessment.proved_safe_pattern is False
     assert assessment.tools_unavailable
     assert any("chưa gắn backend" in note for note in assessment.notes)
-    # Vẫn dùng được evidence của Core SAST để trả lời câu hỏi dataflow.
-    assert assessment.dataflow_confirmed is True
+    # Đường ứng viên không thay thế được việc kiểm chứng độc lập.
+    assert assessment.dataflow_confirmed is False
+    assert any("chưa xác nhận độc lập" in note for note in assessment.notes)
+    assert out.evidence.assessments[0].status == "unknown"
+    assert out.evidence.assessments[0].source_hash is None
 
 
 # --- các mẫu mà validator từng kết luận sai ------------------------------
@@ -239,17 +317,59 @@ def test_mutating_call_is_not_constant_bound(bound_backend):
     assert assessment.proved_safe_pattern is False
 
 
-def test_early_return_guard_counts_as_proof_of_safety(bound_backend):
-    """Guard thoát sớm kiểm tra đúng biến của sink là bằng chứng an toàn.
-
-    Mẫu `if <điều kiện xấu>: return` chi phối sink bằng cách thoát sớm chứ
-    không bao bọc nó, nên cách tìm guard theo khối chứa dòng sink bỏ sót hoàn
-    toàn — dù đây là cách viết phòng thủ phổ biến nhất trong mã thật.
-    """
+def test_early_return_guard_is_observed_but_not_proof(bound_backend):
+    """Guard được ghi nhận, chưa chứng minh được ngữ nghĩa bảo vệ."""
     root = bound_backend({"guard.py": EARLY_RETURN_SOURCE})
     file = str(root / "guard.py")
     state = GraphState(finding=_finding(file, 5, 9))
 
     assessment = validator_node(state).validator_assessment
     assert assessment.guarded_by_early_return is True
-    assert assessment.proved_safe_pattern is True
+    assert assessment.proved_safe_pattern is False
+
+
+@pytest.mark.parametrize("body", [
+    "    if not raw:\n        return\n",
+    "    raw.strip()\n",
+    "    if raw == 'admin':\n        return\n",
+])
+def test_heuristic_guard_or_sanitizer_does_not_prove_sql_safe(bound_backend, body):
+    source = (
+        "from flask import request\n"
+        "def lookup(cur):\n"
+        "    raw = request.args.get('name')\n"
+        + body
+        + "    cur.execute('SELECT * FROM users WHERE name = ' + raw)\n"
+    )
+    root = bound_backend({"case.py": source})
+    sink_line = len(source.splitlines())
+    state = GraphState(finding=_finding(str(root / "case.py"), 3, sink_line))
+    state.finding.severity = "medium"
+    reviewed = validator_node(state)
+    assessment = reviewed.validator_assessment
+    assert assessment.proved_safe_pattern is False
+    from ai.config import get_settings
+    from ai.policies.suppression import apply_suppression_policy
+    from ai.schemas.verdict import TriageState
+
+    settings = get_settings().model_copy(update={
+        "require_evidence_citations": False,
+        "require_static_validation_for_false_positive": True,
+    })
+    outcome = apply_suppression_policy(reviewed, TriageState.SUPPRESSED, settings)
+    assert outcome.triage_state == TriageState.NEEDS_REVIEW
+    assert outcome.safe_suppression is False
+
+
+def test_conditional_literal_assignment_does_not_prove_parameter_safe(bound_backend):
+    source = (
+        "def lookup(cur, raw, choice):\n"
+        "    if choice:\n"
+        "        raw = 'safe'\n"
+        "    cur.execute('SELECT * FROM users WHERE name = ' + raw)\n"
+    )
+    root = bound_backend({"conditional.py": source})
+    assessment = validator_node(
+        GraphState(finding=_finding(str(root / "conditional.py"), 1, 4))
+    ).validator_assessment
+    assert assessment.proved_safe_pattern is False
