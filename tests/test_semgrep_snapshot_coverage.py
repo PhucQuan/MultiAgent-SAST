@@ -31,3 +31,27 @@ def test_snapshot_scan_does_not_inherit_workspace_gitignore(tmp_path, monkeypatc
     assert "--no-git-ignore" in called["cmd"]
     assert runner.last_scanned_count == 1
     assert runner.last_error is None
+
+
+def test_duplicate_rule_ids_in_different_directories_remain_distinct(tmp_path, monkeypatch):
+    rules = tmp_path / "rules"
+    for name, pattern in (("a", "print(...)"), ("b", "exec(...)")):
+        directory = rules / name
+        directory.mkdir(parents=True)
+        (directory / "rule.yaml").write_text(
+            f"rules:\n- id: same-name\n  languages: [python]\n  message: match\n"
+            f"  severity: WARNING\n  pattern: '{pattern}'\n", encoding="utf-8")
+    target = tmp_path / "app.py"
+    target.write_text("print('hello')\nexec('pass')\n", encoding="utf-8")
+    def run(command, **_kwargs):
+        assert "--no-rewrite-rule-ids" not in command
+        return SimpleNamespace(returncode=0, stderr="", stdout=json.dumps({
+            "errors": [], "paths": {"scanned": [str(target)]}, "results": [
+                {"check_id": "a.same-name", "path": str(target), "start": {"line": 1}, "extra": {}},
+                {"check_id": "b.same-name", "path": str(target), "start": {"line": 2}, "extra": {}},
+            ]}))
+    monkeypatch.setattr("aegis_sast.integrations.semgrep_runner.subprocess.run", run)
+    runner = SemgrepRunner(rules_path=str(rules))
+    matches = runner.run(str(target))
+    assert runner.last_error is None
+    assert {match.line for match in matches} == {1, 2}

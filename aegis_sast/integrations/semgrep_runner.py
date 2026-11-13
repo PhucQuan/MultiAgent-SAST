@@ -189,7 +189,6 @@ class SemgrepRunner:
             "scan",
             "--json",
             *config_args,
-            "--no-rewrite-rule-ids",
         ]
         if no_git_ignore:
             cmd.append("--no-git-ignore")

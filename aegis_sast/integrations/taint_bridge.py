@@ -282,7 +282,8 @@ class TaintBridge:
         return NormalizedFinding(
             id=match.fingerprint or str(uuid.uuid4()),
             tool="semgrep-aegis-bridge",
-            language=match.language or self._infer_language(match.file_path),
+            language=(match.language if match.language in {"python", "javascript", "typescript", "java", "php"}
+                      else self._infer_language(match.file_path)),
             rule_id=match.check_id,
             vulnerability_type=vuln_type.value,
             severity=match.severity,

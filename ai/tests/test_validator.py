@@ -165,7 +165,7 @@ def test_sql_observations_preserve_uncertainty(bound_backend, body, status):
 
 def test_missing_locations_do_not_create_dataflow():
     from scripts.run_ai_multiagent_benchmark import to_ai_finding
-    finding = to_ai_finding({"id": "x", "type": "SQL_INJECTION"})
+    finding = to_ai_finding({"id": "x", "type": "SQL_INJECTION", "language": "python"})
     assert finding.evidence.data_flow_path == []
     from ai.nodes.evidence_inventory import evidence_inventory_node
     assert not evidence_inventory_node(GraphState(finding=finding)).evidence.artifacts

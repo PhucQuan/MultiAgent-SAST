@@ -65,3 +65,13 @@ def test_cwe_matching_uses_complete_ids_not_prefixes():
     assert bridge._map_cwe_to_vuln_type(["CWE-614: cookie"], "rule") is VulnerabilityType.INSECURE_COOKIE
     assert bridge._map_cwe_to_vuln_type(["CWE-327: crypto"], "insecure-hash-md5") is VulnerabilityType.WEAK_HASH
     assert bridge._map_cwe_to_vuln_type(["CWE-327: crypto"], "weak-cipher") is None
+
+
+def test_semgrep_technology_list_is_not_treated_as_language(tmp_path):
+    path = tmp_path / "app.py"
+    match = SemgrepMatch(check_id="python.command-injection", file_path=str(path),
+        line=1, col=1, end_line=1, end_col=10, message="Command injection",
+        severity=Severity.HIGH, metadata={"cwe": ["CWE-78"]},
+        code_snippet="os.system(x)", fingerprint="language-case", language="['python', 'flask']")
+    finding = TaintBridge()._bridge_single_match(match=match, graph=None, source_lines=["os.system(x)"])
+    assert finding.language == "python"

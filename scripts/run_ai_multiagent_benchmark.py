@@ -119,11 +119,17 @@ def to_ai_finding(finding: dict) -> NormalizedFinding:
         path.append(DataFlowStep(file=sink.file, line=sink.line, kind="sink", code=sink.code_slice))
 
     vuln_type = finding.get("type") or finding.get("rule_id") or "UNKNOWN"
+    raw_language = finding.get("language")
+    supported = {language.value for language in Language}
+    if not isinstance(raw_language, str) or raw_language not in supported:
+        suffix = Path(str(finding.get("file_path") or finding.get("file") or "")).suffix.lower()
+        raw_language = {".py": "python", ".pyw": "python", ".js": "javascript",
+                        ".jsx": "javascript", ".java": "java", ".php": "php"}.get(suffix, raw_language)
     return NormalizedFinding(
         finding_id=finding.get("id") or "unknown",
         vuln_type=vuln_type,
         cwe=CWE_BY_TYPE.get(vuln_type, "CWE-000"),
-        language=Language(finding.get("language") or "python"),
+        language=Language(raw_language),
         severity=SEVERITY_BY_NAME.get((finding.get("severity") or "MEDIUM").upper(), "medium"),
         confidence=max(0.0, min(1.0, float(finding.get("confidence") or 0.0))),
         evidence=EvidenceBundle(

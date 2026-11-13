@@ -470,3 +470,10 @@ def test_owasp_score_report_auto_selects_mapped_families(tmp_path):
     assert summary["expected_case_count"] == 3
     assert summary["modes"]["all"]["aggregate"]["tp"] == 1
     assert summary["modes"]["all"]["aggregate"]["fn"] == 1
+
+
+def test_ai_finding_infers_language_from_path_for_old_semgrep_metadata():
+    from scripts.run_ai_multiagent_benchmark import to_ai_finding
+    finding = to_ai_finding({"id": "x", "file_path": "app.py", "line_number": 1,
+                             "language": "['python', 'flask']", "type": "SQL_INJECTION"})
+    assert finding.language.value == "python"
