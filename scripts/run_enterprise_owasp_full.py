@@ -30,10 +30,13 @@ def main() -> int:
     parser.add_argument("--shannon-target", default="")
     parser.add_argument("--configured-llm-for-engines", action="store_true")
     parser.add_argument("--agentgg-local-sast-only", action="store_true")
+    parser.add_argument("--agentgg-full-coverage", action="store_true")
+    parser.add_argument("--agentgg-timeout", type=int, default=900,
+                        help="giới hạn thời gian AgentGG, tính bằng giây")
     parser.add_argument("--no-snapshot", action="store_true")
     args = parser.parse_args()
-    if args.ai_limit < 1:
-        parser.error("--ai-limit phải lớn hơn 0")
+    if args.ai_limit < 1 or args.agentgg_timeout < 1:
+        parser.error("--ai-limit và --agentgg-timeout phải lớn hơn 0")
     run_dir = args.output_dir / datetime.now().strftime("enterprise_%Y%m%d_%H%M%S")
     run_dir.mkdir(parents=True, exist_ok=False)
     engine_llm = {}
@@ -47,7 +50,9 @@ def main() -> int:
         options=EnterpriseOptions(ai_triage=True, ai_triage_limit=args.ai_limit,
                                   workers=args.workers, use_snapshot=not args.no_snapshot,
                                   shannon_target=args.shannon_target,
-                                  agentgg_local_sast_only=args.agentgg_local_sast_only),
+                                  agentgg_local_sast_only=args.agentgg_local_sast_only,
+                                  agentgg_full_coverage=args.agentgg_full_coverage,
+                                  agentgg_timeout_sec=args.agentgg_timeout),
         **engine_llm,
     )
     (run_dir / "enterprise_result.json").write_text(

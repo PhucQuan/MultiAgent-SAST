@@ -68,6 +68,8 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "selfscan")
     parser.add_argument("--ai-triage-limit", type=int, default=5)
     parser.add_argument("--agentgg-local-sast-only", action="store_true")
+    parser.add_argument("--agentgg-full-coverage", action="store_true",
+                        help="xét toàn bộ tệp phù hợp và batch của AgentGG")
     parser.add_argument("--agentgg-timeout", type=int, default=900)
     parser.add_argument("--agentgg-max-batches", type=int)
     parser.add_argument("--agentgg-max-turns", type=int, default=6)
@@ -119,6 +121,7 @@ def main() -> int:
                 max_depth=args.max_depth,
                 ai_triage_limit=args.ai_triage_limit,
                 agentgg_local_sast_only=args.agentgg_local_sast_only,
+                agentgg_full_coverage=args.agentgg_full_coverage,
                 agentgg_timeout_sec=args.agentgg_timeout,
                 agentgg_max_batches=args.agentgg_max_batches,
                 agentgg_max_turns=args.agentgg_max_turns,

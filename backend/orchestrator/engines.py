@@ -132,7 +132,8 @@ class EngineRunner:
                     base_url: str = "", api_key: str = "",
                     model: str = "", timeout: int = 900,
                     local_sast_only: bool = False, max_batches: int | None = None,
-                    max_turns: int = 6, concurrency: int = 3) -> EngineResult:
+                    max_turns: int = 6, concurrency: int = 3,
+                    full_coverage: bool = False) -> EngineResult:
         result = EngineResult(engine="agentgg")
         t0 = time.time()
         if not Path(target).is_dir():
@@ -205,9 +206,18 @@ class EngineRunner:
             cmd += ["--no-recon", "--max-turns", str(max_turns)]
             result.metadata["skill_selection"]["max_turns"] = max_turns
             result.metadata["skill_selection"]["recon_enabled"] = False
-        if max_batches is not None:
+        if full_coverage:
+            if max_batches is not None:
+                result.status = "error"
+                result.error = "Không thể yêu cầu quét đầy đủ và đồng thời giới hạn số batch"
+                return result
+            cmd += ["--no-max-files-per-agent", "--no-max-batches"]
+            result.metadata["coverage_request"] = "all_candidates"
+        elif max_batches is not None:
             cmd += ["--max-batches", str(max_batches)]
             result.metadata["batch_limit"] = max_batches
+        else:
+            result.metadata["coverage_request"] = "agentgg_defaults_limited"
         if model:
             cmd += ["--model", model]
 

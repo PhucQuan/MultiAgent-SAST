@@ -44,6 +44,7 @@ class EnterpriseOptions:
     use_snapshot: bool = False
     shannon_target: str = ""
     agentgg_local_sast_only: bool = False
+    agentgg_full_coverage: bool = False
     agentgg_timeout_sec: int = 900
     agentgg_max_batches: Optional[int] = None
     agentgg_max_turns: int = 6
@@ -279,7 +280,8 @@ def run_enterprise_scan(
                     str(scan_target), str(engine_output / "agentgg"), base_url, api_key, model,
                     local_sast_only=options.agentgg_local_sast_only,
                     timeout=options.agentgg_timeout_sec, max_batches=options.agentgg_max_batches,
-                    max_turns=options.agentgg_max_turns, concurrency=options.agentgg_concurrency)
+                    max_turns=options.agentgg_max_turns, concurrency=options.agentgg_concurrency,
+                    full_coverage=options.agentgg_full_coverage)
             elif engine == "shannon":
                 try:
                     url = urlsplit(options.shannon_target)

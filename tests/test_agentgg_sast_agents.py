@@ -104,3 +104,17 @@ def test_agentgg_bounded_run_is_not_claimed_as_full_coverage(tmp_path, monkeypat
     assert result.metadata['batch_limit'] == 2 and observed['timeout'] == 75
     assert observed['cmd'][observed['cmd'].index('--concurrency') + 1] == '1'
     assert observed['cmd'][observed['cmd'].index('--max-batches') + 1] == '2'
+
+
+def test_agentgg_full_coverage_disables_both_implicit_limits(tmp_path, monkeypatch):
+    observed = {}
+    def run(cmd, **kwargs):
+        observed['cmd'] = cmd
+        return SimpleNamespace(returncode=0, stdout='', stderr='')
+    monkeypatch.setattr('backend.orchestrator.engines.subprocess.run', run)
+    result = EngineRunner(tmp_path).run_agentgg(
+        _target(tmp_path), str(tmp_path / 'out'), full_coverage=True)
+    assert result.status == 'completed'
+    assert '--no-max-files-per-agent' in observed['cmd']
+    assert '--no-max-batches' in observed['cmd']
+    assert result.metadata['coverage_request'] == 'all_candidates'

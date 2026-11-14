@@ -141,6 +141,8 @@ class ScanRequest(BaseModel):
     use_snapshot: bool = False
     shannon_target: str = ""
     agentgg_local_sast_only: bool = False
+    agentgg_full_coverage: bool = False
+    agentgg_timeout_sec: int = Field(default=900, ge=1)
     parallel_engines: bool = False
     base_url: str = ""
     api_key: str = ""
@@ -390,6 +392,8 @@ def _resolve_scan_request(req: ScanRequest) -> tuple[str, list[str], EnterpriseO
         use_snapshot=req.use_snapshot,
         shannon_target=req.shannon_target,
         agentgg_local_sast_only=req.agentgg_local_sast_only,
+        agentgg_full_coverage=req.agentgg_full_coverage,
+        agentgg_timeout_sec=req.agentgg_timeout_sec,
         parallel_engines=req.parallel_engines,
     )
 
