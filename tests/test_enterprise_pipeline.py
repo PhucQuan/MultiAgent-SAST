@@ -218,6 +218,19 @@ def test_enterprise_passes_git_revision_to_ai_and_retains_version(tmp_path, monk
     assert result["source_version"]["before"]["dirty"] is True
 
 
+def test_invalid_ai_selection_never_reports_complete(tmp_path, monkeypatch):
+    from orchestrator import ai_triage
+    monkeypatch.setattr(EngineRunner, "run_aegis", lambda *_args, **_kwargs:
+                        EngineResult(engine="aegis", status="completed", metadata={"report_path": "report.json"}))
+    monkeypatch.setattr(ai_triage, "run_ai_triage", lambda *_args, **_kwargs: {
+        "skipped": False, "results": {},
+        "selection": {"decisions": [{"finding_id": "bad", "reason": "invalid_finding"}]},
+    })
+    result = run_enterprise_scan(str(tmp_path), str(tmp_path / "out"), engines=["aegis"],
+                                 options=EnterpriseOptions(ai_triage=True))
+    assert result["gate"]["gate"].startswith("INCOMPLETE")
+
+
 # ---------------------------------------------------------------------------
 # Family mapping
 # ---------------------------------------------------------------------------

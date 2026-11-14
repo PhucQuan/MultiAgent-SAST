@@ -1,0 +1,11 @@
+# Chọn cảnh báo cho AI và theo dõi tài nguyên
+
+Luồng quét chính trước đây lấy N cảnh báo đầu tiên theo thứ tự báo cáo, sau đó mới kiểm tra điều kiện gọi mô hình. Nếu các cảnh báo đầu không phù hợp hoặc ít quan trọng, ngân sách không được dùng cho những cảnh báo đáng xem hơn xuất hiện phía sau.
+
+Luồng mới chuyển toàn bộ cảnh báo lõi sang hợp đồng AI, xếp theo điểm ưu tiên tất định hiện có, kiểm tra điều kiện và giới hạn theo lượt quét, theo tệp, rồi mới gửi danh sách được chọn cho graph. Báo cáo lưu số cảnh báo có sẵn, ngân sách, số đã chọn và lý do của từng quyết định. Cảnh báo không chọn vẫn giữ nguyên kết quả quét tĩnh; không được coi là an toàn. Nếu dữ liệu không hợp lệ, lượt AI được báo chưa hoàn chỉnh thay vì làm hỏng kết quả lõi.
+
+Giới hạn này là giới hạn số cảnh báo, không phải giới hạn tiền hay tổng token cứng. Thống kê mới cộng số token và lượt gọi nhận được cho mỗi lần quét, đồng thời ghi rõ khi số liệu thiếu. Chưa tính tiền vì chưa có bảng giá đáng tin cậy. Quy tắc ưu tiên là heuristic có sẵn, chưa có bằng chứng tối ưu hay cải thiện độ chính xác.
+
+Trong thử nghiệm thật ngày 14/11/2026, hệ thống chọn 2 từ 1.057 cảnh báo OWASP và xử lý xong cả 2 qua mô hình; không có lượt gọi lỗi, ghi nhận 148.854 token đầu vào và 11.563 token đầu ra. Mẫu hai ca chỉ kiểm tra kết nối và điều phối, không đại diện benchmark. Lượt graph toàn bộ đang chạy với phiên bản trước thay đổi chọn ưu tiên và được giữ riêng làm đối chứng.
+
+AgentGG và Shannon tiếp tục là công cụ bổ sung được bật theo mục tiêu và điều kiện chạy. Một lượt có yêu cầu chúng mà gặp lỗi vẫn phải báo chưa hoàn chỉnh; kết quả của chúng không tự trở thành nhãn chuẩn.

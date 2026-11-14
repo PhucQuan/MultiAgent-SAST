@@ -46,6 +46,64 @@ def llm_configured() -> tuple[bool, str]:
         return False, f"multi-agent LLM not configured: {exc}"
 
 
+def select_triage_candidates(findings: list[dict], settings: Any, limit: Optional[int]) -> tuple[list[dict], dict]:
+    """Xếp hạng và áp chính sách trước khi tiêu ngân sách AI của một lượt quét."""
+    from ai.policies.eligibility import select_for_llm
+    from scripts.run_ai_multiagent_benchmark import to_ai_finding
+
+    by_id: dict[str, dict] = {}
+    normalized = []
+    rejected = []
+    for raw in findings:
+        if not isinstance(raw, dict):
+            rejected.append({"finding_id": "", "eligible": False, "reason": "invalid_finding"})
+            continue
+        try:
+            item = to_ai_finding(raw)
+            if item.finding_id in by_id:
+                raise ValueError("finding_id trùng")
+            by_id[item.finding_id] = raw
+            normalized.append(item)
+        except (TypeError, ValueError, KeyError) as exc:
+            rejected.append({"finding_id": str(raw.get("id") or ""), "eligible": False,
+                             "reason": "invalid_finding", "detail": str(exc)})
+
+    budget = max(0, int(settings.max_llm_findings_per_scan))
+    if limit is not None:
+        budget = min(budget, max(0, int(limit)))
+    selection_settings = settings.model_copy(update={"max_llm_findings_per_scan": budget})
+    selected, decisions = select_for_llm(normalized, selection_settings)
+    return [by_id[item.finding_id] for item in selected], {
+        "method": "eligibility_priority_v1",
+        "available": len(findings),
+        "budget": budget,
+        "selected": len(selected),
+        "decisions": [decision.to_dict() for decision in decisions] + rejected,
+    }
+
+
+def summarize_model_usage(results: dict[str, dict]) -> dict:
+    """Tổng hợp số liệu đã nhận; không biến dữ liệu thiếu thành chi phí bằng 0."""
+    fields = ("input_tokens", "output_tokens", "api_calls", "failed_calls",
+              "cache_hits", "unreported_responses")
+    summary = {field: 0 for field in fields}
+    summary.update(findings_with_usage=0, findings_with_incomplete_usage=0)
+    for row in results.values():
+        usage = row.get("usage")
+        if not isinstance(usage, dict):
+            summary["findings_with_incomplete_usage"] += 1
+            continue
+        summary["findings_with_usage"] += 1
+        if usage.get("usage_status") != "complete":
+            summary["findings_with_incomplete_usage"] += 1
+        for field in fields:
+            value = usage.get(field)
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+                summary[field] += value
+    summary["usage_status"] = "partial" if summary["findings_with_incomplete_usage"] else "complete"
+    return summary
+
+
 def run_ai_triage(
     report_path: str,
     target_root: str = "",
@@ -103,14 +161,23 @@ def run_ai_triage(
         return result
 
     findings = report.get("findings") or []
-    if limit:
-        findings = findings[: int(limit)]
     if not findings:
         result.update(skipped=True, reason="no findings to triage",
                       elapsed_sec=round(time.time() - t0, 2))
         return result
 
     settings = get_settings()
+    try:
+        findings, selection = select_triage_candidates(findings, settings, limit)
+    except Exception as exc:
+        result.update(skipped=True, reason=f"AI selection failed: {type(exc).__name__}",
+                      elapsed_sec=round(time.time() - t0, 2))
+        return result
+    result["selection"] = selection
+    if not findings:
+        result.update(reason="no findings selected by AI policy",
+                      elapsed_sec=round(time.time() - t0, 2), ai_mode=settings.ai_mode)
+        return result
     # Luôn dùng bộ công cụ riêng, kể cả khi không thể dựng backend: không
     # được vô tình kế thừa singleton đã gắn với một dự án khác.
     from ai.tools.code_tools import CodeToolsInterface
@@ -152,6 +219,7 @@ def run_ai_triage(
         elapsed_sec=round(elapsed, 1),
         results=results,
         stats=stats,
+        usage_summary=summarize_model_usage(results),
         ai_mode=settings.ai_mode,
         tool_backend=tool_info,
     )

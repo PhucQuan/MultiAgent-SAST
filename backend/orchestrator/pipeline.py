@@ -414,6 +414,8 @@ def run_enterprise_scan(
     if options.ai_triage and (
         (triage_summary.get("skipped") and triage_summary.get("reason") != "no findings to triage")
         or any(row.get("llm_failed") for row in (triage_summary.get("results") or {}).values())
+        or any(row.get("reason") == "invalid_finding" for row in
+               (triage_summary.get("selection") or {}).get("decisions", []))
     ):
         incomplete.append("ai_triage")
     if snapshot_damaged:
