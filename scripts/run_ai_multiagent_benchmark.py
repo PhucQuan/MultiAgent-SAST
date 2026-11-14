@@ -162,6 +162,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="File .jsonl của lần chạy trước; bỏ qua các finding đã có kết quả.",
     )
+    p.add_argument(
+        "--retry-failed",
+        action="store_true",
+        help="Khi tiếp tục checkpoint, chạy lại các finding có llm_failed; "
+        "giữ lại các kết quả thành công.",
+    )
     p.add_argument("--no-cache", action="store_true", help="Bỏ qua cache LLM trên đĩa")
     p.add_argument(
         "--ai-mode",
@@ -193,6 +199,18 @@ def build_parser() -> argparse.ArgumentParser:
         "code_tools giữ mock và Auditor không đọc được code.",
     )
     return p
+
+
+def load_resume_results(path: Path, *, retry_failed: bool = False) -> dict[str, dict]:
+    """Đọc checkpoint theo thứ tự ghi, ưu tiên kết quả cuối của mỗi finding."""
+    results: dict[str, dict] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            results[row["finding_id"]] = row
+    if retry_failed:
+        results = {fid: row for fid, row in results.items() if not row.get("llm_failed")}
+    return results
 
 
 def triage_findings(
@@ -495,10 +513,7 @@ def main() -> None:
 
     results: dict[str, dict] = {}
     if args.resume and args.resume.exists():
-        for line in args.resume.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                row = json.loads(line)
-                results[row["finding_id"]] = row
+        results = load_resume_results(args.resume, retry_failed=args.retry_failed)
         before = len(findings)
         findings = [f for f in findings if f["id"] not in results]
         print(f"[i] resume      : bỏ qua {before - len(findings)} finding đã có")

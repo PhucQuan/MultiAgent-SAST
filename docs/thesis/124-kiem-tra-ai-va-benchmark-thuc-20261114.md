@@ -15,3 +15,5 @@ Bộ kiểm thử tự động: 567 đạt, 2 bỏ qua, với cấu hình mô h�
 ## Chấm toàn bộ
 
 Graph AI chạy thật trên toàn bộ 1.057 cảnh báo của lần quét nói trên, với checkpoint và thống kê token. AgentGG chạy riêng trên cùng bản sao, sử dụng các tác nhân SAST được chọn. Các lượt này đang chạy khi viết tài liệu; chưa lấy kết quả dở dang làm điểm cuối. Shannon kiểm thử động ứng dụng thử nghiệm nội bộ cần một lượt chạy hoàn tất riêng. Chỉ so sánh điểm sau khi từng lượt hoàn thành, lưu phiên bản mã, dữ liệu, cấu hình, trường hợp lỗi và thời gian; không coi kết quả của AgentGG hoặc Shannon là nhãn chuẩn.
+
+Khi chạy lại graph trên cùng báo cáo và cùng mã nguồn, dùng `--resume <đường-dẫn-checkpoint.jsonl> --retry-failed` cùng các tham số ban đầu. Cờ này giữ kết quả thành công và chạy lại các cảnh báo có `llm_failed`. Checkpoint lưu từng lần thử; báo cáo cuối lấy lần ghi gần nhất cho mỗi cảnh báo. Không trộn checkpoint giữa những bộ dữ liệu, cấu hình hay phiên bản mã khác nhau. Thống kê tài nguyên của một lần tiếp tục chỉ tính các lệnh gọi trong lần đó, cần cộng các lần chạy khi báo chi phí toàn bộ.
