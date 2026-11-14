@@ -69,6 +69,15 @@ def test_list_scans(client):
     assert isinstance(data["scans"], list)
 
 
+def test_api_passes_ai_review_limit_to_pipeline(tmp_path):
+    from backend.api import ScanRequest, _resolve_scan_request
+
+    request = ScanRequest(target=str(tmp_path), ai_triage=True, ai_triage_limit=3)
+    _target, _engines, options, *_provider = _resolve_scan_request(request)
+    assert options.ai_triage is True
+    assert options.ai_triage_limit == 3
+
+
 def test_incomplete_scan_stays_failed_after_reload(tmp_path, monkeypatch, client):
     import backend.api as api
 

@@ -134,6 +134,7 @@ class ScanRequest(BaseModel):
     engines: list[str] = ["aegis", "semgrep"]
     config: Optional[BackendScanConfig] = None
     ai_triage: bool = False
+    ai_triage_limit: int = Field(default=20, ge=1, le=10000)
     discovery: bool = False
     top_k: int = 5
     fail_on: str = "none"
@@ -383,6 +384,7 @@ def _resolve_scan_request(req: ScanRequest) -> tuple[str, list[str], EnterpriseO
 
     options = EnterpriseOptions(
         ai_triage=ai_triage,
+        ai_triage_limit=req.ai_triage_limit,
         discovery=req.discovery,
         top_k=req.top_k,
         fail_on=req.fail_on,

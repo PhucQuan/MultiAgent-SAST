@@ -21,6 +21,7 @@ export interface StartBackendScanRequest {
   language?: string;
   engines?: string[];
   ai_triage?: boolean;
+  ai_triage_limit?: number;
   max_depth?: number;
   shannon_target?: string;
   agentgg_local_sast_only?: boolean;

@@ -510,6 +510,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   const [scanSheetOpen, setScanSheetOpen] = useState(false);
   const [scanTargetPath, setScanTargetPath] = useState("");
   const [scanEnableAi, setScanEnableAi] = useState(false);
+  const [scanAiLimit, setScanAiLimit] = useState("20");
   const [scanEngines, setScanEngines] = useState<string[]>(["aegis"]);
   const [shannonTarget, setShannonTarget] = useState("");
   const [engineResults, setEngineResults] = useState<BackendEngineResult[]>([]);
@@ -1190,6 +1191,9 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         path: targetPath,
         engines: scanEngines,
         ai_triage: scanEnableAi,
+        ai_triage_limit: Number.isFinite(Number.parseInt(scanAiLimit, 10))
+          ? Math.max(1, Math.min(Number.parseInt(scanAiLimit, 10), 10000))
+          : 20,
         max_depth: maxDepth,
         shannon_target: shannonTarget.trim(),
         agentgg_local_sast_only: true,
@@ -1849,6 +1853,21 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
                       </p>
                     </div>
                   </label>
+                  {scanEnableAi && (
+                    <label className="mt-3 block text-[12px] text-muted-foreground">
+                      Số cảnh báo tối đa gửi AI
+                      <Input
+                        type="number"
+                        min={1}
+                        max={10000}
+                        value={scanAiLimit}
+                        onChange={(event) => setScanAiLimit(event.target.value)}
+                        disabled={scanRunning}
+                        className="mt-1 h-9 w-28"
+                      />
+                      <span className="mt-1 block">Còn chịu giới hạn cấu hình máy chủ; đây không phải trần token hoặc chi phí.</span>
+                    </label>
+                  )}
                 </div>
               </div>
 
