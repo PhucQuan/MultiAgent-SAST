@@ -23,8 +23,10 @@ def normalize_agentgg(result: dict) -> dict:
                             cwe=item.get("cwe") or "", vuln_type=item.get("vuln_type") or "")
         findings.append({**item, "type": family, "triage_status": "needs-review",
                          "agentgg_validation": item.get("triage_status")})
-    return {"findings": findings, "files_scanned": result.get("metadata", {}).get("files_scanned"),
-            "runtime_seconds": result.get("duration_sec")}
+    return {"findings": findings, "scan_metadata": {
+        "target": result.get("metadata", {}).get("target"),
+        "files_scanned": result.get("metadata", {}).get("files_scanned", 0),
+    }}
 
 
 def main() -> int:
@@ -47,6 +49,8 @@ def main() -> int:
         "method": "Aegis map_family; AgentGG validation is retained but not treated as ground truth",
         "family_counts": dict(Counter(f["type"] for f in report["findings"])),
         "outside_baseline_family_count": sum(f["type"] not in families for f in report["findings"]),
+        "latest_attempt_duration_seconds": result.get("duration_sec"),
+        "duration_note": "Latest invocation only; previous resumed attempts are not included.",
     }
     write_outputs(summary, args.output_dir)
     return 0
