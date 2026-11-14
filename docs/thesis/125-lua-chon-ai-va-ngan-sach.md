@@ -12,4 +12,8 @@ Trong thử nghiệm thật ngày 14/11/2026, hệ thống chọn 2 từ 1.057 c
 
 Một lượt kiểm tra tích hợp khác gọi API sản phẩm với hai tệp OWASP và bản sao bất biến: Aegis và Semgrep hoàn tất, graph xử lý 4/4 cảnh báo ở chế độ `shadow`, bản sao được xác nhận không đổi. Có hai lượt gọi mô hình lỗi trong quá trình thử lại; số liệu ghi nhận 175.669 token đầu vào, 13.908 đầu ra nhưng đánh dấu chưa đầy đủ. Cổng trả `PASS` khi cấu hình `fail_on=none`; đây không phải bằng chứng mã nguồn an toàn. Lượt này không chạy AgentGG hoặc Shannon và không dùng để suy ra điểm benchmark đầy đủ.
 
+Thử lại chính API với giới hạn một cảnh báo: hệ thống chọn và xử lý 1/4, bản sao không đổi; ghi nhận 58.266 token đầu vào và 3.785 đầu ra, không có lượt gọi lỗi. Các cảnh báo còn lại giữ kết quả quét tĩnh. Đây vẫn là kiểm tra chức năng trên mẫu nhỏ.
+
+Auditor có một trần riêng tối đa 5 lượt thực thi công cụ trên mỗi cảnh báo, xuyên suốt các vòng tranh luận. Đã sửa trường hợp mô hình yêu cầu nhiều công cụ trong cùng một phản hồi: chỉ chạy trong phạm vi còn lại, trả lý do hết ngân sách cho yêu cầu thừa và ghi sự kiện vào dấu vết. Trần này khác ngân sách của bộ lập kế hoạch điều tra, chưa phải trần token chung cho toàn graph.
+
 AgentGG và Shannon tiếp tục là công cụ bổ sung được bật theo mục tiêu và điều kiện chạy. Một lượt có yêu cầu chúng mà gặp lỗi vẫn phải báo chưa hoàn chỉnh; kết quả của chúng không tự trở thành nhãn chuẩn.

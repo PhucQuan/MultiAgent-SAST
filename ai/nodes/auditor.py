@@ -69,6 +69,13 @@ def auditor_node(state: GraphState) -> GraphState:
             }
         )
         for tc in msg.tool_calls:
+            if len(tool_results) >= remaining:
+                messages.append({
+                    "role": "tool", "tool_call_id": tc.id,
+                    "content": '{"success": false, "error": "tool_budget_exhausted"}',
+                })
+                new_state.record_policy("auditor_tool_budget_exhausted")
+                continue
             try:
                 args = json.loads(tc.function.arguments or "{}")
             except json.JSONDecodeError:
@@ -80,6 +87,8 @@ def auditor_node(state: GraphState) -> GraphState:
             messages.append(
                 {"role": "tool", "tool_call_id": tc.id, "content": result}
             )
+        if len(tool_results) >= remaining:
+            break
 
     # Force final structured output
     messages = add_system_instruction(

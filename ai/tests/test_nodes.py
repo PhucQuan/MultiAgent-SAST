@@ -186,6 +186,23 @@ def test_auditor_tool_loop_capped_at_five(fake_structured, fake_openai, hypothes
     assert len(out.tool_calls_made) == 5
 
 
+def test_auditor_limits_multiple_tools_requested_in_one_response(
+    fake_structured, fake_openai, hypothesis, monkeypatch
+):
+    import ai.nodes.auditor as auditor
+
+    fake_structured({"AgentVerdict": verdict()})
+    calls = [FakeToolCall(f"call_{i}", "get_callers", '{"function_name": "f"}') for i in range(8)]
+    fake_openai([FakeResponse(FakeMessage(content=None, tool_calls=calls), FakeUsage())])
+    executed = []
+    monkeypatch.setattr(auditor, "dispatch_tool_call", lambda name, args: executed.append((name, args)) or "{}")
+    out = auditor.auditor_node(GraphState(finding=make_finding(), hypothesis=hypothesis))
+
+    assert len(executed) == 5
+    assert len(out.tool_calls_made) == 5
+    assert "auditor_tool_budget_exhausted" in out.policy_events
+
+
 def test_auditor_fails_open_only_when_final_verdict_call_fails(
     fake_structured, fake_openai, hypothesis
 ):
