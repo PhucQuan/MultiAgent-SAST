@@ -200,8 +200,30 @@ def test_call_structured_returns_none_when_everything_fails(monkeypatch):
     )
 
 
+def test_structured_failures_record_only_safe_error_categories(monkeypatch):
+    from ai.llm.openai_compatible_client import (
+        collect_finding_usage, snapshot_finding_usage, usage_stage,
+    )
+
+    replies = iter([
+        {"llm_failed": True, "error": "provider secret must not be logged"},
+        {"content": "not-json secret"},
+        {"content": '{"reasoning":"missing fields"}'},
+    ])
+    monkeypatch.setattr(llm_client, "call_with_fallback", lambda *a, **kw: next(replies))
+    with collect_finding_usage() as usage:
+        with usage_stage("auditor"):
+            verdict = llm_client.call_structured("m", [{"role": "user", "content": "x"}], AgentVerdict)
+        result = snapshot_finding_usage(usage)
+    assert verdict is None
+    assert result["diagnostics"] == {"provider_error": 1, "invalid_json": 1, "schema_invalid": 1}
+    assert result["by_stage"]["auditor"]["structured_schema_invalid"] == 1
+    assert "secret" not in str(result)
+
+
 # --- retry + usage --------------------------------------------------------
 def test_retry_then_success_and_usage_logged(monkeypatch):
+    from ai.llm.openai_compatible_client import collect_finding_usage, snapshot_finding_usage
     attempts = {"n": 0}
     request = httpx.Request("POST", "http://127.0.0.1:9999/v1/chat/completions")
 
@@ -217,11 +239,15 @@ def test_retry_then_success_and_usage_logged(monkeypatch):
     )()
     monkeypatch.setattr(llm_client, "_client", fake_client)
 
-    result = llm_client.call("m", [{"role": "user", "content": "ping"}], use_cache=False)
+    with collect_finding_usage() as usage:
+        result = llm_client.call("m", [{"role": "user", "content": "ping"}], use_cache=False)
+        summary = snapshot_finding_usage(usage)
 
     assert attempts["n"] == 3
     assert result["content"] == "pong"
     assert result["usage"] == {"input_tokens": 11, "output_tokens": 22}
+    assert summary["api_calls"] == 3 and summary["failed_calls"] == 2
+    assert summary["usage_status"] == "partial"
 
 
 def test_usage_summary_aggregates(monkeypatch):
@@ -243,6 +269,84 @@ def test_usage_summary_aggregates(monkeypatch):
     assert summary["total_input_tokens"] == 20
     assert summary["total_output_tokens"] == 10
     assert summary["avg_latency_sec"] >= 0
+
+
+def test_finding_usage_counts_calls_cache_and_missing_provider_usage(monkeypatch):
+    from ai.llm.openai_compatible_client import (
+        collect_finding_usage, snapshot_finding_usage, usage_stage,
+    )
+
+    class Completions:
+        def create(self, **kwargs):
+            usage = None if kwargs["messages"][0]["content"] == "missing" else FakeUsage(10, 5)
+            return FakeResponse(FakeMessage(content="x"), usage)
+
+    client = type("C", (), {"chat": type("Chat", (), {"completions": Completions()})()})()
+    monkeypatch.setattr(llm_client, "_client", client)
+    with collect_finding_usage() as usage:
+        with usage_stage("auditor"):
+            llm_client.call("m", [{"role": "user", "content": "cached"}])
+            llm_client.call("m", [{"role": "user", "content": "cached"}])
+        with usage_stage("judge"):
+            llm_client.call("m", [{"role": "user", "content": "missing"}], use_cache=False)
+        summary = snapshot_finding_usage(usage)
+
+    assert summary["api_calls"] == 2
+    assert summary["input_tokens"] == 10 and summary["output_tokens"] == 5
+    assert summary["cache_hits"] == 1
+    assert summary["unreported_responses"] == 1
+    assert summary["usage_status"] == "partial"
+    assert summary["by_stage"]["auditor"]["api_calls"] == 1
+    assert summary["by_stage"]["judge"]["unreported_responses"] == 1
+
+
+def test_finding_usage_is_isolated_between_workers(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from ai.llm.openai_compatible_client import collect_finding_usage, snapshot_finding_usage
+
+    barrier = Barrier(2)
+
+    class Completions:
+        def create(self, **kwargs):
+            amount = int(kwargs["messages"][0]["content"])
+            barrier.wait(timeout=5)
+            return FakeResponse(FakeMessage(content="ok"), FakeUsage(amount, 1))
+
+    client = type("C", (), {"chat": type("Chat", (), {"completions": Completions()})()})()
+    monkeypatch.setattr(llm_client, "_client", client)
+
+    def work(amount):
+        with collect_finding_usage() as usage:
+            llm_client.call("m", [{"role": "user", "content": str(amount)}], use_cache=False)
+            return snapshot_finding_usage(usage)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = list(pool.map(work, [10, 20]))
+    assert [first["input_tokens"], second["input_tokens"]] == [10, 20]
+    assert first["api_calls"] == second["api_calls"] == 1
+
+
+def test_missing_usage_is_unavailable_and_cache_only_is_distinct(monkeypatch):
+    from ai.llm.openai_compatible_client import collect_finding_usage, snapshot_finding_usage
+
+    class Completions:
+        def create(self, **kwargs):
+            return FakeResponse(FakeMessage(content="ok"), None)
+
+    client = type("C", (), {"chat": type("Chat", (), {"completions": Completions()})()})()
+    monkeypatch.setattr(llm_client, "_client", client)
+    messages = [{"role": "user", "content": "provider omits usage"}]
+    with collect_finding_usage() as usage:
+        llm_client.call("m", messages)
+        first = snapshot_finding_usage(usage)
+    with collect_finding_usage() as usage:
+        llm_client.call("m", messages)
+        second = snapshot_finding_usage(usage)
+    assert first["usage_status"] == "unavailable"
+    assert first["unreported_responses"] == 1
+    assert second["usage_status"] == "cache_only"
+    assert second["cache_hits"] == 1 and second["api_calls"] == 0
 
 
 def test_transient_5xx_is_retried(monkeypatch):

@@ -141,6 +141,7 @@ def _apply_triage(merged: List[Dict[str, Any]],
                 "evidence": verdict.get("evidence", []),
                 "evidence_assessments": verdict.get("evidence_assessments", []),
                 "hypotheses": verdict.get("hypotheses", []),
+                "usage": verdict.get("usage", {}),
             }
             break
 

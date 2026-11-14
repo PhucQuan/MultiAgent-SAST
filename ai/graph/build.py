@@ -76,7 +76,14 @@ def _as_update(fn: Callable[[GraphState], GraphState]) -> Callable[[GraphState],
     """Node trả về GraphState; LangGraph cần dict các kênh cần ghi đè."""
 
     def wrapped(state: GraphState) -> dict:
-        return fn(state).model_dump()
+        from ..llm.openai_compatible_client import current_finding_usage, usage_stage
+        with usage_stage(fn.__name__.removesuffix("_node")):
+            updated = fn(state)
+        usage = current_finding_usage()
+        if usage is not None:
+            updated.tokens_used = usage["input_tokens"] + usage["output_tokens"]
+            updated.model_metadata["usage_status"] = usage["usage_status"]
+        return updated.model_dump()
 
     wrapped.__name__ = fn.__name__
     return wrapped

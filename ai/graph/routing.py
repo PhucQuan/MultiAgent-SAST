@@ -73,6 +73,15 @@ def route_after_validator(state: GraphState) -> str:
     if state.tool_calls_used >= s.tool_call_budget:
         return "judge"
 
+    # Trần mềm: dừng điều tra thêm khi lượng token đã được báo vượt ngưỡng.
+    # Một lệnh gọi có thể vượt ngưỡng trước khi provider trả usage.
+    if state.tokens_used >= s.token_budget:
+        return "judge"
+
+    # Không mở thêm vòng khi không xác định được lượng token của lượt đã gọi.
+    if state.model_metadata.get("usage_status") in {"partial", "unavailable"}:
+        return "judge"
+
     validator = state.validator_assessment
     disagreement = (
         state.auditor_verdict

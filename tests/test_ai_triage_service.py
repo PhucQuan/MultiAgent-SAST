@@ -148,6 +148,38 @@ def test_failed_ai_stage_cannot_change_core_finding(monkeypatch):
     assert verdict.recommended_action.value == "human_review"
 
 
+def test_triage_exposes_actual_finding_usage_and_keeps_it_on_failure(monkeypatch):
+    from types import SimpleNamespace
+    from ai.llm.openai_compatible_client import llm_client, usage_stage
+
+    monkeypatch.setenv("AEGIS_AI_MODE", "active")
+    config_module.reset_settings()
+
+    class Completions:
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content="ok"), finish_reason="stop")],
+                usage=SimpleNamespace(prompt_tokens=42, completion_tokens=8),
+            )
+
+    monkeypatch.setattr(llm_client, "_client", SimpleNamespace(
+        chat=SimpleNamespace(completions=Completions())
+    ))
+
+    def fail_after_call(state):
+        with usage_stage("auditor"):
+            llm_client.call("fake", [{"role": "user", "content": "x"}], use_cache=False)
+        raise RuntimeError("graph lỗi sau khi đã gọi mô hình")
+
+    verdict = AITriageService(graph=_StubGraph(fail_after_call)).triage(_request())
+    assert verdict.usage.input_tokens == 42
+    assert verdict.usage.output_tokens == 8
+    assert verdict.usage.api_calls == 1
+    assert verdict.usage.usage_status == "complete"
+    assert verdict.usage.by_stage["auditor"]["input_tokens"] == 42
+    assert verdict.applies_to_output is False
+
+
 def test_verdict_carries_full_provenance(monkeypatch):
     """Verdict phải nói được nó đến từ prompt/graph/policy phiên bản nào."""
     monkeypatch.setenv("AEGIS_AI_MODE", "active")

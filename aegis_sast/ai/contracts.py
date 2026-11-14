@@ -69,7 +69,7 @@ class TriageRequest(BaseModel):
 
 
 class ModelUsage(BaseModel):
-    """Chi phí thực tế của một lượt triage, để đối chiếu với ngân sách."""
+    """Số liệu nhà cung cấp báo cho một finding; không suy ra giá tiền."""
 
     provider: str = ""
     models_used: list[str] = Field(default_factory=list)
@@ -78,6 +78,11 @@ class ModelUsage(BaseModel):
     api_calls: int = 0
     tool_calls: int = 0
     cache_hits: int = 0
+    failed_calls: int = 0
+    unreported_responses: int = 0
+    usage_status: str = "not_used"
+    by_stage: dict[str, dict[str, int]] = Field(default_factory=dict)
+    diagnostics: dict[str, int] = Field(default_factory=dict)
     latency_ms: int = 0
     fallback_used: bool = False
 

@@ -474,6 +474,13 @@ def test_apply_triage_ignored_when_skipped():
     assert "triage" not in merged[0]
 
 
+def test_apply_triage_keeps_usage_on_finding():
+    merged = [{"provenance": [{"engine": "aegis", "id": "VULN-1"}]}]
+    usage = {"input_tokens": 42, "usage_status": "partial", "unreported_responses": 1}
+    _apply_triage(merged, {"results": {"VULN-1": {"usage": usage}}})
+    assert merged[0]["triage"]["usage"] == usage
+
+
 # ---------------------------------------------------------------------------
 # API hardening: scan target confined to allowed roots
 # ---------------------------------------------------------------------------

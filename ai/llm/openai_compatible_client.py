@@ -47,6 +47,78 @@ class DeadlineExceeded(Exception):
 
 
 _deadline: ContextVar[float | None] = ContextVar("aegis_llm_deadline", default=None)
+_usage_context: ContextVar[dict | None] = ContextVar("aegis_llm_usage", default=None)
+_usage_stage: ContextVar[str] = ContextVar("aegis_llm_stage", default="unknown")
+
+
+@contextmanager
+def collect_finding_usage():
+    """Thu số liệu theo finding; context được cô lập khi chạy nhiều worker."""
+    usage = {"api_calls": 0, "failed_calls": 0, "unreported_responses": 0,
+             "input_tokens": 0, "output_tokens": 0, "cache_hits": 0,
+             "models_used": set(), "by_stage": {}, "diagnostics": {}, "lock": Lock()}
+    token = _usage_context.set(usage)
+    try:
+        yield usage
+    finally:
+        _usage_context.reset(token)
+
+
+@contextmanager
+def usage_stage(name: str):
+    token = _usage_stage.set(name)
+    try:
+        yield
+    finally:
+        _usage_stage.reset(token)
+
+
+def _record_usage(field: str, value: int = 1, model: str = "") -> None:
+    usage = _usage_context.get()
+    if usage is None:
+        return
+    with usage["lock"]:
+        usage[field] += value
+        stage = usage["by_stage"].setdefault(_usage_stage.get(), {})
+        stage[field] = stage.get(field, 0) + value
+        if model:
+            usage["models_used"].add(model)
+
+
+def _record_structured_error(reason: str) -> None:
+    """Ghi loại lỗi, không lưu prompt, đầu ra hoặc thông tin xác thực."""
+    usage = _usage_context.get()
+    if usage is None:
+        return
+    with usage["lock"]:
+        usage["diagnostics"][reason] = usage["diagnostics"].get(reason, 0) + 1
+        stage = usage["by_stage"].setdefault(_usage_stage.get(), {})
+        key = "structured_" + reason
+        stage[key] = stage.get(key, 0) + 1
+
+
+def snapshot_finding_usage(usage: dict) -> dict:
+    """Số token là phần nhà cung cấp báo; không suy ra chi phí từ số 0."""
+    with usage["lock"]:
+        result = {k: usage[k] for k in ("api_calls", "failed_calls", "unreported_responses",
+                                        "input_tokens", "output_tokens", "cache_hits")}
+        result["models_used"] = sorted(usage["models_used"])
+        result["by_stage"] = {name: dict(values) for name, values in usage["by_stage"].items()}
+        result["diagnostics"] = dict(usage["diagnostics"])
+    if not result["api_calls"]:
+        result["usage_status"] = "cache_only" if result["cache_hits"] else "not_used"
+    elif result["failed_calls"] + result["unreported_responses"] >= result["api_calls"]:
+        result["usage_status"] = "unavailable"
+    elif result["failed_calls"] or result["unreported_responses"]:
+        result["usage_status"] = "partial"
+    else:
+        result["usage_status"] = "complete"
+    return result
+
+
+def current_finding_usage() -> dict | None:
+    usage = _usage_context.get()
+    return snapshot_finding_usage(usage) if usage is not None else None
 
 
 @contextmanager
@@ -213,11 +285,24 @@ class OpenAICompatibleLLMClient:
         phí sẽ đếm thiếu đúng những call tốn kém nhất.
         """
         usage = getattr(resp, "usage", None)
+        input_tokens = getattr(usage, "prompt_tokens", None)
+        output_tokens = getattr(usage, "completion_tokens", None)
+        if not isinstance(input_tokens, int) or isinstance(input_tokens, bool) or input_tokens < 0:
+            input_tokens = None
+        if not isinstance(output_tokens, int) or isinstance(output_tokens, bool) or output_tokens < 0:
+            output_tokens = None
+        if input_tokens is None or output_tokens is None:
+            _record_usage("unreported_responses")
+        if input_tokens is not None:
+            _record_usage("input_tokens", input_tokens, model=model)
+        if output_tokens is not None:
+            _record_usage("output_tokens", output_tokens, model=model)
         self.usage_log.append(
             {
                 "model": model,
-                "input_tokens": getattr(usage, "prompt_tokens", 0) or 0,
-                "output_tokens": getattr(usage, "completion_tokens", 0) or 0,
+                "input_tokens": input_tokens or 0,
+                "output_tokens": output_tokens or 0,
+                "usage_reported": input_tokens is not None and output_tokens is not None,
                 "latency_sec": latency,
                 # 'length' = output bị cắt vì chạm max_tokens. JSON sẽ dở dang và
                 # mọi nấc parse đều hỏng, finding rơi vào fail-open một cách âm thầm.
@@ -316,7 +401,12 @@ class OpenAICompatibleLLMClient:
         )
         def attempt(**kw):
             check_deadline()
-            return self.client.chat.completions.create(**kw)
+            _record_usage("api_calls", model=model)
+            try:
+                return self.client.chat.completions.create(**kw)
+            except Exception:
+                _record_usage("failed_calls")
+                raise
 
         resp = retryer(attempt, **kwargs)
         latency = time.time() - start
@@ -365,7 +455,12 @@ class OpenAICompatibleLLMClient:
         )
         def attempt(**kw):
             check_deadline()
-            return self.client.chat.completions.create(**kw)
+            _record_usage("api_calls", model=model)
+            try:
+                return self.client.chat.completions.create(**kw)
+            except Exception:
+                _record_usage("failed_calls")
+                raise
 
         started = time.time()
         resp = retryer(attempt, **kwargs)
@@ -383,6 +478,7 @@ class OpenAICompatibleLLMClient:
     ) -> dict:
         key = self._cache_key(model, messages, temperature, response_format, max_tokens)
         if use_cache and key in self.cache:
+            _record_usage("cache_hits")
             return {**self.cache[key], "from_cache": True}
         result = self._call(model, messages, temperature, response_format, max_tokens)
         result["from_cache"] = False
@@ -472,18 +568,22 @@ class OpenAICompatibleLLMClient:
                 # thay vì rơi xuống nấc sau với đúng trần cũ. Đo 2026-09-11:
                 # 5.8% call bị cắt, và đó là chế độ hỏng còn lại của Auditor.
                 if result.get("finish_reason") == "length" and budget < TRUNCATION_CEILING:
+                    _record_structured_error("truncated")
                     budget = min(budget * 2, TRUNCATION_CEILING)
                     continue
                 break
 
             if result.get("llm_failed"):
+                _record_structured_error("provider_error")
                 continue
             parsed = extract_json(result.get("content") or "")
             if parsed is None:
+                _record_structured_error("invalid_json")
                 continue
             try:
                 return schema.model_validate(parsed)
             except Exception:
+                _record_structured_error("schema_invalid")
                 continue
         return None
 
@@ -497,6 +597,7 @@ class OpenAICompatibleLLMClient:
             "total_calls": len(self.usage_log),
             "total_input_tokens": sum(u["input_tokens"] for u in self.usage_log),
             "total_output_tokens": sum(u["output_tokens"] for u in self.usage_log),
+            "unreported_responses": sum(not u.get("usage_reported", False) for u in self.usage_log),
             "avg_latency_sec": sum(u["latency_sec"] for u in self.usage_log)
             / len(self.usage_log),
             "truncated_calls": truncated,

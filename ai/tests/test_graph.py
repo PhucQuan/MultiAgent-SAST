@@ -100,6 +100,61 @@ def test_validator_reinvestigates_on_disagreement_when_progress_was_made():
     assert route_after_validator(state) == "reinvestigate"
 
 
+def test_validator_stops_extra_investigation_after_reported_token_budget():
+    from ai.config import get_settings
+
+    state = GraphState(
+        finding=make_finding(),
+        auditor_verdict=verdict(exploitable=True, confidence=0.75),
+        skeptic_verdict=verdict(exploitable=False, confidence=0.8),
+        tokens_used=get_settings().token_budget,
+    )
+    assert route_after_validator(state) == "judge"
+
+
+def test_validator_stops_extra_investigation_when_usage_unknown():
+    state = GraphState(
+        finding=make_finding(),
+        auditor_verdict=verdict(exploitable=True, confidence=0.75),
+        skeptic_verdict=verdict(exploitable=False, confidence=0.8),
+        model_metadata={"usage_status": "unavailable"},
+    )
+    assert route_after_validator(state) == "judge"
+
+
+def test_langgraph_tracks_usage_inside_node(monkeypatch):
+    from types import SimpleNamespace
+    from langgraph.graph import END, StateGraph
+    from ai.graph.build import _as_update
+    from ai.llm.openai_compatible_client import collect_finding_usage, llm_client, snapshot_finding_usage
+
+    class Completions:
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content="ok"), finish_reason="stop")],
+                usage=SimpleNamespace(prompt_tokens=25, completion_tokens=7),
+            )
+
+    monkeypatch.setattr(llm_client, "_client", SimpleNamespace(
+        chat=SimpleNamespace(completions=Completions())
+    ))
+
+    def auditor_node(state):
+        llm_client.call("fake", [{"role": "user", "content": "x"}], use_cache=False)
+        return state.model_copy(deep=True)
+
+    graph = StateGraph(GraphState)
+    graph.add_node("auditor", _as_update(auditor_node))
+    graph.set_entry_point("auditor")
+    graph.add_edge("auditor", END)
+    with collect_finding_usage() as usage:
+        result = graph.compile().invoke(GraphState(finding=make_finding()))
+        summary = snapshot_finding_usage(usage)
+    assert result["tokens_used"] == 32
+    assert summary["api_calls"] == 1
+    assert summary["by_stage"]["auditor"]["input_tokens"] == 25
+
+
 def test_validator_stops_looping_when_no_new_evidence():
     """Bất đồng nhưng vòng trước KHÔNG thu thêm được gì => chốt, không lặp.
 

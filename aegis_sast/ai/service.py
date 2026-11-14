@@ -160,11 +160,14 @@ class AITriageService:
         if not decision.eligible:
             return self._skipped(request, settings, decision), None
 
-        try:
-            from contextlib import nullcontext
-            from ai.llm.openai_compatible_client import llm_client
-            from ai.tools.code_tools import use_code_tools
+        from contextlib import nullcontext
+        from ai.llm.openai_compatible_client import (
+            collect_finding_usage, llm_client, snapshot_finding_usage,
+        )
+        from ai.tools.code_tools import use_code_tools
 
+        usage_stats = None
+        try:
             scope = use_code_tools(self._code_tools) if self._code_tools is not None else nullcontext()
             # Bao gồm toàn bộ finding và repo trong định danh bằng chứng; run_id
             # ngăn dùng cache của lần quét khác khi cây mã chưa được commit.
@@ -173,7 +176,9 @@ class AITriageService:
                 sort_keys=True, ensure_ascii=False, separators=(",", ":"),
             ).encode("utf-8")
             evidence_hash = hashlib.sha256(evidence_payload).hexdigest()
-            with scope, llm_client.cache_scope(request.commit_sha, evidence_hash, self._cache_run_id):
+            with collect_finding_usage() as usage_stats, scope, llm_client.cache_scope(
+                request.commit_sha, evidence_hash, self._cache_run_id
+            ):
                 state = run_triage(
                     finding,
                     graph=self._graph,
@@ -183,15 +188,19 @@ class AITriageService:
                     repo_profile=request.repo_profile,
                 )
         except Exception as exc:
-            return self._insufficient(request, settings, f"graph lỗi: {exc}"), None
+            verdict = self._insufficient(request, settings, f"graph lỗi: {exc}")
+            if usage_stats is not None:
+                verdict.usage = ModelUsage(provider="openai_compatible", **snapshot_finding_usage(usage_stats))
+            verdict.usage.latency_ms = int((time.perf_counter() - started) * 1000)
+            return verdict, None
 
-        verdict = self._to_verdict(request, state, settings)
+        verdict = self._to_verdict(request, state, settings, snapshot_finding_usage(usage_stats))
         verdict.usage.latency_ms = int((time.perf_counter() - started) * 1000)
         self._record_trajectory(state)
         return verdict, state
 
     # ------------------------------------------------------------------
-    def _to_verdict(self, request, state, settings) -> TriageVerdict:
+    def _to_verdict(self, request, state, settings, usage_stats: dict) -> TriageVerdict:
         """Dịch GraphState sang contract công khai."""
         triage_state = state.triage_state.value if state.triage_state else "needs-review"
         status = _STATE_TO_STATUS.get(triage_state, TriageStatus.NEEDS_HUMAN_REVIEW)
@@ -218,7 +227,7 @@ class AITriageService:
         usage = ModelUsage(
             provider="openai_compatible",
             tool_calls=state.tool_calls_used,
-            input_tokens=state.tokens_used,
+            **usage_stats,
         )
 
         return TriageVerdict(
