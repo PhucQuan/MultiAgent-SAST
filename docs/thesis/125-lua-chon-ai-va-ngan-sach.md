@@ -10,4 +10,6 @@ Giao diện hiển thị số cảnh báo được chọn trên tổng số, gi�
 
 Trong thử nghiệm thật ngày 14/11/2026, hệ thống chọn 2 từ 1.057 cảnh báo OWASP và xử lý xong cả 2 qua mô hình; không có lượt gọi lỗi, ghi nhận 148.854 token đầu vào và 11.563 token đầu ra. Mẫu hai ca chỉ kiểm tra kết nối và điều phối, không đại diện benchmark. Lượt graph toàn bộ đang chạy với phiên bản trước thay đổi chọn ưu tiên và được giữ riêng làm đối chứng.
 
+Một lượt kiểm tra tích hợp khác gọi API sản phẩm với hai tệp OWASP và bản sao bất biến: Aegis và Semgrep hoàn tất, graph xử lý 4/4 cảnh báo ở chế độ `shadow`, bản sao được xác nhận không đổi. Có hai lượt gọi mô hình lỗi trong quá trình thử lại; số liệu ghi nhận 175.669 token đầu vào, 13.908 đầu ra nhưng đánh dấu chưa đầy đủ. Cổng trả `PASS` khi cấu hình `fail_on=none`; đây không phải bằng chứng mã nguồn an toàn. Lượt này không chạy AgentGG hoặc Shannon và không dùng để suy ra điểm benchmark đầy đủ.
+
 AgentGG và Shannon tiếp tục là công cụ bổ sung được bật theo mục tiêu và điều kiện chạy. Một lượt có yêu cầu chúng mà gặp lỗi vẫn phải báo chưa hoàn chỉnh; kết quả của chúng không tự trở thành nhãn chuẩn.
