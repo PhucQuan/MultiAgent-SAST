@@ -118,3 +118,13 @@ def test_agentgg_full_coverage_disables_both_implicit_limits(tmp_path, monkeypat
     assert '--no-max-files-per-agent' in observed['cmd']
     assert '--no-max-batches' in observed['cmd']
     assert result.metadata['coverage_request'] == 'all_candidates'
+
+
+def test_agentgg_failed_batches_are_partial_even_with_zero_exit(tmp_path, monkeypatch):
+    def run(cmd, **kwargs):
+        return SimpleNamespace(returncode=0, stdout='  2 batch(es) failed; 1 candidate file(s) were not analyzed', stderr='')
+    monkeypatch.setattr('backend.orchestrator.engines.subprocess.run', run)
+    result = EngineRunner(tmp_path).run_agentgg(
+        _target(tmp_path), str(tmp_path / 'out'), full_coverage=True)
+    assert result.status == 'partial'
+    assert 'batch thất bại' in result.error

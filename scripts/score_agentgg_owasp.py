@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -39,6 +40,8 @@ def main() -> int:
     result = json.loads(args.agentgg_result.read_text(encoding="utf-8"))
     if result.get("status") != "completed":
         parser.error("AgentGG chưa hoàn tất; không chấm kết quả dở dang")
+    if re.search(r"\b[1-9]\d* batch\(es\) failed\b", result.get("raw_output") or ""):
+        parser.error("AgentGG báo có batch thất bại; cần chạy tiếp trước khi chấm")
     baseline = json.loads(args.baseline_summary.read_text(encoding="utf-8"))
     families = baseline.get("families")
     if not families:

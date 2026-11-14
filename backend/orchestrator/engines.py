@@ -229,6 +229,9 @@ class EngineRunner:
             result.status = "completed" if proc.returncode == 0 else "error"
             if proc.returncode != 0:
                 result.error = (proc.stderr or proc.stdout or "")[-1000:]
+            elif re.search(r"\b[1-9]\d* batch\(es\) failed\b", proc.stdout):
+                result.status = "partial"
+                result.error = "AgentGG báo có batch thất bại; cần chạy tiếp trước khi coi là hoàn tất"
         except subprocess.TimeoutExpired:
             result.status = "timeout"
             result.error = f"Timed out after {timeout}s"
