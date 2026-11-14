@@ -159,7 +159,11 @@ class OpenAICompatibleLLMClient:
         self._rr = itertools.count()
         self._lock = Lock()
         self._cache: diskcache.Cache | None = None
-        self._cache_scope: dict[str, str] = {}
+        # Một client được dùng chung bởi nhiều worker. Phạm vi cache phải
+        # thuộc context của từng finding, không dùng dict chung giữa các luồng.
+        self._cache_scope: ContextVar[dict[str, str] | None] = ContextVar(
+            "aegis_llm_cache_scope", default=None
+        )
         self.usage_log: list[dict] = []
 
     # -- lazy init: không đụng tới API key cho tới lần gọi thật đầu tiên ----
@@ -235,6 +239,7 @@ class OpenAICompatibleLLMClient:
         dẫn tới verdict đó có thể đã biến mất.
         """
         s = get_settings()
+        scope = self._cache_scope.get() or {}
         payload = json.dumps(
             {
                 "model": model,
@@ -251,27 +256,40 @@ class OpenAICompatibleLLMClient:
                 "graph_version": s.graph_version,
                 "knowledge_version": s.knowledge_version,
                 "policy_version": s.policy_version,
-                "commit_sha": self._cache_scope.get("commit_sha", ""),
-                "evidence_hash": self._cache_scope.get("evidence_hash", ""),
+                "commit_sha": scope.get("commit_sha", ""),
+                "evidence_hash": scope.get("evidence_hash", ""),
+                "run_id": scope.get("run_id", ""),
             },
             sort_keys=True,
             default=str,
         )
         return hashlib.sha256(payload.encode()).hexdigest()
 
-    def set_cache_scope(self, commit_sha: str = "", evidence_hash: str = "") -> None:
+    def set_cache_scope(self, commit_sha: str = "", evidence_hash: str = "", run_id: str = "") -> None:
         """Gắn phạm vi cache cho các lời gọi tiếp theo.
 
         Gọi trước khi triage một finding, để verdict cache lại đúng với commit
         và bộ bằng chứng đã sinh ra nó.
         """
-        self._cache_scope = {
+        self._cache_scope.set({
             "commit_sha": commit_sha,
             "evidence_hash": evidence_hash,
-        }
+            "run_id": run_id,
+        })
 
     def clear_cache_scope(self) -> None:
-        self._cache_scope = {}
+        self._cache_scope.set(None)
+
+    @contextmanager
+    def cache_scope(self, commit_sha: str, evidence_hash: str, run_id: str):
+        """Giữ cache trong phạm vi một finding và khôi phục context cũ."""
+        token = self._cache_scope.set({
+            "commit_sha": commit_sha, "evidence_hash": evidence_hash, "run_id": run_id,
+        })
+        try:
+            yield
+        finally:
+            self._cache_scope.reset(token)
 
     def _call(self, model, messages, temperature, response_format, max_tokens=None) -> dict:
         """Một lần gọi API, có retry. Raise nếu hết lượt retry."""

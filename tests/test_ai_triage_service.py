@@ -106,6 +106,48 @@ def _request(**overrides) -> TriageRequest:
     return TriageRequest(**payload)
 
 
+def test_triage_binds_cache_to_evidence_commit_and_scan(monkeypatch):
+    from ai.llm.openai_compatible_client import llm_client
+
+    monkeypatch.setenv("AEGIS_AI_MODE", "active")
+    config_module.reset_settings()
+    scopes = []
+
+    def observe(state):
+        scopes.append(dict(llm_client._cache_scope.get()))
+        return _confirmed_state(state)
+
+    first = AITriageService(graph=_StubGraph(observe), run_id="enterprise")
+    second = AITriageService(graph=_StubGraph(observe), run_id="enterprise")
+    first.triage(_request(commit_sha="commit-a"))
+    changed = {**FINDING, "evidence": {**FINDING["evidence"], "evidence_quality": 0.9}}
+    first.triage(_request(commit_sha="commit-b", normalized_finding=changed))
+    second.triage(_request(commit_sha="commit-a"))
+
+    assert len(scopes) == 3
+    assert scopes[0]["commit_sha"] == "commit-a"
+    assert scopes[0]["evidence_hash"] != scopes[1]["evidence_hash"]
+    assert scopes[0]["run_id"] != scopes[2]["run_id"]
+    assert llm_client._cache_scope.get() is None
+
+
+def test_failed_ai_stage_cannot_change_core_finding(monkeypatch):
+    monkeypatch.setenv("AEGIS_AI_MODE", "active")
+    config_module.reset_settings()
+
+    def failed_stage(state):
+        result = _confirmed_state(state)
+        result.llm_failed = True
+        result.errors.append({"node": "auditor", "error": "structured_output_failed"})
+        return result
+
+    verdict = AITriageService(graph=_StubGraph(failed_stage)).triage(_request())
+    assert verdict.status is TriageStatus.NEEDS_HUMAN_REVIEW
+    assert verdict.confidence == 0.0
+    assert verdict.applies_to_output is False
+    assert verdict.recommended_action.value == "human_review"
+
+
 def test_verdict_carries_full_provenance(monkeypatch):
     """Verdict phải nói được nó đến từ prompt/graph/policy phiên bản nào."""
     monkeypatch.setenv("AEGIS_AI_MODE", "active")

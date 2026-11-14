@@ -15,6 +15,37 @@ VALID_VERDICT_JSON = (
 )
 
 
+def test_cache_scope_is_isolated_between_concurrent_findings():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    barrier = Barrier(2)
+    messages = [{"role": "user", "content": "cùng một câu hỏi"}]
+
+    def calculate(commit, evidence):
+        with llm_client.cache_scope(commit, evidence, "run"):
+            barrier.wait(timeout=5)
+            key = llm_client._cache_key("m", messages, 0.0, None)
+        assert llm_client._cache_scope.get() is None
+        return key
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(calculate, "commit-a", "evidence-a")
+        second = pool.submit(calculate, "commit-b", "evidence-b")
+        assert first.result() != second.result()
+
+
+def test_cache_scope_restores_context_after_error():
+    llm_client.set_cache_scope("outer", "evidence", "run")
+    try:
+        with pytest.raises(ValueError):
+            with llm_client.cache_scope("inner", "other", "run"):
+                raise ValueError("lỗi thử nghiệm")
+        assert llm_client._cache_scope.get()["commit_sha"] == "outer"
+    finally:
+        llm_client.clear_cache_scope()
+
+
 # --- strict_json_schema ---------------------------------------------------
 def test_strict_schema_marks_all_fields_required():
     schema = strict_json_schema(AgentVerdict.model_json_schema())

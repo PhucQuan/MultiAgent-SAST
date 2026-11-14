@@ -18,7 +18,10 @@ thập dữ liệu về chất lượng tầng AI mà không để nó ảnh hư
 
 from __future__ import annotations
 
+import hashlib
+import json
 import time
+import uuid
 from pathlib import Path
 from threading import Lock
 from typing import Any, Optional
@@ -80,6 +83,9 @@ class AITriageService:
         self._graph = graph
         self.trajectory_path = Path(trajectory_path) if trajectory_path else None
         self.run_id = run_id
+        # Mỗi instance đại diện cho một lượt triage, kể cả caller truyền mã
+        # chung như "enterprise". Không dùng lại cache giữa hai lượt quét.
+        self._cache_run_id = f"{run_id}:{uuid.uuid4().hex}"
         self._code_tools = code_tools
         # Đếm ngân sách ở phạm vi cả lần quét, không phải từng finding.
         self._scan_llm_used = 0
@@ -156,10 +162,18 @@ class AITriageService:
 
         try:
             from contextlib import nullcontext
+            from ai.llm.openai_compatible_client import llm_client
             from ai.tools.code_tools import use_code_tools
 
             scope = use_code_tools(self._code_tools) if self._code_tools is not None else nullcontext()
-            with scope:
+            # Bao gồm toàn bộ finding và repo trong định danh bằng chứng; run_id
+            # ngăn dùng cache của lần quét khác khi cây mã chưa được commit.
+            evidence_payload = json.dumps(
+                {"repository_id": request.repository_id, "finding": finding.model_dump(mode="json")},
+                sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+            ).encode("utf-8")
+            evidence_hash = hashlib.sha256(evidence_payload).hexdigest()
+            with scope, llm_client.cache_scope(request.commit_sha, evidence_hash, self._cache_run_id):
                 state = run_triage(
                     finding,
                     graph=self._graph,
@@ -197,6 +211,10 @@ class AITriageService:
             status = TriageStatus.INSUFFICIENT_EVIDENCE
 
         decision = state.judge_decision
+        # Một bước LLM lỗi làm kết luận AI không đáng tin cậy, kể cả khi một
+        # bước khác đã trả verdict. Giữ nguyên cảnh báo gốc để người xem xét.
+        if state.llm_failed:
+            status = TriageStatus.NEEDS_HUMAN_REVIEW
         usage = ModelUsage(
             provider="openai_compatible",
             tool_calls=state.tool_calls_used,
@@ -206,9 +224,10 @@ class AITriageService:
         return TriageVerdict(
             finding_id=request.finding_id,
             status=status,
-            confidence=decision.confidence if decision else 0.0,
+            confidence=decision.confidence if decision and not state.llm_failed else 0.0,
             cwe_ids=[state.finding.cwe],
-            rationale=decision.reasoning if decision else "",
+            rationale=("Một bước AI bị lỗi; giữ cảnh báo gốc để kiểm tra."
+                       if state.llm_failed else decision.reasoning if decision else ""),
             evidence_ids=state.evidence.ids(),
             evidence=evidence,
             evidence_assessments=[a.model_dump() for a in state.evidence.assessments],
@@ -227,7 +246,7 @@ class AITriageService:
             policy_version=settings.policy_version,
             policy_events=list(state.policy_events),
             usage=usage,
-            applies_to_output=settings.verdict_applies_to_output,
+            applies_to_output=settings.verdict_applies_to_output and not state.llm_failed,
             ai_mode=settings.ai_mode,
         )
 
