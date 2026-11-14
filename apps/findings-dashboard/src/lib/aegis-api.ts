@@ -50,7 +50,11 @@ export interface BackendScanJob {
     };
     workflow_metadata?: Record<string, unknown>;
     engine_metadata?: { engine_results?: BackendEngineResult[] };
-    triage_summary?: { enabled?: boolean; skipped?: boolean; reason?: string; total?: number; triaged?: number; llm_failed_count?: number };
+    triage_summary?: {
+      enabled?: boolean; skipped?: boolean; reason?: string; total?: number; triaged?: number; llm_failed_count?: number;
+      selection?: { available?: number; selected?: number; budget?: number };
+      usage_summary?: { input_tokens?: number; output_tokens?: number; api_calls?: number; failed_calls?: number; usage_status?: string };
+    };
   } | null;
   error?: string | null;
 }

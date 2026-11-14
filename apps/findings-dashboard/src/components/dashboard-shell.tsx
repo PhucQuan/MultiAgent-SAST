@@ -1879,7 +1879,13 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
               {(engineResults.length > 0 || triageSummary?.enabled) && <div className="rounded-lg border border-border bg-surface px-4 py-3 text-[12px]">
                 <div className="mb-2 font-semibold">Execution results</div>
                 {engineResults.map((engine) => <div key={engine.engine} className="border-t border-border py-2"><div className="flex justify-between gap-2"><span className="font-medium">{engine.engine}</span><span>{engine.status}{typeof engine.findings_count === "number" ? ` · ${engine.findings_count} findings` : ""}</span></div>{engine.error && <p className="mt-1 break-words text-destructive">{engine.error}</p>}</div>)}
-                {triageSummary?.enabled && <div className="border-t border-border pt-2">AI triage: {triageSummary.skipped ? `skipped — ${triageSummary.reason ?? "no reason provided"}` : `${triageSummary.triaged ?? 0}/${triageSummary.total ?? 0} processed; ${triageSummary.llm_failed_count ?? 0} with LLM errors`}</div>}
+                {triageSummary?.enabled && (
+                  <div className="space-y-1 border-t border-border pt-2">
+                    <div>Phân tích AI: {triageSummary.skipped ? `chưa chạy — ${triageSummary.reason ?? "chưa có lý do"}` : `đã xử lý ${triageSummary.triaged ?? 0}/${triageSummary.total ?? 0} cảnh báo được chọn; ${triageSummary.llm_failed_count ?? 0} cảnh báo lỗi mô hình`}</div>
+                    {triageSummary.selection && <div>Ưu tiên: {triageSummary.selection.selected ?? 0}/{triageSummary.selection.available ?? 0} cảnh báo; giới hạn {triageSummary.selection.budget ?? 0}. Các cảnh báo còn lại giữ kết quả quét tĩnh.</div>}
+                    {triageSummary.usage_summary && <div>Token đã ghi nhận: {(triageSummary.usage_summary.input_tokens ?? 0).toLocaleString("vi-VN")} đầu vào, {(triageSummary.usage_summary.output_tokens ?? 0).toLocaleString("vi-VN")} đầu ra; {triageSummary.usage_summary.api_calls ?? 0} lượt gọi. {triageSummary.usage_summary.usage_status === "complete" ? "Số liệu đầy đủ." : "Số liệu chưa đầy đủ."}</div>}
+                  </div>
+                )}
               </div>}
 
               <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">

@@ -6,6 +6,8 @@ Luồng mới chuyển toàn bộ cảnh báo lõi sang hợp đồng AI, xếp 
 
 Giới hạn này là giới hạn số cảnh báo, không phải giới hạn tiền hay tổng token cứng. Thống kê mới cộng số token và lượt gọi nhận được cho mỗi lần quét, đồng thời ghi rõ khi số liệu thiếu. Chưa tính tiền vì chưa có bảng giá đáng tin cậy. Quy tắc ưu tiên là heuristic có sẵn, chưa có bằng chứng tối ưu hay cải thiện độ chính xác.
 
+Giao diện hiển thị số cảnh báo được chọn trên tổng số, giới hạn và token đầu vào/đầu ra đã ghi nhận. Khi số liệu nhà cung cấp không đầy đủ, giao diện ghi rõ trạng thái đó.
+
 Trong thử nghiệm thật ngày 14/11/2026, hệ thống chọn 2 từ 1.057 cảnh báo OWASP và xử lý xong cả 2 qua mô hình; không có lượt gọi lỗi, ghi nhận 148.854 token đầu vào và 11.563 token đầu ra. Mẫu hai ca chỉ kiểm tra kết nối và điều phối, không đại diện benchmark. Lượt graph toàn bộ đang chạy với phiên bản trước thay đổi chọn ưu tiên và được giữ riêng làm đối chứng.
 
 AgentGG và Shannon tiếp tục là công cụ bổ sung được bật theo mục tiêu và điều kiện chạy. Một lượt có yêu cầu chúng mà gặp lỗi vẫn phải báo chưa hoàn chỉnh; kết quả của chúng không tự trở thành nhãn chuẩn.
