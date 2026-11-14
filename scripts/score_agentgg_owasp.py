@@ -43,6 +43,12 @@ def main() -> int:
     families = baseline.get("families")
     if not families:
         parser.error("Báo cáo đối chứng không có danh sách nhóm lỗ hổng")
+    metadata = result.get("metadata", {})
+    if metadata.get("coverage_request") != "all_candidates":
+        parser.error("AgentGG không được yêu cầu xét toàn bộ tệp phù hợp; chưa chấm như lượt đầy đủ")
+    baseline_files = baseline.get("files_scanned")
+    if not baseline_files or metadata.get("files_scanned") != baseline_files:
+        parser.error("Số tệp AgentGG và đối chứng khác nhau hoặc không được xác nhận")
     report = normalize_agentgg(result)
     summary = score_report(report, load_expected_cases(args.expected_results), families=families)
     summary["normalization"] = {
@@ -51,6 +57,7 @@ def main() -> int:
         "outside_baseline_family_count": sum(f["type"] not in families for f in report["findings"]),
         "latest_attempt_duration_seconds": result.get("duration_sec"),
         "duration_note": "Latest invocation only; previous resumed attempts are not included.",
+        "coverage_note": "Matching counts do not prove the same file set; verify the dataset version separately.",
     }
     write_outputs(summary, args.output_dir)
     return 0
