@@ -3,7 +3,7 @@
 import json
 
 from ..config import settings
-from ..llm.openai_compatible_client import llm_client
+from ..llm.openai_compatible_client import add_system_instruction, llm_client
 from ..prompts.auditor import build_auditor_prompt
 from ..prompts.evidence_context import add_evidence_context
 from ..schemas.state import GraphState
@@ -82,11 +82,8 @@ def auditor_node(state: GraphState) -> GraphState:
             )
 
     # Force final structured output
-    messages.append(
-        {
-            "role": "system",
-            "content": "Bây giờ TRẢ JSON AgentVerdict cuối cùng, không tool call nữa.",
-        }
+    messages = add_system_instruction(
+        messages, "Bây giờ TRẢ JSON AgentVerdict cuối cùng, không tool call nữa."
     )
     verdict = llm_client.call_structured(
         model=settings.model_auditor,

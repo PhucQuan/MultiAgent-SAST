@@ -51,6 +51,22 @@ _usage_context: ContextVar[dict | None] = ContextVar("aegis_llm_usage", default=
 _usage_stage: ContextVar[str] = ContextVar("aegis_llm_stage", default="unknown")
 
 
+def add_system_instruction(messages: list[dict], instruction: str) -> list[dict]:
+    """Thêm chỉ dẫn vào system đầu tiên, không đặt system giữa hội thoại."""
+    result = [dict(message) for message in messages]
+    if result and result[0].get("role") == "system":
+        content = result[0].get("content")
+        if isinstance(content, str):
+            result[0]["content"] = content + "\n\n" + instruction
+        elif isinstance(content, list):
+            result[0]["content"] = [*content, {"type": "text", "text": instruction}]
+        else:
+            result[0]["content"] = instruction
+    else:
+        result.insert(0, {"role": "system", "content": instruction})
+    return result
+
+
 @contextmanager
 def collect_finding_usage():
     """Thu số liệu theo finding; context được cô lập khi chạy nhiều worker."""
@@ -546,16 +562,12 @@ class OpenAICompatibleLLMClient:
         for i, response_format in enumerate(attempts):
             msgs = messages
             if i > 0:  # nấc thoái lui: nhắc schema thẳng trong prompt
-                msgs = list(messages) + [
-                    {
-                        "role": "system",
-                        "content": (
-                            "Chỉ trả về MỘT object JSON hợp lệ theo schema sau, "
-                            "không kèm bất kỳ text nào khác:\n"
-                            f"{json.dumps(raw_schema, ensure_ascii=False)}"
-                        ),
-                    }
-                ]
+                msgs = add_system_instruction(
+                    messages,
+                    "Chỉ trả về MỘT object JSON hợp lệ theo schema sau, "
+                    "không kèm bất kỳ text nào khác:\n"
+                    f"{json.dumps(raw_schema, ensure_ascii=False)}",
+                )
 
             budget = base_tokens
             for _ in range(TRUNCATION_RETRIES + 1):

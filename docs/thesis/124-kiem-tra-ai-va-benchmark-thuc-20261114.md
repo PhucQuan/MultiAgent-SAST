@@ -1,0 +1,17 @@
+# Kiểm tra AI và benchmark thực ngày 14/11/2026
+
+## Phạm vi
+
+Bộ dữ liệu OWASP Benchmark Python gồm 1.230 tệp, phiên bản `f1291485808b66e20ddb6b01b10dc71b3df8c8ba`. Aegis quét trên bản sao kiểm tra tính toàn vẹn, không thay đổi bộ dữ liệu gốc. Kết quả quét tĩnh có 1.057 cảnh báo. Theo phạm vi các nhóm có nhãn được bộ chấm hỗ trợ: TP 208, FP 201, FN 244, precision 50,86%, recall 46,02%, F1 48,32%. Có 535 cảnh báo ngoài nhóm được chấm; không coi chúng là đúng hoặc sai khi chưa có nhãn tương ứng. Đây là kết quả của Aegis tĩnh có tích hợp Semgrep, chưa phải kết quả kết hợp AI, AgentGG và Shannon.
+
+## Lỗi AI đã sửa
+
+Máy chủ mô hình từ chối một số yêu cầu vì thông điệp `system` được đưa vào sau hội thoại hoặc kết quả công cụ. Lỗi kéo theo việc thử các mô hình dự phòng mà khóa hiện tại không có quyền truy cập. Đã sửa để hợp nhất chỉ dẫn vào thông điệp `system` đầu tiên, giữ nguyên thứ tự hội thoại và kết quả công cụ; cũng sửa đường yêu cầu JSON dự phòng.
+
+Chạy thực cùng năm cảnh báo trước và sau sửa, không dùng bộ nhớ đệm: trước sửa có 55 lượt gọi lỗi, một cảnh báo không áp dụng kết quả, tổng thời gian 202,5 giây; sau sửa có 0 lượt gọi lỗi, cả năm có kết quả áp dụng, tổng thời gian 120,6 giây. Đây là kiểm tra độ ổn định trên mẫu nhỏ, không chứng minh chất lượng phân loại hay chi phí đã cải thiện. Lượng token đầu vào lần lượt 201.739 và 233.301; không có căn cứ nói sửa lỗi giúp giảm token.
+
+Bộ kiểm thử tự động: 567 đạt, 2 bỏ qua, với cấu hình mô hình giả dành riêng cho kiểm thử đơn vị. Kết quả này không thay thế các lượt chạy thật nêu trên.
+
+## Chấm toàn bộ
+
+Graph AI chạy thật trên toàn bộ 1.057 cảnh báo của lần quét nói trên, với checkpoint và thống kê token. AgentGG chạy riêng trên cùng bản sao, sử dụng các tác nhân SAST được chọn. Các lượt này đang chạy khi viết tài liệu; chưa lấy kết quả dở dang làm điểm cuối. Shannon kiểm thử động ứng dụng thử nghiệm nội bộ cần một lượt chạy hoàn tất riêng. Chỉ so sánh điểm sau khi từng lượt hoàn thành, lưu phiên bản mã, dữ liệu, cấu hình, trường hợp lỗi và thời gian; không coi kết quả của AgentGG hoặc Shannon là nhãn chuẩn.

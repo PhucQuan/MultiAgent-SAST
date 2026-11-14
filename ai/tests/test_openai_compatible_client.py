@@ -183,6 +183,25 @@ def test_call_structured_falls_back_to_json_object_mode(monkeypatch):
     assert any(rf and rf.get("type") == "json_object" for rf in seen)
 
 
+def test_fallback_keeps_system_instruction_at_start(monkeypatch):
+    observed = []
+
+    def fake_call(model, messages, temperature, response_format, max_tokens=None):
+        observed.append(messages)
+        assert all(m.get("role") != "system" for m in messages[1:])
+        if response_format and response_format.get("type") == "json_schema":
+            raise RuntimeError("không hỗ trợ json_schema")
+        return {"content": VALID_VERDICT_JSON, "model": model, "usage": {}, "latency_sec": 0.0}
+
+    monkeypatch.setattr(llm_client, "_call", fake_call)
+    original = [{"role": "system", "content": "Quy tắc gốc"},
+                {"role": "user", "content": "Phân tích"}]
+    result = llm_client.call_structured("m", original, AgentVerdict, use_cache=False)
+    assert result is not None
+    assert original[0]["content"] == "Quy tắc gốc"
+    assert len(observed) >= 2 and "schema" in observed[-1][0]["content"]
+
+
 def test_call_structured_returns_none_when_everything_fails(monkeypatch):
     monkeypatch.setattr(
         llm_client,

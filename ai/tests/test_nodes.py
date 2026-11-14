@@ -162,6 +162,7 @@ def test_auditor_retries_without_tool_protocol_and_preserves_budget(monkeypatch,
     assert out.auditor_verdict is not None and not out.llm_failed
     assert len(out.tool_calls_made) == 1
     assert any(message["role"] == "tool" for message in prompts[0])
+    assert all(message["role"] != "system" for message in prompts[0][1:])
     assert all(message["role"] != "tool" for message in prompts[1])
     assert "tool evidence" in prompts[1][-1]["content"]
 
