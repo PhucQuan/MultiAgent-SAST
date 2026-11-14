@@ -66,7 +66,7 @@ def select_triage_candidates(findings: list[dict], settings: Any, limit: Optiona
             normalized.append(item)
         except (TypeError, ValueError, KeyError) as exc:
             rejected.append({"finding_id": str(raw.get("id") or ""), "eligible": False,
-                             "reason": "invalid_finding", "detail": str(exc)})
+                             "reason": "invalid_finding", "error_type": type(exc).__name__})
 
     budget = max(0, int(settings.max_llm_findings_per_scan))
     if limit is not None:
