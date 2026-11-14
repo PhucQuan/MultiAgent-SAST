@@ -4,6 +4,8 @@
 
 Bộ dữ liệu OWASP Benchmark Python gồm 1.230 tệp, phiên bản `f1291485808b66e20ddb6b01b10dc71b3df8c8ba`. Aegis quét trên bản sao kiểm tra tính toàn vẹn, không thay đổi bộ dữ liệu gốc. Kết quả quét tĩnh có 1.057 cảnh báo. Theo phạm vi các nhóm có nhãn được bộ chấm hỗ trợ: TP 208, FP 201, FN 244, precision 50,86%, recall 46,02%, F1 48,32%. Có 535 cảnh báo ngoài nhóm được chấm; không coi chúng là đúng hoặc sai khi chưa có nhãn tương ứng. Đây là kết quả của Aegis tĩnh có tích hợp Semgrep, chưa phải kết quả kết hợp AI, AgentGG và Shannon.
 
+Lượt quét tĩnh chạy từ phiên bản Aegis `2e52eea`. Graph dùng phần sửa giao tiếp mô hình tương ứng `e734ec2`; việc bổ sung chức năng tiếp tục checkpoint sau đó không thay đổi tiến trình graph đang chạy. Phải giữ thông tin này khi báo cáo để không nhầm phiên bản bộ quét với phiên bản bộ dữ liệu.
+
 ## Lỗi AI đã sửa
 
 Máy chủ mô hình từ chối một số yêu cầu vì thông điệp `system` được đưa vào sau hội thoại hoặc kết quả công cụ. Lỗi kéo theo việc thử các mô hình dự phòng mà khóa hiện tại không có quyền truy cập. Đã sửa để hợp nhất chỉ dẫn vào thông điệp `system` đầu tiên, giữ nguyên thứ tự hội thoại và kết quả công cụ; cũng sửa đường yêu cầu JSON dự phòng.
