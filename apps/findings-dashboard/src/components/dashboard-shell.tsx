@@ -524,37 +524,27 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     useState<ScanApiResponse["scan"] | null>(null);
   const [scanJobError, setScanJobError] = useState<string | null>(null);
   // Keep the server snapshot and the client's first render identical. Persisted
-  // inventory is loaded after hydration so it cannot change button/div shape
-  // during React's hydration pass.
-  const [scannedTargets, setScannedTargets] = useState<ScannedTarget[]>([]);
+  // inventory is loaded on the keyed client remount after hydration.
+  const [scannedTargets, setScannedTargets] = useState<ScannedTarget[]>(() => {
+    if (!hydrated || typeof window === "undefined") return [];
+    try {
+      const stored = window.localStorage.getItem("aegis-scan-inventory");
+      const parsed: unknown = stored ? JSON.parse(stored) : [];
+      return Array.isArray(parsed) ? (parsed as ScannedTarget[]) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const handledScanJobRef = useRef<string | null>(null);
   const appliedLocationStateRef = useRef<string | null>(null);
   const missingLinkedReportRef = useRef<string | null>(null);
-  const scannedTargetsLoadedRef = useRef(false);
   const deferredSearch = useDeferredValue(filters.search);
   const scanRunning = scanJobStatus === "queued" || scanJobStatus === "running";
 
   useEffect(() => {
-    if (!hydrated || scannedTargetsLoadedRef.current) {
-      return;
-    }
-
-    scannedTargetsLoadedRef.current = true;
-    try {
-      const stored = window.localStorage.getItem("aegis-scan-inventory");
-      const parsed = stored ? JSON.parse(stored) : [];
-      if (Array.isArray(parsed)) {
-        setScannedTargets(parsed as ScannedTarget[]);
-      }
-    } catch {
-      // Ignore malformed persisted inventory and keep the empty initial state.
-    }
-  }, [hydrated]);
-
-  useEffect(() => {
-    if (!hydrated || !scannedTargetsLoadedRef.current) {
+    if (!hydrated) {
       return;
     }
 
