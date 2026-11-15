@@ -18,6 +18,8 @@ Bộ kiểm thử tự động: 567 đạt, 2 bỏ qua, với cấu hình mô h�
 
 Graph AI chạy thật trên toàn bộ 1.057 cảnh báo của lần quét nói trên, với checkpoint và thống kê token. AgentGG chạy riêng trên cùng bản sao, sử dụng các tác nhân SAST được chọn. Các lượt này đang chạy khi viết tài liệu; chưa lấy kết quả dở dang làm điểm cuối. Shannon kiểm thử động ứng dụng thử nghiệm nội bộ cần một lượt chạy hoàn tất riêng. Chỉ so sánh điểm sau khi từng lượt hoàn thành, lưu phiên bản mã, dữ liệu, cấu hình, trường hợp lỗi và thời gian; không coi kết quả của AgentGG hoặc Shannon là nhãn chuẩn.
 
+Ngày 15/11, máy khởi động lại và sau đó ổ C thiếu chỗ, nên lượt graph phải tiếp tục từ checkpoint nhiều lần. Trước khi chạy tiếp đã đối chiếu mã băm của cả 1.230 tệp với bản sao ban đầu. Các lần tiếp tục dùng lại phần kết quả thành công, chạy lại ca lỗi và dùng mã graph `e734ec2`; lần tiếp tục thứ hai giảm số luồng từ 4 xuống 3 để hạn chế tài nguyên. Do thay đổi độ song song và có ngắt quãng, không dùng riêng thời gian của lần cuối làm thời gian toàn bộ; cần cộng và mô tả từng lần.
+
 Khi chạy lại graph trên cùng báo cáo và cùng mã nguồn, dùng `--resume <đường-dẫn-checkpoint.jsonl> --retry-failed` cùng các tham số ban đầu. Cờ này giữ kết quả thành công và chạy lại các cảnh báo có `llm_failed`. Checkpoint lưu từng lần thử; báo cáo cuối lấy lần ghi gần nhất cho mỗi cảnh báo. Không trộn checkpoint giữa những bộ dữ liệu, cấu hình hay phiên bản mã khác nhau. Thống kê tài nguyên của một lần tiếp tục chỉ tính các lệnh gọi trong lần đó, cần cộng các lần chạy khi báo chi phí toàn bộ.
 
 ## Giới hạn mặc định của AgentGG
