@@ -15,7 +15,7 @@ Lượt chạy bị ngắt do máy khởi động lại và do ổ C thiếu ch�
 | Lõi tĩnh, chỉ nhóm độ tin cậy cao | 144 | 166 | 308 | 46,45% | 31,86% | 37,80% |
 | Lõi + graph AI, chỉ nhóm độ tin cậy cao | 159 | 98 | 293 | 61,87% | 35,18% | 44,85% |
 
-Giữ tất cả cảnh báo cho F1 không đổi; graph không phát hiện thêm ca ngoài tập cảnh báo lõi và không làm thay đổi số cảnh báo hiển thị trong phép chấm này. Trong chế độ lọc độ tin cậy cao, AI giúp nhóm được lọc có precision cao hơn và giảm FP so với cùng chế độ của lõi. Tuy nhiên chế độ đó vẫn bỏ sót 293 ca dương tính có nhãn, nên không được thay thế danh sách đầy đủ bằng nhóm này. Còn 535 cảnh báo ngoài nhóm nhãn tương ứng ở chế độ giữ mọi cảnh báo; không coi chúng là đúng hoặc sai.
+Giữ tất cả cảnh báo cho F1 không đổi; graph không phát hiện thêm ca ngoài tập cảnh báo lõi và không làm thay đổi số cảnh báo hiển thị trong phép chấm này. Trong chế độ lọc độ tin cậy cao, AI giúp nhóm được lọc có precision cao hơn và giảm FP so với cùng chế độ của lõi. Tuy nhiên chế độ đó vẫn bỏ sót 293 ca dương tính có nhãn: 244 ca đã không được lõi phát hiện và 49 ca vốn có trong danh sách đầy đủ bị lọc ra. Vì vậy không được thay thế danh sách đầy đủ bằng nhóm này. Còn 535 cảnh báo ngoài nhóm nhãn tương ứng ở chế độ giữ mọi cảnh báo; không coi chúng là đúng hoặc sai.
 
 ## Tài nguyên và giới hạn
 
