@@ -36,3 +36,18 @@ def sliced_random_session(session):
 def random_bytes_session(session):
     value = random.randbytes(32).hex()
     session["remember"] = value
+
+
+def sliced_secure_session(session):
+    value = str(secrets.randbelow(2**128))[2:]
+    session["remember"] = value
+
+
+def random_prefix_session(session):
+    value = str(random.random())[:8]
+    session["remember"] = value
+
+
+def random_range_session(session):
+    value = str(random.random())[1:8]
+    session["remember"] = value

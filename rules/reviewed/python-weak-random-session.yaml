@@ -18,6 +18,14 @@ rules:
           - metavariable-regex:
               metavariable: $METHOD
               regex: '^(random|randint|randrange|choice|choices|getrandbits|randbytes|uniform|gauss|normalvariate|triangular|betavariate|expovariate|gammavariate|lognormvariate|vonmisesvariate|paretovariate|weibullvariate)$'
+      - patterns:
+          - pattern-either:
+              - pattern: str(random.$METHOD(...))[$START:]
+              - pattern: str(random.$METHOD(...))[:$END]
+              - pattern: str(random.$METHOD(...))[$START:$END]
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: '^(random|randint|randrange|choice|choices|getrandbits|randbytes|uniform|gauss|normalvariate|triangular|betavariate|expovariate|gammavariate|lognormvariate|vonmisesvariate|paretovariate|weibullvariate)$'
     pattern-sinks:
       - patterns:
           - pattern: $SESSION[$KEY] = $VALUE

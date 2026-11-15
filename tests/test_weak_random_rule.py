@@ -25,8 +25,8 @@ def test_weak_random_rule_requires_security_use_and_respects_reassignment():
     data = json.loads(proc.stdout)
     assert not data.get("errors")
     lines = {row["start"]["line"] for row in data["results"]}
-    assert {7, 11, 38}.issubset(lines)
-    assert lines.isdisjoint({16, 21, 28})
+    assert {7, 11, 33, 38, 48, 53}.issubset(lines)
+    assert lines.isdisjoint({16, 21, 28, 43})
 
 
 def test_default_config_includes_reviewed_rule_but_explicit_config_overrides(tmp_path):
