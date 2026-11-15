@@ -21,6 +21,6 @@ Ngày 15/11/2026 đã chạy lại Aegis tĩnh thật trên bản sao đủ 1.23
 | Recall | 46,02% | 58,41% |
 | F1 | 48,32% | 57,58% |
 
-Riêng nhóm `WEAK_RANDOMNESS` tăng từ 0 lên 56 TP, còn 43 FN và không có FP trong nhóm có nhãn. Cả hai lượt đều có 535 cảnh báo ngoài nhóm nhãn tương ứng, không xếp các cảnh báo đó là đúng hay sai. Đây là điểm quét tĩnh trên một bộ dữ liệu đã được dùng để phân tích lỗi; chưa bao gồm graph AI, AgentGG hoặc Shannon và chưa chứng minh hiệu quả trên bộ dữ liệu độc lập.
+Riêng nhóm `WEAK_RANDOMNESS` tăng từ 0 lên 56 TP, còn 43 FN và không có FP trong nhóm có nhãn. Cả 56 cảnh báo mới có mức `MEDIUM` và trạng thái `needs-review`, không được tự động khẳng định có thể khai thác. Cả hai lượt đều có 535 cảnh báo ngoài nhóm nhãn tương ứng, không xếp các cảnh báo đó là đúng hay sai. Đây là điểm quét tĩnh trên một bộ dữ liệu đã được dùng để phân tích lỗi; chưa bao gồm graph AI, AgentGG hoặc Shannon và chưa chứng minh hiệu quả trên bộ dữ liệu độc lập.
 
 Trên máy hạn chế tài nguyên, đặt `AEGIS_SEMGREP_JOBS=1` để giới hạn Semgrep còn một tiến trình. Tùy chọn này không thay đổi ý nghĩa quy tắc; nó có thể làm lượt quét lâu hơn.
