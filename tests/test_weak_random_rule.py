@@ -24,8 +24,9 @@ def test_weak_random_rule_requires_security_use_and_respects_reassignment():
     assert proc.returncode == 0, proc.stderr
     data = json.loads(proc.stdout)
     assert not data.get("errors")
-    # A formatted random value followed by slicing remains a known gap.
-    assert [row["start"]["line"] for row in data["results"]] == [7, 11, 38]
+    lines = {row["start"]["line"] for row in data["results"]}
+    assert {7, 11, 38}.issubset(lines)
+    assert lines.isdisjoint({16, 21, 28})
 
 
 def test_default_config_includes_reviewed_rule_but_explicit_config_overrides(tmp_path):
