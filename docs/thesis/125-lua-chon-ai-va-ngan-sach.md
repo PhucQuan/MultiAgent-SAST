@@ -16,4 +16,6 @@ Thử lại chính API với giới hạn một cảnh báo: hệ thống chọn
 
 Auditor có một trần riêng tối đa 5 lượt thực thi công cụ trên mỗi cảnh báo, xuyên suốt các vòng tranh luận. Đã sửa trường hợp mô hình yêu cầu nhiều công cụ trong cùng một phản hồi: chỉ chạy trong phạm vi còn lại, trả lý do hết ngân sách cho yêu cầu thừa và ghi sự kiện vào dấu vết. Trần này khác ngân sách của bộ lập kế hoạch điều tra, chưa phải trần token chung cho toàn graph.
 
+Sau bản sửa Auditor, API được thử lại thật với cùng cấu hình hai tệp và giới hạn một cảnh báo: Aegis và Semgrep hoàn tất, AI `shadow` xử lý 1/1 cảnh báo đã chọn, bản sao giữ nguyên; ghi nhận 50.103 token đầu vào, 3.220 đầu ra và không có lượt gọi lỗi. Đây là một lượt xác nhận tích hợp, không phải so sánh có ý nghĩa thống kê về token hoặc độ chính xác.
+
 AgentGG và Shannon tiếp tục là công cụ bổ sung được bật theo mục tiêu và điều kiện chạy. Một lượt có yêu cầu chúng mà gặp lỗi vẫn phải báo chưa hoàn chỉnh; kết quả của chúng không tự trở thành nhãn chuẩn.
