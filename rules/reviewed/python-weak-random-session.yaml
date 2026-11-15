@@ -1,0 +1,30 @@
+rules:
+  - id: aegis-python-weak-random-session
+    languages: [python]
+    mode: taint
+    severity: WARNING
+    message: >-
+      A value from Python's non-cryptographic random module reaches a session
+      or cookie. Review whether it protects authentication or another security
+      decision; use secrets or a cryptographic generator for security tokens.
+    metadata:
+      cwe: ["CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator"]
+      category: security
+      technology: [python]
+      confidence: MEDIUM
+    pattern-sources:
+      - patterns:
+          - pattern: random.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: '^(random|randint|randrange|choice|choices|getrandbits|randbytes|uniform|gauss|normalvariate|triangular|betavariate|expovariate|gammavariate|lognormvariate|vonmisesvariate|paretovariate|weibullvariate)$'
+    pattern-sinks:
+      - patterns:
+          - pattern: $SESSION[$KEY] = $VALUE
+          - metavariable-regex:
+              metavariable: $SESSION
+              regex: '(?i).*(session|auth|token|cookie).*'
+          - focus-metavariable: $VALUE
+      - patterns:
+          - pattern: $RESPONSE.set_cookie($KEY, $VALUE, ...)
+          - focus-metavariable: $VALUE

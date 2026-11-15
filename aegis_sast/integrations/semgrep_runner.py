@@ -30,6 +30,7 @@ from aegis_sast.core.models import Severity
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _OFFLINE_BASELINE_DIR = _REPO_ROOT / "rules" / "semgrep-oss-full"
 _OFFLINE_SECURITY_YAML = _REPO_ROOT / "rules" / "semgrep" / "python_security.yaml"
+_AEGIS_DEFAULT_RULES = _REPO_ROOT / "rules" / "reviewed" / "python-weak-random-session.yaml"
 _OFFLINE_BASELINE_YAML = (
     _REPO_ROOT / "rules" / "reviewed" / "semgrep_oss_python_baseline.legacy.yaml"
 )
@@ -124,17 +125,23 @@ class SemgrepRunner:
                 args += ["--config", path]
             return args
 
+        def with_default_reviewed_rules(base: str) -> List[str]:
+            args = ["--config", base]
+            if _AEGIS_DEFAULT_RULES.is_file():
+                args += ["--config", str(_AEGIS_DEFAULT_RULES)]
+            return args
+
         if self._rule_profile == "auto" and self._languages:
-            return ["--config", f"p/{self._languages[0]}"]
+            return with_default_reviewed_rules(f"p/{self._languages[0]}")
 
         # Priority 3 – repo-local offline baseline (no network needed)
         # Check full official rules directory first (371 rules)
         if _OFFLINE_BASELINE_DIR.exists() and _OFFLINE_BASELINE_DIR.is_dir():
-            return ["--config", str(_OFFLINE_BASELINE_DIR)]
+            return with_default_reviewed_rules(str(_OFFLINE_BASELINE_DIR))
 
         # Check compiled security rules yaml
         if _OFFLINE_SECURITY_YAML.exists():
-            return ["--config", str(_OFFLINE_SECURITY_YAML)]
+            return with_default_reviewed_rules(str(_OFFLINE_SECURITY_YAML))
 
         # Priority 4 – last-resort online registry (non-reproducible)
         warnings.warn(
@@ -146,7 +153,7 @@ class SemgrepRunner:
             RuntimeWarning,
             stacklevel=3,
         )
-        return ["--config", "p/python"]
+        return with_default_reviewed_rules("p/python")
 
     def _map_severity(self, semgrep_severity: str) -> Severity:
         semgrep_severity = semgrep_severity.upper()
@@ -190,6 +197,12 @@ class SemgrepRunner:
             "--json",
             *config_args,
         ]
+        jobs_value = os.environ.get("AEGIS_SEMGREP_JOBS", "").strip()
+        if jobs_value:
+            if not jobs_value.isascii() or not jobs_value.isdigit() or not 1 <= int(jobs_value) <= 256:
+                self.last_error = "AEGIS_SEMGREP_JOBS phải là số nguyên từ 1 đến 256"
+                return []
+            cmd.extend(["--jobs", jobs_value])
         if no_git_ignore:
             cmd.append("--no-git-ignore")
         for directory in exclude_dir_names or []:
