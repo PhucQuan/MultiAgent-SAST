@@ -8,6 +8,7 @@ Bản `aegis/` và `tests_v3/` đang có trong thư mục chính nhưng ở th�
 - `Court` cho công tố, bào chữa và thẩm phán trao đổi; chính sách sản phẩm giữ cảnh báo mức cao hoặc nghiêm trọng khi AI kết luận là sai.
 - Luồng chính hiện đọc báo cáo Shannon có sẵn nếu được truyền vào; chưa chứng minh tự khởi chạy Shannon trong cùng lượt. AgentGG cung cấp kiến thức/playbook và một nhánh tìm kiếm theo mẫu tùy chọn; điều đó không đồng nghĩa đã chạy đầy đủ AgentGG.
 - Việc tham chiếu đúng đoạn bằng chứng chỉ chứng minh đoạn đó tồn tại, chưa tự chứng minh kết luận an toàn là đúng. Những trường hợp có nguy cơ bị ẩn vẫn cần kiểm chứng và đối chiếu nhãn.
+- Bộ đọc Shannon trong bản v3 hiện tách mọi tiêu đề dạng `### ...-VULN-...`, không kiểm tra mục đó nằm trong phần khai thác thành công. Hàm ghép chỉ cần một từ trùng; nếu cảnh báo có CWE thì kiểm tra thêm họ CWE, còn thiếu CWE thì bỏ qua kiểm tra này. Sau đó nó nâng kết luận lên `true_positive` với độ tin cậy 1,0. Một báo cáo thử tự tạo có mục khai thác thất bại đã tái hiện được kết quả nâng nhầm. Đây là kiểm thử bằng văn bản giả lập, không phải kết luận về một báo cáo Shannon thật. Cần chỉ nhận bằng chứng đã xác nhận và liên kết rõ route/vị trí/phiên bản trước khi tự nâng trạng thái; nếu không đủ căn cứ, giữ bằng chứng để người xem đối chiếu.
 
 ## Những gì đã kiểm tra
 
