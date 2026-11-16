@@ -111,9 +111,12 @@ def test_unlocated_findings_have_distinct_stable_ids():
         {"engine": "shannon", "id": "INJ-VULN-2", "title": "SQL injection"},
         {"engine": "shannon", "id": "INJ-VULN-2", "title": "SQL injection"},
     ]
-    ids = [f["id"] for f in merge_findings(findings)]
+    merged = merge_findings(findings)
+    ids = [f["id"] for f in merged]
     assert len(set(ids)) == len(findings)
     assert ids == [f["id"] for f in merge_findings(findings)]
+    assert merged[0]["engines"] == ["shannon"]
+    assert merged[0]["provenance"][0]["id"] == "INJ-VULN-1"
 
 
 def test_requested_ai_failure_keeps_gate_incomplete(tmp_path, monkeypatch):

@@ -300,7 +300,14 @@ def merge_findings(
                                    row["title"], row["description"]], ensure_ascii=False)
             occurrence = unlocated_counts.get(identity, 0)
             unlocated_counts[identity] = occurrence + 1
+            source_id = row["id"]
             row["id"] = _stable_id(identity, occurrence, row["family"])
+            row["engines"] = [row["engine"]]
+            row["rule_ids"] = [row["rule_id"]] if row["rule_id"] else []
+            row["core_engines"] = [row["engine"]] if row["engine"] == "aegis" else []
+            row["provenance"] = [{"engine": row["engine"], "id": source_id,
+                                  "rule_id": row["rule_id"], "severity": row["severity"],
+                                  "line": row["line"]}]
             merged.append(row)
             continue
         by_sev = sorted(members, key=lambda m: _sev_rank(m["severity"]),
