@@ -81,6 +81,22 @@ def load_raw_state(state: Path, target: Path) -> dict:
                                                                     "files_scanned": len(hashes)}})
 
 
+def verify_snapshot(target: Path, baseline_report: dict) -> int:
+    """Kiểm tra đủ tập tệp và mã băm từ lần đối chứng, không chỉ đếm tệp."""
+    expected = baseline_report.get("snapshot", {}).get("files")
+    if not isinstance(expected, dict) or not expected:
+        raise ValueError("Báo cáo đối chứng không có danh sách mã băm")
+    target = target.resolve()
+    actual = {p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file()}
+    if actual != set(expected):
+        raise ValueError("Tập tệp hiện tại khác snapshot đối chứng")
+    for name, digest in expected.items():
+        source = (target / name).resolve()
+        if not source.is_relative_to(target) or hashlib.sha256(source.read_bytes()).hexdigest() != digest:
+            raise ValueError("Nội dung tệp khác snapshot đối chứng")
+    return len(expected)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--agentgg-result", type=Path, required=True)
@@ -88,6 +104,7 @@ def main() -> int:
     parser.add_argument("--expected-results", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--agentgg-state", type=Path, help="Chấm thêm dữ liệu trước khi AgentGG gộp")
+    parser.add_argument("--snapshot-report", type=Path, help="Báo cáo gốc chứa mã băm toàn bộ snapshot")
     args = parser.parse_args()
     result = json.loads(args.agentgg_result.read_text(encoding="utf-8"))
     if result.get("status") != "completed":
@@ -104,6 +121,15 @@ def main() -> int:
     baseline_files = baseline.get("files_scanned")
     if not baseline_files or metadata.get("files_scanned") != baseline_files:
         parser.error("Số tệp AgentGG và đối chứng khác nhau hoặc không được xác nhận")
+    verified_snapshot_files = None
+    if args.snapshot_report:
+        try:
+            original = json.loads(args.snapshot_report.read_text(encoding="utf-8"))
+            verified_snapshot_files = verify_snapshot(Path(baseline["target"]), original)
+            if verified_snapshot_files != baseline_files:
+                raise ValueError("Snapshot và báo cáo đối chứng có số tệp khác nhau")
+        except (OSError, KeyError, ValueError, TypeError) as exc:
+            parser.error(f"Không xác minh được snapshot: {exc}")
     report = normalize_agentgg(result)
     expected_cases = load_expected_cases(args.expected_results)
     summary = score_report(report, expected_cases, families=families)
@@ -115,6 +141,7 @@ def main() -> int:
         "duration_note": "Latest invocation only; previous resumed attempts are not included.",
         "coverage_note": "Matching counts do not prove the same file set; verify the dataset version separately.",
         "mapping_diagnostics": mapping_diagnostics(report, families, expected_cases),
+        "verified_snapshot_file_count": verified_snapshot_files,
     }
     raw_summary = None
     if args.agentgg_state:

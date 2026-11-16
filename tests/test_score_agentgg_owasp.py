@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from scripts.score_agentgg_owasp import load_raw_state, main, mapping_diagnostics, normalize_agentgg
+from scripts.score_agentgg_owasp import load_raw_state, main, mapping_diagnostics, normalize_agentgg, verify_snapshot
 from scripts.score_owasp_benchmark import ExpectedCase
 
 
@@ -66,6 +66,20 @@ def test_raw_agentgg_state_checks_completion_and_source_hash(tmp_path):
     source.write_bytes(b"changed")
     with pytest.raises(ValueError, match="đã đổi"):
         load_raw_state(state, target)
+
+
+def test_snapshot_verification_detects_changed_and_added_files(tmp_path):
+    source = tmp_path / "a.py"
+    source.write_bytes(b"a")
+    report = {"snapshot": {"files": {"a.py": hashlib.sha256(b"a").hexdigest()}}}
+    assert verify_snapshot(tmp_path, report) == 1
+    source.write_bytes(b"b")
+    with pytest.raises(ValueError, match="Nội dung"):
+        verify_snapshot(tmp_path, report)
+    source.write_bytes(b"a")
+    (tmp_path / "extra.py").write_bytes(b"extra")
+    with pytest.raises(ValueError, match="Tập tệp"):
+        verify_snapshot(tmp_path, report)
 
 
 def test_refuses_to_score_mismatched_coverage(tmp_path, monkeypatch):
