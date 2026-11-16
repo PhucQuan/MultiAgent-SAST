@@ -443,6 +443,39 @@ describe("scan resume — per-file (interrupted agent)", () => {
 });
 
 describe("scan resume — validation phase", () => {
+  it("persists a completed validation before the next validation finishes", async () => {
+    suppressLogs();
+    let releaseSecond!: () => void;
+    let signalSecond!: () => void;
+    const blocked = new Promise<void>((resolve) => { releaseSecond = resolve; });
+    const secondStarted = new Promise<void>((resolve) => { signalSecond = resolve; });
+    let calls = 0;
+    detectorMock.validateFinding.mockImplementation(async () => {
+      calls++;
+      if (calls === 2) {
+        signalSecond();
+        await blocked;
+      }
+      return { verdict: "confirmed" as const, reasoning: "checked" };
+    });
+
+    const running = runScan(
+      projectRoot,
+      { template: [agentA], output: outputDir, validate: true, concurrency: 1 },
+      env,
+    );
+    try {
+      await secondStarted;
+      const records = ["server.js", "util.js"].map((file) =>
+        readFileRecord(outputDir, "test-detector-a", file),
+      );
+      expect(records.filter((record) => record?.findings[0]?.validation?.verdict === "confirmed")).toHaveLength(1);
+    } finally {
+      releaseSecond();
+      await running;
+    }
+  });
+
   it("skips findings that already have a verdict on disk", async () => {
     suppressLogs();
     await runScan(projectRoot, { template: [agentA], output: outputDir, validate: true }, env);

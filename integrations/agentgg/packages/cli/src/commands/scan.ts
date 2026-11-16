@@ -1883,7 +1883,9 @@ export async function runScan(
           }
           for (const { agentSlug, filePath, findings: group } of byShard.values()) {
             const record = readFileRecord(outDir, agentSlug, filePath);
-            if (!record) continue;
+            if (!record) {
+              throw new Error(`validation checkpoint missing for ${agentSlug}/${filePath}`);
+            }
             const inMemory = new Map(group.map((f) => [f.id, f]));
             record.findings = record.findings.map((rec) => {
               const live = inMemory.get(rec.id);
@@ -1913,18 +1915,30 @@ export async function runScan(
             try {
               writeFileRecord(outDir, record);
             } catch (err) {
-              if (opts.verbose) {
-                logError(`persist failed for ${agentSlug}/${filePath}: ${(err as Error).message}`);
-              }
+              throw new Error(`validation checkpoint failed for ${agentSlug}/${filePath}: ${(err as Error).message}`);
             }
           }
         };
+        // Persist completed validations as they arrive. Waiting for the whole
+        // pool loses every completed verdict if a long scan is interrupted.
+        // These synchronous writes run without an await, so shared shards are
+        // not interleaved between workers. Include any group promotion in the
+        // same checkpoint before releasing the in-memory change set.
+        const persistCompletedValidation = (finding: Finding): void => {
+          const completed = new Map<string, Finding>();
+          if (finding.validation) completed.set(finding.id, finding);
+          for (const [id, changed] of swapped) completed.set(id, changed);
+          if (completed.size > 0) persistWave([...completed.values()]);
+          swapped.clear();
+        };
+
         // One bounded pool over findings. Each finding is a distinct object
         // and fileCache is only touched in await-free regions, so workers
-        // don't race; verdicts are persisted below once the pool drains.
+        // don't race.
         await runConcurrent(validatable, concurrency, async (finding) => {
           try {
             await validateOne(finding);
+            persistCompletedValidation(finding);
           } finally {
             validateDone++;
             updateRunStage(outDir, runMeta.runId, "validate", {
@@ -1951,7 +1965,10 @@ export async function runScan(
           console.log(
             `  Validating ${secondWave.length} duplicate(s) a rejected group did not show`,
           );
-          await runConcurrent(secondWave, concurrency, validateOne);
+          await runConcurrent(secondWave, concurrency, async (finding) => {
+            await validateOne(finding);
+            persistCompletedValidation(finding);
+          });
         }
         // Outside that guard: a run interrupted after the wave's verdicts
         // reached disk resumes with an empty wave but a group still to hand
