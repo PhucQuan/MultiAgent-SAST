@@ -86,6 +86,23 @@ def test_shannon_described_poc_is_not_confirmed(tmp_path):
     assert result[0]["triage_status"] == "needs-review"
 
 
+def test_shannon_markdown_only_reads_success_section_without_promoting(tmp_path):
+    report = tmp_path / "Security-Assessment-Report.md"
+    report.write_text(
+        "## Unsuccessful attempts\n### INJ-VULN-1: Failed\nNo exploit.\n"
+        "## Successfully Exploited Vulnerabilities\n"
+        "### INJ-VULN-2: SQL injection\n- **Vulnerable location:** `/api/query`\n"
+        "- **Severity:** High\nEvidence from report.\n"
+        "## Other\n### XSS-VULN-3: Not confirmed\nFailed.\n",
+        encoding="utf-8",
+    )
+    findings = EngineRunner(tmp_path)._parse_shannon(str(tmp_path))
+    assert [f["id"] for f in findings] == ["INJ-VULN-2"]
+    assert findings[0]["severity"] == "high"
+    assert findings[0]["dynamic_location"] == "`/api/query`"
+    assert findings[0]["file"] == "" and findings[0]["triage_status"] == "needs-review"
+
+
 def test_requested_ai_failure_keeps_gate_incomplete(tmp_path, monkeypatch):
     from orchestrator import ai_triage
     monkeypatch.setattr(EngineRunner, "run_aegis", lambda *_args, **_kwargs:

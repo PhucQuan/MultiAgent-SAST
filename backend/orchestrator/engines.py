@@ -358,7 +358,7 @@ class EngineRunner:
             result.error = "npx not found. Install Node.js 18+"
         result.duration_sec = round(time.time() - t0, 2)
         result.findings = self._parse_shannon(output_dir)
-        # Shannon hiện xuất Markdown/PDF; parser JSON cũ chưa đọc được.
+        # Báo cáo không đọc được hoặc không có finding vẫn cần kiểm tra thủ công.
         if result.status == "completed":
             markdown = next(Path(output_dir).rglob("Security-Assessment-Report.md"), None)
             if markdown is not None:
@@ -461,6 +461,36 @@ class EngineRunner:
                 except (json.JSONDecodeError, KeyError):
                     pass
                 break
+        if findings:
+            return findings
+        for report in out.rglob("Security-Assessment-Report.md"):
+            try:
+                text = report.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                continue
+            # Chỉ đọc mục báo thành công; mục thất bại và phần tóm tắt không
+            # chứng minh khai thác. Vẫn cần người xem đối chiếu nguồn báo cáo.
+            for section in re.split(r"(?m)^##\s+", text)[1:]:
+                heading, _, body = section.partition("\n")
+                if heading.strip().lower() != "successfully exploited vulnerabilities":
+                    continue
+                for entry in re.split(r"(?m)^###\s+", body)[1:]:
+                    title_line, _, detail = entry.partition("\n")
+                    match = re.match(r"([A-Z]+-VULN-\d+)\s*:\s*(.+)", title_line.strip())
+                    if not match:
+                        continue
+                    location = re.search(r"(?im)^\s*[-*]?\s*\*\*Vulnerable location:\*\*\s*(.+)$", detail)
+                    severity = re.search(r"(?im)^\s*[-*]?\s*\*\*Severity:\*\*\s*(\w+)", detail)
+                    findings.append({
+                        "id": match.group(1), "rule_id": match.group(1),
+                        "title": match.group(2).strip(),
+                        "severity": severity.group(1).lower() if severity else "medium",
+                        "file": "", "line": 0, "confidence": 0.5,
+                        "triage_status": "needs-review", "vuln_type": "DYNAMIC_PENTEST",
+                        "description": detail.strip(),
+                        "dynamic_location": location.group(1).strip() if location else "",
+                        "report_path": str(report),
+                    })
         return findings
 
     def _parse_skillspector(self, output_dir: str) -> list:
