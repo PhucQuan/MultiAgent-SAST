@@ -7,6 +7,7 @@
 - Những cảnh báo không có đường dẫn tệp được cấp mã riêng và giữ thông tin công cụ, mã nguồn gốc. Vì vậy các mục cùng loại không bị trùng mã chỉ do cùng thiếu vị trí.
 - Báo cáo mẫu `shannon-report-crapi.md` được đọc thử thành 22 mục. Đây là kiểm tra với báo cáo có sẵn, chưa phải lần chạy Shannon mới.
 - Bộ chấm AgentGG báo số cảnh báo thuộc nhóm được chọn nhưng thiếu mã ca OWASP và số cảnh báo có mã ca không tồn tại trong tập nhãn. Cảnh báo thiếu mã bị loại khỏi phép chấm; mã không có trong nhãn được bộ chấm tính vào nhóm ngoài danh mục tương ứng. Cần xem các số này trước khi diễn giải điểm.
+- Có thể dùng `--agentgg-state` để chấm thêm các finding được lưu trước khi báo cáo AgentGG gộp trùng. Bộ chấm yêu cầu lượt chạy hoàn tất, số finding khớp thống kê lượt chạy và kiểm tra mã băm các tệp được state ghi lại. Kết quả trước và sau gộp được xuất riêng; nhãn do AgentGG tự đưa ra không thay cho nhãn OWASP.
 
 ## Kiểm tra và giới hạn
 

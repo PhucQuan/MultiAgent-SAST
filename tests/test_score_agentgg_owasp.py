@@ -1,9 +1,10 @@
 import json
+import hashlib
 import sys
 
 import pytest
 
-from scripts.score_agentgg_owasp import main, mapping_diagnostics, normalize_agentgg
+from scripts.score_agentgg_owasp import load_raw_state, main, mapping_diagnostics, normalize_agentgg
 from scripts.score_owasp_benchmark import ExpectedCase
 
 
@@ -35,6 +36,36 @@ def test_mapping_diagnostics_counts_unscored_and_unknown_cases():
     assert result["selected_family_finding_count"] == 3
     assert result["missing_case_id_count"] == 1
     assert result["case_id_absent_from_labels_count"] == 1
+
+
+def test_raw_agentgg_state_checks_completion_and_source_hash(tmp_path):
+    target = tmp_path / "target"
+    target.mkdir()
+    source = target / "BenchmarkTest00001.py"
+    source.write_bytes(b"source")
+    state = tmp_path / "state"
+    (state / "runs").mkdir(parents=True)
+    (state / "files" / "agent").mkdir(parents=True)
+    (state / "plan.json").write_text(json.dumps({"runId": "r", "decisions": [{"slug": "agent"}]}))
+    (state / "scan.json").write_text(json.dumps({"root": str(target)}))
+    run = state / "runs" / "r.json"
+    run.write_text(json.dumps({"phase": "running"}))
+    record = {"agentSlug": "agent", "filePath": source.name,
+              "contentHash": hashlib.sha256(b"source").hexdigest(), "findings": [
+                  {"id": "a", "filePath": source.name, "vulnSlug": "sql-injection", "title": "SQL injection"},
+                  {"id": "b", "filePath": source.name, "vulnSlug": "xpath-injection", "title": "XPath injection",
+                   "dedup": {"duplicateOf": "a"}},
+              ]}
+    (state / "files" / "agent" / "r.json").write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="chưa hoàn tất"):
+        load_raw_state(state, target)
+    run.write_text(json.dumps({"phase": "done", "stats": {"findingsCount": 2}}))
+    report = load_raw_state(state, target)
+    assert len(report["findings"]) == 2
+    assert report["findings"][1]["dedup"]["duplicateOf"] == "a"
+    source.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="đã đổi"):
+        load_raw_state(state, target)
 
 
 def test_refuses_to_score_mismatched_coverage(tmp_path, monkeypatch):

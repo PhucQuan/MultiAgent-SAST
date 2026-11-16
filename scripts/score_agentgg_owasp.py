@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -44,12 +45,49 @@ def mapping_diagnostics(report: dict, families: list[str], expected_cases: list)
     }
 
 
+def load_raw_state(state: Path, target: Path) -> dict:
+    """Đọc các finding trước khi gộp, chỉ sau lượt hoàn tất và kiểm tra mã nguồn."""
+    plan = json.loads((state / "plan.json").read_text(encoding="utf-8"))
+    scan = json.loads((state / "scan.json").read_text(encoding="utf-8"))
+    run = json.loads((state / "runs" / (plan["runId"] + ".json")).read_text(encoding="utf-8"))
+    if run.get("phase") != "done" or Path(scan["root"]).resolve() != target.resolve():
+        raise ValueError("State chưa hoàn tất hoặc không cùng mã nguồn")
+    agents = {d["slug"] for d in plan["decisions"]}
+    target = target.resolve()
+    hashes: dict[Path, str] = {}
+    findings = []
+    for path in (state / "files").rglob("*.json"):
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if record.get("agentSlug") not in agents:
+            continue
+        source = (target / record["filePath"]).resolve()
+        if not source.is_relative_to(target) or not source.is_file():
+            raise ValueError("State trỏ tới tệp không thuộc mục tiêu")
+        if source not in hashes:
+            hashes[source] = hashlib.sha256(source.read_bytes()).hexdigest()
+        if hashes[source] != record.get("contentHash"):
+            raise ValueError("Mã nguồn đã đổi so với state AgentGG")
+        for finding in record.get("findings", []):
+            findings.append({
+                "id": finding.get("id"), "file": finding.get("filePath"),
+                "rule_id": finding.get("vulnSlug"), "vuln_type": finding.get("vulnSlug"),
+                "title": finding.get("title"),
+                "triage_status": (finding.get("validation") or {}).get("verdict"),
+                "dedup": finding.get("dedup"),
+            })
+    if run.get("stats", {}).get("findingsCount") != len(findings):
+        raise ValueError("Số finding trong state không khớp lượt chạy hoàn tất")
+    return normalize_agentgg({"findings": findings, "metadata": {"target": str(target),
+                                                                    "files_scanned": len(hashes)}})
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--agentgg-result", type=Path, required=True)
     parser.add_argument("--baseline-summary", type=Path, required=True)
     parser.add_argument("--expected-results", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--agentgg-state", type=Path, help="Chấm thêm dữ liệu trước khi AgentGG gộp")
     args = parser.parse_args()
     result = json.loads(args.agentgg_result.read_text(encoding="utf-8"))
     if result.get("status") != "completed":
@@ -78,7 +116,25 @@ def main() -> int:
         "coverage_note": "Matching counts do not prove the same file set; verify the dataset version separately.",
         "mapping_diagnostics": mapping_diagnostics(report, families, expected_cases),
     }
+    raw_summary = None
+    if args.agentgg_state:
+        if args.agentgg_state.resolve() != (args.agentgg_result.parent / "state").resolve():
+            parser.error("State phải thuộc cùng thư mục với kết quả AgentGG")
+        try:
+            raw = load_raw_state(args.agentgg_state, Path(baseline["target"]))
+        except (OSError, KeyError, ValueError, TypeError) as exc:
+            parser.error(f"Không thể xác minh state AgentGG: {exc}")
+        raw_summary = score_report(raw, expected_cases, families=families)
+        raw_summary["normalization"] = {
+            "method": "AgentGG stored findings before report deduplication; validation is not ground truth",
+            "finding_count": len(raw["findings"]),
+            "deduplicated_count": sum(bool(f.get("dedup")) for f in raw["findings"]),
+            "mapping_diagnostics": mapping_diagnostics(raw, families, expected_cases),
+            "coverage_note": "File hashes are checked for stored records; record count does not prove all files were analyzed.",
+        }
     write_outputs(summary, args.output_dir)
+    if raw_summary is not None:
+        write_outputs(raw_summary, args.output_dir / "before-dedup")
     return 0
 
 
