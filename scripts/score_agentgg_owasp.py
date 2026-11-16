@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.orchestrator.merge import map_family
-from scripts.score_owasp_benchmark import load_expected_cases, score_report, write_outputs
+from scripts.score_owasp_benchmark import extract_case_id, load_expected_cases, score_report, write_outputs
 
 
 def normalize_agentgg(result: dict) -> dict:
@@ -28,6 +28,20 @@ def normalize_agentgg(result: dict) -> dict:
         "target": result.get("metadata", {}).get("target"),
         "files_scanned": result.get("metadata", {}).get("files_scanned", 0),
     }}
+
+
+def mapping_diagnostics(report: dict, families: list[str], expected_cases: list) -> dict:
+    """Đếm riêng cảnh báo không thể đối chiếu với nhãn, không coi đó là TN."""
+    selected = [f for f in report.get("findings", []) if f.get("type") in families]
+    expected_ids = {case.case_id for case in expected_cases}
+    missing = [f for f in selected if not extract_case_id(f)]
+    unknown = [f for f in selected if (case_id := extract_case_id(f)) and case_id not in expected_ids]
+    return {
+        "selected_family_finding_count": len(selected),
+        "missing_case_id_count": len(missing),
+        "case_id_absent_from_labels_count": len(unknown),
+        "note": "Missing case IDs are excluded from scoring; unknown IDs are counted by the scorer as out-of-category findings.",
+    }
 
 
 def main() -> int:
@@ -53,7 +67,8 @@ def main() -> int:
     if not baseline_files or metadata.get("files_scanned") != baseline_files:
         parser.error("Số tệp AgentGG và đối chứng khác nhau hoặc không được xác nhận")
     report = normalize_agentgg(result)
-    summary = score_report(report, load_expected_cases(args.expected_results), families=families)
+    expected_cases = load_expected_cases(args.expected_results)
+    summary = score_report(report, expected_cases, families=families)
     summary["normalization"] = {
         "method": "Aegis map_family; AgentGG validation is retained but not treated as ground truth",
         "family_counts": dict(Counter(f["type"] for f in report["findings"])),
@@ -61,6 +76,7 @@ def main() -> int:
         "latest_attempt_duration_seconds": result.get("duration_sec"),
         "duration_note": "Latest invocation only; previous resumed attempts are not included.",
         "coverage_note": "Matching counts do not prove the same file set; verify the dataset version separately.",
+        "mapping_diagnostics": mapping_diagnostics(report, families, expected_cases),
     }
     write_outputs(summary, args.output_dir)
     return 0
