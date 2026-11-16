@@ -53,7 +53,11 @@ FINDING = {
 
 
 @pytest.fixture(autouse=True)
-def _reset():
+def _reset(monkeypatch):
+    # Graph của bộ kiểm thử là giả lập; không phụ thuộc cấu hình hay khóa thật.
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "test-only")
+    for role in ("HYPOTHESIS", "AUDITOR", "SKEPTIC", "JUDGE", "FALLBACK"):
+        monkeypatch.setenv(f"AEGIS_MODEL_{role}", "test-model")
     config_module.reset_settings()
     yield
     config_module.reset_settings()
