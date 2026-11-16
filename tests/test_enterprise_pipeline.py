@@ -103,6 +103,19 @@ def test_shannon_markdown_only_reads_success_section_without_promoting(tmp_path)
     assert findings[0]["file"] == "" and findings[0]["triage_status"] == "needs-review"
 
 
+def test_unlocated_findings_have_distinct_stable_ids():
+    from backend.orchestrator.merge import merge_findings
+
+    findings = [
+        {"engine": "shannon", "id": "INJ-VULN-1", "title": "SQL injection"},
+        {"engine": "shannon", "id": "INJ-VULN-2", "title": "SQL injection"},
+        {"engine": "shannon", "id": "INJ-VULN-2", "title": "SQL injection"},
+    ]
+    ids = [f["id"] for f in merge_findings(findings)]
+    assert len(set(ids)) == len(findings)
+    assert ids == [f["id"] for f in merge_findings(findings)]
+
+
 def test_requested_ai_failure_keeps_gate_incomplete(tmp_path, monkeypatch):
     from orchestrator import ai_triage
     monkeypatch.setattr(EngineRunner, "run_aegis", lambda *_args, **_kwargs:

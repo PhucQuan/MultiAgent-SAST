@@ -17,6 +17,7 @@ without any external tool installed.
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -287,12 +288,19 @@ def merge_findings(
             target["merged"].append(item)
 
     merged: List[Dict[str, Any]] = []
+    unlocated_counts: Dict[str, int] = {}
     for group in groups:
         members = group["merged"]
         if not group.get("mergeable", True):
             row = {k: v for k, v in members[0].items() if k != "merged"}
             row["agreement"] = 1
-            row["id"] = _stable_id(row["file"], row["line"], row["family"])
+            # Không có vị trí mã nguồn thì từng finding phải có định danh riêng;
+            # nếu không, các kết quả cùng family đều trùng ID "|0|family".
+            identity = json.dumps([row["engine"], row["id"], row["rule_id"],
+                                   row["title"], row["description"]], ensure_ascii=False)
+            occurrence = unlocated_counts.get(identity, 0)
+            unlocated_counts[identity] = occurrence + 1
+            row["id"] = _stable_id(identity, occurrence, row["family"])
             merged.append(row)
             continue
         by_sev = sorted(members, key=lambda m: _sev_rank(m["severity"]),
