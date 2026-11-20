@@ -1,0 +1,2106 @@
+[
+ {
+  "finding_id": "BenchmarkTest00004:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "The user-controlled cookie value is assigned to param, but bar is selected by the condition 7 * 18 + num > 200. With num = 106, the expression evaluates to 232 > 200, which is always true, so bar is always the constant string \"This_should_always_happen\". Therefore the user-controlled param does not reach the codecs.open() path, and no path traversal sink is reachable with attacker-controlled data.",
+  "cited_refs": [
+   "BenchmarkTest00004.py:41-49"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00004.py:28-36",
+   "BenchmarkTest00004.py:35-64",
+   "BenchmarkTest00004.py:37-61",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.98,
+    "reasoning": "The user-controlled cookie value is assigned to param, but bar is selected by the condition 7 * 18 + num > 200. With num = 106, the expression evaluates to 232 > 200, which is always true, so bar is always the constant string \"This_should_always_happen\". Therefore the user-controlled param does not reach the codecs.open() path, and no path traversal sink is reachable with attacker-controlled data.",
+    "cited_refs": [
+     "BenchmarkTest00004.py:41-49"
+    ]
+   }
+  ],
+  "prompt_tokens": 1683,
+  "completion_tokens": 621,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00016:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.85,
+  "reasoning": "The cookie-derived value is assigned to bar, but before elementpath.select it is rejected if it contains a single quote (lines 51-55). The XPath expression interpolates bar inside a single-quoted literal (line 59), so a single quote is required to terminate the literal and inject additional XPath syntax. Since that character is blocked, the user input cannot alter the query structure; the remaining characters are treated as literal string data. Therefore the finding is a false positive despite lack of parameterization.",
+  "cited_refs": [
+   "BenchmarkTest00016.py:51-55",
+   "BenchmarkTest00016.py:59-60"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00016.py:28-36",
+   "BenchmarkTest00016.py:35-73",
+   "BenchmarkTest00016.py:48-72",
+   "agentgg:injection/xpath-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.85,
+    "reasoning": "The cookie-derived value is assigned to bar, but before elementpath.select it is rejected if it contains a single quote (lines 51-55). The XPath expression interpolates bar inside a single-quoted literal (line 59), so a single quote is required to terminate the literal and inject additional XPath syntax. Since that character is blocked, the user input cannot alter the query structure; the remaining characters are treated as literal string data. Therefore the finding is a false positive despite lack of parameterization.",
+    "cited_refs": [
+     "BenchmarkTest00016.py:51-55",
+     "BenchmarkTest00016.py:59-60"
+    ]
+   }
+  ],
+  "prompt_tokens": 1859,
+  "completion_tokens": 3531,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00017:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "The user-controlled cookie value is URL-decoded and assigned to bar, then parsed by xml.dom.minidom.parseString using xml.sax.make_parser(). The default SAX parser does not disable external entity resolution, so attacker-controlled XML can trigger XXE and entity expansion/DoS. No defusedxml or explicit disabling of external entities is present.",
+  "cited_refs": [
+   "BenchmarkTest00017.py:34-71",
+   "BenchmarkTest00017.py:39-52"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00017.py:28-36",
+   "BenchmarkTest00017.py:33-57",
+   "BenchmarkTest00017.py:35-71",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.95,
+    "reasoning": "The user-controlled cookie value is URL-decoded and assigned to bar, then parsed by xml.dom.minidom.parseString using xml.sax.make_parser(). The default SAX parser does not disable external entity resolution, so attacker-controlled XML can trigger XXE and entity expansion/DoS. No defusedxml or explicit disabling of external entities is present.",
+    "cited_refs": [
+     "BenchmarkTest00017.py:34-71",
+     "BenchmarkTest00017.py:39-52"
+    ]
+   }
+  ],
+  "prompt_tokens": 1751,
+  "completion_tokens": 1053,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00065:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.9,
+  "reasoning": "The cookie is set with secure=True, but it does not set httponly=True or samesite='Lax'. Without httponly, the cookie remains accessible to JavaScript, increasing XSS-based theft risk; without samesite, CSRF/SameSite protections are weaker. Therefore the cookie is still insecurely configured.",
+  "cited_refs": [
+   "BenchmarkTest00065.py:26-30"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00065.py:14-38",
+   "BenchmarkTest00065.py:24-32",
+   "agentgg:misconfiguration/missing-security-headers"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.9,
+    "reasoning": "The cookie is set with secure=True, but it does not set httponly=True or samesite='Lax'. Without httponly, the cookie remains accessible to JavaScript, increasing XSS-based theft risk; without samesite, CSRF/SameSite protections are weaker. Therefore the cookie is still insecurely configured.",
+    "cited_refs": [
+     "BenchmarkTest00065.py:26-30"
+    ]
+   }
+  ],
+  "prompt_tokens": 1451,
+  "completion_tokens": 377,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00067:CWE-601",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Giá trị redirect được lấy từ cookie do người dùng kiểm soát tại dòng 39, sau đó chỉ được base64 encode rồi decode lại (dòng 42-43) mà không có bất kỳ kiểm tra domain, prefix, allowlist hay chặn protocol-relative nào. Dòng 47 trả về flask.redirect(bar), cho phép attacker chỉ định URL redirect tùy ý, gây open redirect.",
+  "cited_refs": [
+   "BenchmarkTest00067.py:39-47"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00067.py:28-36",
+   "BenchmarkTest00067.py:35-49",
+   "BenchmarkTest00067.py:35-50",
+   "agentgg:injection/open-redirect"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "Giá trị redirect được lấy từ cookie do người dùng kiểm soát tại dòng 39, sau đó chỉ được base64 encode rồi decode lại (dòng 42-43) mà không có bất kỳ kiểm tra domain, prefix, allowlist hay chặn protocol-relative nào. Dòng 47 trả về flask.redirect(bar), cho phép attacker chỉ định URL redirect tùy ý, gây open redirect.",
+    "cited_refs": [
+     "BenchmarkTest00067.py:39-47"
+    ]
+   }
+  ],
+  "prompt_tokens": 1354,
+  "completion_tokens": 376,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00083:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "The user-controlled value `param` is not rendered. The condition `7 * 42 - num > 200` evaluates to `294 - 86 > 200`, i.e. `208 > 200`, which is always true. Therefore `bar` is always assigned the constant string `'This_should_always_happen'`, and the response only contains that constant. No attacker-controlled data reaches the HTTP response.",
+  "cited_refs": [
+   "BenchmarkTest00083.py:35-48"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00083.py:21-29",
+   "BenchmarkTest00083.py:28-47",
+   "BenchmarkTest00083.py:35-48",
+   "agentgg:injection/py-jinja-xss"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.98,
+    "reasoning": "The user-controlled value `param` is not rendered. The condition `7 * 42 - num > 200` evaluates to `294 - 86 > 200`, i.e. `208 > 200`, which is always true. Therefore `bar` is always assigned the constant string `'This_should_always_happen'`, and the response only contains that constant. No attacker-controlled data reaches the HTTP response.",
+    "cited_refs": [
+     "BenchmarkTest00083.py:35-48"
+    ]
+   }
+  ],
+  "prompt_tokens": 1375,
+  "completion_tokens": 516,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00097:CWE-79",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Giá trị `param` lấy trực tiếp từ `request.form.get(\"BenchmarkTest00097\")`, sau đó `bar = param.split(' ')[0]` và được chèn vào chuỗi phản hồi bằng f-string mà không có HTML escaping. Flask trả về chuỗi này với Content-Type mặc định là HTML, nên attacker có thể phản chiếu payload XSS như `<script>` hoặc event handler vào response.",
+  "cited_refs": [
+   "BenchmarkTest00097.py:31-45"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00097.py:21-29",
+   "BenchmarkTest00097.py:28-45",
+   "BenchmarkTest00097.py:33-46",
+   "agentgg:injection/py-jinja-xss"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "Giá trị `param` lấy trực tiếp từ `request.form.get(\"BenchmarkTest00097\")`, sau đó `bar = param.split(' ')[0]` và được chèn vào chuỗi phản hồi bằng f-string mà không có HTML escaping. Flask trả về chuỗi này với Content-Type mặc định là HTML, nên attacker có thể phản chiếu payload XSS như `<script>` hoặc event handler vào response.",
+    "cited_refs": [
+     "BenchmarkTest00097.py:31-45"
+    ]
+   }
+  ],
+  "prompt_tokens": 1361,
+  "completion_tokens": 500,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00101:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "request.form.get(\"BenchmarkTest00101\") tại dòng 31 là user-controlled input. Vì possible = \"ABC\" và guess = possible[0] luôn là 'A', nhánh case 'A' tại dòng 39-40 gán bar = param. Giá trị bar sau đó được chèn trực tiếp vào XPath query tại dòng 54: query = f\"/Employees/Employee[@emplid=\\'{bar}\\']\" và được truyền vào elementpath.select tại dòng 55. Không có parameterization, escaping, hay validation nào ngăn attacker thoát khỏi chuỗi XPath, ví dụ bằng ' or '1'='1, do đó đây là XPath injection thực sự.",
+  "cited_refs": [
+   "BenchmarkTest00101.py:31-55"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00101.py:21-29",
+   "BenchmarkTest00101.py:28-68",
+   "BenchmarkTest00101.py:43-67",
+   "agentgg:injection/xpath-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "request.form.get(\"BenchmarkTest00101\") tại dòng 31 là user-controlled input. Vì possible = \"ABC\" và guess = possible[0] luôn là 'A', nhánh case 'A' tại dòng 39-40 gán bar = param. Giá trị bar sau đó được chèn trực tiếp vào XPath query tại dòng 54: query = f\"/Employees/Employee[@emplid=\\'{bar}\\']\" và được truyền vào elementpath.select tại dòng 55. Không có parameterization, escaping, hay validation nào ngăn attacker thoát khỏi chuỗi XPath, ví dụ bằng ' or '1'='1, do đó đây là XPath injection thực sự.",
+    "cited_refs": [
+     "BenchmarkTest00101.py:31-55"
+    ]
+   }
+  ],
+  "prompt_tokens": 1884,
+  "completion_tokens": 434,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00174:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "The value passed to open() is not user-controlled at runtime. Although param comes from request.form, the branch selecting bar is controlled by the constant expression 7 * 42 - num > 200. With num = 86, 7 * 42 - 86 = 208, which is always greater than 200, so bar is always set to the constant 'This_should_always_happen'. Therefore fileName is constructed from a fixed filename under TESTFILES_DIR, not from attacker-controlled input.",
+  "cited_refs": [
+   "BenchmarkTest00174.py:36-41",
+   "BenchmarkTest00174.py:49-50"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00174.py:21-29",
+   "BenchmarkTest00174.py:28-67",
+   "BenchmarkTest00174.py:38-62",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.95,
+    "reasoning": "The value passed to open() is not user-controlled at runtime. Although param comes from request.form, the branch selecting bar is controlled by the constant expression 7 * 42 - num > 200. With num = 86, 7 * 42 - 86 = 208, which is always greater than 200, so bar is always set to the constant 'This_should_always_happen'. Therefore fileName is constructed from a fixed filename under TESTFILES_DIR, not from attacker-controlled input.",
+    "cited_refs": [
+     "BenchmarkTest00174.py:36-41",
+     "BenchmarkTest00174.py:49-50"
+    ]
+   }
+  ],
+  "prompt_tokens": 1853,
+  "completion_tokens": 592,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00176:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` lấy từ `request.form` và có thể do người dùng kiểm soát, nhưng tại thời điểm chạy `guess = possible[1]` luôn bằng `'B'`. Do đó nhánh `case 'B'` được thực thi, gán `bar = 'bob'` cố định. `fileName` được tạo từ `TESTFILES_DIR` và `bar` cố định, nên `open(fileName, 'wb')` không bị điều khiển bởi đầu vào người dùng và không dẫn đến path traversal.",
+  "cited_refs": [
+   "BenchmarkTest00176.py:36-43",
+   "BenchmarkTest00176.py:52-53"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00176.py:21-29",
+   "BenchmarkTest00176.py:28-69",
+   "BenchmarkTest00176.py:41-65",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.95,
+    "reasoning": "Mặc dù `param` lấy từ `request.form` và có thể do người dùng kiểm soát, nhưng tại thời điểm chạy `guess = possible[1]` luôn bằng `'B'`. Do đó nhánh `case 'B'` được thực thi, gán `bar = 'bob'` cố định. `fileName` được tạo từ `TESTFILES_DIR` và `bar` cố định, nên `open(fileName, 'wb')` không bị điều khiển bởi đầu vào người dùng và không dẫn đến path traversal.",
+    "cited_refs": [
+     "BenchmarkTest00176.py:36-43",
+     "BenchmarkTest00176.py:52-53"
+    ]
+   }
+  ],
+  "prompt_tokens": 1833,
+  "completion_tokens": 894,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00204:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.85,
+  "reasoning": "User-controlled data from request.form is assigned to bar and passed directly to xml.dom.minidom.parseString. The code uses the standard xml library rather than defusedxml. Although xml.sax.make_parser() may disable some external entity features by default, parsing untrusted XML with the native xml stack is still unsafe for XXE/entity-expansion risks, and HTML escaping in the response does not mitigate parsing-time attacks.",
+  "cited_refs": [
+   "BenchmarkTest00204.py:31-52",
+   "BenchmarkTest00204.py:45-52"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00204.py:21-29",
+   "BenchmarkTest00204.py:28-71",
+   "BenchmarkTest00204.py:33-57",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.85,
+    "reasoning": "User-controlled data from request.form is assigned to bar and passed directly to xml.dom.minidom.parseString. The code uses the standard xml library rather than defusedxml. Although xml.sax.make_parser() may disable some external entity features by default, parsing untrusted XML with the native xml stack is still unsafe for XXE/entity-expansion risks, and HTML escaping in the response does not mitigate parsing-time attacks.",
+    "cited_refs": [
+     "BenchmarkTest00204.py:31-52",
+     "BenchmarkTest00204.py:45-52"
+    ]
+   }
+  ],
+  "prompt_tokens": 1802,
+  "completion_tokens": 6920,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00210:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "The request-derived value from request.form.getlist('BenchmarkTest00210') is assigned to param, then to bar because TestParam contains 'should'. bar is concatenated directly into the XPath expression and passed to root.xpath(query) without parameterization or sanitization, allowing XPath injection.",
+  "cited_refs": [
+   "BenchmarkTest00210.py:31-50"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00210.py:21-29",
+   "BenchmarkTest00210.py:28-63",
+   "BenchmarkTest00210.py:38-62",
+   "agentgg:injection/xpath-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "The request-derived value from request.form.getlist('BenchmarkTest00210') is assigned to param, then to bar because TestParam contains 'should'. bar is concatenated directly into the XPath expression and passed to root.xpath(query) without parameterization or sanitization, allowing XPath injection.",
+    "cited_refs": [
+     "BenchmarkTest00210.py:31-50"
+    ]
+   }
+  ],
+  "prompt_tokens": 1818,
+  "completion_tokens": 306,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00214:CWE-643",
+  "label": "abstain",
+  "confidence": 0.5,
+  "reasoning": "",
+  "cited_refs": [],
+  "extra_refs": [
+   "BenchmarkTest00214.py:21-29",
+   "BenchmarkTest00214.py:28-69",
+   "BenchmarkTest00214.py:44-68",
+   "agentgg:injection/xpath-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {}
+  ],
+  "prompt_tokens": 1907,
+  "completion_tokens": 8192,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00266:CWE-90",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.form.getlist('BenchmarkTest00266') được gán vào param. Vì guess = possible[0] luôn là 'A', nhánh case 'A' thực thi và bar = param. Giá trị bar sau đó được chèn trực tiếp vào LDAP filter bằng f-string và truyền vào conn.search mà không có sanitize/parameterization, cho phép attacker thao túng LDAP query logic.",
+  "cited_refs": [
+   "BenchmarkTest00266.py:31-34",
+   "BenchmarkTest00266.py:36-41",
+   "BenchmarkTest00266.py:53-56"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00266.py:21-29",
+   "BenchmarkTest00266.py:28-76",
+   "BenchmarkTest00266.py:44-68",
+   "agentgg:injection/xpath-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "Input từ request.form.getlist('BenchmarkTest00266') được gán vào param. Vì guess = possible[0] luôn là 'A', nhánh case 'A' thực thi và bar = param. Giá trị bar sau đó được chèn trực tiếp vào LDAP filter bằng f-string và truyền vào conn.search mà không có sanitize/parameterization, cho phép attacker thao túng LDAP query logic.",
+    "cited_refs": [
+     "BenchmarkTest00266.py:31-34",
+     "BenchmarkTest00266.py:36-41",
+     "BenchmarkTest00266.py:53-56"
+    ]
+   }
+  ],
+  "prompt_tokens": 1978,
+  "completion_tokens": 484,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00269:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.form.getlist('BenchmarkTest00269') được gán vào param, sau đó được truyền qua thing.doSomething(param) và kết quả bar được đưa vào yaml.load(bar, Loader=yaml.Loader). yaml.Loader không phải SafeLoader và có thể cho phép xây dựng đối tượng Python tùy ý khi deserialize dữ liệu không tin cậy, dẫn đến nguy cơ thực thi mã. Vì vậy đây là true positive cho CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00269.py:31-44",
+   "BenchmarkTest00269.py:27-29"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00269.py:21-29",
+   "BenchmarkTest00269.py:28-54",
+   "BenchmarkTest00269.py:32-55",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.95,
+    "reasoning": "Dữ liệu người dùng từ request.form.getlist('BenchmarkTest00269') được gán vào param, sau đó được truyền qua thing.doSomething(param) và kết quả bar được đưa vào yaml.load(bar, Loader=yaml.Loader). yaml.Loader không phải SafeLoader và có thể cho phép xây dựng đối tượng Python tùy ý khi deserialize dữ liệu không tin cậy, dẫn đến nguy cơ thực thi mã. Vì vậy đây là true positive cho CWE-502.",
+    "cited_refs": [
+     "BenchmarkTest00269.py:31-44",
+     "BenchmarkTest00269.py:27-29"
+    ]
+   }
+  ],
+  "prompt_tokens": 1545,
+  "completion_tokens": 1946,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00277:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "The value 'bar' is directly derived from the user-supplied form parameter 'BenchmarkTest00277' without sanitization. It is then concatenated into a filesystem path and passed to open() in write mode. An attacker can supply path traversal sequences such as '../' to escape the intended TESTFILES_DIR, allowing arbitrary file creation/overwrite. No os.path.basename(), os.path.abspath(), or equivalent containment check is applied.",
+  "cited_refs": [
+   "BenchmarkTest00277.py:34-51"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00277.py:21-29",
+   "BenchmarkTest00277.py:28-61",
+   "BenchmarkTest00277.py:39-62",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "The value 'bar' is directly derived from the user-supplied form parameter 'BenchmarkTest00277' without sanitization. It is then concatenated into a filesystem path and passed to open() in write mode. An attacker can supply path traversal sequences such as '../' to escape the intended TESTFILES_DIR, allowing arbitrary file creation/overwrite. No os.path.basename(), os.path.abspath(), or equivalent containment check is applied.",
+    "cited_refs": [
+     "BenchmarkTest00277.py:34-51"
+    ]
+   }
+  ],
+  "prompt_tokens": 1741,
+  "completion_tokens": 447,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00283:CWE-89",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "The request parameter 'BenchmarkTest00283' is read from user input, copied into map8812 and then bar, and interpolated directly into an f-string SQL query. The resulting SQL string is passed to cur.execute(sql) without parameterization or escaping, allowing SQL injection.",
+  "cited_refs": [
+   "BenchmarkTest00283.py:28-55"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00283.py:21-29",
+   "BenchmarkTest00283.py:28-55",
+   "BenchmarkTest00283.py:37-56",
+   "agentgg:injection/snowflake-bigquery-sql"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.99,
+    "reasoning": "The request parameter 'BenchmarkTest00283' is read from user input, copied into map8812 and then bar, and interpolated directly into an f-string SQL query. The resulting SQL string is passed to cur.execute(sql) without parameterization or escaping, allowing SQL injection.",
+    "cited_refs": [
+     "BenchmarkTest00283.py:28-55"
+    ]
+   }
+  ],
+  "prompt_tokens": 1698,
+  "completion_tokens": 340,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00337:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.78,
+  "reasoning": "The set_cookie call at line 60 sets secure=True and httponly=True, but it does not set samesite='Lax'. The rule requires secure, httponly, and samesite to be explicitly configured for secure cookie handling; missing SameSite leaves the cookie exposed to cross-site request contexts, so the finding is valid as a cookie misconfiguration. The response text saying 'secure flag set to false' is not relevant to the actual set_cookie arguments.",
+  "cited_refs": [
+   "BenchmarkTest00337.py:60-63"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00337.py:21-29",
+   "BenchmarkTest00337.py:28-65",
+   "BenchmarkTest00337.py:48-66",
+   "agentgg:misconfiguration/missing-security-headers"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.78,
+    "reasoning": "The set_cookie call at line 60 sets secure=True and httponly=True, but it does not set samesite='Lax'. The rule requires secure, httponly, and samesite to be explicitly configured for secure cookie handling; missing SameSite leaves the cookie exposed to cross-site request contexts, so the finding is valid as a cookie misconfiguration. The response text saying 'secure flag set to false' is not relevant to the actual set_cookie arguments.",
+    "cited_refs": [
+     "BenchmarkTest00337.py:60-63"
+    ]
+   }
+  ],
+  "prompt_tokens": 1827,
+  "completion_tokens": 5677,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00423:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "eval() tại dòng 54 nhận bar, nhưng bar không phải user-controlled: nếu không có param thì bar = \"alsosafe\"; nếu có param thì sau lst.append/pop, bar = lst[1] luôn là \"moresafe\". Ngoài ra dòng 46 kiểm tra bar phải là string literal có dấu nháy đơn, trong khi các giá trị hằng này không thỏa nên hàm trả về trước khi tới eval. Do đó input từ request.form không thể điều khiển biểu thức được eval.",
+  "cited_refs": [
+   "BenchmarkTest00423.py:37-44",
+   "BenchmarkTest00423.py:46-50"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00423.py:21-29",
+   "BenchmarkTest00423.py:28-61",
+   "BenchmarkTest00423.py:41-62",
+   "BenchmarkTest00423.py:46-46",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.95,
+    "reasoning": "eval() tại dòng 54 nhận bar, nhưng bar không phải user-controlled: nếu không có param thì bar = \"alsosafe\"; nếu có param thì sau lst.append/pop, bar = lst[1] luôn là \"moresafe\". Ngoài ra dòng 46 kiểm tra bar phải là string literal có dấu nháy đơn, trong khi các giá trị hằng này không thỏa nên hàm trả về trước khi tới eval. Do đó input từ request.form không thể điều khiển biểu thức được eval.",
+    "cited_refs": [
+     "BenchmarkTest00423.py:37-44",
+     "BenchmarkTest00423.py:46-50"
+    ]
+   }
+  ],
+  "prompt_tokens": 1676,
+  "completion_tokens": 1246,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00431:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.form (tên field 'name') được gán vào 'bar' rồi chèn trực tiếp vào chuỗi lệnh shell bằng f-string và thực thi với subprocess.run(..., shell=True). Đây là OS command injection rõ ràng.",
+  "cited_refs": [
+   "BenchmarkTest00431.py:27-51"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00431.py:21-29",
+   "BenchmarkTest00431.py:28-61",
+   "BenchmarkTest00431.py:39-62",
+   "agentgg:injection/python-command-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "Input từ request.form (tên field 'name') được gán vào 'bar' rồi chèn trực tiếp vào chuỗi lệnh shell bằng f-string và thực thi với subprocess.run(..., shell=True). Đây là OS command injection rõ ràng.",
+    "cited_refs": [
+     "BenchmarkTest00431.py:27-51"
+    ]
+   }
+  ],
+  "prompt_tokens": 1657,
+  "completion_tokens": 303,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00440:CWE-22",
+  "label": "abstain",
+  "confidence": 0.5,
+  "reasoning": "",
+  "cited_refs": [],
+  "extra_refs": [
+   "BenchmarkTest00001.py:47-47",
+   "BenchmarkTest00440.py:21-29",
+   "BenchmarkTest00440.py:28-70",
+   "BenchmarkTest00440.py:41-65",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=1"
+  ],
+  "transcript": [
+   {
+    "action": "grep",
+    "pattern": "TESTFILES_DIR"
+   },
+   {}
+  ],
+  "prompt_tokens": 4271,
+  "completion_tokens": 9302,
+  "llm_calls": 2
+ },
+ {
+  "finding_id": "BenchmarkTest00441:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "The value passed to open() is not user-controlled at runtime. Although param comes from request.headers, bar is assigned by a constant condition: 7 * 18 + num > 200 evaluates to 126 + 106 > 200, which is true, so bar is always the literal string \"This_should_always_happen\". Therefore fileName is a fixed path under helpers.utils.TESTFILES_DIR and cannot be influenced by the request header to cause path traversal.",
+  "cited_refs": [
+   "BenchmarkTest00441.py:31-55"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00441.py:21-29",
+   "BenchmarkTest00441.py:28-59",
+   "BenchmarkTest00441.py:31-55",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.98,
+    "reasoning": "The value passed to open() is not user-controlled at runtime. Although param comes from request.headers, bar is assigned by a constant condition: 7 * 18 + num > 200 evaluates to 126 + 106 > 200, which is true, so bar is always the literal string \"This_should_always_happen\". Therefore fileName is a fixed path under helpers.utils.TESTFILES_DIR and cannot be influenced by the request header to cause path traversal.",
+    "cited_refs": [
+     "BenchmarkTest00441.py:31-55"
+    ]
+   }
+  ],
+  "prompt_tokens": 1754,
+  "completion_tokens": 570,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00459:CWE-611",
+  "label": "abstain",
+  "confidence": 0.5,
+  "reasoning": "",
+  "cited_refs": [],
+  "extra_refs": [
+   "BenchmarkTest00459.py:21-29",
+   "BenchmarkTest00459.py:28-70",
+   "BenchmarkTest00459.py:32-56",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {}
+  ],
+  "prompt_tokens": 1803,
+  "completion_tokens": 8192,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00494:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.97,
+  "reasoning": "The Flask response explicitly sets the cookie with secure=False and does not set samesite. This leaves the cookie transmittable over non-HTTPS responses and without SameSite protection, matching the secure-set-cookie rule and CWE-614. httponly=True is present but does not mitigate the missing Secure attribute.",
+  "cited_refs": [
+   "BenchmarkTest00494.py:57-60"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00494.py:21-29",
+   "BenchmarkTest00494.py:28-62",
+   "BenchmarkTest00494.py:45-63",
+   "agentgg:misconfiguration/missing-security-headers"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.97,
+    "reasoning": "The Flask response explicitly sets the cookie with secure=False and does not set samesite. This leaves the cookie transmittable over non-HTTPS responses and without SameSite protection, matching the secure-set-cookie rule and CWE-614. httponly=True is present but does not mitigate the missing Secure attribute.",
+    "cited_refs": [
+     "BenchmarkTest00494.py:57-60"
+    ]
+   }
+  ],
+  "prompt_tokens": 1782,
+  "completion_tokens": 352,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00495:CWE-601",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "The request header BenchmarkTest00495 is attacker-controlled and is passed through base64 encode/decode, which is an identity transformation and does not validate or restrict the URL. The resulting value bar is directly supplied to flask.redirect(bar), allowing an attacker to set an absolute or protocol-relative URL and cause an open redirect.",
+  "cited_refs": [
+   "BenchmarkTest00495.py:31-41"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00495.py:21-29",
+   "BenchmarkTest00495.py:28-43",
+   "BenchmarkTest00495.py:29-44",
+   "agentgg:injection/open-redirect"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "The request header BenchmarkTest00495 is attacker-controlled and is passed through base64 encode/decode, which is an identity transformation and does not validate or restrict the URL. The resulting value bar is directly supplied to flask.redirect(bar), allowing an attacker to set an absolute or protocol-relative URL and cause an open redirect.",
+    "cited_refs": [
+     "BenchmarkTest00495.py:31-41"
+    ]
+   }
+  ],
+  "prompt_tokens": 1351,
+  "completion_tokens": 557,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00503:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "eval(bar) tại dòng 41 thực thi biểu thức Python từ biến bar. bar được tạo từ request.headers.get(\"BenchmarkTest00503\") qua base64.b64encode rồi base64.b64decode, về bản chất vẫn là dữ liệu do người dùng kiểm soát. Base64 không phải là biện pháp làm sạch hay hạn chế nội dung, nên attacker có thể gửi header chứa payload Python tùy ý và eval sẽ thực thi, dẫn đến code injection. Nên thay bằng ast.literal_eval() nếu chỉ cần parse literal, hoặc tránh eval hoàn toàn.",
+  "cited_refs": [
+   "BenchmarkTest00503.py:31-41"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00503.py:21-29",
+   "BenchmarkTest00503.py:28-48",
+   "BenchmarkTest00503.py:28-49",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "eval(bar) tại dòng 41 thực thi biểu thức Python từ biến bar. bar được tạo từ request.headers.get(\"BenchmarkTest00503\") qua base64.b64encode rồi base64.b64decode, về bản chất vẫn là dữ liệu do người dùng kiểm soát. Base64 không phải là biện pháp làm sạch hay hạn chế nội dung, nên attacker có thể gửi header chứa payload Python tùy ý và eval sẽ thực thi, dẫn đến code injection. Nên thay bằng ast.literal_eval() nếu chỉ cần parse literal, hoặc tránh eval hoàn toàn.",
+    "cited_refs": [
+     "BenchmarkTest00503.py:31-41"
+    ]
+   }
+  ],
+  "prompt_tokens": 1490,
+  "completion_tokens": 411,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00510:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu vào pickle.loads là bar, được gán từ param khi điều kiện hằng số (7*42)-106 > 200 là false. param lấy trực tiếp từ request.headers.get(\"BenchmarkTest00510\"), do đó attacker có thể kiểm soát nội dung pickle. pickle.loads trên dữ liệu người dùng cho phép thực thi mã tùy ý, phù hợp CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00510.py:31-46"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00510.py:21-29",
+   "BenchmarkTest00510.py:28-57",
+   "BenchmarkTest00510.py:34-58",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "Dữ liệu vào pickle.loads là bar, được gán từ param khi điều kiện hằng số (7*42)-106 > 200 là false. param lấy trực tiếp từ request.headers.get(\"BenchmarkTest00510\"), do đó attacker có thể kiểm soát nội dung pickle. pickle.loads trên dữ liệu người dùng cho phép thực thi mã tùy ý, phù hợp CWE-502.",
+    "cited_refs": [
+     "BenchmarkTest00510.py:31-46"
+    ]
+   }
+  ],
+  "prompt_tokens": 1625,
+  "completion_tokens": 388,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00519:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.97,
+  "reasoning": "The value passed to open() is fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'. Although param is read from request headers, it is not used to set bar. If param is non-empty, lst becomes ['safe', param, 'moresafe'], then lst.pop(0) removes 'safe', and bar = lst[1] is the constant 'moresafe'. If param is empty, bar remains the constant 'alsosafe'. Therefore bar is not attacker-controlled and cannot contain '../' or other traversal sequences.",
+  "cited_refs": [
+   "BenchmarkTest00519.py:37-44",
+   "BenchmarkTest00519.py:58-59"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00519.py:21-29",
+   "BenchmarkTest00519.py:28-76",
+   "BenchmarkTest00519.py:47-71",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.97,
+    "reasoning": "The value passed to open() is fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'. Although param is read from request headers, it is not used to set bar. If param is non-empty, lst becomes ['safe', param, 'moresafe'], then lst.pop(0) removes 'safe', and bar = lst[1] is the constant 'moresafe'. If param is empty, bar remains the constant 'alsosafe'. Therefore bar is not attacker-controlled and cannot contain '../' or other traversal sequences.",
+    "cited_refs": [
+     "BenchmarkTest00519.py:37-44",
+     "BenchmarkTest00519.py:58-59"
+    ]
+   }
+  ],
+  "prompt_tokens": 1950,
+  "completion_tokens": 596,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00541:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.92,
+  "reasoning": "Dữ liệu XML được parse từ bar, có nguồn gốc từ request header qua helpers.ThingFactory.createThing().doSomething(param), do đó có thể do attacker kiểm soát. Code sử dụng xml.sax.make_parser() và bật xml.sax.handler.feature_external_ges, sau đó gọi xml.dom.minidom.parseString(bar, parser). Việc bật external general entities trên parser XML khi xử lý dữ liệu không tin cậy tạo điều kiện cho XXE, phù hợp CWE-611 và khuyến nghị dùng defusedxml.",
+  "cited_refs": [
+   "BenchmarkTest00541.py:32-50"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00541.py:21-29",
+   "BenchmarkTest00541.py:28-69",
+   "BenchmarkTest00541.py:30-54",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=4"
+  ],
+  "transcript": [
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.92,
+    "reasoning": "Dữ liệu XML được parse từ bar, có nguồn gốc từ request header qua helpers.ThingFactory.createThing().doSomething(param), do đó có thể do attacker kiểm soát. Code sử dụng xml.sax.make_parser() và bật xml.sax.handler.feature_external_ges, sau đó gọi xml.dom.minidom.parseString(bar, parser). Việc bật external general entities trên parser XML khi xử lý dữ liệu không tin cậy tạo điều kiện cho XXE, phù hợp CWE-611 và khuyến nghị dùng defusedxml.",
+    "cited_refs": [
+     "BenchmarkTest00541.py:32-50"
+    ]
+   }
+  ],
+  "prompt_tokens": 8924,
+  "completion_tokens": 1457,
+  "llm_calls": 5
+ },
+ {
+  "finding_id": "BenchmarkTest00599:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "The value passed to eval() originates from an HTTP request header: request.headers.getlist(\"BenchmarkTest00599\")[0] is assigned to param, then copied into bar and evaluated at line 48. This allows attacker-controlled Python expression execution, matching CWE-94 code injection. The surrounding list manipulation does not sanitize or restrict the input.",
+  "cited_refs": [
+   "BenchmarkTest00599.py:32-48"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00599.py:21-29",
+   "BenchmarkTest00599.py:28-55",
+   "BenchmarkTest00599.py:35-56",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.99,
+    "reasoning": "The value passed to eval() originates from an HTTP request header: request.headers.getlist(\"BenchmarkTest00599\")[0] is assigned to param, then copied into bar and evaluated at line 48. This allows attacker-controlled Python expression execution, matching CWE-94 code injection. The surrounding list manipulation does not sanitize or restrict the input.",
+    "cited_refs": [
+     "BenchmarkTest00599.py:32-48"
+    ]
+   }
+  ],
+  "prompt_tokens": 1515,
+  "completion_tokens": 305,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00601:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "eval() được gọi trực tiếp trên biến bar, mà bar bắt nguồn từ request.headers.getlist(\"BenchmarkTest00601\") thông qua helpers.ThingFactory.createThing().doSomething(param). Không có bằng chứng cho thấy doSomething() đã loại bỏ hoặc hạn chế nội dung thành literal an toàn. Do đó attacker có thể kiểm soát biểu thức Python được eval, dẫn đến code injection. Đây là true positive.",
+  "cited_refs": [
+   "BenchmarkTest00601.py:31-52",
+   "BenchmarkTest00601.py:28-51"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00601.py:21-29",
+   "BenchmarkTest00601.py:28-51",
+   "BenchmarkTest00601.py:31-52",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=4"
+  ],
+  "transcript": [
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "eval() được gọi trực tiếp trên biến bar, mà bar bắt nguồn từ request.headers.getlist(\"BenchmarkTest00601\") thông qua helpers.ThingFactory.createThing().doSomething(param). Không có bằng chứng cho thấy doSomething() đã loại bỏ hoặc hạn chế nội dung thành literal an toàn. Do đó attacker có thể kiểm soát biểu thức Python được eval, dẫn đến code injection. Đây là true positive.",
+    "cited_refs": [
+     "BenchmarkTest00601.py:31-52",
+     "BenchmarkTest00601.py:28-51"
+    ]
+   }
+  ],
+  "prompt_tokens": 7349,
+  "completion_tokens": 1055,
+  "llm_calls": 5
+ },
+ {
+  "finding_id": "BenchmarkTest00602:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.97,
+  "reasoning": "The exec() call at line 47 executes bar, but bar is assigned from conf75466.get('section75466', 'keyA-75466'), whose value is hardcoded as 'a_Value' at line 42. The user-controlled header value param is only written to keyB-75466 at line 43 and is never read into bar. Therefore, the exec() argument is not influenced by user input.",
+  "cited_refs": [
+   "BenchmarkTest00602.py:39-47"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00602.py:21-29",
+   "BenchmarkTest00602.py:28-53",
+   "BenchmarkTest00602.py:35-54",
+   "agentgg:injection/lua-ngx-exec"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.97,
+    "reasoning": "The exec() call at line 47 executes bar, but bar is assigned from conf75466.get('section75466', 'keyA-75466'), whose value is hardcoded as 'a_Value' at line 42. The user-controlled header value param is only written to keyB-75466 at line 43 and is never read into bar. Therefore, the exec() argument is not influenced by user input.",
+    "cited_refs": [
+     "BenchmarkTest00602.py:39-47"
+    ]
+   }
+  ],
+  "prompt_tokens": 1705,
+  "completion_tokens": 491,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00603:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "The value passed to exec() is not user-controlled. When param is present, bar is assigned from lst[1] after lst.pop(0), which yields the constant 'moresafe', not param. When param is absent, bar is the constant 'alsosafe'. Additionally, the validation at line 46 rejects values that are not single-quoted string literals, so the constant values fail and the function returns before exec(). Therefore, user input cannot reach the exec() sink.",
+  "cited_refs": [
+   "BenchmarkTest00603.py:37-53",
+   "BenchmarkTest00603.py:46-50"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00603.py:21-29",
+   "BenchmarkTest00603.py:28-59",
+   "BenchmarkTest00603.py:41-60",
+   "BenchmarkTest00603.py:46-46",
+   "agentgg:injection/lua-ngx-exec"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.98,
+    "reasoning": "The value passed to exec() is not user-controlled. When param is present, bar is assigned from lst[1] after lst.pop(0), which yields the constant 'moresafe', not param. When param is absent, bar is the constant 'alsosafe'. Additionally, the validation at line 46 rejects values that are not single-quoted string literals, so the constant values fail and the function returns before exec(). Therefore, user input cannot reach the exec() sink.",
+    "cited_refs": [
+     "BenchmarkTest00603.py:37-53",
+     "BenchmarkTest00603.py:46-50"
+    ]
+   }
+  ],
+  "prompt_tokens": 1711,
+  "completion_tokens": 737,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00620:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.85,
+  "reasoning": "The value used in the file path is attacker-influenced: it is taken from request.headers.keys() and only filtered against a list of common header names. The base64 encode/decode round-trip does not sanitize the value. The resulting bar is concatenated directly into fileName and passed to open(fileName, 'wb') without basename(), abspath(), realpath(), or a containment check under TESTFILES_DIR. This allows user-controlled path components to reach a filesystem write sink, matching CWE-22 path traversal / unsafe file path construction.",
+  "cited_refs": [
+   "BenchmarkTest00620.py:34-50"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00620.py:21-29",
+   "BenchmarkTest00620.py:28-60",
+   "BenchmarkTest00620.py:38-61",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.85,
+    "reasoning": "The value used in the file path is attacker-influenced: it is taken from request.headers.keys() and only filtered against a list of common header names. The base64 encode/decode round-trip does not sanitize the value. The resulting bar is concatenated directly into fileName and passed to open(fileName, 'wb') without basename(), abspath(), realpath(), or a containment check under TESTFILES_DIR. This allows user-controlled path components to reach a filesystem write sink, matching CWE-22 path traversal / unsafe file path construction.",
+    "cited_refs": [
+     "BenchmarkTest00620.py:34-50"
+    ]
+   }
+  ],
+  "prompt_tokens": 1742,
+  "completion_tokens": 1882,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00661:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Giá trị được dùng trong open() là bar, nhưng bar được gán từ conf85641.get('section85641', 'keyA-85641'), trong khi keyA-85641 được set cố định là 'a_Value'. Biến param do người dùng kiểm soát chỉ được set vào keyB-85641 và không được đọc lại để ảnh hưởng đến fileName. Do đó fileName không chứa dữ liệu user-controlled, không có path traversal thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00661.py:37-42",
+   "BenchmarkTest00661.py:50-51"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00661.py:21-29",
+   "BenchmarkTest00661.py:28-68",
+   "BenchmarkTest00661.py:39-63",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.98,
+    "reasoning": "Giá trị được dùng trong open() là bar, nhưng bar được gán từ conf85641.get('section85641', 'keyA-85641'), trong khi keyA-85641 được set cố định là 'a_Value'. Biến param do người dùng kiểm soát chỉ được set vào keyB-85641 và không được đọc lại để ảnh hưởng đến fileName. Do đó fileName không chứa dữ liệu user-controlled, không có path traversal thực tế.",
+    "cited_refs": [
+     "BenchmarkTest00661.py:37-42",
+     "BenchmarkTest00661.py:50-51"
+    ]
+   }
+  ],
+  "prompt_tokens": 2011,
+  "completion_tokens": 617,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00667:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Giá trị `param` lấy trực tiếp từ `request.args.get(\"BenchmarkTest00667\")` (dòng 31), sau đó được lưu vào `configparser` và đọc lại thành `bar` (dòng 41-42) mà không có bước validate/sanitize. `bar` được dùng để xây dựng đường dẫn file ở dòng 47 và truyền vào `open(fileName, 'wb')` ở dòng 48. Kẻ tấn công có thể cung cấp chuỗi chứa `../` hoặc các ký tự đặc biệt để thoát khỏi `TESTFILES_DIR` và ghi file tại vị trí không mong muốn. Đây là path traversal thực sự, không có boundary check như `os.path.basename()`, `os.path.abspath()` hoặc kiểm tra prefix.",
+  "cited_refs": [
+   "BenchmarkTest00667.py:31-48"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00667.py:21-29",
+   "BenchmarkTest00667.py:28-58",
+   "BenchmarkTest00667.py:36-59",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "Giá trị `param` lấy trực tiếp từ `request.args.get(\"BenchmarkTest00667\")` (dòng 31), sau đó được lưu vào `configparser` và đọc lại thành `bar` (dòng 41-42) mà không có bước validate/sanitize. `bar` được dùng để xây dựng đường dẫn file ở dòng 47 và truyền vào `open(fileName, 'wb')` ở dòng 48. Kẻ tấn công có thể cung cấp chuỗi chứa `../` hoặc các ký tự đặc biệt để thoát khỏi `TESTFILES_DIR` và ghi file tại vị trí không mong muốn. Đây là path traversal thực sự, không có boundary check như `os.path.basename()`, `os.path.abspath()` hoặc kiểm tra prefix.",
+    "cited_refs": [
+     "BenchmarkTest00667.py:31-48"
+    ]
+   }
+  ],
+  "prompt_tokens": 1863,
+  "completion_tokens": 477,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00677:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.75,
+  "reasoning": "User input from request.args.get is propagated to bar, but before being interpolated into the XPath expression, single quotes are replaced with &apos;. The XPath literal is single-quoted, and elementpath.select receives a plain Python XPath string; this replacement prevents an attacker from terminating the string literal and injecting additional XPath predicates. Although there is no parameterized XPath binding, the applied output encoding neutralizes the primary XPath injection vector in this code path.",
+  "cited_refs": [
+   "BenchmarkTest00677.py:31-46"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00677.py:21-29",
+   "BenchmarkTest00677.py:28-60",
+   "BenchmarkTest00677.py:34-58",
+   "agentgg:injection/xpath-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=4"
+  ],
+  "transcript": [
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "grep",
+    "pattern": "def doSomething"
+   },
+   {
+    "note": "tool không trả bằng chứng mới"
+   },
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.75,
+    "reasoning": "User input from request.args.get is propagated to bar, but before being interpolated into the XPath expression, single quotes are replaced with &apos;. The XPath literal is single-quoted, and elementpath.select receives a plain Python XPath string; this replacement prevents an attacker from terminating the string literal and injecting additional XPath predicates. Although there is no parameterized XPath binding, the applied output encoding neutralizes the primary XPath injection vector in this code path.",
+    "cited_refs": [
+     "BenchmarkTest00677.py:31-46"
+    ]
+   }
+  ],
+  "prompt_tokens": 9019,
+  "completion_tokens": 7983,
+  "llm_calls": 5
+ },
+ {
+  "finding_id": "BenchmarkTest00684:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.9,
+  "reasoning": "bar is request-derived and interpolated into the XPath string, but line 41 rejects any value containing a single quote. The constructed query uses a single-quoted literal, and XPath 1.0 has no escape sequences; double quotes or other characters cannot terminate that literal. Therefore the input cannot break out of the string literal or change the query structure.",
+  "cited_refs": [
+   "BenchmarkTest00684.py:28-63",
+   "BenchmarkTest00684.py:41-45"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00684.py:21-29",
+   "BenchmarkTest00684.py:28-63",
+   "BenchmarkTest00684.py:38-62",
+   "agentgg:injection/xpath-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.9,
+    "reasoning": "bar is request-derived and interpolated into the XPath string, but line 41 rejects any value containing a single quote. The constructed query uses a single-quoted literal, and XPath 1.0 has no escape sequences; double quotes or other characters cannot terminate that literal. Therefore the input cannot break out of the string literal or change the query structure.",
+    "cited_refs": [
+     "BenchmarkTest00684.py:28-63",
+     "BenchmarkTest00684.py:41-45"
+    ]
+   }
+  ],
+  "prompt_tokens": 1816,
+  "completion_tokens": 4804,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00730:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "bar được lấy từ request.args nhưng trước khi exec(bar) có kiểm tra bắt buộc bar phải là một string literal đơn giản: bắt đầu và kết thúc bằng dấu nháy đơn, và không chứa dấu nháy đơn bên trong. Do đó mã được truyền vào exec() chỉ là một biểu thức string literal, không phải Python code tùy ý; không thể chèn câu lệnh thực thi. Các trường hợp escape/backslash hoặc double-quote bên trong vẫn chỉ tạo thành string literal, không thoát khỏi cặp nháy đơn vì không có single quote bên trong. Vì vậy không đủ điều kiện CWE-94 code injection.",
+  "cited_refs": [
+   "BenchmarkTest00730.py:31-48",
+   "BenchmarkTest00730.py:41-41"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00730.py:21-29",
+   "BenchmarkTest00730.py:28-54",
+   "BenchmarkTest00730.py:36-55",
+   "BenchmarkTest00730.py:41-41",
+   "agentgg:injection/lua-ngx-exec"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.95,
+    "reasoning": "bar được lấy từ request.args nhưng trước khi exec(bar) có kiểm tra bắt buộc bar phải là một string literal đơn giản: bắt đầu và kết thúc bằng dấu nháy đơn, và không chứa dấu nháy đơn bên trong. Do đó mã được truyền vào exec() chỉ là một biểu thức string literal, không phải Python code tùy ý; không thể chèn câu lệnh thực thi. Các trường hợp escape/backslash hoặc double-quote bên trong vẫn chỉ tạo thành string literal, không thoát khỏi cặp nháy đơn vì không có single quote bên trong. Vì vậy không đủ điều kiện CWE-94 code injection.",
+    "cited_refs": [
+     "BenchmarkTest00730.py:31-48",
+     "BenchmarkTest00730.py:41-41"
+    ]
+   }
+  ],
+  "prompt_tokens": 1660,
+  "completion_tokens": 2458,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00810:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.85,
+  "reasoning": "The set_cookie call at BenchmarkTest00810.py:60-63 sets secure=True and httponly=True but does not set samesite='Lax'. The rule requires secure, httponly, and samesite to be explicitly configured; missing SameSite leaves the cookie without the required browser protection, so the finding is valid.",
+  "cited_refs": [
+   "BenchmarkTest00810.py:60-63"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00810.py:21-29",
+   "BenchmarkTest00810.py:28-65",
+   "BenchmarkTest00810.py:48-66",
+   "agentgg:misconfiguration/missing-security-headers"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.85,
+    "reasoning": "The set_cookie call at BenchmarkTest00810.py:60-63 sets secure=True and httponly=True but does not set samesite='Lax'. The rule requires secure, httponly, and samesite to be explicitly configured; missing SameSite leaves the cookie without the required browser protection, so the finding is valid.",
+    "cited_refs": [
+     "BenchmarkTest00810.py:60-63"
+    ]
+   }
+  ],
+  "prompt_tokens": 1819,
+  "completion_tokens": 1606,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00820:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "The handler reads user-controlled input from request.args.getlist(\"BenchmarkTest00820\"), assigns it to param, performs a base64 encode/decode round-trip that does not sanitize or validate the value, and then passes the resulting string directly to exec(bar). This allows an attacker to supply arbitrary Python code and achieve remote code execution. The GET route also forwards to the same vulnerable POST handler, so the sink is reachable from user input.",
+  "cited_refs": [
+   "BenchmarkTest00820.py:31-41"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00820.py:21-29",
+   "BenchmarkTest00820.py:28-47",
+   "BenchmarkTest00820.py:29-48",
+   "agentgg:injection/lua-ngx-exec"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.99,
+    "reasoning": "The handler reads user-controlled input from request.args.getlist(\"BenchmarkTest00820\"), assigns it to param, performs a base64 encode/decode round-trip that does not sanitize or validate the value, and then passes the resulting string directly to exec(bar). This allows an attacker to supply arbitrary Python code and achieve remote code execution. The GET route also forwards to the same vulnerable POST handler, so the sink is reachable from user input.",
+    "cited_refs": [
+     "BenchmarkTest00820.py:31-41"
+    ]
+   }
+  ],
+  "prompt_tokens": 1531,
+  "completion_tokens": 368,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00898:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Hàm Flask route nhận tham số từ request qua wrapped.get_query_parameter(\"BenchmarkTest00898\") tại dòng 34. Biến bar được gán giá trị param tại dòng 40 do điều kiện if 'should' in bar luôn đúng với giá trị khởi tạo. Sau đó, dòng 49 gọi pickle.loads(base64.urlsafe_b64decode(bar)), tức là deserialize dữ liệu do người dùng kiểm soát bằng pickle. Đây là vector thực thi mã bất hợp pháp theo CWE-502, nên finding là true positive.",
+  "cited_refs": [
+   "BenchmarkTest00898.py:34-49"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00898.py:21-29",
+   "BenchmarkTest00898.py:28-60",
+   "BenchmarkTest00898.py:37-61",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "Hàm Flask route nhận tham số từ request qua wrapped.get_query_parameter(\"BenchmarkTest00898\") tại dòng 34. Biến bar được gán giá trị param tại dòng 40 do điều kiện if 'should' in bar luôn đúng với giá trị khởi tạo. Sau đó, dòng 49 gọi pickle.loads(base64.urlsafe_b64decode(bar)), tức là deserialize dữ liệu do người dùng kiểm soát bằng pickle. Đây là vector thực thi mã bất hợp pháp theo CWE-502, nên finding là true positive.",
+    "cited_refs": [
+     "BenchmarkTest00898.py:34-49"
+    ]
+   }
+  ],
+  "prompt_tokens": 1652,
+  "completion_tokens": 414,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00899:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "User-controlled query parameter BenchmarkTest00899 is assigned to bar (guess is always 'A' because possible='ABC'), then interpolated into f\"echo {bar}\" and passed to sh -c / cmd.exe -c via subprocess.run. Although subprocess.run uses a list and shell=False by default, the command explicitly invokes a shell with -c, so the interpolated input is shell-interpreted and can lead to OS command injection.",
+  "cited_refs": [
+   "BenchmarkTest00899.py:34-43",
+   "BenchmarkTest00899.py:55-64"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00899.py:21-29",
+   "BenchmarkTest00899.py:28-69",
+   "BenchmarkTest00899.py:52-70",
+   "agentgg:injection/python-command-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "User-controlled query parameter BenchmarkTest00899 is assigned to bar (guess is always 'A' because possible='ABC'), then interpolated into f\"echo {bar}\" and passed to sh -c / cmd.exe -c via subprocess.run. Although subprocess.run uses a list and shell=False by default, the command explicitly invokes a shell with -c, so the interpolated input is shell-interpreted and can lead to OS command injection.",
+    "cited_refs": [
+     "BenchmarkTest00899.py:34-43",
+     "BenchmarkTest00899.py:55-64"
+    ]
+   }
+  ],
+  "prompt_tokens": 1692,
+  "completion_tokens": 383,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00924:CWE-79",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "request.query_string is attacker-controlled; param is extracted and URL-decoded, then interpolated into RESPONSE without HTML escaping and returned as an HTML response. Flask does not auto-escape plain string responses, so reflected XSS is possible.",
+  "cited_refs": [
+   "BenchmarkTest00924.py:33-52"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00924.py:21-29",
+   "BenchmarkTest00924.py:28-52",
+   "BenchmarkTest00924.py:40-53",
+   "agentgg:injection/py-jinja-xss"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.99,
+    "reasoning": "request.query_string is attacker-controlled; param is extracted and URL-decoded, then interpolated into RESPONSE without HTML escaping and returned as an HTML response. Flask does not auto-escape plain string responses, so reflected XSS is possible.",
+    "cited_refs": [
+     "BenchmarkTest00924.py:33-52"
+    ]
+   }
+  ],
+  "prompt_tokens": 1508,
+  "completion_tokens": 593,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00929:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.97,
+  "reasoning": "The request-derived value `param` is parsed from `request.query_string`, but it is not assigned to `bar` in the reachable code path. `possible` is hardcoded to `\"ABC\"`, so `guess = possible[1]` is always `'B'`. The `match guess` block therefore always executes `case 'B': bar = 'bob'`. The XPath query at line 69-70 interpolates only the constant string `'bob'`, not user-controlled input. The apostrophe check at line 61 is therefore not a meaningful sanitizer for user input because user input never reaches `bar`.",
+  "cited_refs": [
+   "BenchmarkTest00929.py:44-55",
+   "BenchmarkTest00929.py:69-70"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00929.py:21-29",
+   "BenchmarkTest00929.py:28-83",
+   "BenchmarkTest00929.py:58-82",
+   "agentgg:injection/xpath-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.97,
+    "reasoning": "The request-derived value `param` is parsed from `request.query_string`, but it is not assigned to `bar` in the reachable code path. `possible` is hardcoded to `\"ABC\"`, so `guess = possible[1]` is always `'B'`. The `match guess` block therefore always executes `case 'B': bar = 'bob'`. The XPath query at line 69-70 interpolates only the constant string `'bob'`, not user-controlled input. The apostrophe check at line 61 is therefore not a meaningful sanitizer for user input because user input never reaches `bar`.",
+    "cited_refs": [
+     "BenchmarkTest00929.py:44-55",
+     "BenchmarkTest00929.py:69-70"
+    ]
+   }
+  ],
+  "prompt_tokens": 2099,
+  "completion_tokens": 684,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00981:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "The Flask response sets a cookie with secure=False, which allows the cookie to be transmitted over non-HTTPS connections. Although httponly=True is set, the missing secure attribute and missing samesite attribute leave the cookie exposed to network interception and cross-site request contexts. The cookie value is also derived from user-controlled input, increasing the impact if the cookie is stolen or replayed.",
+  "cited_refs": [
+   "BenchmarkTest00981.py:71-74"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00981.py:21-29",
+   "BenchmarkTest00981.py:28-76",
+   "BenchmarkTest00981.py:59-77",
+   "agentgg:misconfiguration/missing-security-headers"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.95,
+    "reasoning": "The Flask response sets a cookie with secure=False, which allows the cookie to be transmitted over non-HTTPS connections. Although httponly=True is set, the missing secure attribute and missing samesite attribute leave the cookie exposed to network interception and cross-site request contexts. The cookie value is also derived from user-controlled input, increasing the impact if the cookie is stolen or replayed.",
+    "cited_refs": [
+     "BenchmarkTest00981.py:71-74"
+    ]
+   }
+  ],
+  "prompt_tokens": 2002,
+  "completion_tokens": 436,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00994:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "The Flask route extracts an attacker-controllable value from request.query_string, URL-decodes it, and passes it directly to yaml.load(bar, Loader=yaml.Loader). yaml.Loader is not a safe loader and can construct arbitrary Python objects from untrusted YAML, enabling unsafe deserialization and potential code execution. The fix is to use yaml.safe_load or avoid deserializing user-controlled data.",
+  "cited_refs": [
+   "BenchmarkTest00994.py:33-53"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00994.py:21-29",
+   "BenchmarkTest00994.py:28-63",
+   "BenchmarkTest00994.py:41-64",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "The Flask route extracts an attacker-controllable value from request.query_string, URL-decodes it, and passes it directly to yaml.load(bar, Loader=yaml.Loader). yaml.Loader is not a safe loader and can construct arbitrary Python objects from untrusted YAML, enabling unsafe deserialization and potential code execution. The fix is to use yaml.safe_load or avoid deserializing user-controlled data.",
+    "cited_refs": [
+     "BenchmarkTest00994.py:33-53"
+    ]
+   }
+  ],
+  "prompt_tokens": 1806,
+  "completion_tokens": 759,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00995:CWE-502",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "The flagged call uses unsafe yaml.Loader, but the value passed to yaml.load is not attacker-controlled. At line 46, bar is assigned the constant string \"This_should_always_happen\" because 7 * 18 + num evaluates to 232, which is greater than 200. Therefore the user-supplied param extracted from the query string does not reach yaml.load, so this is not an exploitable unsafe deserialization finding.",
+  "cited_refs": [
+   "BenchmarkTest00995.py:44-51",
+   "BenchmarkTest00995.py:33-42"
+  ],
+  "extra_refs": [
+   "BenchmarkTest00995.py:21-29",
+   "BenchmarkTest00995.py:28-61",
+   "BenchmarkTest00995.py:39-62",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.95,
+    "reasoning": "The flagged call uses unsafe yaml.Loader, but the value passed to yaml.load is not attacker-controlled. At line 46, bar is assigned the constant string \"This_should_always_happen\" because 7 * 18 + num evaluates to 232, which is greater than 200. Therefore the user-supplied param extracted from the query string does not reach yaml.load, so this is not an exploitable unsafe deserialization finding.",
+    "cited_refs": [
+     "BenchmarkTest00995.py:44-51",
+     "BenchmarkTest00995.py:33-42"
+    ]
+   }
+  ],
+  "prompt_tokens": 1704,
+  "completion_tokens": 1019,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01024:CWE-611",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` được lấy từ `request.path` và gán vào `map64422['keyB-64422']`, nhưng trước khi gọi `xml.dom.minidom.parseString(bar, parser)`, biến `bar` đã bị ghi đè bằng giá trị hằng `map64422['keyA-64422']` là `'a-Value'`. Do đó dữ liệu do người dùng kiểm soát không đến hàm parse XML, nên không có XXE thực tế.",
+  "cited_refs": [
+   "BenchmarkTest01024.py:31-42",
+   "BenchmarkTest01024.py:44-51"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01024.py:21-29",
+   "BenchmarkTest01024.py:28-70",
+   "BenchmarkTest01024.py:32-56",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.95,
+    "reasoning": "Mặc dù `param` được lấy từ `request.path` và gán vào `map64422['keyB-64422']`, nhưng trước khi gọi `xml.dom.minidom.parseString(bar, parser)`, biến `bar` đã bị ghi đè bằng giá trị hằng `map64422['keyA-64422']` là `'a-Value'`. Do đó dữ liệu do người dùng kiểm soát không đến hàm parse XML, nên không có XXE thực tế.",
+    "cited_refs": [
+     "BenchmarkTest01024.py:31-42",
+     "BenchmarkTest01024.py:44-51"
+    ]
+   }
+  ],
+  "prompt_tokens": 1926,
+  "completion_tokens": 824,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01084:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.92,
+  "reasoning": "The flagged make_response() call returns a static HTML/text body and places the derived value only in a custom HTTP response header. The value bar is derived from request.path.split('/')[1], but the route is fixed to /benchmark/xss-01/BenchmarkTest01084, so parts[1] is effectively the constant 'benchmark' for matched requests. No user-controlled data is rendered into the HTML response body, and a custom response header is not an HTML/JS sink for browser-side XSS. Therefore the generic make_response() warning does not represent a reachable CWE-79 issue here.",
+  "cited_refs": [
+   "BenchmarkTest01084.py:27-47",
+   "BenchmarkTest01084.py:31-37"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01084.py:1-48",
+   "BenchmarkTest01084.py:21-29",
+   "BenchmarkTest01084.py:28-47",
+   "BenchmarkTest01084.py:32-48",
+   "agentgg:injection/py-jinja-xss"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=1"
+  ],
+  "transcript": [
+   {
+    "action": "read_file",
+    "file": "BenchmarkTest01084.py",
+    "start": 1,
+    "end": 60
+   },
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.92,
+    "reasoning": "The flagged make_response() call returns a static HTML/text body and places the derived value only in a custom HTTP response header. The value bar is derived from request.path.split('/')[1], but the route is fixed to /benchmark/xss-01/BenchmarkTest01084, so parts[1] is effectively the constant 'benchmark' for matched requests. No user-controlled data is rendered into the HTML response body, and a custom response header is not an HTML/JS sink for browser-side XSS. Therefore the generic make_response() warning does not represent a reachable CWE-79 issue here.",
+    "cited_refs": [
+     "BenchmarkTest01084.py:27-47",
+     "BenchmarkTest01084.py:31-37"
+    ]
+   }
+  ],
+  "prompt_tokens": 3714,
+  "completion_tokens": 2761,
+  "llm_calls": 2
+ },
+ {
+  "finding_id": "BenchmarkTest01085:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Đoạn code tại BenchmarkTest01085.py:60-63 gọi RESPONSE.set_cookie(...) với secure=False, trong khi httponly=True và không có samesite. Việc đặt secure=False khiến cookie có thể được gửi qua HTTP không mã hóa, phù hợp với CWE-614 (sensitive cookie missing Secure attribute). Đây là cấu hình cookie không an toàn, không phải false positive.",
+  "cited_refs": [
+   "BenchmarkTest01085.py:60-63",
+   "BenchmarkTest01085.py:27-65"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01085.py:21-29",
+   "BenchmarkTest01085.py:28-65",
+   "BenchmarkTest01085.py:48-66",
+   "agentgg:misconfiguration/missing-security-headers"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.95,
+    "reasoning": "Đoạn code tại BenchmarkTest01085.py:60-63 gọi RESPONSE.set_cookie(...) với secure=False, trong khi httponly=True và không có samesite. Việc đặt secure=False khiến cookie có thể được gửi qua HTTP không mã hóa, phù hợp với CWE-614 (sensitive cookie missing Secure attribute). Đây là cấu hình cookie không an toàn, không phải false positive.",
+    "cited_refs": [
+     "BenchmarkTest01085.py:60-63",
+     "BenchmarkTest01085.py:27-65"
+    ]
+   }
+  ],
+  "prompt_tokens": 1812,
+  "completion_tokens": 423,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01088:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "The Flask response sets a cookie with secure=False and does not set samesite. Even though httponly=True is set, the missing Secure attribute and missing SameSite configuration make the cookie vulnerable to transmission over non-HTTPS connections and potential CSRF/session-cookie risks. This matches the rule's requirement to set secure=True, httponly=True, and samesite='Lax'.",
+  "cited_refs": [
+   "BenchmarkTest01088.py:57-60"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01088.py:21-29",
+   "BenchmarkTest01088.py:28-62",
+   "BenchmarkTest01088.py:45-63",
+   "agentgg:misconfiguration/missing-security-headers"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.95,
+    "reasoning": "The Flask response sets a cookie with secure=False and does not set samesite. Even though httponly=True is set, the missing Secure attribute and missing SameSite configuration make the cookie vulnerable to transmission over non-HTTPS connections and potential CSRF/session-cookie risks. This matches the rule's requirement to set secure=True, httponly=True, and samesite='Lax'.",
+    "cited_refs": [
+     "BenchmarkTest01088.py:57-60"
+    ]
+   }
+  ],
+  "prompt_tokens": 1799,
+  "completion_tokens": 462,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01097:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu không tin cậy từ request.path được gán vào param, sau đó có thể được gán vào bar (dòng 31-41). bar được chèn trực tiếp vào chuỗi lệnh bằng f-string (dòng 52) và thực thi qua subprocess.run(..., shell=True) (dòng 55). Đây là mẫu command injection điển hình: user input flow into shell=True subprocess.",
+  "cited_refs": [
+   "BenchmarkTest01097.py:27-65",
+   "BenchmarkTest01097.py:43-66"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01097.py:21-29",
+   "BenchmarkTest01097.py:28-65",
+   "BenchmarkTest01097.py:43-66",
+   "agentgg:injection/python-command-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "Dữ liệu không tin cậy từ request.path được gán vào param, sau đó có thể được gán vào bar (dòng 31-41). bar được chèn trực tiếp vào chuỗi lệnh bằng f-string (dòng 52) và thực thi qua subprocess.run(..., shell=True) (dòng 55). Đây là mẫu command injection điển hình: user input flow into shell=True subprocess.",
+    "cited_refs": [
+     "BenchmarkTest01097.py:27-65",
+     "BenchmarkTest01097.py:43-66"
+    ]
+   }
+  ],
+  "prompt_tokens": 1705,
+  "completion_tokens": 353,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01105:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Biến bar được gán từ map12023['keyB-12023'] (chứa param) tại dòng 40, nhưng ngay sau đó tại dòng 41 bar bị ghi đè bằng map12023['keyA-12023'], có giá trị hằng 'a-Value' tại dòng 36. Do đó fileName tại dòng 49 và open() tại dòng 50 sử dụng phần tử đường dẫn cố định, không còn nhận giá trị do người dùng kiểm soát, nên không có path traversal thực tế.",
+  "cited_refs": [
+   "BenchmarkTest01105.py:36-50"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01105.py:21-29",
+   "BenchmarkTest01105.py:28-67",
+   "BenchmarkTest01105.py:38-62",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.95,
+    "reasoning": "Biến bar được gán từ map12023['keyB-12023'] (chứa param) tại dòng 40, nhưng ngay sau đó tại dòng 41 bar bị ghi đè bằng map12023['keyA-12023'], có giá trị hằng 'a-Value' tại dòng 36. Do đó fileName tại dòng 49 và open() tại dòng 50 sử dụng phần tử đường dẫn cố định, không còn nhận giá trị do người dùng kiểm soát, nên không có path traversal thực tế.",
+    "cited_refs": [
+     "BenchmarkTest01105.py:36-50"
+    ]
+   }
+  ],
+  "prompt_tokens": 1955,
+  "completion_tokens": 500,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01122:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.92,
+  "reasoning": "bar nhận từ request qua get_safe_value và do possible[0] luôn 'A' nên bar = param. Dòng 55 gọi xml.dom.minidom.parseString(bar, parser) với parser SAX; minidom ExpatBuilder bật feature_external_ges, nên XML do người dùng kiểm soát có thể khai báo entity ngoài, dẫn đến XXE/DoS. Nên dùng defusedxml hoặc parser an toàn.",
+  "cited_refs": [
+   "BenchmarkTest01122.py:33-55"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01122.py:21-29",
+   "BenchmarkTest01122.py:28-74",
+   "BenchmarkTest01122.py:36-60",
+   "agentgg:injection/python-unsafe-deserialization"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.92,
+    "reasoning": "bar nhận từ request qua get_safe_value và do possible[0] luôn 'A' nên bar = param. Dòng 55 gọi xml.dom.minidom.parseString(bar, parser) với parser SAX; minidom ExpatBuilder bật feature_external_ges, nên XML do người dùng kiểm soát có thể khai báo entity ngoài, dẫn đến XXE/DoS. Nên dùng defusedxml hoặc parser an toàn.",
+    "cited_refs": [
+     "BenchmarkTest01122.py:33-55"
+    ]
+   }
+  ],
+  "prompt_tokens": 1843,
+  "completion_tokens": 3010,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01167:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "param is user-controlled and reaches exec(bar), but bar is constrained before exec to be a single-quoted Python string literal: it must start with ', end with ', and contain no ' in the middle. exec(bar) therefore compiles only a string-literal expression, not arbitrary Python statements. There is no shown bypass that can close the literal and inject executable code without introducing an embedded single quote, which the check rejects. The try/except also catches syntax/runtime errors, but the key point is the input cannot become executable code under this validation.",
+  "cited_refs": [
+   "BenchmarkTest01167.py:35-47",
+   "BenchmarkTest01167.py:40-40"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01167.py:21-29",
+   "BenchmarkTest01167.py:28-53",
+   "BenchmarkTest01167.py:35-54",
+   "BenchmarkTest01167.py:40-40",
+   "agentgg:injection/lua-ngx-exec"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.95,
+    "reasoning": "param is user-controlled and reaches exec(bar), but bar is constrained before exec to be a single-quoted Python string literal: it must start with ', end with ', and contain no ' in the middle. exec(bar) therefore compiles only a string-literal expression, not arbitrary Python statements. There is no shown bypass that can close the literal and inject executable code without introducing an embedded single quote, which the check rejects. The try/except also catches syntax/runtime errors, but the key point is the input cannot become executable code under this validation.",
+    "cited_refs": [
+     "BenchmarkTest01167.py:35-47",
+     "BenchmarkTest01167.py:40-40"
+    ]
+   }
+  ],
+  "prompt_tokens": 1696,
+  "completion_tokens": 4595,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01175:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.85,
+  "reasoning": "The cookie-derived value is interpolated into an XPath expression, but line 48 replaces every single quote in the input with &apos; before it is placed inside a single-quoted XPath string literal. Because the query uses a single-quoted literal and XPath string literals do not decode XML entities, the replacement removes the only delimiter needed to break out of the predicate. Double quotes cannot terminate a single-quoted XPath literal, so no structural XPath injection is possible here.",
+  "cited_refs": [
+   "BenchmarkTest01175.py:48-49"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01175.py:28-36",
+   "BenchmarkTest01175.py:35-62",
+   "BenchmarkTest01175.py:37-61",
+   "agentgg:injection/xpath-injection"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.85,
+    "reasoning": "The cookie-derived value is interpolated into an XPath expression, but line 48 replaces every single quote in the input with &apos; before it is placed inside a single-quoted XPath string literal. Because the query uses a single-quoted literal and XPath string literals do not decode XML entities, the replacement removes the only delimiter needed to break out of the predicate. Double quotes cannot terminate a single-quoted XPath literal, so no structural XPath injection is possible here.",
+    "cited_refs": [
+     "BenchmarkTest01175.py:48-49"
+    ]
+   }
+  ],
+  "prompt_tokens": 1742,
+  "completion_tokens": 6464,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01183:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "The value 'param' is taken directly from user-controlled HTTP form data via request.form.getlist('BenchmarkTest01183') and then concatenated into a filesystem path: f'{helpers.utils.TESTFILES_DIR}/{param}'. The resulting path is passed to open(fileName, 'rb') without sanitization, canonicalization, or a check that the resolved path remains inside TESTFILES_DIR. An attacker can supply path traversal sequences such as '../../etc/passwd' to read files outside the intended directory.",
+  "cited_refs": [
+   "BenchmarkTest01183.py:31-44"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01183.py:21-29",
+   "BenchmarkTest01183.py:28-55",
+   "BenchmarkTest01183.py:32-56",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "The value 'param' is taken directly from user-controlled HTTP form data via request.form.getlist('BenchmarkTest01183') and then concatenated into a filesystem path: f'{helpers.utils.TESTFILES_DIR}/{param}'. The resulting path is passed to open(fileName, 'rb') without sanitization, canonicalization, or a check that the resolved path remains inside TESTFILES_DIR. An attacker can supply path traversal sequences such as '../../etc/passwd' to read files outside the intended directory.",
+    "cited_refs": [
+     "BenchmarkTest01183.py:31-44"
+    ]
+   }
+  ],
+  "prompt_tokens": 1688,
+  "completion_tokens": 332,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01196:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "The endpoint reads an attacker-controlled value from request.headers.get('BenchmarkTest01196') and uses it directly in a file path passed to open(). No validation, sanitization, or confinement to TESTFILES_DIR is performed. A value such as '../../etc/passwd' can escape the intended directory, enabling arbitrary file write/open operations.",
+  "cited_refs": [
+   "BenchmarkTest01196.py:31-40"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01196.py:19-43",
+   "BenchmarkTest01196.py:21-29",
+   "BenchmarkTest01196.py:28-50",
+   "agentgg:injection/path-traversal"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=0"
+  ],
+  "transcript": [
+   {
+    "action": "final",
+    "label": "true_positive",
+    "confidence": 0.98,
+    "reasoning": "The endpoint reads an attacker-controlled value from request.headers.get('BenchmarkTest01196') and uses it directly in a file path passed to open(). No validation, sanitization, or confinement to TESTFILES_DIR is performed. A value such as '../../etc/passwd' can escape the intended directory, enabling arbitrary file write/open operations.",
+    "cited_refs": [
+     "BenchmarkTest01196.py:31-40"
+    ]
+   }
+  ],
+  "prompt_tokens": 1685,
+  "completion_tokens": 414,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01213:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.92,
+  "reasoning": "The user-controlled value from request.args is only placed into a custom HTTP response header via make_response. The response body is a static string and is not rendered as HTML from user input. There is no template rendering, no HTML body injection, and no browser-executable HTML sink in this code path. Therefore this is not a reflected XSS vulnerability, although the header value could be a separate header-injection concern if CR/LF are not sanitized.",
+  "cited_refs": [
+   "BenchmarkTest01213.py:38-42",
+   "BenchmarkTest01213.py:42"
+  ],
+  "extra_refs": [
+   "BenchmarkTest01213.py:1-47",
+   "BenchmarkTest01213.py:21-29",
+   "BenchmarkTest01213.py:28-45",
+   "BenchmarkTest01213.py:30-47",
+   "agentgg:injection/py-jinja-xss"
+  ],
+  "strategy": "S2_agent_tools",
+  "policy_events": [
+   "tool_steps=1"
+  ],
+  "transcript": [
+   {
+    "action": "read_file",
+    "file": "BenchmarkTest01213.py",
+    "start": 1,
+    "end": 60
+   },
+   {
+    "action": "final",
+    "label": "false_positive",
+    "confidence": 0.92,
+    "reasoning": "The user-controlled value from request.args is only placed into a custom HTTP response header via make_response. The response body is a static string and is not rendered as HTML from user input. There is no template rendering, no HTML body injection, and no browser-executable HTML sink in this code path. Therefore this is not a reflected XSS vulnerability, although the header value could be a separate header-injection concern if CR/LF are not sanitized.",
+    "cited_refs": [
+     "BenchmarkTest01213.py:38-42",
+     "BenchmarkTest01213.py:42"
+    ]
+   }
+  ],
+  "prompt_tokens": 3572,
+  "completion_tokens": 1422,
+  "llm_calls": 2
+ }
+]

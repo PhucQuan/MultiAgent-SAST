@@ -1,0 +1,163 @@
+"""Pipeline hoàn chỉnh: Context -> Spec -> Detect -> Hunt -> Evidence -> Triage -> Policy -> Witness -> Report.
+
+Mọi tầng dùng LLM đều tùy chọn và fail-soft: thiếu LLM/CodeQL/Shannon chỉ khiến tầng đó bị bỏ qua
+(ghi vào `stats["skipped"]`), không bao giờ làm hỏng một lần quét deterministic.
+"""
+from __future__ import annotations
+
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .context.sca import Advisory, sca_findings
+from .detect.codeql import QueryBackend
+from .detect.semgrep import BackendUnavailable, SemgrepDetector
+from .evidence.builder import build_evidence
+from .hunt.agent import HuntAgent
+from .ir.models import EvidencePack, Finding, Label, Verdict
+from .knowledge.agentgg import AgentGGKnowledge
+from .llm.client import LLM
+from .spec import emitter, taint_labeler, verifier
+from .triage.base import Strategy
+from .triage.policy import apply_policy
+from .witness.shannon import match_findings, parse_report, poc_evidence, promote
+
+
+@dataclass
+class Config:
+    semgrep_config: str = "auto"
+    extra_rules: list[str] = field(default_factory=list)
+    agentgg_regex_lane: bool = False
+    agentgg_playbooks: bool = True
+    spec_cwes: list[str] = field(default_factory=list)      # bật Spec Agent cho các CWE này
+    hunt: bool = False
+    hunt_language: str = "java"
+    advisories: list[Advisory] = field(default_factory=list)  # bật SCA reachability
+    shannon_report: str | None = None                         # báo cáo Shannon có sẵn (lane động)
+    mode: str = "product"
+    min_fp_confidence: float = 0.0
+    workers: int = 4
+    language: str = "python"
+
+
+@dataclass
+class ScanResult:
+    items: list[tuple[Finding, Verdict]]
+    stats: dict
+
+
+def _dedupe(fs: list[Finding]) -> list[Finding]:
+    seen, out = {}, []
+    for f in fs:
+        k = (f.file, f.line, f.cwe or f.rule_id)
+        if k in seen:
+            continue
+        seen[k] = f
+        out.append(f)
+    return out
+
+
+class Pipeline:
+    def __init__(self, strategy: Strategy, cfg: Config | None = None, llm: LLM | None = None,
+                 query_backend: QueryBackend | None = None, detectors: list | None = None,
+                 knowledge: AgentGGKnowledge | None = None):
+        self.strategy, self.cfg, self.llm = strategy, cfg or Config(), llm
+        self.backend, self.knowledge = query_backend, knowledge
+        self.detectors = detectors if detectors is not None else [SemgrepDetector(self.cfg.semgrep_config, self.cfg.extra_rules)]
+        self.stats: dict = {"skipped": {}}
+
+    # ---- Spec (hướng 3) ---------------------------------------------------
+    def _spec_rules(self, root: Path) -> list[str]:
+        if not (self.cfg.spec_cwes and self.llm):
+            return []
+        symbols = taint_labeler.collect_api_symbols(root)
+        paths, accepted = [], 0
+        tmp = Path(tempfile.mkdtemp(prefix="aegis-spec-"))
+        for cwe in self.cfg.spec_cwes:
+            spec = verifier.verify(self.llm, taint_labeler.label(self.llm, cwe, symbols, self.cfg.language))
+            if spec.verified:
+                p = tmp / f"{cwe.lower()}.yml"
+                p.write_text(emitter.to_semgrep_rule(spec), encoding="utf-8")
+                paths.append(str(p))
+                accepted += 1
+        self.stats["spec"] = {"requested": len(self.cfg.spec_cwes), "accepted": accepted}
+        return paths
+
+    def detect(self, root: Path) -> list[Finding]:
+        findings: list[Finding] = []
+        spec_rules = self._spec_rules(root)
+        for d in self.detectors:
+            try:
+                if spec_rules and isinstance(d, SemgrepDetector):
+                    d = SemgrepDetector(d.config, [*d.extra_rules, *spec_rules], d.timeout, d.rule_timeout, d.jobs)
+                findings += d.run(str(root))
+            except BackendUnavailable as e:
+                self.stats["skipped"][getattr(d, "name", "detector")] = str(e)
+        if self.cfg.agentgg_regex_lane:
+            if self.knowledge is None:
+                self.knowledge = AgentGGKnowledge()
+            findings += self.knowledge.regex_scan(root)
+        if self.cfg.hunt:
+            if self.llm and self.backend:
+                try:
+                    agent = HuntAgent(self.llm, self.backend, language=self.cfg.hunt_language)
+                    findings += agent.hunt(self._summary(root), str(root))
+                    self.stats["hunt"] = vars(agent.stats)
+                except BackendUnavailable as e:
+                    self.stats["skipped"]["hunt"] = str(e)
+            else:
+                self.stats["skipped"]["hunt"] = "thiếu LLM hoặc QueryBackend"
+        if self.cfg.advisories:
+            reach, dropped = sca_findings(root, self.cfg.advisories)
+            findings += reach
+            self.stats["sca"] = {"reachable": len(reach), "dropped_unreachable": len(dropped)}
+        return _dedupe(findings)
+
+    @staticmethod
+    def _summary(root: Path, limit: int = 4000) -> str:
+        parts = []
+        for p in sorted(root.rglob("*.py"))[:30]:
+            parts.append(f"# {p.relative_to(root)}\n" + "\n".join(p.read_text(encoding="utf-8", errors="replace").splitlines()[:40]))
+        return "\n\n".join(parts)[:limit]
+
+    def evidence(self, root: Path, findings: list[Finding]) -> dict[str, EvidencePack]:
+        packs = {f.id: build_evidence(f, root) for f in findings}
+        if self.cfg.agentgg_playbooks:
+            if self.knowledge is None:
+                self.knowledge = AgentGGKnowledge()
+            for f in findings:
+                packs[f.id].items += self.knowledge.evidence(f, k=1, language=self.cfg.language)
+        return packs
+
+    def triage_all(self, findings: list[Finding], packs: dict[str, EvidencePack]) -> list[tuple[Finding, Verdict]]:
+        def one(f: Finding) -> tuple[Finding, Verdict]:
+            try:
+                v = self.strategy.triage(f, packs[f.id])
+            except Exception as e:  # noqa: BLE001 - fail-open: lỗi => giữ finding
+                v = Verdict(finding_id=f.id, label=Label.ABSTAIN, strategy=self.strategy.name, reasoning=f"error: {e}")
+            return f, apply_policy(v, f, packs[f.id], self.cfg.mode, self.cfg.min_fp_confidence)
+
+        with ThreadPoolExecutor(max_workers=self.cfg.workers) as ex:
+            return list(ex.map(one, findings))
+
+    def run(self, target: str | Path) -> ScanResult:
+        root = Path(target).resolve()
+        if not root.is_dir():
+            raise FileNotFoundError(f"thư mục cần quét không tồn tại: {root}")
+        findings = self.detect(root)
+        packs = self.evidence(root, findings)
+        if self.cfg.shannon_report:
+            md = Path(self.cfg.shannon_report).read_text(encoding="utf-8")
+            matched = match_findings(findings, parse_report(md))
+            for fid, ex in matched.items():
+                packs[fid].items.append(poc_evidence(ex))
+        else:
+            matched = {}
+        items = self.triage_all(findings, packs)
+        if matched:
+            items = [(f, promote(v, matched[f.id]) if f.id in matched else v) for f, v in items]
+            self.stats["shannon_confirmed"] = len(matched)
+        self.stats["findings"] = len(items)
+        self.stats["kept"] = sum(1 for _, v in items if v.label is not Label.FP)
+        return ScanResult(items=items, stats=self.stats)

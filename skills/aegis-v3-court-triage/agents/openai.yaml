@@ -1,0 +1,7 @@
+interface:
+  display_name: "Aegis Court Triage"
+  short_description: "Prosecutor/Defense/Judge triage with abstain"
+  default_prompt: "Use $aegis-v3-court-triage to adjudicate findings with evidence-grounded debate."
+
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,4210 @@
+[
+ {
+  "finding_id": "BenchmarkTest00001:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị từ cookie do người dùng kiểm soát được đọc tại dòng 39, sau đó được gán cho bar và chèn trực tiếp vào đường dẫn tệp tại dòng 47: codecs.open(f'{helpers.utils.TESTFILES_DIR}/{bar}','r','utf-8'). Không có bước validate, sanitize, resolve, hoặc kiểm tra boundary để đảm bảo đường dẫn cuối cùng nằm trong TESTFILES_DIR. Kẻ tấn công có thể sử dụng chuỗi như '../' để thoát khỏi thư mục dự định và đọc tệp bất kỳ, phù hợp với CWE-22 Path Traversal.",
+  "cited_refs": [
+   "BenchmarkTest00001.py:39-47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1563,
+  "completion_tokens": 588,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00002:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.97,
+  "reasoning": "Giá trị cookie do người dùng kiểm soát được đọc tại dòng 39, gán vào bar tại dòng 43, sau đó được chèn trực tiếp vào đường dẫn tệp tại dòng 49 trong codecs.open(f'{helpers.utils.TESTFILES_DIR}/{bar}','r','utf-8'). Không có bằng chứng về validation, sanitize, resolve, hoặc kiểm tra boundary để ngăn chặn các chuỗi như '../' hoặc các thành phần đường dẫn bất hợp pháp. Do đó, attacker có thể điều khiển đường dẫn tệp và truy cập tệp ngoài thư mục cho phép, phù hợp CWE-22 Path Traversal.",
+  "cited_refs": [
+   "BenchmarkTest00002.py:39",
+   "BenchmarkTest00002.py:43",
+   "BenchmarkTest00002.py:49"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1592,
+  "completion_tokens": 460,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00003:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu do người dùng điều khiển từ cookie 'BenchmarkTest00003' được đọc tại dòng 39, sau đó truyền qua thing.doSomething(param) thành bar và được nối trực tiếp vào đường dẫn tệp tại dòng 50: codecs.open(f'{helpers.utils.TESTFILES_DIR}/{bar}','r','utf-8'). Không có bằng chứng về việc kiểm tra, chuẩn hóa hoặc giới hạn bar trong TESTFILES_DIR, nên attacker có thể khai thác chuỗi '../' hoặc các thành phần đường dẫn khác để truy cập tệp ngoài thư mục cho phép. Đây là pattern path traversal điển hình.",
+  "cited_refs": [
+   "BenchmarkTest00003.py:38-62",
+   "BenchmarkTest00003.py:35-65"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1612,
+  "completion_tokens": 527,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00005:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.85,
+  "reasoning": "Giá trị bar bắt nguồn từ cookie người dùng qua request.cookies.get và urllib.parse.unquote_plus, sau đó được gán trực tiếp vào fileName và truyền vào open(). Kiểm tra if '../' in bar chỉ chặn một dạng path traversal đơn giản, không canonicalize path, không kiểm tra os.path.basename()/abspath() hoặc verify kết quả nằm trong TESTFILES_DIR. Do đó vẫn có thể bị khai thác bằng các biến thể khác như absolute path, backslash trên Windows, encoded traversal, hoặc các kỹ thuật khác để thoát khỏi thư mục cho phép.",
+  "cited_refs": [
+   "BenchmarkTest00005.py:39-45",
+   "BenchmarkTest00005.py:52-56",
+   "BenchmarkTest00005.py:59-60"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1862,
+  "completion_tokens": 1210,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00006:CWE-22",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1759,
+  "completion_tokens": 2394,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00007:CWE-22",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1744,
+  "completion_tokens": 3966,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00014:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.85,
+  "reasoning": "Input từ cookie được đưa vào biến bar, nhưng trước khi ghép vào XPath query, code có kiểm tra và từ chối nếu bar chứa apostrophe (') tại dòng 49-53. XPath query được xây dựng với string literal bao quanh bằng single quotes: /Employees/Employee[@emplid='{bar}']. Trong XPath, để thoát khỏi string literal delimited bằng single quote, attacker cần chèn single quote. Vì single quote đã bị chặn, attacker không thể thoát khỏi literal để thay đổi cấu trúc truy vấn. Do đó, bằng chứng cho thấy có input validation ngăn chặn kỹ thuật thoát khỏi string literal, nên finding này là false positive.",
+  "cited_refs": [
+   "BenchmarkTest00014.py:49-53",
+   "BenchmarkTest00014.py:57-58"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1786,
+  "completion_tokens": 3113,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00015:CWE-643",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1767,
+  "completion_tokens": 1766,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00018:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.cookies.get(\"BenchmarkTest00018\") được unquote_plus rồi gán cho bar, sau đó được chèn trực tiếp vào chuỗi XPath bằng f-string tại dòng 49 và truyền vào lxml.etree.XPath(query) tại dòng 50. Không có parameterization, escaping, hay validation nào ngăn attacker chèn ký tự đặc biệt như ' để thay đổi cấu trúc truy vấn. Đây là XPath injection thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00018.py:39-50"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1701,
+  "completion_tokens": 331,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00023:CWE-643",
+  "label": "abstain",
+  "confidence": 0.95,
+  "reasoning": "User-controlled input from the cookie is assigned to bar, but it is not concatenated or interpolated into the XPath query string. The query is fixed as '/Employees/Employee[@emplid=$name]', and bar is passed as a named XPath variable via root.xpath(query, name=bar). lxml supports XPath variable binding, so the input is bound as a variable value rather than altering the query structure. Therefore this does not meet the XPath injection criteria.",
+  "cited_refs": [
+   "BenchmarkTest00023.py:39,45,53-54"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [
+   "ungrounded_fp_downgraded"
+  ],
+  "transcript": [],
+  "prompt_tokens": 1730,
+  "completion_tokens": 977,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00064:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng response.set_cookie với tham số secure=True, do đó cookie đã có Secure attribute. CWE-614 yêu cầu cookie thiếu cờ secure, nên finding này không đúng. Việc thiếu httponly hoặc samesite có thể là vấn đề cấu hình khác, nhưng không phải CWE-614.",
+  "cited_refs": [
+   "BenchmarkTest00064.py:24-32"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1391,
+  "completion_tokens": 531,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00066:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt với tham số secure=True, do đó không thuộc CWE-614 (Sensitive Cookie Without 'Secure' Attribute). Các thuộc tính httponly/samesite có thể chưa được cấu hình, nhưng không phải trọng tâm của CWE-614 và không đủ để xác nhận lỗi thiếu Secure attribute.",
+  "cited_refs": [
+   "BenchmarkTest00066.py:26-30"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1391,
+  "completion_tokens": 414,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00073:CWE-94",
+  "label": "abstain",
+  "confidence": 0.5,
+  "reasoning": "error: LLM lỗi sau 3 lần thử: Request timed out.",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 0,
+  "completion_tokens": 0,
+  "llm_calls": 0
+ },
+ {
+  "finding_id": "BenchmarkTest00074:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy giá trị cookie do người dùng kiểm soát được đọc tại dòng 39, sau đó được lưu và đọc lại vào biến bar, rồi được truyền trực tiếp vào exec(bar) tại dòng 51. Không có bước validate, sanitize hay allowlist nào ngăn chặn nội dung cookie được thực thi như mã Python. Đây là code injection theo CWE-94.",
+  "cited_refs": [
+   "BenchmarkTest00074.py:39-51"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1630,
+  "completion_tokens": 427,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00075:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.85,
+  "reasoning": "The value passed to exec() is validated before use: bar must start and end with a single quote and must not contain any single quote inside. This forces bar to be a plain single-quoted string literal, so exec(bar) executes a string literal expression rather than arbitrary Python code. Therefore the user-controlled input is not executed as code in a way that enables CWE-94.",
+  "cited_refs": [
+   "BenchmarkTest00075.py:46-50",
+   "BenchmarkTest00075.py:53"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1558,
+  "completion_tokens": 4521,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00077:CWE-90",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` được lấy từ cookie và có thể là user-controlled, nhưng trong luồng thực thi, `possible = \"ABC\"` và `guess = possible[1]` luôn bằng `'B'`. Do đó nhánh `case 'B'` được chọn, gán `bar = 'bob'` — một hằng số, không phải user input. Giá trị `bar` sau đó được chèn vào LDAP filter, nhưng vì không phải dữ liệu người dùng nên không tạo ra LDAP injection. Các nhánh dùng `param` không được thực thi trong code hiện tại.",
+  "cited_refs": [
+   "BenchmarkTest00077.py:41-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1882,
+  "completion_tokens": 563,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00078:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dòng 53 gọi pickle.loads() trên dữ liệu được suy ra từ request.cookies.get(\"BenchmarkTest00078\", ...), tức là dữ liệu do người dùng kiểm soát. Cookie được unquote_plus rồi cắt chuỗi để tạo bar, sau đó base64.urlsafe_b64decode(bar) và pickle.loads(). pickle.loads() có thể thực thi mã tùy ý khi giải tuần tự hóa dữ liệu pickle được tạo bởi attacker, nên đây là deserialization of untrusted data. Việc bọc trong try/except không loại bỏ rủi ro.",
+  "cited_refs": [
+   "BenchmarkTest00078.py:39-53"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1588,
+  "completion_tokens": 542,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00084:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy guess luôn là 'B' vì possible = \"ABC\" và guess = possible[1]. Trong match guess, case 'B' gán bar = 'bob', không phải param. Do đó RESPONSE chỉ render chuỗi tĩnh 'bob', không render dữ liệu user-controlled từ request.form. Vì vậy không có reflected XSS thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00084.py:28-53",
+   "BenchmarkTest00084.py:41-54"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1375,
+  "completion_tokens": 639,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00085:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'bar' được lấy từ 'param' (request.form.get(\"BenchmarkTest00085\")) vì 'TestParam' luôn chứa chuỗi 'should', nên nhánh else được thực thi. 'bar' sau đó được ghép trực tiếp vào 'fileName' và truyền vào open(fileName, 'wb') mà không có kiểm tra basename/abspath hay giới hạn thư mục. Người dùng có thể khai thác chuỗi '../' để ghi file ngoài TESTFILES_DIR, phù hợp CWE-22.",
+  "cited_refs": [
+   "BenchmarkTest00085.py:31-45"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1683,
+  "completion_tokens": 662,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00086:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù có open() với fileName được ghép từ bar, nhưng bar không nhận giá trị từ request.form trong nhánh thực thi. Điều kiện if 7 * 42 - num > 200 luôn đúng vì 7*42 - 86 = 208 > 200, nên bar luôn được gán chuỗi cố định 'This_should_always_happen'. Do đó đường dẫn open() không do người dùng điều khiển, không đủ bằng chứng cho CWE-22.",
+  "cited_refs": [
+   "BenchmarkTest00086.py:35-40"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1761,
+  "completion_tokens": 1534,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00095:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Mặc dù `param` được lấy từ `request.form` và có thể bị kiểm soát bởi người dùng, nhưng tại dòng 37, biến `bar` được gán bằng biểu thức điều kiện: `\"This_should_always_happen\" if 7 * 18 + num > 200 else param`. Với `num = 106` (dòng 35), biểu thức `7 * 18 + num` bằng `232`, luôn lớn hơn `200`. Do đó, điều kiện luôn đúng và `bar` luôn nhận giá trị hằng số `\"This_should_always_happen\"`, không bao giờ nhận giá trị từ `param`. Vì vậy, `fileName` tại dòng 42 không chứa dữ liệu do người dùng điều khiển, và cuộc gọi `open(fileName, 'wb')` tại dòng 43 không dẫn đến path traversal.",
+  "cited_refs": [
+   "BenchmarkTest00095.py:35-37"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1607,
+  "completion_tokens": 673,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00096:CWE-79",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.form.get(\"BenchmarkTest00096\") được gán vào bar tại nhánh case 'A' (vì guess = possible[0] luôn là 'A'), sau đó được chèn trực tiếp vào RESPONSE bằng f-string và trả về HTTP response mà không có HTML escaping/sanitization. Flask trả về string response không tự động escape HTML, nên attacker có thể gửi form value chứa payload XSS và payload sẽ được render trực tiếp vào response.",
+  "cited_refs": [
+   "BenchmarkTest00096.py:31",
+   "BenchmarkTest00096.py:40",
+   "BenchmarkTest00096.py:50-54"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1422,
+  "completion_tokens": 729,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00099:CWE-89",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Biến 'param' được lấy trực tiếp từ request.form, sau đó được lưu và đọc lại qua configparser thành 'bar'. Giá trị 'bar' được chèn trực tiếp vào câu SQL bằng f-string và thực thi qua cur.execute(sql) mà không dùng parameterized query. Đây là mẫu SQL injection điển hình.",
+  "cited_refs": [
+   "BenchmarkTest00099.py:31-49"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1700,
+  "completion_tokens": 349,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00105:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Mặc dù `param` lấy từ `request.form` và có thể là user-controlled, nhưng trước khi dùng trong XPath, biến `bar` được gán theo điều kiện tĩnh: `if 7 * 42 - num > 200` với `num = 86`. Vì `7 * 42 - 86 = 208 > 200` luôn đúng, nên `bar` luôn nhận giá trị hằng `'This_should_always_happen'`, không nhận `param`. Do đó user input không flow vào XPath query ở dòng 48-49.",
+  "cited_refs": [
+   "BenchmarkTest00105.py:37-40",
+   "BenchmarkTest00105.py:48-49"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1786,
+  "completion_tokens": 514,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00106:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy giá trị được chèn vào XPath là bar, nhưng bar được gán bằng biểu thức điều kiện: bar = \"This_should_always_happen\" if 7 * 18 + num > 200 else param. Với num = 106, 7 * 18 + num = 232 > 200 luôn đúng, nên bar luôn là chuỗi cố định \"This_should_always_happen\" và không nhận giá trị từ request.form. Do đó user-controlled input không thực sự flow vào XPath query, không đủ điều kiện true positive cho XPath Injection.",
+  "cited_refs": [
+   "BenchmarkTest00106.py:37-46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1768,
+  "completion_tokens": 458,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00107:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.form.get(\"BenchmarkTest00107\") được gán vào param, sau đó do guess = possible[0] với possible = \"ABC\" nên guess luôn là 'A' và bar = param. Biến bar được nối trực tiếp vào chuỗi XPath tại dòng 54 và truyền vào root.xpath(query) tại dòng 56 mà không có parameterization, escaping hay validation. Đây là XPath injection theo CWE-643.",
+  "cited_refs": [
+   "BenchmarkTest00107.py:28-69",
+   "BenchmarkTest00107.py:44-68"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1812,
+  "completion_tokens": 373,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00111:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.form được gán vào bar, nhưng bar không được nối trực tiếp vào chuỗi XPath. Query là chuỗi literal '/Employees/Employee[@emplid=$name]' và bar được truyền dưới dạng named variable 'name=bar' cho lxml.etree._Element.xpath(). Đây là cơ chế variable binding/parameterization, không phải string interpolation/concatenation, nên không thỏa tiêu chí XPath injection theo tài liệu.",
+  "cited_refs": [
+   "BenchmarkTest00111.py:45-46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1712,
+  "completion_tokens": 601,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00149:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.form được gán vào biến param, sau đó được escape bằng markupsafe.escape tại line 37. Giá trị đã escape chỉ được đưa vào custom HTTP header {'yourBenchmarkTest00149': bar} trong make_response, không được chèn vào body HTML. Body response là chuỗi tĩnh 'The value of the bar parameter is now in a custom header.' nên không có dữ liệu người dùng chưa escape được render vào trang web. Do đó không đủ bằng chứng cho XSS CWE-79.",
+  "cited_refs": [
+   "BenchmarkTest00149.py:32-48",
+   "BenchmarkTest00149.py:37-37"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1452,
+  "completion_tokens": 932,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00150:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng `param` từ `request.form` được xử lý thành `bar` và chỉ được đặt vào HTTP header `yourBenchmarkTest00150` thông qua `make_response`. Body response (`RESPONSE`) là chuỗi tĩnh, không chứa bất kỳ dữ liệu người dùng nào. Vì không có dữ liệu người dùng được đưa vào HTML body, nên không có nguy cơ XSS (CWE-79) từ response này.",
+  "cited_refs": [
+   "BenchmarkTest00150.py:32-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1426,
+  "completion_tokens": 1183,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00151:CWE-601",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1524,
+  "completion_tokens": 8192,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00156:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` đến từ `request.form.get(...)` và có thể do người dùng kiểm soát, nhưng tại dòng 37 điều kiện `7 * 42 - num > 200` là hằng số: `7 * 42 - 86 = 208 > 200` luôn đúng. Vì vậy nhánh `else` không bao giờ chạy, `bar` luôn được gán chuỗi cố định `'This_should_always_happen'` tại dòng 38, không phải `param`. Do đó `eval(bar)` tại dòng 44 không thực thi dữ liệu do người dùng kiểm soát, nên finding CWE-94 này là false positive.",
+  "cited_refs": [
+   "BenchmarkTest00156.py:31-52",
+   "BenchmarkTest00156.py:28-51"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1418,
+  "completion_tokens": 958,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00157:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "eval(bar) tại dòng 49 nhận bar từ match guess. guess = possible[1] với possible = \"ABC\" nên guess luôn là 'B' (hardcoded, không user-controlled). Case 'B' gán bar = 'bob' (string literal cố định), không phải param từ request.form. Do đó eval() không thực thi dữ liệu người dùng, không thỏa tiêu chí CWE-94.",
+  "cited_refs": [
+   "BenchmarkTest00157.py:35-36",
+   "BenchmarkTest00157.py:41-42"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1465,
+  "completion_tokens": 447,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00158:CWE-94",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1620,
+  "completion_tokens": 4627,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00160:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dòng 49 gọi exec(bar), trong đó bar được gán từ param ở case 'A'. Vì guess = possible[0] và possible = \"ABC\", guess luôn là 'A', nên bar luôn nhận giá trị từ request.form.get(\"BenchmarkTest00160\"). Đây là dữ liệu do người dùng kiểm soát và không có validation/allowlist trước khi được thực thi như mã Python. try/except chỉ bắt lỗi runtime, không ngăn code injection. Do đó finding CWE-94 là đúng.",
+  "cited_refs": [
+   "BenchmarkTest00160.py:31-49",
+   "BenchmarkTest00160.py:28-55"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1505,
+  "completion_tokens": 567,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00161:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "Dòng 40 gọi exec(bar), trong đó bar được gán trực tiếp từ request.form.get(\"BenchmarkTest00161\") (dòng 31) thông qua điều kiện ở dòng 37. Vì (7*42) - 106 = 188 không lớn hơn 200, nên bar luôn nhận giá trị từ param do người dùng kiểm soát. Không có bất kỳ bước validate, allowlist hay sanitize nào trước khi exec() được gọi, do đó attacker có thể thực thi mã Python tùy ý. Đây là code injection điển hình (CWE-94).",
+  "cited_refs": [
+   "BenchmarkTest00161.py:31-40"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1447,
+  "completion_tokens": 439,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00162:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy `guess` được gán cố định là `possible[1]` với `possible = \"ABC\"`, nên `guess` luôn là `'B'`. Trong khối `match guess`, nhánh `case 'B'` gán `bar = 'bob'`, không sử dụng `param` từ `request.form`. Do đó `bar` không phải dữ liệu người dùng. Hơn nữa, trước `exec(bar)`, điều kiện tại dòng 48 sẽ chặn `bar = 'bob'` vì nó không bắt đầu/kết thúc bằng dấu nháy đơn, nên hàm trả về trước khi `exec` được thực thi. Vì vậy không có dữ liệu người dùng được thực thi như mã.",
+  "cited_refs": [
+   "BenchmarkTest00162.py:28-61",
+   "BenchmarkTest00162.py:48-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1660,
+  "completion_tokens": 1310,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00163:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.form.get(\"BenchmarkTest00163\") được truyền qua helpers.ThingFactory.createThing().doSomething(param) để tạo bar, sau đó bar được thực thi trực tiếp bằng exec(bar). Sanitizer tại dòng 40 chỉ kiểm tra bar có dạng string literal đơn giản (bắt đầu/kết thúc bằng ' và không chứa ' bên trong), nhưng không ngăn nội dung bên trong string literal là mã Python hợp lệ. Ví dụ bar = 'import os; os.system(\"id\")' vẫn thỏa điều kiện và có thể thực thi mã tùy ý. Do đó đây là code injection thực sự.",
+  "cited_refs": [
+   "BenchmarkTest00163.py:31-47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1571,
+  "completion_tokens": 1056,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00164:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu được pickle.loads() giải tuần tự hóa bắt nguồn từ request.form.get(\"BenchmarkTest00164\") tại dòng 31. Sau đó, string6880 được tạo bằng cách nối 'help' + param + 'snapes on a plane', và bar = string6880[4:-17] thực chất chính là param do độ dài prefix/suffix cố định. Vì vậy bar là dữ liệu do người dùng kiểm soát. Tại dòng 47, pickle.loads(base64.urlsafe_b64decode(bar)) thực thi pickle trên dữ liệu không tin cậy, cho phép attacker gửi payload pickle/base64 để thực thi mã tùy ý. Đây là CWE-502 rõ ràng.",
+  "cited_refs": [
+   "BenchmarkTest00164.py:31-47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1614,
+  "completion_tokens": 604,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00165:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.form.get(\"BenchmarkTest00165\") được gán vào bar qua lst[0] sau khi pop(0), sau đó được chèn trực tiếp vào chuỗi lệnh shell bằng f-string: f\"echo {bar}\". Chuỗi này được truyền cho sh -c hoặc cmd.exe -c qua subprocess.run(argList). Mặc dù subprocess.run không dùng shell=True, nhưng lệnh được thực thi bởi shell thông qua -c, nên user input có thể chèn thêm lệnh shell. Đây là OS command injection.",
+  "cited_refs": [
+   "BenchmarkTest00165.py:31-57"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1557,
+  "completion_tokens": 731,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00166:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "User-controlled input from request.form.get('BenchmarkTest00166') is assigned to param, then copied into bar via map29039['keyB-29039']. bar is interpolated into a shell command string using an f-string: argStr += f\"echo {bar}\". That string is then executed with subprocess.run(argStr, shell=True, ...), allowing shell metacharacters in the user input to be interpreted by the shell. This matches the documented true positive criteria for Python command injection: user input flows into subprocess with shell=True and is string-interpolated into the command.",
+  "cited_refs": [
+   "BenchmarkTest00166.py:31-53",
+   "BenchmarkTest00166.py:41-64"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1676,
+  "completion_tokens": 503,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00167:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "User input từ request.form.get(\"BenchmarkTest00167\") tại dòng 31 được gán vào biến bar tại dòng 39 vì TestParam là chuỗi constant chứa 'should', nên nhánh else luôn thực thi. Biến bar sau đó được chèn trực tiếp vào chuỗi lệnh shell bằng f-string tại dòng 50 và được thực thi qua subprocess.run(..., shell=True) tại dòng 53. Theo tiêu chí CWE-78, user input flow vào subprocess với shell=True và được string-interpolate vào lệnh shell là command injection rõ ràng, không có sanitization hay allowlist.",
+  "cited_refs": [
+   "BenchmarkTest00167.py:31",
+   "BenchmarkTest00167.py:39",
+   "BenchmarkTest00167.py:50",
+   "BenchmarkTest00167.py:53"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1699,
+  "completion_tokens": 1052,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00168:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu người dùng từ request.form.get(\"BenchmarkTest00168\") được gán vào param, sau đó do guess luôn là 'A' nên bar = param. Biến bar được chèn trực tiếp vào chuỗi lệnh shell bằng f-string: argStr += f\"echo {bar}\". Chuỗi lệnh này được thực thi bằng subprocess.run(argStr, shell=True), cho phép shell giải thích các ký tự đặc biệt trong input người dùng, dẫn đến OS command injection.",
+  "cited_refs": [
+   "BenchmarkTest00168.py:28-70",
+   "BenchmarkTest00168.py:48-71"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1776,
+  "completion_tokens": 348,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00169:CWE-79",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu người dùng được đọc từ request.form.getlist('BenchmarkTest00169') tại dòng 31, gán vào param tại dòng 34. Do biểu thức (7*42) - num > 200 luôn false (294 - 106 = 188), bar luôn nhận giá trị param tại dòng 38. Giá trị này được chèn trực tiếp vào RESPONSE bằng f-string tại dòng 42 và trả về tại dòng 45 mà không có HTML escaping. Vì vậy attacker có thể gửi payload script qua form và nó được phản hồi trực tiếp trong HTTP response, gây reflected XSS.",
+  "cited_refs": [
+   "BenchmarkTest00169.py:28-45",
+   "BenchmarkTest00169.py:33-46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1307,
+  "completion_tokens": 474,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00177:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.9,
+  "reasoning": "Giá trị người dùng từ request.form được gán vào param, sau đó được truyền vào thing.doSomething(param) và kết quả bar được dùng trực tiếp để xây dựng fileName. fileName được nối với TESTFILES_DIR bằng f-string và truyền vào open(fileName, 'wb') mà không có os.path.basename(), os.path.abspath(), resolve + startsWith, hay bất kỳ kiểm tra boundary nào. Nếu bar chứa chuỗi như '../', attacker có thể thoát khỏi TESTFILES_DIR và ghi file ngoài thư mục cho phép, phù hợp CWE-22.",
+  "cited_refs": [
+   "BenchmarkTest00177.py:31-34",
+   "BenchmarkTest00177.py:39",
+   "BenchmarkTest00177.py:44-45"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1675,
+  "completion_tokens": 790,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00178:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'param' được lấy trực tiếp từ request.form.getlist('BenchmarkTest00178'), sau đó được chèn vào chuỗi và cắt bằng 'string84331[4:-17]'. Vì prefix 'help' có độ dài 4 và suffix 'snapes on a plane' có độ dài 17, nên 'bar' về cơ bản chính là 'param' do người dùng kiểm soát. Giá trị này được nối vào 'helpers.utils.TESTFILES_DIR' và truyền vào open(fileName, 'wb') mà không có kiểm tra basename/abspath/resolve. Kẻ tấn công có thể cung cấp chuỗi chứa '../' để thoát khỏi thư mục TESTFILES_DIR và ghi file bất kỳ, phù hợp với CWE-22 Path Traversal.",
+  "cited_refs": [
+   "BenchmarkTest00178.py:31-45"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1725,
+  "completion_tokens": 864,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00183:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "User input từ request.form được lưu vào map40535['keyB-40535'] tại line 38, nhưng biến bar sau đó bị gán lại bằng map40535['keyA-40535'] tại line 42. Giá trị của keyA-40535 là chuỗi cố định 'a-Value' tại line 37. Do đó fileName tại line 50 và open() tại line 51 không sử dụng đường dẫn do người dùng điều khiển, nên không có path traversal thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00183.py:37-42",
+   "BenchmarkTest00183.py:50-51"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1829,
+  "completion_tokens": 1057,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00184:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị được truyền vào open() là fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'. Biến bar được xác định bởi match guess, trong đó guess = possible[1] và possible = \"ABC\", nên guess luôn là 'B'. Do đó chỉ case 'B' được thực thi, gán bar = 'bob'. Các nhánh case 'A' và case 'C' | 'D' có dùng param từ request.form nhưng không bao giờ chạy. Vì vậy fileName không chứa dữ liệu do người dùng điều khiển, không có khả năng path traversal.",
+  "cited_refs": [
+   "BenchmarkTest00184.py:28-63",
+   "BenchmarkTest00184.py:41-64"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1688,
+  "completion_tokens": 856,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00191:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.form được gán vào param, nhưng giá trị được đưa vào RESPONSE là bar. Trong code, possible = \"ABC\" và guess = possible[1] luôn bằng 'B'. Do đó match guess chỉ thực thi case 'B', gán bar = 'bob'. Các nhánh case 'A' và case 'C' | 'D' có gán bar = param nhưng không thể thực thi. Vì vậy user-controlled data không được render vào HTTP response, nên không có reflected XSS thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00191.py:36-47",
+   "BenchmarkTest00191.py:51-55"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1439,
+  "completion_tokens": 626,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00194:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Biến bar được gán từ param (request.form) chỉ trong nhánh else của điều kiện if 7 * 42 - num > 200. Với num = 86, biểu thức 7 * 42 - num = 208, luôn lớn hơn 200, nên nhánh if luôn được thực thi và bar = 'This_should_always_happen'. Do đó, giá trị do người dùng kiểm soát không được chèn vào chuỗi XPath query ở dòng 49-50.",
+  "cited_refs": [
+   "BenchmarkTest00194.py:36-41",
+   "BenchmarkTest00194.py:49-50"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1773,
+  "completion_tokens": 1075,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00196:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` được đọc từ `request.form`, nhưng giá trị `guess` được gán cố định là `possible[1]` của chuỗi `\"ABC\"`, tức là `'B'`. Trong khối `match guess`, case `'B'` gán `bar = 'bob'`, không phải `param`. Do đó giá trị do người dùng kiểm soát không chảy vào chuỗi XPath ở dòng 55. Finding không thỏa tiêu chí true positive vì không có user-controlled input được chèn vào truy vấn XPath.",
+  "cited_refs": [
+   "BenchmarkTest00196.py:36-43",
+   "BenchmarkTest00196.py:55"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1826,
+  "completion_tokens": 457,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00198:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.form.getlist('BenchmarkTest00198') được gán vào param, sau đó do điều kiện (7*42) - num > 200 luôn false nên bar = param. Giá trị bar được chèn trực tiếp vào chuỗi XPath: query = f\"/Employees/Employee[@emplid=\\'{bar}\\']\" và truyền vào elementpath.select(root, query) mà không có sanitize, validation hay parameterization. Đây là XPath injection.",
+  "cited_refs": [
+   "BenchmarkTest00198.py:31-38",
+   "BenchmarkTest00198.py:46-47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1751,
+  "completion_tokens": 403,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00199:CWE-643",
+  "label": "abstain",
+  "confidence": 0.5,
+  "reasoning": "error: LLM lỗi sau 3 lần thử: Request timed out.",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 0,
+  "completion_tokens": 0,
+  "llm_calls": 0
+ },
+ {
+  "finding_id": "BenchmarkTest00200:CWE-643",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1742,
+  "completion_tokens": 8192,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00201:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "(kết luận lấy từ câu trả lời bị cắt cụt)",
+  "cited_refs": [
+   "BenchmarkTest00201.py:31-34",
+   "BenchmarkTest00201.py:47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1743,
+  "completion_tokens": 2125,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00202:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.88,
+  "reasoning": "(kết luận lấy từ câu trả lời bị cắt cụt)",
+  "cited_refs": [
+   "BenchmarkTest00202.py:46",
+   "BenchmarkTest00202.py:31-38"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1764,
+  "completion_tokens": 2247,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00203:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.8,
+  "reasoning": "User-controlled input `bar` có thể đến từ `request.form` (BenchmarkTest00203.py:31-34, 41), nhưng trước khi được chèn vào XPath, code kiểm tra và từ chối nếu `bar` chứa apostrophe `'` (BenchmarkTest00203.py:53-57). XPath query được xây dựng với string literal bọc bằng single quote: `@emplid='{bar}'` (BenchmarkTest00203.py:61). Vì attacker không thể đưa `'` vào `bar`, họ không thể thoát khỏi string literal để thay đổi cấu trúc XPath. Do đó, mặc dù không dùng parameterization, vector injection thực tế bị chặn bởi validation này.",
+  "cited_refs": [
+   "BenchmarkTest00203.py:53-57",
+   "BenchmarkTest00203.py:61-62"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1892,
+  "completion_tokens": 2723,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00205:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.form (line 31) được gán vào param, sau đó đưa vào configparser và lấy ra thành bar (line 42-43). bar tiếp tục được parse bằng xml.dom.minidom.parseString với parser SAX (line 49-53). Đặc biệt, parser.setFeature(xml.sax.handler.feature_external_ges, True) tại line 51 bật external general entities, cho phép trình phân tích XML xử lý thực thể ngoài, dẫn đến nguy cơ XXE đọc tệp hoặc truy cập nguồn ngoài. Vì vậy finding là true positive.",
+  "cited_refs": [
+   "BenchmarkTest00205.py:28-72",
+   "BenchmarkTest00205.py:33-57"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1929,
+  "completion_tokens": 2515,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00207:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.form.getlist('BenchmarkTest00207') được gán vào param, sau đó do guess = possible[0] luôn là 'A' nên bar = param. Giá trị bar được chèn trực tiếp vào chuỗi XPath bằng f-string và truyền vào root.xpath(query) mà không có sanitize, escape, validation hay parameterization. Đây là mẫu XPath injection điển hình.",
+  "cited_refs": [
+   "BenchmarkTest00207.py:31-34",
+   "BenchmarkTest00207.py:36-41",
+   "BenchmarkTest00207.py:55-56"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1826,
+  "completion_tokens": 319,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00209:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Input từ request.form.getlist(\"BenchmarkTest00209\") được gán vào param, sau đó được truyền qua thing.doSomething(param) thành bar. Giá trị bar được nối trực tiếp vào chuỗi XPath: query = \"\".join(['/Employees/Employee[@emplid=\\'', bar, '\\']']) và được thực thi tại root.xpath(query). Không có bằng chứng về parameterization, escaping, hay validation nghiêm ngặt trước khi bar được chèn vào XPath. Do đó, attacker có thể kiểm soát một phần query và thay đổi cấu trúc XPath, phù hợp với CWE-643 XPath Injection.",
+  "cited_refs": [
+   "BenchmarkTest00209.py:31-34",
+   "BenchmarkTest00209.py:39",
+   "BenchmarkTest00209.py:47-49"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1747,
+  "completion_tokens": 437,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00212:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.form.getlist(\"BenchmarkTest00212\") được gán vào param, sau đó do điều kiện (7*42) - num > 200 là false nên bar nhận giá trị param. Giá trị bar được nối trực tiếp vào chuỗi XPath và truyền vào root.xpath(query) mà không có sanitize, escape hay parameterization. Đây là luồng user-controlled input vào XPath query, phù hợp CWE-643.",
+  "cited_refs": [
+   "BenchmarkTest00212.py:31-34",
+   "BenchmarkTest00212.py:38",
+   "BenchmarkTest00212.py:46-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1753,
+  "completion_tokens": 408,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00256:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy giá trị người dùng `param` từ `request.form` không được đưa vào response. Điều kiện `if 7 * 42 - num > 200` với `num = 86` luôn đúng (294 - 86 = 208 > 200), nên `bar` luôn được gán chuỗi tĩnh `'This_should_always_happen'` thay vì `param`. `RESPONSE` cũng là chuỗi tĩnh, và `make_response` chỉ nhận body tĩnh cùng header chứa `bar` tĩnh. Do không có dữ liệu người dùng không được escape được đưa vào response, finding XSS này là false positive.",
+  "cited_refs": [
+   "BenchmarkTest00256.py:36-52",
+   "BenchmarkTest00256.py:28-51"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1494,
+  "completion_tokens": 842,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00257:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.form chỉ được đưa vào custom header 'yourBenchmarkTest00257', không được chèn vào HTML response body. RESPONSE body là chuỗi tĩnh 'The value of the bar parameter is now in a custom header.' nên không có dữ liệu người dùng được render vào trang web mà không escape. Do đó không đủ bằng chứng cho CWE-79 XSS.",
+  "cited_refs": [
+   "BenchmarkTest00257.py:40-44",
+   "BenchmarkTest00257.py:44"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1475,
+  "completion_tokens": 1677,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00259:CWE-601",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù user-controlled input từ request.form được gán vào param, nhưng giá trị được truyền vào flask.redirect là bar. bar được tính bằng biểu thức: \"This_should_always_happen\" if 7 * 18 + num > 200 else param. Với num = 106, 7 * 18 + num = 232, luôn lớn hơn 200, nên điều kiện luôn true và bar luôn là chuỗi cố định \"This_should_always_happen\". Do đó user input không thực sự flow vào redirect destination, không đủ bằng chứng cho open redirect.",
+  "cited_refs": [
+   "BenchmarkTest00259.py:36-42"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1295,
+  "completion_tokens": 572,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00263:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "eval(bar) ở dòng 51 không nhận dữ liệu người dùng trực tiếp. Trong code, possible = \"ABC\" và guess = possible[1] luôn là 'B', nên nhánh match guess case 'B' luôn gán bar = 'bob'. Do đó eval() chỉ thực thi với hằng số 'bob', không phải user-controlled input. Vì vậy không thỏa tiêu chí CWE-94 code injection do dữ liệu người dùng được thực thi như mã.",
+  "cited_refs": [
+   "BenchmarkTest00263.py:36-43",
+   "BenchmarkTest00263.py:49-52"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1484,
+  "completion_tokens": 620,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00264:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "exec(bar) tại dòng 44 không nhận user-controlled input trong luồng thực thi. bar được gán từ param (dòng 41) chỉ khi điều kiện if 7 * 42 - num > 200 là false. Tuy nhiên, num = 86 nên 7 * 42 - num = 208 > 200 luôn true, do đó bar luôn là chuỗi hardcoded 'This_should_always_happen' (dòng 39). Vì vậy, dữ liệu từ request.form.getlist không thể đến exec, không thỏa tiêu chí CWE-94 code injection do user input.",
+  "cited_refs": [
+   "BenchmarkTest00264.py:36-44"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1468,
+  "completion_tokens": 643,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00265:CWE-90",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.form.getlist(\"BenchmarkTest00265\") được gán vào param rồi bar, sau đó được chèn trực tiếp vào LDAP filter bằng f-string tại dòng 42 và truyền vào conn.search tại dòng 45. Không có bước sanitize, escape ký tự đặc biệt LDAP, hay parameterization. Do đó attacker có thể thao túng LDAP query logic, phù hợp CWE-90 LDAP Injection.",
+  "cited_refs": [
+   "BenchmarkTest00265.py:31-36",
+   "BenchmarkTest00265.py:42",
+   "BenchmarkTest00265.py:45"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1771,
+  "completion_tokens": 304,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00268:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "User input từ request.form (param) được gán cho biến bar (BenchmarkTest00268.py:31-40), sau đó được string-interpolate vào lệnh shell thông qua f-string f\"echo {bar}\" (BenchmarkTest00268.py:53). Lệnh này được truyền cho sh -c hoặc cmd.exe -c (BenchmarkTest00268.py:47-52) và thực thi qua subprocess.run (BenchmarkTest00268.py:55). Mặc dù subprocess.run không dùng shell=True, việc truyền string chứa user input cho sh -c / cmd.exe -c tương đương với shell=True, cho phép attacker inject các lệnh shell khác (ví dụ: ; rm -rf /, $(...), backticks). Đây là OS command injection điển hình.",
+  "cited_refs": [
+   "BenchmarkTest00268.py:31-40",
+   "BenchmarkTest00268.py:47-55"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1539,
+  "completion_tokens": 844,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00270:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu `bar` được xây dựng trực tiếp từ `request.form.getlist(\"BenchmarkTest00270\")`, tức là dữ liệu do người dùng kiểm soát. Sau đó, dữ liệu này được truyền vào `yaml.load(bar, Loader=yaml.Loader)`. Theo tài liệu, `yaml.load()` với `Loader=yaml.Loader` (không phải `SafeLoader`) có thể tạo đối tượng Python tùy ý và dẫn đến thực thi mã khi xử lý dữ liệu không tin cậy. Việc thêm hậu tố `'_SafeStuff'` không loại bỏ rủi ro. Do đó, đây là true positive cho CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00270.py:31-41",
+   "BenchmarkTest00270.py:27-28"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1454,
+  "completion_tokens": 622,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00273:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Đường dẫn tệp được xây dựng trực tiếp từ tham số form do người dùng điều khiển: param = wrapped.get_form_parameter(\"BenchmarkTest00273\") tại dòng 34, sau đó chỉ được base64 encode/decode mà không có bất kỳ sanitize hay validation nào, rồi được chèn vào fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}' và gọi open(fileName, 'rb') tại dòng 49. Không có os.path.basename(), os.path.abspath(), resolve + startsWith, hay bất kỳ kiểm tra nào đảm bảo đường dẫn nằm trong TESTFILES_DIR. Do đó attacker có thể sử dụng chuỗi như ../../ để thoát khỏi thư mục cho phép và đọc tệp bất kỳ, phù hợp CWE-22 Path Traversal.",
+  "cited_refs": [
+   "BenchmarkTest00273.py:34-49"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1806,
+  "completion_tokens": 582,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00284:CWE-89",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu người dùng được lấy từ form parameter 'BenchmarkTest00284' tại dòng 34, sau đó được gán vào biến 'bar' tại dòng 40. Biến 'bar' được chèn trực tiếp vào câu truy vấn SQL bằng f-string tại dòng 44 và thực thi qua cur.execute(sql) tại dòng 47. Không có parameterized query hoặc escaping, nên đây là SQL Injection hợp lệ.",
+  "cited_refs": [
+   "BenchmarkTest00284.py:34-47",
+   "BenchmarkTest00284.py:44-47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1511,
+  "completion_tokens": 518,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00291:CWE-611",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "XML data passed to xml.dom.minidom.parseString is bar, which is retrieved from configparser key 'keyA-53832' set to constant 'a_Value' (BenchmarkTest00291.py:43-45). The user-supplied param is only stored in 'keyB-53832' and never flows into bar or the XML parser. Therefore no attacker-controlled XML is parsed, so CWE-611 XXE is not exploitable here.",
+  "cited_refs": [
+   "BenchmarkTest00291.py:43-45"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1917,
+  "completion_tokens": 1529,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00292:CWE-611",
+  "label": "false_positive",
+  "confidence": 0.85,
+  "reasoning": "Mặc dù biến bar nhận từ request form và được parse bằng xml.dom.minidom.parseString, parser được tạo bằng xml.sax.make_parser() và code có comment 'all features are disabled by default'. Trong ngữ cảnh CWE-611, điểm then chốt là trình phân tích có xử lý external entity hay không. Vì parser SAX ở đây được tạo với các feature mặc định bị tắt, đặc biệt là external general entities, nên không có bằng chứng cho thấy external entity được resolve để đọc tệp hoặc gọi mạng. Do đó finding này là false positive đối với CWE-611.",
+  "cited_refs": [
+   "BenchmarkTest00292.py:35-59",
+   "BenchmarkTest00292.py:28-73"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1767,
+  "completion_tokens": 2863,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00293:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Mã nhận dữ liệu XML từ form parameter do người dùng kiểm soát tại 'param = wrapped.get_form_parameter(\"BenchmarkTest00293\")', sau đó gán vào 'bar' và truyền trực tiếp vào 'xml.dom.minidom.parseString(bar, parser)'. Parser được tạo bằng 'xml.sax.make_parser()' mà không thấy cấu hình vô hiệu hóa DTD/external entities, và không sử dụng 'defusedxml'. Do đó, dữ liệu XML không tin cậy có thể khai thác XXE, phù hợp CWE-611.",
+  "cited_refs": [
+   "BenchmarkTest00293.py:34-49",
+   "BenchmarkTest00293.py:42-49"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1743,
+  "completion_tokens": 555,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00294:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.92,
+  "reasoning": "User-controlled input from the HTTP form parameter 'BenchmarkTest00294' is assigned to 'bar' and then parsed by xml.dom.minidom.parseString using a native Python SAX parser. The code explicitly enables xml.sax.handler.feature_external_ges, which allows external general entity resolution. This creates an XXE risk because attacker-supplied XML can reference external entities such as local files or network resources. The use of the native xml library instead of defusedxml, combined with external entity support enabled, matches CWE-611.",
+  "cited_refs": [
+   "BenchmarkTest00294.py:32-56",
+   "BenchmarkTest00294.py:28-71",
+   "BenchmarkTest00294.py:21-29"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1777,
+  "completion_tokens": 1840,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00334:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng `param` được lấy từ form và gán cho `bar`, nhưng `bar` chỉ được đưa vào custom HTTP header `yourBenchmarkTest00334` trong `make_response((RESPONSE, {'yourBenchmarkTest00334': bar}))`. Response body `RESPONSE` chỉ chứa chuỗi tĩnh `'The value of the bar parameter is now in a custom header.'`, không chèn `param`/`bar` vào HTML. Vì vậy không có dữ liệu người dùng được render vào trang web mà không escape, không thỏa điều kiện CWE-79 XSS. `make_response` ở đây không tạo reflected XSS vì user input không nằm trong body HTML.",
+  "cited_refs": [
+   "BenchmarkTest00334.py:37-53",
+   "BenchmarkTest00334.py:28-52"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1510,
+  "completion_tokens": 1035,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00336:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie với tham số secure=False, trong khi httponly=True. Tham số secure=False nghĩa là cookie không được bảo vệ bằng cờ Secure, do đó có thể bị gửi qua kết nối HTTP không mã hóa, phù hợp với CWE-614. Không có bằng chứng nào cho thấy cookie này được cấu hình secure ở nơi khác.",
+  "cited_refs": [
+   "BenchmarkTest00336.py:60-63"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1769,
+  "completion_tokens": 356,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00342:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy biến `param` được lấy trực tiếp từ form parameter của request HTTP tại dòng 34, sau đó được gán vào `configparser` và đọc lại thành `bar` tại dòng 45. Biến `bar` này không được kiểm tra, sanitize hay giới hạn thành literal an toàn, mà được truyền trực tiếp vào `eval(bar)` tại dòng 49. Vì `eval()` có thể thực thi mã Python tùy ý, đây là code injection CWE-94.",
+  "cited_refs": [
+   "BenchmarkTest00342.py:34-49"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1623,
+  "completion_tokens": 681,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00343:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.97,
+  "reasoning": "eval(bar) tại dòng 45 thực thi biểu thức Python. bar được tạo từ thing.doSomething(param), trong đó param là form parameter lấy từ request tại dòng 34. Không có bằng chứng về kiểm tra hoặc sanitize trước eval, nên dữ liệu người dùng có thể dẫn đến code injection.",
+  "cited_refs": [
+   "BenchmarkTest00343.py:34-45"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1432,
+  "completion_tokens": 685,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00345:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "eval(bar) tại BenchmarkTest00345.py:53-54 không nhận dữ liệu người dùng vì bar được gán cuối cùng là map7018['keyA-7018'] = 'a-Value' tại BenchmarkTest00345.py:39 và BenchmarkTest00345.py:44, ghi đè giá trị trước đó từ param tại BenchmarkTest00345.py:43. Do đó không có data flow từ request form parameter đến eval. Ngoài ra, sanitizer tại BenchmarkTest00345.py:46 sẽ trả về trước eval nếu bar không phải string literal đơn giản.",
+  "cited_refs": [
+   "BenchmarkTest00345.py:43-44",
+   "BenchmarkTest00345.py:53-54",
+   "BenchmarkTest00345.py:46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1694,
+  "completion_tokens": 1186,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00346:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy giá trị người dùng `param` được lấy từ form request, nhưng chỉ được gán vào `keyB-43631` của configparser. Biến `bar` được gán lại bằng `conf43631.get('section43631', 'keyA-43631')`, tức là lấy giá trị hardcoded `'a_Value'`, không phải `param`. Do đó `exec(bar)` không nhận dữ liệu do người dùng kiểm soát, nên không đủ điều kiện CWE-94 code injection.",
+  "cited_refs": [
+   "BenchmarkTest00346.py:34-45",
+   "BenchmarkTest00346.py:45-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1661,
+  "completion_tokens": 842,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00349:CWE-502",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu từ request được đọc vào param và lưu vào map69172['keyB-69172'], nhưng trước khi gọi pickle.loads, biến bar bị gán lại từ map69172['keyA-69172'], mà giá trị này là chuỗi literal 'a-Value' được khởi tạo trong cùng hàm. Không có bằng chứng cho thấy map69172['keyA-69172'] bị thay đổi bởi dữ liệu người dùng. Do đó pickle.loads() không nhận dữ liệu untrusted, nên không đủ bằng chứng để xác nhận CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00349.py:28-64"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1750,
+  "completion_tokens": 1229,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00350:CWE-78",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ form được lưu vào map11630['keyB-11630'] và tạm thời gán cho bar, nhưng bar sau đó bị ghi đè bằng map11630['keyA-11630'] có giá trị cố định 'a-Value'. Vì vậy biến bar được chèn vào lệnh shell là hằng số, không phải untrusted input. subprocess.run() với shell=True ở đây chỉ thực thi lệnh cố định, nên không thỏa tiêu chí OS command injection do dữ liệu người dùng không chảy vào lệnh.",
+  "cited_refs": [
+   "BenchmarkTest00350.py:42-44",
+   "BenchmarkTest00350.py:55-58"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1756,
+  "completion_tokens": 1277,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00353:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'bar' bắt nguồn từ user input: 'param' được lấy từ tên form field trong request.form.keys() tại BenchmarkTest00353.py:32-34. Sau đó 'bar' chỉ được base64 encode rồi decode lại, không có bất kỳ bước sanitize hay validate nào. Tại BenchmarkTest00353.py:47-48, 'bar' được nối trực tiếp vào 'helpers.utils.TESTFILES_DIR' và truyền vào open(fileName, 'rb'). Không có os.path.basename(), os.path.abspath(), os.path.realpath(), hoặc kiểm tra path nằm trong thư mục gốc. Do đó attacker có thể cung cấp chuỗi như '../../etc/passwd' để thoát khỏi TESTFILES_DIR và đọc tệp ngoài phạm vi cho phép, phù hợp CWE-22.",
+  "cited_refs": [
+   "BenchmarkTest00353.py:32-34",
+   "BenchmarkTest00353.py:37-39",
+   "BenchmarkTest00353.py:47-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1787,
+  "completion_tokens": 773,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00355:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Biến bar được gán từ conf4255.get('section4255', 'keyA-4255'), trong khi keyA-4255 được set bằng giá trị cứng 'a_Value'. Giá trị user-controlled param chỉ được set vào keyB-4255 và không được đọc ra để gán cho bar. Do đó fileName tại dòng 49 không chứa dữ liệu do người dùng điều khiển, nên không có path traversal thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00355.py:43-44",
+   "BenchmarkTest00355.py:49-50"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1876,
+  "completion_tokens": 1152,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00356:CWE-22",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1769,
+  "completion_tokens": 6148,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00414:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng `param` được lấy từ `request.form` nhưng đã được sanitize bằng `html.escape(param)` trước khi sử dụng. Giá trị này chỉ được đặt vào custom HTTP header `yourBenchmarkTest00414`, không được nhúng vào HTML response body. Response body là chuỗi tĩnh `'The value of the bar parameter is now in a custom header.'`, không chứa dữ liệu người dùng. Do đó không có vector XSS qua `flask.make_response()` trong đoạn code này.",
+  "cited_refs": [
+   "BenchmarkTest00414.py:39-39",
+   "BenchmarkTest00414.py:42-46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1463,
+  "completion_tokens": 570,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00415:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie(...) với tham số secure=True và httponly=True. CWE-614 yêu cầu xét cookie thiếu thuộc tính Secure, nhưng ở đây thuộc tính Secure đã được bật. Việc thiếu samesite có thể là vấn đề cấu hình cookie khác, nhưng không đủ để xác nhận CWE-614.",
+  "cited_refs": [
+   "BenchmarkTest00415.py:62-65"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1780,
+  "completion_tokens": 466,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00416:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Finding báo CWE-614 là cookie thiếu thuộc tính Secure. Tuy nhiên, tại vị trí set_cookie, code đã truyền secure=True và httponly=True, do đó cookie không bị gửi qua kênh không mã hóa theo nghĩa CWE-614. Việc thiếu samesite có thể là vấn đề cấu hình khác, nhưng không đủ để xác nhận CWE-614.",
+  "cited_refs": [
+   "BenchmarkTest00416.py:59-62"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1762,
+  "completion_tokens": 331,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00422:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "eval(bar) tại dòng 44 thực thi biểu thức Python từ biến bar. bar được tạo từ thing.doSomething(param), trong đó param được lấy trực tiếp từ request.form.keys() (dòng 32-34), tức là dữ liệu do người dùng kiểm soát. Không có bằng chứng cho thấy doSomething() hoặc bất kỳ bước nào khác đã sanitize, validate, hoặc giới hạn bar thành literal an toàn. Do đó, attacker có thể cung cấp form field name chứa mã Python để thực thi mã tùy ý, phù hợp CWE-94 Code Injection.",
+  "cited_refs": [
+   "BenchmarkTest00422.py:31-52",
+   "BenchmarkTest00422.py:28-51"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1412,
+  "completion_tokens": 819,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00424:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "exec(bar) tại dòng 47 không thực thi dữ liệu người dùng. Biến bar được khởi tạo là chuỗi hardcode \"alsosafe\"; nếu param có giá trị, bar được gán từ lst[1] sau khi lst.pop(0), và danh sách lúc đó là [param, \"moresafe\"], nên lst[1] luôn là \"moresafe\". Do đó bar chỉ có thể là \"alsosafe\" hoặc \"moresafe\", không phải user-controlled input. Không có đường dẫn dữ liệu từ request.form đến exec().",
+  "cited_refs": [
+   "BenchmarkTest00424.py:35-54",
+   "BenchmarkTest00424.py:28-53"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1498,
+  "completion_tokens": 932,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00425:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Biến `bar` được truyền vào `exec()` tại dòng 43. `bar` được tạo từ `string54686[4:-17]`, trong đó `string54686 = 'help' + param + 'snapes on a plane'`. Chuỗi `'help'` có độ dài 4 và `'snapes on a plane'` có độ dài 17, nên phép slice `[4:-17]` thực chất giữ lại toàn bộ `param`. `param` được gán từ `name` trong `request.form.keys()`, tức là tên trường form do người dùng kiểm soát. Điều kiện `if \"BenchmarkTest00425\" in request.form.getlist(name)` chỉ yêu cầu giá trị của trường form chứa chuỗi cố định, không ngăn người dùng đặt tên trường form thành mã Python tùy ý. Do đó, attacker có thể gửi form với tên trường là mã Python và giá trị chứa `BenchmarkTest00425`, khiến `exec()` thực thi mã tùy ý. Không có allowlist, regex, hay validation nào trước `exec()`. Đây là code injection rõ ràng.",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1502,
+  "completion_tokens": 1426,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00426:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.85,
+  "reasoning": "(kết luận lấy từ câu trả lời bị cắt cụt)",
+  "cited_refs": [
+   "BenchmarkTest00426.py:50-50",
+   "BenchmarkTest00426.py:57"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1684,
+  "completion_tokens": 3480,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00432:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu người dùng từ request.form.keys() được gán vào biến param, sau đó được truyền qua base64 encode/decode nhưng không thay đổi nội dung, rồi được chèn trực tiếp vào chuỗi lệnh shell bằng f-string: argStr += f\"echo {bar}\". Chuỗi lệnh này được thực thi bằng subprocess.run(argStr, shell=True), cho phép shell giải thích các ký tự đặc biệt trong input người dùng. Đây là mẫu OS command injection điển hình theo tài liệu: user input flows into subprocess call with shell=True và string-interpolated into shell command string.",
+  "cited_refs": [
+   "BenchmarkTest00432.py:28-63",
+   "BenchmarkTest00432.py:41-64",
+   "BenchmarkTest00432.py:21-29"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1641,
+  "completion_tokens": 447,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00439:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'param' được lấy trực tiếp từ request.headers.get('BenchmarkTest00439') và không được kiểm tra/sanitize. Sau các thao tác nối chuỗi và slice, 'bar' vẫn có thể chứa nội dung do người dùng kiểm soát, bao gồm cả chuỗi '../'. Giá trị này được ghép trực tiếp vào 'fileName' và truyền vào open(fileName, 'rb'), cho phép attacker đọc tệp ngoài thư mục TESTFILES_DIR. Không có os.path.basename(), os.path.abspath(), hay kiểm tra boundary nào được áp dụng.",
+  "cited_refs": [
+   "BenchmarkTest00439.py:31-47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1796,
+  "completion_tokens": 795,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00442:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.9,
+  "reasoning": "Giá trị bar được lấy từ request.headers.get(\"BenchmarkTest00442\"), tức là user-controlled, sau đó được nối trực tiếp vào fileName và truyền vào open(fileName, 'wb'). Kiểm tra if '../' in bar chỉ là blacklist yếu, không đủ để ngăn path traversal vì không chặn các biến thể khác như backslash trên Windows, absolute path, hoặc các kỹ thuật bypass khác. Không có validation an toàn như os.path.basename() hay os.path.abspath() để đảm bảo đường dẫn nằm trong TESTFILES_DIR. Do đó, sink open() vẫn có nguy cơ truy cập tệp ngoài thư mục cho phép.",
+  "cited_refs": [
+   "BenchmarkTest00442.py:28-67",
+   "BenchmarkTest00442.py:39-63"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1746,
+  "completion_tokens": 1756,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00450:CWE-79",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.headers.get(\"Referer\") được gán vào biến bar và format trực tiếp vào RESPONSE rồi trả về HTTP response mà không có HTML escaping. Vì 'should' in bar luôn đúng nên bar = param, dữ liệu user-controlled được render trực tiếp vào response, dẫn đến Reflected XSS.",
+  "cited_refs": [
+   "BenchmarkTest00450.py:28-45"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1320,
+  "completion_tokens": 642,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00453:CWE-79",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu user-controlled được lấy từ HTTP header 'Referer' tại request.headers.get(\"Referer\"), sau đó chỉ được base64 encode rồi decode lại, không có HTML escaping hay sanitization. Giá trị này được chèn trực tiếp vào RESPONSE bằng string formatting và trả về từ Flask view. Vì response là HTML string, attacker có thể kiểm soát header Referer để inject payload script, dẫn đến Reflected XSS.",
+  "cited_refs": [
+   "BenchmarkTest00453.py:28-45",
+   "BenchmarkTest00453.py:33-46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1356,
+  "completion_tokens": 400,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00454:CWE-89",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu người dùng được lấy từ request.headers.get(\"BenchmarkTest00454\") tại dòng 31, sau đó chỉ được base64 encode/decode tại dòng 36-37. Base64 encode/decode không phải là sanitization hay parameterization; attacker có thể gửi header là base64 của payload SQL hợp lệ, khi đó bar sẽ chứa payload. Giá trị bar được nhúng trực tiếp vào câu truy vấn SQL bằng f-string tại dòng 41 và thực thi tại dòng 44, không dùng parameterized query. Vì vậy đây là SQL injection thực sự.",
+  "cited_refs": [
+   "BenchmarkTest00454.py:31-44"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1520,
+  "completion_tokens": 699,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00458:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Biến bar được gán giá trị hằng số \"This_should_always_happen\" vì điều kiện 7 * 18 + num > 200 luôn đúng (126 + 106 = 232 > 200). Do đó giá trị user-controlled từ request.headers.get(\"BenchmarkTest00458\") không bao giờ được đưa vào chuỗi XPath. Vì vậy không có user input flow vào query, nên finding XPath Injection là false positive.",
+  "cited_refs": [
+   "BenchmarkTest00458.py:37-37",
+   "BenchmarkTest00458.py:51-52"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1795,
+  "completion_tokens": 631,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00460:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Code nhận dữ liệu XML từ request.headers.get(\"BenchmarkTest00460\"), gán vào bar, sau đó parse bằng xml.sax.make_parser() và xml.dom.minidom.parseString(bar, parser). Đặc biệt, parser.setFeature(xml.sax.handler.feature_external_ges, True) bật xử lý external general entities, cho phép XML external entity reference. Đây là điều kiện đủ để xảy ra XXE theo CWE-611, không thấy defusedxml hoặc cơ chế vô hiệu hóa external entity.",
+  "cited_refs": [
+   "BenchmarkTest00460.py:31-45"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1700,
+  "completion_tokens": 581,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00463:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu người dùng từ HTTP header 'BenchmarkTest00463' được gán vào biến bar và sau đó được chèn trực tiếp vào chuỗi XPath bằng f-string tại dòng 45, rồi truyền vào root.xpath(query) tại dòng 46. Không có bước sanitize, escape, validation hay parameterization nào ngăn chặn việc attacker chèn ký tự đặc biệt XPath để thay đổi cấu trúc truy vấn. Do đó đây là XPath Injection thực sự.",
+  "cited_refs": [
+   "BenchmarkTest00463.py:31-37",
+   "BenchmarkTest00463.py:45-46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1711,
+  "completion_tokens": 361,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00464:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.headers.get(\"BenchmarkTest00464\") được gán cho param, sau đó chỉ được base64 encode/decode mà không có validation hay escaping. Giá trị bar được nối trực tiếp vào chuỗi XPath tại dòng 45 và truyền vào root.xpath(query) tại dòng 47. Đây là user-controlled input được ghép vào XPath query không có parameterization/sanitization, cho phép attacker phá vỡ cấu trúc truy vấn, ví dụ thoát khỏi predicate @emplid='...' để truy vấn node khác hoặc bypass điều kiện. Do đó finding là true positive.",
+  "cited_refs": [
+   "BenchmarkTest00464.py:31",
+   "BenchmarkTest00464.py:45",
+   "BenchmarkTest00464.py:47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1765,
+  "completion_tokens": 354,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00465:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Mặc dù `param` được lấy từ request header, nhưng nó không được sử dụng trong XPath query. Biến `bar` được gán bằng biểu thức điều kiện: `bar = \"This_should_always_happen\" if 7 * 18 + num > 200 else param`. Với `num = 106`, `7 * 18 + num = 232 > 200`, nên điều kiện luôn đúng và `bar` luôn nhận giá trị hằng số `\"This_should_always_happen\"`. Do đó, dữ liệu người dùng không flow vào `query` được truyền cho `root.xpath(query)`, không có XPath injection thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00465.py:35-37",
+   "BenchmarkTest00465.py:45-47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1753,
+  "completion_tokens": 666,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00466:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.headers.get(\"BenchmarkTest00466\") được gán trực tiếp vào bar và chèn vào chuỗi XPath bằng f-string tại dòng 43, sau đó được truyền vào lxml.etree.XPath(query) tại dòng 44. Không có bước sanitize, escape, validation hay parameterization nào ngăn attacker chèn ký tự đặc biệt như ' để thay đổi cấu trúc truy vấn. Đây là XPath injection thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00466.py:31-44"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1707,
+  "completion_tokens": 267,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00467:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` được lấy từ request header, nhưng trong code `num = 86` và điều kiện `7 * 42 - num > 200` luôn đúng vì `294 - 86 = 208 > 200`. Do đó `bar` luôn được gán chuỗi cố định `'This_should_always_happen'`, không phải `param`. Vì vậy user-controlled input không thực sự flow vào XPath query tại dòng 49, nên finding là false positive.",
+  "cited_refs": [
+   "BenchmarkTest00467.py:28-62",
+   "BenchmarkTest00467.py:37-61"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1783,
+  "completion_tokens": 1668,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00468:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy biến bar chỉ nhận giá trị từ request.headers trong nhánh else, nhưng điều kiện if 7 * 42 - num > 200 với num = 86 luôn đúng (294 - 86 = 208 > 200), nên bar luôn được gán chuỗi cố định 'This_should_always_happen'. Do đó user-controlled input không thực sự flow vào XPath query được xây dựng tại dòng 54 và thực thi tại dòng 55. Vì vậy finding XPath injection này là false positive.",
+  "cited_refs": [
+   "BenchmarkTest00468.py:35-40",
+   "BenchmarkTest00468.py:54-55"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1824,
+  "completion_tokens": 1291,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00469:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "User-controlled input `bar` không được ghép trực tiếp vào chuỗi XPath. Chuỗi query là cố định: `/Employees/Employee[@emplid=$name]`, và `bar` được truyền như named variable binding `name=bar` cho `root.xpath`. Đây là cơ chế parameterization/variable binding của lxml, không phải string interpolation/concatenation, nên không cho phép attacker thay đổi cấu trúc XPath thông qua `bar`. Base64 encode/decode cũng không phải sanitization, nhưng không làm phát sinh injection vì input không nằm trong query string.",
+  "cited_refs": [
+   "BenchmarkTest00469.py:45-46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1751,
+  "completion_tokens": 460,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00493:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.headers.get(\"Referer\") (dòng 31) chỉ được gán vào biến bar và sau đó đặt vào custom HTTP header 'yourBenchmarkTest00493' (dòng 48). Body của response (RESPONSE) là chuỗi tĩnh 'The value of the bar parameter is now in a custom header.' (dòng 44-46), không chứa dữ liệu người dùng. Vì vậy, không có dữ liệu người dùng nào được đưa vào HTML body để trình duyệt render và thực thi mã. make_response ở đây không tạo vector XSS server-side.",
+  "cited_refs": [
+   "BenchmarkTest00493.py:31-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1502,
+  "completion_tokens": 1094,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00496:CWE-601",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input do người dùng kiểm soát được đọc từ request.headers.get(\"BenchmarkTest00496\") tại dòng 31. Biến bar được gán bằng param vì điều kiện (7*42) - 106 = 188 không lớn hơn 200, nên nhánh an toàn không bao giờ chạy. Giá trị bar sau đó được truyền trực tiếp vào flask.redirect(bar) tại dòng 41 mà không có kiểm tra domain, prefix, allowlist hay chặn protocol-relative. Do đó attacker có thể đặt header thành URL bên ngoài để gây open redirect.",
+  "cited_refs": [
+   "BenchmarkTest00496.py:31-41"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1273,
+  "completion_tokens": 555,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00504:CWE-94",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1532,
+  "completion_tokens": 4325,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00507:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu `bar` được lấy từ HTTP header `BenchmarkTest00507` qua `request.headers.get(...)` tại dòng 31. Vì `possible = \"ABC\"` và `guess = possible[0]` luôn là `'A'`, nhánh `case 'A'` tại dòng 39-40 gán `bar = param`, tức là dữ liệu do người dùng kiểm soát. Sau đó, dòng 55 gọi `pickle.loads(base64.urlsafe_b64decode(bar))`, thực hiện deserialization pickle trên dữ liệu không tin cậy. Theo tài liệu, `pickle.loads()` trên dữ liệu từ HTTP request là critical/high vì attacker có thể tạo pickle bytes để thực thi mã tùy ý. Do đó finding là true positive.",
+  "cited_refs": [
+   "BenchmarkTest00507.py:28-66",
+   "BenchmarkTest00507.py:43-67"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1655,
+  "completion_tokens": 530,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00508:CWE-502",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dòng 55 gọi pickle.loads(base64.urlsafe_b64decode(bar)), nhưng bar không nhận dữ liệu từ request trong nhánh thực thi. possible = \"ABC\" và guess = possible[1] luôn là 'B', nên match guess chỉ chạy case 'B' và gán bar = 'bob' (hardcoded). Các nhánh case 'A' hoặc 'C' | 'D' gán bar = param không bao giờ được thực thi. Do đó pickle.loads không xử lý dữ liệu untrusted từ HTTP, không thỏa tiêu chí true positive của CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00508.py:35-46",
+   "BenchmarkTest00508.py:55"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1655,
+  "completion_tokens": 788,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00509:CWE-502",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `pickle.loads()` được gọi trong Flask route, nhưng dữ liệu được deserialize là `base64.urlsafe_b64decode(bar)`, trong đó `bar` không nhận dữ liệu từ request. Theo code, `param` lấy từ `request.headers.get(...)` chỉ được gán vào `string33385`, còn `copy` được khởi tạo từ `string33385` rỗng rồi chỉ thêm chuỗi cố định `'SomeOKString'`, sau đó `bar = copy`. Vì vậy `bar` là chuỗi literal nội bộ, không phải untrusted data. Do đó không thỏa tiêu chí CWE-502: deserialization dữ liệu không tin cậy.",
+  "cited_refs": [
+   "BenchmarkTest00509.py:28-61",
+   "BenchmarkTest00509.py:38-62"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1619,
+  "completion_tokens": 797,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00511:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "User input từ request.headers.get('BenchmarkTest00511') được gán vào bar mà không có sanitize (lst.pop(0) chỉ bỏ 'safe', bar = lst[0] vẫn là param). bar sau đó được chèn trực tiếp vào shell command string bằng f-string: argList.append(f\"echo {bar}\"). subprocess.run(argList) thực thi 'sh -c' hoặc 'cmd.exe -c' với string lệnh đó, nên shell sẽ parse và thực thi nội dung user input, cho phép command injection. Mặc dù subprocess.run không có shell=True, việc truyền '-c' cho shell tương đương shell=True về mặt parse lệnh.",
+  "cited_refs": [
+   "BenchmarkTest00511.py:31-57"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1558,
+  "completion_tokens": 1335,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00512:CWE-78",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "User input từ request.headers (line 31) được lưu vào configparser key 'keyB-41882' (line 41), nhưng biến bar được gán từ key 'keyA-41882' có giá trị constant 'a_Value' (line 40, 42). Do đó bar không chứa dữ liệu người dùng. Lệnh shell được xây dựng từ bar constant (line 53) và gọi subprocess.run với shell=True (line 56). Vì không có user input flow vào lệnh, không thỏa mãn tiêu chí CWE-78. Đây có thể là bad practice do shell=True nhưng không phải command injection exploitable.",
+  "cited_refs": [
+   "BenchmarkTest00512.py:31-42",
+   "BenchmarkTest00512.py:53-56"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1738,
+  "completion_tokens": 1244,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00513:CWE-502",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `yaml.load(bar, Loader=yaml.Loader)` sử dụng loader không an toàn, nhưng dữ liệu `bar` không phải là dữ liệu không tin cậy. Theo code, `num = 86` và điều kiện `7 * 42 - num > 200` luôn đúng vì `294 - 86 = 208 > 200`, nên `bar` luôn được gán chuỗi hằng `'This_should_always_happen'` thay vì `param` từ request header. Do đó không có deserialization của dữ liệu untrusted, không thỏa mãn CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00513.py:35-40"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1495,
+  "completion_tokens": 1537,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00518:CWE-22",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1895,
+  "completion_tokens": 7299,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00520:CWE-22",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1858,
+  "completion_tokens": 7091,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00521:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'bar' được lấy trực tiếp từ header do người dùng kiểm soát ('request.headers.getlist(\"BenchmarkTest00521\")') và không được sanitize. Khi 'param' khác rỗng, 'bar' chính là 'param' sau các thao tác list. Giá trị này được nối vào đường dẫn tệp 'fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}' và truyền vào 'open(fileName, \"wb\")' mà không có kiểm tra basename/abspath hoặc confine directory. Do đó, attacker có thể khai thác chuỗi '../' hoặc các thành phần đường dẫn khác để ghi tệp ngoài thư mục cho phép, phù hợp với CWE-22.",
+  "cited_refs": [
+   "BenchmarkTest00521.py:32-35",
+   "BenchmarkTest00521.py:38-44",
+   "BenchmarkTest00521.py:49-50"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1748,
+  "completion_tokens": 828,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00529:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Giá trị người dùng được lấy từ HTTP header 'BenchmarkTest00529' tại dòng 32-35, sau đó được gán vào 'bar' và dùng trực tiếp để xây dựng đường dẫn tệp tại dòng 49: fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'. Đường dẫn này được truyền vào open(fileName, 'rb') tại dòng 50 mà không có bất kỳ bước kiểm tra nào như os.path.basename(), os.path.abspath(), os.path.realpath(), hay kiểm tra kết quả có nằm trong TESTFILES_DIR. Kẻ tấn công có thể cung cấp chuỗi như '../../etc/passwd' để thoát khỏi thư mục dự định và đọc tệp bất kỳ, do đó đây là path traversal thực sự.",
+  "cited_refs": [
+   "BenchmarkTest00529.py:32-35",
+   "BenchmarkTest00529.py:39-41",
+   "BenchmarkTest00529.py:49-50"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1794,
+  "completion_tokens": 655,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00530:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` được lấy từ request header (user-controlled), nhưng giá trị `guess` được gán cố định là `possible[1]` (tức là `'B'`). Trong khối `match guess`, nhánh `case 'B'` gán `bar = 'bob'` (hardcoded), không sử dụng `param`. Do đó, `fileName` tại dòng 53 không chứa dữ liệu do người dùng điều khiển, và `open(fileName, 'wb')` tại dòng 54 không thể bị khai thác để path traversal.",
+  "cited_refs": [
+   "BenchmarkTest00530.py:28-64",
+   "BenchmarkTest00530.py:42-65"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1700,
+  "completion_tokens": 767,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00539:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu XML được phân tích là bar, được tạo trực tiếp từ request.headers.getlist(\"BenchmarkTest00539\")[0] sau khi slice, nên là user-controlled. Code sử dụng xml.dom.minidom.parseString(bar, parser) với parser = xml.sax.make_parser(), không dùng defusedxml và không thấy cấu hình vô hiệu hóa external entities/DTD. Trong Python, xml.sax.make_parser() có thể hỗ trợ external general entities theo mặc định, do đó có nguy cơ XXE hoặc XML bomb. Vì vậy finding là true positive.",
+  "cited_refs": [
+   "BenchmarkTest00539.py:30-54",
+   "BenchmarkTest00539.py:28-68",
+   "BenchmarkTest00539.py:21-29"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1755,
+  "completion_tokens": 1537,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00540:CWE-611",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Finding báo cáo XXE do parse XML bằng thư viện xml và bật feature_external_ges. Tuy nhiên, theo bằng chứng, giá trị được parse là bar, và bar được gán từ match guess. possible = \"ABC\" nên guess = possible[1] luôn là 'B', do đó case 'B' luôn thực thi và bar = 'bob'. Vì vậy dữ liệu XML được parse là chuỗi literal, không phải dữ liệu do người dùng kiểm soát từ request.headers. Không có data flow từ attacker-controlled input đến xml.dom.minidom.parseString(bar, parser), nên không thể khai thác XXE trong đoạn code này.",
+  "cited_refs": [
+   "BenchmarkTest00540.py:37-44",
+   "BenchmarkTest00540.py:58"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1815,
+  "completion_tokens": 1386,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00591:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng từ request.headers.getlist(\"Referer\") chỉ được gán vào custom HTTP response header 'yourBenchmarkTest00591', không được render vào HTML body. Response body là chuỗi tĩnh 'The value of the bar parameter is now in a custom header.' và không chứa dữ liệu người dùng. Vì vậy không có dữ liệu không escape được đưa vào HTML/JS context để gây XSS. Cảnh báo về flask.make_response() là generic, không áp dụng cho trường hợp này.",
+  "cited_refs": [
+   "BenchmarkTest00591.py:48",
+   "BenchmarkTest00591.py:36-52",
+   "BenchmarkTest00591.py:28-51"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1583,
+  "completion_tokens": 905,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00592:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Code gọi RESPONSE.set_cookie(...) với secure=False, do đó cookie được đặt mà không có Secure attribute. Điều này cho phép cookie có thể được gửi qua kết nối HTTP không mã hóa, phù hợp với CWE-614. httponly=True chỉ bảo vệ khỏi JavaScript, không thay thế cho secure=True.",
+  "cited_refs": [
+   "BenchmarkTest00592.py:62-65"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1775,
+  "completion_tokens": 333,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00593:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Code gọi RESPONSE.set_cookie với secure=False, do đó cookie được đặt mà không có Secure attribute. Điều này cho phép cookie có thể được gửi qua kết nối HTTP không mã hóa, phù hợp với CWE-614. httponly=True không thay thế cho secure=True.",
+  "cited_refs": [
+   "BenchmarkTest00593.py:60-63"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1748,
+  "completion_tokens": 404,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00594:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Finding báo CWE-614 là cookie thiếu thuộc tính Secure. Tuy nhiên, code tại BenchmarkTest00594.py:61-64 gọi RESPONSE.set_cookie(cookie, value, path=request.path, secure=True, httponly=True), trong đó secure=True đã được thiết lập rõ ràng. Do đó cookie không bị gửi qua kênh không mã hóa theo nghĩa CWE-614. Việc thiếu samesite có thể là vấn đề cấu hình khác, nhưng không đủ để xác nhận CWE-614.",
+  "cited_refs": [
+   "BenchmarkTest00594.py:61-64"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1771,
+  "completion_tokens": 361,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00595:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Finding CWE-614 yêu cầu cookie được đặt mà không có cờ Secure. Tuy nhiên, tại BenchmarkTest00595.py:64-67, cookie được set bằng RESPONSE.set_cookie(...) với secure=True và httponly=True. Do đó cookie đã có Secure attribute, không phù hợp với CWE-614. Việc thiếu samesite có thể là vấn đề cấu hình khác, nhưng không làm cho finding CWE-614 này là true positive.",
+  "cited_refs": [
+   "BenchmarkTest00595.py:64-67"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1796,
+  "completion_tokens": 347,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00600:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "eval(bar) tại dòng 52 có thể là điểm nguy hiểm nếu bar nhận dữ liệu người dùng. Tuy nhiên, bar được xác định bởi match guess, trong đó guess = possible[1] và possible = \"ABC\", nên guess luôn là 'B'. Nhánh case 'B' gán bar = 'bob' (hardcoded), không phải param từ request.headers. Các nhánh case 'A' và case 'C' | 'D' có gán bar = param nhưng không thể thực thi vì guess cố định là 'B'. Do đó không có user-controlled input chảy vào eval(), finding là false positive.",
+  "cited_refs": [
+   "BenchmarkTest00600.py:37-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1484,
+  "completion_tokens": 877,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00605:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu được đọc trực tiếp từ HTTP header 'BenchmarkTest00605' tại BenchmarkTest00605.py:32-35, sau đó chỉ được xử lý bằng escape_for_html và base64 decode trước khi đưa vào pickle.loads tại BenchmarkTest00605.py:47. escape_for_html không ngăn pickle bytes độc hại, và pickle.loads có thể thực thi mã tùy ý khi deserialization dữ liệu không tin cậy. Do đó đây là unsafe deserialization của dữ liệu untrusted, phù hợp CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00605.py:32-35",
+   "BenchmarkTest00605.py:47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1564,
+  "completion_tokens": 457,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00606:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "Dữ liệu không tin cậy từ HTTP header 'BenchmarkTest00606' được gán vào biến 'bar' rồi chèn trực tiếp vào chuỗi lệnh shell bằng f-string: 'argStr += f\"echo {bar}\"'. Sau đó chuỗi lệnh này được thực thi bằng 'subprocess.run(argStr, shell=True, ...)', cho phép kẻ tấn công chèn các ký tự đặc biệt shell để thực thi lệnh tùy ý. Đây là mẫu OS command injection điển hình theo CWE-78.",
+  "cited_refs": [
+   "BenchmarkTest00606.py:32-37",
+   "BenchmarkTest00606.py:43-51"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1588,
+  "completion_tokens": 458,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00614:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.85,
+  "reasoning": "The file path passed to open() is constructed from a user-controlled value. The value originates from request.headers.keys() (lines 34-39), is assigned to param, then to bar (line 49), and is used directly in fileName (line 57) before open(fileName, 'rb') (line 58). There is no os.path.basename(), os.path.abspath(), or directory-boundary validation before the file operation. Therefore the finding correctly identifies a potential path traversal sink with user-controlled path input.",
+  "cited_refs": [
+   "BenchmarkTest00614.py:34-39",
+   "BenchmarkTest00614.py:49",
+   "BenchmarkTest00614.py:57-58"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1857,
+  "completion_tokens": 3766,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00615:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.88,
+  "reasoning": "Bằng chứng cho thấy `param` được lấy trực tiếp từ `request.headers.keys()` (input do client kiểm soát) tại BenchmarkTest00615.py:34-39. Điều kiện `(7*42) - num > 200` với `num = 106` luôn false, nên `bar = param` tại BenchmarkTest00615.py:44. Sau đó `fileName` được tạo bằng f-string `f'{helpers.utils.TESTFILES_DIR}/{bar}'` và truyền vào `open(fileName, 'rb')` tại BenchmarkTest00615.py:52-53 mà không có bất kỳ bước validate nào như `os.path.basename()`, `os.path.abspath()`, hay kiểm tra boundary. Vì vậy, attacker có thể kiểm soát phần tên file trong đường dẫn, dẫn đến potential path traversal.",
+  "cited_refs": [
+   "BenchmarkTest00615.py:34-39",
+   "BenchmarkTest00615.py:44",
+   "BenchmarkTest00615.py:52-53"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1815,
+  "completion_tokens": 2274,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00618:CWE-22",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1934,
+  "completion_tokens": 6177,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00619:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.9,
+  "reasoning": "Giá trị `param` được lấy trực tiếp từ `request.headers.keys()`, tức là do client điều khiển. Sau đó `bar = param` và `fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'` được dùng cho `open(fileName, 'rb')` mà không có kiểm tra `os.path.basename()`, `os.path.abspath()`, hoặc ràng buộc thư mục. Nếu `bar` chứa chuỗi như `../`, attacker có thể đọc file ngoài `TESTFILES_DIR`, phù hợp CWE-22.",
+  "cited_refs": [
+   "BenchmarkTest00619.py:28-64",
+   "BenchmarkTest00619.py:41-65"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1723,
+  "completion_tokens": 946,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00650:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie với secure=False, do đó cookie không được bảo vệ bằng cờ Secure và có thể bị gửi qua kênh không mã hóa. Mặc dù httponly=True được đặt, nhưng CWE-614 tập trung vào việc thiếu/ tắt cờ Secure, nên finding là đúng.",
+  "cited_refs": [
+   "BenchmarkTest00650.py:73-76"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1885,
+  "completion_tokens": 309,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00651:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "Code gọi RESPONSE.set_cookie với secure=False, do đó cookie được đặt mà không có Secure attribute. Điều này khớp CWE-614: cookie có thể được gửi qua kênh không mã hóa. httponly=True không thay thế cho secure=True.",
+  "cited_refs": [
+   "BenchmarkTest00651.py:68-71"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1838,
+  "completion_tokens": 280,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00652:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie với tham số secure=False, do đó cookie không có Secure attribute và có thể bị gửi qua kênh HTTP không mã hóa. httponly=True chỉ giảm rủi ro đọc cookie qua JavaScript, không thay thế cho Secure. Không có bằng chứng nào cho thấy Flask configuration hoặc middleware khác đã đặt secure=True cho cookie này.",
+  "cited_refs": [
+   "BenchmarkTest00652.py:64-67"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1792,
+  "completion_tokens": 332,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00653:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie(...) với tham số secure=True và httponly=True. Vì vậy cookie không thiếu thuộc tính 'Secure', nên không phù hợp với CWE-614. Việc thiếu samesite có thể là một cấu hình bảo mật khác, nhưng không phải lỗi CWE-614 được nêu.",
+  "cited_refs": [
+   "BenchmarkTest00653.py:64-67"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1774,
+  "completion_tokens": 427,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00657:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Tại BenchmarkTest00657.py:53, pickle.loads() được gọi trên dữ liệu base64.urlsafe_b64decode(bar). Biến bar được tạo từ param, và param được lấy trực tiếp từ request.headers (BenchmarkTest00657.py:34-39), tức là dữ liệu do client gửi. Base64 encode/decode không làm cho dữ liệu trở nên tin cậy. pickle.loads() trên dữ liệu untrusted có thể thực thi mã tùy ý, phù hợp CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00657.py:28-64",
+   "BenchmarkTest00657.py:41-65"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1658,
+  "completion_tokens": 389,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00658:CWE-502",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù yaml.load(bar, Loader=yaml.Loader) là cơ chế deserialization không an toàn, nhưng dữ liệu được truyền vào là bar. Trong code, bar được gán từ map88474['keyB-88474'] (có thể chứa header name) tại dòng 47, nhưng ngay sau đó bị ghi đè bằng map88474['keyA-88474'] tại dòng 48. Giá trị này được khởi tạo là chuỗi hằng số 'a-Value' tại dòng 43. Do đó, dữ liệu vào yaml.load không phải là dữ liệu không tin cậy từ user, nên không thỏa mãn CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00658.py:41-64"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1708,
+  "completion_tokens": 1110,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00662:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'bar' bắt nguồn từ request.args.get('BenchmarkTest00662') tại dòng 31, sau đó được gán trực tiếp vào fileName tại dòng 47 và truyền vào open(fileName, 'rb') tại dòng 48. Không có bước chuẩn hóa hoặc kiểm tra như os.path.basename(), os.path.abspath(), os.path.realpath(), hay kiểm tra kết quả có nằm trong TESTFILES_DIR. Do đó attacker có thể truyền chuỗi chứa '../' để thoát khỏi thư mục TESTFILES_DIR và đọc tệp bất kỳ, phù hợp CWE-22 Path Traversal.",
+  "cited_refs": [
+   "BenchmarkTest00662.py:31-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1860,
+  "completion_tokens": 445,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00663:CWE-22",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1769,
+  "completion_tokens": 3381,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00665:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị `param` được lấy trực tiếp từ `request.args.get(\"BenchmarkTest00665\")`, sau đó được gán vào `bar` và nối vào đường dẫn tệp: `fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'`. Đường dẫn này được truyền vào `open(fileName, 'rb')` mà không có bất kỳ bước kiểm tra nào như `os.path.basename()`, `os.path.abspath()`, `os.path.realpath()`, hoặc kiểm tra kết quả có nằm trong thư mục gốc hay không. Do đó, người dùng có thể cung cấp chuỗi như `../../etc/passwd` để thoát khỏi `TESTFILES_DIR` và đọc tệp bất kỳ, phù hợp với CWE-22 Path Traversal.",
+  "cited_refs": [
+   "BenchmarkTest00665.py:31-48",
+   "BenchmarkTest00665.py:47-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1790,
+  "completion_tokens": 677,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00666:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` được lấy từ `request.args.get(...)` và có thể do người dùng kiểm soát, nhưng giá trị này không được sử dụng để xây dựng `fileName` trong luồng thực thi hiện tại. `possible = \"ABC\"` và `guess = possible[1]` luôn bằng `'B'`, nên nhánh `case 'B': bar = 'bob'` được thực thi. Do đó `bar` là hằng số `'bob'`, không phải `param`, và `fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'` không chứa đầu vào người dùng. Vì vậy `open(fileName, 'rb')` không bị path traversal do user-controlled path.",
+  "cited_refs": [
+   "BenchmarkTest00666.py:28-66"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1764,
+  "completion_tokens": 1009,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00668:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` được lấy từ `request.args.get(...)` và là dữ liệu do người dùng kiểm soát, nhưng giá trị này không được đưa vào response. Tại dòng 37, `bar` được gán bằng biểu thức điều kiện: `\"This_should_always_happen\" if 7 * 18 + num > 200 else param`. Với `num = 106`, `7 * 18 + num = 232`, luôn lớn hơn 200, nên `bar` luôn nhận chuỗi tĩnh `\"This_should_always_happen\"`, không nhận `param`. `otherarg` cũng là chuỗi tĩnh. Do đó `RESPONSE` không chứa dữ liệu người dùng chưa escape, không dẫn đến reflected XSS.",
+  "cited_refs": [
+   "BenchmarkTest00668.py:33-46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1337,
+  "completion_tokens": 612,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00672:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` được lấy từ `request.args.get(...)` và có thể là user-controlled, nhưng giá trị này không được đưa vào `RESPONSE` trong nhánh thực thi. `possible` là chuỗi tĩnh `\"ABC\"`, nên `guess = possible[1]` luôn bằng `'B'`. Trong `match guess`, nhánh `case 'B'` gán `bar = 'bob'`, không phải `param`. Do đó `RESPONSE` chỉ chứa giá trị tĩnh `bar` và `otherarg`, không có dữ liệu người dùng được render trực tiếp. Vì vậy không có reflected XSS thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00672.py:35-36",
+   "BenchmarkTest00672.py:41-42"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1432,
+  "completion_tokens": 643,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00678:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Mã nhận dữ liệu XML từ request.args.get('BenchmarkTest00678'), chỉ base64 encode/decode rồi truyền vào xml.dom.minidom.parseString(bar, parser) với parser = xml.sax.make_parser(). Không có defusedxml, không có bước vô hiệu hóa DTD/external entities, và không có sanitize input. Do đó attacker có thể cung cấp XML chứa external entity để đọc tệp hoặc gây DoS, phù hợp CWE-611.",
+  "cited_refs": [
+   "BenchmarkTest00678.py:31-46",
+   "BenchmarkTest00678.py:39-46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1739,
+  "completion_tokens": 1316,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00679:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.9,
+  "reasoning": "Code nhận dữ liệu XML từ request.args.get(\"BenchmarkTest00679\"), gán vào bar rồi parse bằng xml.dom.minidom.parseString(bar, parser). Parser được tạo từ xml.sax.make_parser() và bật feature_external_ges, tức là cho phép external general entities, không có defusedxml hay cơ chế disable external entities. Vì vậy dữ liệu XML do người dùng kiểm soát có thể khai thác XXE, phù hợp CWE-611.",
+  "cited_refs": [
+   "BenchmarkTest00679.py:31-52",
+   "BenchmarkTest00679.py:44-52"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1764,
+  "completion_tokens": 911,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00680:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Mặc dù `param` được lấy từ `request.args.get(...)` và có thể là user-controlled, nhưng giá trị này không được đưa vào XPath query. Biến `bar` được gán bằng biểu thức điều kiện: `bar = \"This_should_always_happen\" if 7 * 18 + num > 200 else param`. Với `num = 106`, `7 * 18 + num = 232`, luôn lớn hơn 200, nên `bar` luôn nhận chuỗi hằng số `\"This_should_always_happen\"`, không phải `param`. Do đó, query XPath ở dòng 45 không chứa dữ liệu người dùng, không có điều kiện để attacker thay đổi cấu trúc truy vấn.",
+  "cited_refs": [
+   "BenchmarkTest00680.py:35-37"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1736,
+  "completion_tokens": 482,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00681:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.args.get(\"BenchmarkTest00681\") được gán vào bar và sau đó được nối trực tiếp vào chuỗi XPath: query = '/Employees/Employee[@emplid=\\'' + bar + '\\']', rồi gọi root.xpath(query). Không có parameterization, escaping hay validation nào ngăn attacker chèn ký tự đặc biệt như ' để thay đổi cấu trúc truy vấn. Do đó đây là XPath Injection hợp lệ.",
+  "cited_refs": [
+   "BenchmarkTest00681.py:31",
+   "BenchmarkTest00681.py:39",
+   "BenchmarkTest00681.py:47",
+   "BenchmarkTest00681.py:49"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1746,
+  "completion_tokens": 404,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00718:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie(...) với tham số secure=False, trong khi httponly=True. Theo CWE-614, cookie thiếu thuộc tính Secure có thể bị gửi qua kênh không mã hóa và bị đánh cắp. Việc đặt secure=False là cấu hình không an toàn trực tiếp, không thể được coi là false positive.",
+  "cited_refs": [
+   "BenchmarkTest00718.py:62-65"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1853,
+  "completion_tokens": 302,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00719:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Code gọi RESPONSE.set_cookie với secure=False, do đó cookie được đặt mà không có Secure attribute. Điều này khớp với CWE-614: cookie có thể bị gửi qua kênh không mã hóa. httponly=True không bù đắp cho việc thiếu Secure attribute.",
+  "cited_refs": [
+   "BenchmarkTest00719.py:62-65"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1852,
+  "completion_tokens": 325,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00720:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie với tham số secure=False, do đó cookie không được bảo vệ bằng cờ Secure và có thể bị gửi qua kênh không mã hóa. httponly=True chỉ giảm rủi ro đọc cookie qua JavaScript, không thay thế cho secure=True. Vì vậy finding CWE-614 là đúng.",
+  "cited_refs": [
+   "BenchmarkTest00720.py:56-59"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1706,
+  "completion_tokens": 252,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00724:CWE-601",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy giá trị chuyển hướng không đến từ user input. Biến guess được gán cố định là possible[1] với possible = \"ABC\", nên guess luôn là 'B'. Trong khối match, case 'B' gán bar = 'bob', do đó flask.redirect(bar) luôn nhận giá trị hằng 'bob', không phải tham số request.args.get(\"BenchmarkTest00724\"). Vì vậy không tồn tại open redirect do user-controlled input.",
+  "cited_refs": [
+   "BenchmarkTest00724.py:28-52"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1352,
+  "completion_tokens": 766,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00728:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu người dùng từ request.args.get(\"BenchmarkTest00728\") được gán vào bar và truyền trực tiếp vào eval(bar). Vì guess = possible[0] với possible = \"ABC\", guess luôn là 'A', nên nhánh case 'A' luôn thực thi và bar = param. Do đó eval() nhận input do người dùng kiểm soát, cho phép thực thi mã Python tùy ý, phù hợp CWE-94 Code Injection. try/except không ngăn chặn việc thực thi mã độc.",
+  "cited_refs": [
+   "BenchmarkTest00728.py:31-50"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1465,
+  "completion_tokens": 421,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00729:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Tham số 'param' được lấy trực tiếp từ request.args.get('BenchmarkTest00729'), do người dùng kiểm soát. Sau đó, 'param' được nối vào chuỗi và cắt bằng 'string88367[4:-17]'. Với chuỗi cố định 'help' (4 ký tự) và 'snapes on a plane' (17 ký tự), phép cắt này tương đương với việc lấy toàn bộ 'param' thành 'bar'. 'bar' sau đó được truyền vào exec(bar) mà không có validation, allowlist, hay sanitization. Do đó, attacker có thể cung cấp Python code tùy ý để thực thi, phù hợp CWE-94 Code Injection.",
+  "cited_refs": [
+   "BenchmarkTest00729.py:31-41"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1472,
+  "completion_tokens": 678,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00731:CWE-90",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.args.get('BenchmarkTest00731') được gán vào bar và chèn trực tiếp vào LDAP filter bằng f-string tại dòng 41, sau đó filter được truyền vào conn.search tại dòng 44. Không có bước sanitize, escape ký tự đặc biệt LDAP, hay parameterization. Do đó attacker có thể thao túng LDAP query logic, phù hợp CWE-90 LDAP Injection.",
+  "cited_refs": [
+   "BenchmarkTest00731.py:31-44"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1762,
+  "completion_tokens": 263,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00732:CWE-90",
+  "label": "false_positive",
+  "confidence": 0.97,
+  "reasoning": "Bằng chứng cho thấy biến bar được gán bằng biểu thức điều kiện: bar = \"This_should_always_happen\" if 7 * 18 + num > 200 else param, với num = 106. Vì 7 * 18 + 106 = 232 > 200, điều kiện luôn đúng nên bar luôn nhận chuỗi cố định \"This_should_always_happen\", không nhận giá trị từ request.args.get(\"BenchmarkTest00732\"). Do đó user-controlled input không thực sự flow vào LDAP filter tại dòng 43, nên finding LDAP injection là false positive.",
+  "cited_refs": [
+   "BenchmarkTest00732.py:35-37"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1825,
+  "completion_tokens": 438,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00734:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu được lấy từ request.args.get('BenchmarkTest00734'), tức là dữ liệu do người dùng cung cấp và không tin cậy. Sau đó dữ liệu này được truyền vào pickle.loads(base64.urlsafe_b64decode(bar)). html.escape chỉ escape ký tự HTML và không phải là sanitizer an toàn cho pickle; nó không ngăn pickle bytes thực thi mã tùy ý. Do đó, đây là deserialization của dữ liệu không tin cậy bằng pickle, phù hợp CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00734.py:31",
+   "BenchmarkTest00734.py:37",
+   "BenchmarkTest00734.py:46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1553,
+  "completion_tokens": 859,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00735:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu được lấy trực tiếp từ HTTP request qua request.args.get tại dòng 31, sau đó chỉ được xử lý bằng markupsafe.escape tại dòng 37. markupsafe.escape là HTML escaping, không phải cơ chế làm an toàn hóa dữ liệu pickle. Tại dòng 46, pickle.loads được gọi trên dữ liệu đã base64 decode từ tham số request, tức là deserialization dữ liệu không tin cậy bằng pickle. Theo tài liệu, pickle.loads trên dữ liệu từ HTTP request là true positive cho CWE-502 vì attacker có thể tạo pickle payload để thực thi mã tùy ý.",
+  "cited_refs": [
+   "BenchmarkTest00735.py:31",
+   "BenchmarkTest00735.py:37",
+   "BenchmarkTest00735.py:46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1563,
+  "completion_tokens": 768,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00740:CWE-22",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1836,
+  "completion_tokens": 2850,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00741:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'param' được lấy trực tiếp từ request.args.getlist('BenchmarkTest00741') và không được kiểm tra hoặc chuẩn hóa. Biến 'bar' được gán bằng 'param' do điều kiện (7*42) - num > 200 luôn sai (294 - 106 = 188). 'bar' sau đó được nhúng vào đường dẫn fileName và truyền vào open(fileName, 'wb'). Không có os.path.basename(), os.path.abspath(), hoặc bất kỳ cơ chế confine nào để ngăn người dùng chèn chuỗi '../' nhằm thoát khỏi TESTFILES_DIR. Do đó, đây là lỗ hổng path traversal thực sự.",
+  "cited_refs": [
+   "BenchmarkTest00741.py:32-56",
+   "BenchmarkTest00741.py:28-60"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1693,
+  "completion_tokens": 634,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00749:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'bar' bắt nguồn từ request.args.getlist('BenchmarkTest00749') tại dòng 31-34, sau đó chỉ được base64 encode rồi decode lại mà không có bất kỳ bước chuẩn hóa, kiểm tra basename, abspath, resolve hay xác nhận đường dẫn nằm trong TESTFILES_DIR. Tại dòng 46, fileName được xây dựng trực tiếp bằng f'{helpers.utils.TESTFILES_DIR}/{bar}' và được truyền vào open(fileName, 'rb') tại dòng 47. Người dùng có thể cung cấp chuỗi chứa '../' để thoát khỏi TESTFILES_DIR và đọc tệp bất kỳ, do đó đây là path traversal hợp lệ.",
+  "cited_refs": [
+   "BenchmarkTest00749.py:31-34",
+   "BenchmarkTest00749.py:46-47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1712,
+  "completion_tokens": 554,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00750:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'bar' bắt nguồn từ request.args.getlist('BenchmarkTest00750') tại dòng 31-34, sau đó được gán qua map8238 và dùng trực tiếp trong f-string fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}' tại dòng 45. Không có bước validate, basename, abspath, resolve hoặc kiểm tra boundary trước khi gọi open(fileName, 'wb') tại dòng 46. Kẻ tấn công có thể truyền chuỗi chứa '../' để thoát khỏi TESTFILES_DIR và ghi file ngoài thư mục cho phép, phù hợp CWE-22 Path Traversal.",
+  "cited_refs": [
+   "BenchmarkTest00750.py:31-46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1711,
+  "completion_tokens": 586,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00751:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.97,
+  "reasoning": "Giá trị `bar` được suy ra từ user input: `param` lấy từ `request.args.getlist(\"BenchmarkTest00751\")` tại dòng 31-34. Trong khối `if param`, danh sách được tạo với `['safe', param, 'moresafe']`, sau đó `lst.pop(0)` loại bỏ `'safe'`, nên `bar = lst[0]` chính là `param` tại dòng 43. Giá trị này không được sanitize bằng `os.path.basename()`, `os.path.abspath()`, hay kiểm tra boundary nào trước khi được nhúng vào `fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'` và truyền vào `open(fileName, 'wb')` tại dòng 48-49. Do đó attacker có thể cung cấp chuỗi như `../../...` để thoát khỏi `TESTFILES_DIR` và ghi file ngoài thư mục cho phép, phù hợp CWE-22.",
+  "cited_refs": [
+   "BenchmarkTest00751.py:31-49"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1652,
+  "completion_tokens": 626,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00759:CWE-611",
+  "label": "false_positive",
+  "confidence": 0.85,
+  "reasoning": "Finding cảnh báo XXE do sử dụng xml.sax/xml.dom.minidom và bật feature_external_ges. Tuy nhiên, dữ liệu được parse tại xml.dom.minidom.parseString(bar, parser) là biến bar, được gán từ conf89087.get('section89087', 'keyA-89087') với giá trị hardcode 'a_Value'. User input param chỉ được set vào keyB-89087 và không được đọc hoặc đưa vào parser. Do đó không có dữ liệu attacker-controlled được xử lý bởi XML parser, nên không có XXE thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00759.py:42",
+   "BenchmarkTest00759.py:43",
+   "BenchmarkTest00759.py:53"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1927,
+  "completion_tokens": 1494,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00809:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Finding báo cookie không có thuộc tính secure, nhưng code cho thấy RESPONSE.set_cookie(...) được gọi với secure=True và httponly=True. Do đó cookie đã được cấu hình secure, không phù hợp với CWE-614. Việc thiếu samesite có thể là vấn đề cấu hình khác, nhưng không đủ để xác nhận CWE-614.",
+  "cited_refs": [
+   "BenchmarkTest00809.py:58-61"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1721,
+  "completion_tokens": 320,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00811:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie(...) với secure=True và httponly=True. CWE-614 yêu cầu xét cookie thiếu thuộc tính Secure, nhưng ở đây thuộc tính Secure đã được bật. Việc thiếu samesite có thể là một cấu hình bảo mật khác, nhưng không đủ để xác nhận CWE-614 theo bằng chứng đã cung cấp.",
+  "cited_refs": [
+   "BenchmarkTest00811.py:58-61"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1728,
+  "completion_tokens": 525,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00812:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Finding CWE-614 yêu cầu cookie được đặt mà không có cờ Secure. Tuy nhiên, tại code, cookie được set bằng RESPONSE.set_cookie(..., secure=True, httponly=True), nên cờ Secure đã được bật. Dòng text 'secure flag set to false' chỉ là nội dung response hiển thị, không thay đổi thuộc tính cookie. Việc thiếu samesite có thể là vấn đề cấu hình khác, nhưng không đủ để xác nhận CWE-614.",
+  "cited_refs": [
+   "BenchmarkTest00812.py:56-59"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1708,
+  "completion_tokens": 365,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00813:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Finding CWE-614 yêu cầu cookie được đặt mà không có cờ Secure. Tuy nhiên, tại vị trí được báo cáo, RESPONSE.set_cookie(...) đã được gọi với secure=True và httponly=True, nên cookie không bị gửi qua kênh không mã hóa do thiếu Secure attribute. Việc thiếu samesite có thể là một cấu hình bảo mật khác, nhưng không đủ để xác nhận CWE-614.",
+  "cited_refs": [
+   "BenchmarkTest00813.py:58-61"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1743,
+  "completion_tokens": 325,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00818:CWE-94",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1550,
+  "completion_tokens": 3596,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00821:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "bar được gán trực tiếp từ request.args.getlist('BenchmarkTest00821') tại dòng 31-34, sau đó được truyền vào exec(bar) tại dòng 49. Sanitizer tại dòng 42 chỉ yêu cầu bar là một string literal đơn giản (bắt đầu/kết thúc bằng ' và không chứa ' bên trong), nhưng không ngăn nội dung bên trong string literal là mã Python. Ví dụ: param = \"'__import__(\\\"os\\\").system(\\\"id\\\")'\" sẽ vượt qua kiểm tra vì không chứa dấu nháy đơn bên trong, nhưng khi exec(bar) sẽ thực thi mã Python tùy ý, dẫn đến code injection/RCE. Do đó finding là true_positive.",
+  "cited_refs": [
+   "BenchmarkTest00821.py:31-34",
+   "BenchmarkTest00821.py:40",
+   "BenchmarkTest00821.py:42-46",
+   "BenchmarkTest00821.py:49"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1602,
+  "completion_tokens": 905,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00825:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu được truyền vào pickle.loads() có nguồn gốc từ request.args.getlist(\"BenchmarkTest00825\") tại dòng 31, sau đó được gán vào param và bar tại dòng 33-38. Vì bar = \"This should never happen\" luôn chứa 'should', điều kiện if 'should' in bar luôn đúng nên bar = param, tức là dữ liệu người dùng. Tại dòng 47, pickle.loads(base64.urlsafe_b64decode(bar)) thực hiện deserialization pickle trên dữ liệu không tin cậy. pickle.loads có thể thực thi mã tùy ý thông qua __reduce__ trong pickle bytes, do đó đây là CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00825.py:31-38",
+   "BenchmarkTest00825.py:47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1571,
+  "completion_tokens": 451,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00826:CWE-502",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `pickle.loads()` được gọi trong Flask route, nhưng dữ liệu truyền vào không phải là dữ liệu không tin cậy từ người dùng. `param` được lấy từ `request.args.getlist(...)`, nhưng sau đó chỉ được append vào list rồi `lst.pop(0)` và `bar = lst[1]`. Khi `param` có giá trị, list ban đầu là `['safe', param, 'moresafe']`, sau `pop(0)` còn `[param, 'moresafe']`, nên `lst[1]` luôn là chuỗi hard-coded `'moresafe'`. Nếu không có `param`, `bar` là `'alsosafe'`. Vì vậy `bar` không bao giờ chứa nội dung do attacker kiểm soát, nên `pickle.loads(base64.urlsafe_b64decode(bar))` không thỏa tiêu chí deserialization dữ liệu untrusted.",
+  "cited_refs": [
+   "BenchmarkTest00826.py:28-63"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1635,
+  "completion_tokens": 944,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00831:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'param' được lấy trực tiếp từ query parameter của request tại dòng 34, sau đó được gán vào 'bar' và dùng để xây dựng đường dẫn tệp tại dòng 47: fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'. Không có bước kiểm tra hoặc chuẩn hóa như os.path.basename(), os.path.abspath(), os.path.realpath(), hay kiểm tra kết quả có nằm trong TESTFILES_DIR. Do đó, attacker có thể truyền chuỗi chứa '../' để thoát khỏi thư mục dự định và ghi tệp vào vị trí khác, phù hợp với CWE-22 Path Traversal.",
+  "cited_refs": [
+   "BenchmarkTest00831.py:34-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1828,
+  "completion_tokens": 457,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00832:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` là user-controlled (query parameter), nhưng giá trị `guess` được gán cố định là `possible[1]` (tức là `'B'`). Trong khối `match guess`, nhánh `case 'B'` gán `bar = 'bob'` (một chuỗi cố định), không phải `param`. Do đó, `fileName` tại dòng 54 không chứa bất kỳ dữ liệu nào do người dùng điều khiển, và `open(fileName, 'wb')` tại dòng 55 không thể bị khai thác để path traversal.",
+  "cited_refs": [
+   "BenchmarkTest00832.py:38-45",
+   "BenchmarkTest00832.py:54-55"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1792,
+  "completion_tokens": 764,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00833:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.8,
+  "reasoning": "User-controlled input từ query parameter được truyền vào bar qua thing.doSomething(param), sau đó được dùng trực tiếp để xây dựng đường dẫn fileName và gọi open(fileName, 'wb'). Kiểm tra if '../' in bar chỉ là blacklist chuỗi con, không đủ để ngăn path traversal trong mọi trường hợp (ví dụ: backslash trên Windows, absolute path nếu TESTFILES_DIR không absolute, hoặc các biến thể khác). Không có os.path.basename(), os.path.abspath(), hoặc kiểm tra boundary an toàn. Vì vậy finding là true positive.",
+  "cited_refs": [
+   "BenchmarkTest00833.py:34",
+   "BenchmarkTest00833.py:41",
+   "BenchmarkTest00833.py:45-49",
+   "BenchmarkTest00833.py:52-53"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1769,
+  "completion_tokens": 1879,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00837:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` được lấy từ query parameter, nhưng giá trị `guess` được hardcode là `possible[1]` của chuỗi `\"ABC\"`, tức là luôn bằng `'B'`. Trong khối `match guess`, nhánh `case 'B'` gán `bar = 'bob'` cố định, không sử dụng `param`. Do đó `fileName` tại dòng 57 luôn là `{TESTFILES_DIR}/bob`, không phải đường dẫn do người dùng điều khiển. Việc `open(fileName, 'rb')` tại dòng 58 không tạo ra rủi ro path traversal thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00837.py:38-49",
+   "BenchmarkTest00837.py:57-58"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1795,
+  "completion_tokens": 751,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00838:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` là user-controlled query parameter, nhưng `guess = possible[1]` luôn bằng `'B'`. Trong khối `match guess`, nhánh `case 'B'` gán `bar = 'bob'` (hardcoded), không sử dụng `param`. Do đó `fileName` được xây dựng từ giá trị cố định `'bob'`, không chứa user-controlled path, nên không có khả năng path traversal tại `open(fileName, 'wb')`.",
+  "cited_refs": [
+   "BenchmarkTest00838.py:38-49",
+   "BenchmarkTest00838.py:54-55"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1712,
+  "completion_tokens": 702,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00850:CWE-611",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu được parse bởi xml.dom.minidom.parseString() là biến 'bar', được gán giá trị cố định 'a_Value' từ config key 'keyA-21609' (line 43, 45). Biến 'param' từ request (line 34) chỉ được set vào config key 'keyB-21609' (line 44) nhưng không bao giờ được đọc lại để gán cho 'bar'. Do đó, nội dung XML được xử lý không đến từ user input, không tồn tại đường dẫn dữ liệu từ attacker-controlled data đến parser, nên không có nguy cơ XXE thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00850.py:43-45"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1917,
+  "completion_tokens": 925,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00851:CWE-611",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy giá trị được truyền vào xml.dom.minidom.parseString() là bar, nhưng bar không nhận dữ liệu từ người dùng trong nhánh thực thi. possible là chuỗi cố định \"ABC\" và guess = possible[1] nên guess luôn là 'B'. Trong match guess, case 'B' gán bar = 'bob', không phải param từ query parameter. Do đó parser không xử lý XML do attacker kiểm soát, nên không có điều kiện khai thác XXE thực tế, dù code có bật feature_external_ges.",
+  "cited_refs": [
+   "BenchmarkTest00851.py:38-45"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1839,
+  "completion_tokens": 1624,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00884:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng `param` được lấy từ query parameter, nhưng trước khi được đưa vào response, nó đã được sanitize bằng `markupsafe.escape(param)` tại dòng 40. Sau đó, giá trị này chỉ được đặt vào một HTTP custom header (`{'yourBenchmarkTest00884': bar}`) trong `make_response`, không được nhúng trực tiếp vào HTML response body. Response body là chuỗi tĩnh: 'The value of the bar parameter is now in a custom header.' Do đó, không có bằng chứng cho thấy dữ liệu người dùng được render vào HTML mà không escape, nên không cấu thành CWE-79 XSS theo bằng chứng đã cung cấp.",
+  "cited_refs": [
+   "BenchmarkTest00884.py:40-47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1495,
+  "completion_tokens": 423,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00885:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Code gọi RESPONSE.set_cookie(...) với secure=False, do đó cookie được đặt mà không có Secure attribute. Điều này cho phép cookie có thể được gửi qua kết nối HTTP không mã hóa, khớp với CWE-614. Mặc dù httponly=True được đặt, nhưng nó không thay thế yêu cầu secure=True. Không có bằng chứng nào cho thấy Flask configuration toàn cục đã đặt secure=True cho cookie này.",
+  "cited_refs": [
+   "BenchmarkTest00885.py:60-63"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1745,
+  "completion_tokens": 399,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00890:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "Bằng chứng cho thấy giá trị 'param' được lấy trực tiếp từ query parameter của HTTP request tại dòng 34, sau đó gán cho 'bar' và truyền thẳng vào eval(bar) tại dòng 42. Không có bước validate, sanitize, whitelist, hay thay thế bằng ast.literal_eval(). Do đó attacker có thể cung cấp biểu thức Python tùy ý để thực thi mã, phù hợp với CWE-94 Code Injection.",
+  "cited_refs": [
+   "BenchmarkTest00890.py:41",
+   "BenchmarkTest00890.py:29-50"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1378,
+  "completion_tokens": 595,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00891:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Biến bar được gán giá trị từ param, trong khi param được lấy trực tiếp từ query parameter của request qua wrapped.get_query_parameter(\"BenchmarkTest00891\"). Sau đó bar được truyền vào eval(bar), cho phép dữ liệu người dùng được thực thi như mã Python. Việc dùng configparser chỉ lưu và đọc lại chuỗi, không có sanitize hay validate. try/except và escape_for_html trong nhánh lỗi không ngăn chặn code injection. Do đó finding CWE-94 là đúng.",
+  "cited_refs": [
+   "BenchmarkTest00891.py:34-49",
+   "BenchmarkTest00891.py:48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1599,
+  "completion_tokens": 587,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00892:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù eval(bar) được gọi với dữ liệu từ query parameter, nhưng trước đó bar bị giới hạn bởi sanitizer: bar phải bắt đầu và kết thúc bằng dấu nháy đơn, và không được chứa dấu nháy đơn ở phần giữa. Do đó, khi eval(bar) được thực thi, bar chỉ có thể là một string literal đơn giản, không phải biểu thức Python tùy ý. Không có cách nào qua sanitizer để chèn code thực thi vì không thể có dấu nháy đơn bên trong để thoát khỏi string literal; nếu dùng backslash để escape dấu nháy cuối sẽ gây SyntaxError, không phải code execution. Vì vậy không có code injection thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00892.py:44-48",
+   "BenchmarkTest00892.py:51-53"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1586,
+  "completion_tokens": 3650,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00893:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "eval(bar) ở dòng 55 không nhận dữ liệu người dùng trực tiếp. Khi param có giá trị, bar được gán từ lst[1] sau lst.pop(0); danh sách ban đầu là ['safe', param, 'moresafe'], sau pop(0) còn [param, 'moresafe'], nên bar luôn là 'moresafe'. Khi param rỗng, bar là 'alsosafe'. Cả hai giá trị đều không bắt đầu/kết thúc bằng dấu nháy đơn, nên điều kiện ở dòng 47 sẽ trả về trước khi eval được thực thi. Do đó không có đường dẫn thực thi eval với user-controlled input.",
+  "cited_refs": [
+   "BenchmarkTest00893.py:38-45",
+   "BenchmarkTest00893.py:47-51"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1630,
+  "completion_tokens": 1534,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00894:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Biến bar được gán trực tiếp từ query parameter do người dùng kiểm soát tại dòng 34, sau đó được truyền vào exec(bar) tại dòng 43 mà không có validation, allowlist hay sanitization. Điều này cho phép thực thi mã Python tùy ý, phù hợp với CWE-94 Code Injection.",
+  "cited_refs": [
+   "BenchmarkTest00894.py:34-43"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1458,
+  "completion_tokens": 330,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00900:CWE-78",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy biến `bar` được gán từ `conf10363.get('section10363', 'keyA-10363')`, trong khi giá trị của `keyA-10363` là chuỗi cố định `'a_Value'`. Mặc dù `param` là dữ liệu từ request và được set vào `keyB-10363`, nhưng `param` không được đọc lại và không flow vào `bar` hay `argStr`. Do đó, lệnh shell được thực thi là `echo a_Value` với nội dung cố định, không có user-controlled data được chèn vào lệnh. `subprocess.run(..., shell=True)` ở đây là bad practice nhưng không phải OS command injection theo CWE-78 vì không có untrusted input reach command.",
+  "cited_refs": [
+   "BenchmarkTest00900.py:40-45",
+   "BenchmarkTest00900.py:56-59"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1768,
+  "completion_tokens": 1099,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00910:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị `param` được lấy trực tiếp từ `request.query_string` và chỉ được `unquote_plus`, không có kiểm tra/normalization path. Giá trị này được lưu vào `configparser` rồi đọc ra thành `bar`, sau đó được nhúng trực tiếp vào `fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'` và truyền vào `open(fileName, 'rb')`. Không có `os.path.basename()`, `os.path.abspath()`, `os.path.realpath()`, hay kiểm tra boundary để đảm bảo path nằm trong `TESTFILES_DIR`. Do đó attacker có thể khai thác chuỗi `../` hoặc các thành phần path khác để đọc file ngoài thư mục cho phép, phù hợp CWE-22.",
+  "cited_refs": [
+   "BenchmarkTest00910.py:33-42",
+   "BenchmarkTest00910.py:50-51",
+   "BenchmarkTest00910.py:59-60"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 2074,
+  "completion_tokens": 609,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00911:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.8,
+  "reasoning": "The variable 'bar' is derived from user-controlled query string input and is only checked for the literal substring '../' before being concatenated into a file path and passed to open(). This check does not canonicalize the path or enforce that the resolved path remains within the intended base directory. Path traversal variants that do not contain the exact '../' sequence, or platform-specific separators, may still allow escape from the intended directory. The code lacks proper validation such as os.path.basename() or abspath() confinement.",
+  "cited_refs": [
+   "BenchmarkTest00911.py:51-59"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1930,
+  "completion_tokens": 3528,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00913:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Biến bar được gán từ chuỗi cố định 'This_should_always_happen' do điều kiện 7 * 42 - num > 200 luôn đúng với num = 86 (294 - 86 = 208 > 200). Do đó, giá trị được dùng trong open() tại dòng 64 không phải là user-controlled path, nên không cấu thành path traversal thực tế.",
+  "cited_refs": [
+   "BenchmarkTest00913.py:44-49",
+   "BenchmarkTest00913.py:63-64"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1990,
+  "completion_tokens": 1407,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00914:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'bar' bắt nguồn từ query string do người dùng kiểm soát: 'param' được trích từ 'request.query_string', unquote_plus, sau đó được set/get qua configparser mà không có bước validate path. Tại dòng 56, 'bar' được ghép trực tiếp vào đường dẫn 'fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}''. Tại dòng 57, 'open(fileName, 'wb')' được gọi với đường dẫn này ở chế độ ghi. Không có os.path.basename(), os.path.abspath(), os.path.realpath(), resolve + startsWith, hay bất kỳ kiểm tra nào đảm bảo đường dẫn nằm trong TESTFILES_DIR. Do đó attacker có thể truyền '../' hoặc absolute path để ghi file ngoài thư mục cho phép, phù hợp CWE-22.",
+  "cited_refs": [
+   "BenchmarkTest00914.py:33-42",
+   "BenchmarkTest00914.py:46-51",
+   "BenchmarkTest00914.py:56-57"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 2027,
+  "completion_tokens": 770,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00915:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị `bar` được lấy trực tiếp từ `param` do người dùng điều khiển qua `request.query_string` sau khi `urllib.parse.unquote_plus`. Mặc dù có biến `TestParam`, nhưng nó là hằng số chứa chuỗi `'should'`, nên nhánh `else` luôn được thực thi và `bar = param`. Sau đó `fileName` được xây dựng bằng f-string `{helpers.utils.TESTFILES_DIR}/{bar}` và truyền vào `open(fileName, 'wb')` mà không có kiểm tra `os.path.basename()`, `os.path.abspath()`, `os.path.realpath()`, hay xác nhận đường dẫn nằm trong `TESTFILES_DIR`. Do đó attacker có thể khai thác chuỗi `../` để ghi file ngoài thư mục cho phép, phù hợp CWE-22.",
+  "cited_refs": [
+   "BenchmarkTest00915.py:42-66",
+   "BenchmarkTest00915.py:28-70"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1850,
+  "completion_tokens": 535,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00916:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị `bar` được xây dựng trực tiếp từ `request.query_string` qua `param` và `urllib.parse.unquote_plus`, sau đó được chèn vào đường dẫn `fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'` và dùng cho `open(fileName, 'wb')`. Không có bước chuẩn hóa, kiểm tra `os.path.basename`, `os.path.abspath`, `os.path.realpath`, hay xác nhận đường dẫn cuối cùng vẫn nằm trong `TESTFILES_DIR`. Do đó, attacker có thể đưa chuỗi như `../` để thoát khỏi thư mục dự định và ghi file tại vị trí khác, phù hợp với CWE-22 Path Traversal.",
+  "cited_refs": [
+   "BenchmarkTest00916.py:28-69",
+   "BenchmarkTest00916.py:41-65"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1866,
+  "completion_tokens": 1207,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00917:CWE-22",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1850,
+  "completion_tokens": 2855,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00922:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy giá trị `bar` không thực sự được điều khiển bởi người dùng. Mặc dù `param` được lấy từ query string, nhưng sau khi thêm vào list, `lst.pop(0)` loại bỏ phần tử đầu tiên, khiến `lst[1]` luôn là chuỗi cố định `'moresafe'`. Nếu `param` rỗng, `bar` là `'alsosafe'`. Do đó, `fileName` chỉ được xây dựng từ `TESTFILES_DIR` và một trong hai hằng số an toàn, không có khả năng chứa `../` hoặc đường dẫn do người dùng kiểm soát. Lỗi path traversal không tồn tại.",
+  "cited_refs": [
+   "BenchmarkTest00922.py:44-51",
+   "BenchmarkTest00922.py:59-60"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1880,
+  "completion_tokens": 660,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00923:CWE-79",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng được lấy từ request.query_string, trích xuất tham số BenchmarkTest00923, unquote_plus, sau đó gán vào bar và chèn trực tiếp vào RESPONSE bằng f-string mà không có HTML escaping. RESPONSE được return từ Flask view, nên dữ liệu người dùng được phản chiếu vào HTTP response. Vì Flask trả về string thường được trình duyệt xử lý như HTML, attacker có thể chèn payload script vào bar, dẫn đến Reflected XSS.",
+  "cited_refs": [
+   "BenchmarkTest00923.py:28-54",
+   "BenchmarkTest00923.py:42-55",
+   "BenchmarkTest00923.py:21-29"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1470,
+  "completion_tokens": 804,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00927:CWE-643",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Input từ request.query_string được parse thành param, unquote_plus rồi gán cho bar và chèn trực tiếp vào XPath expression tại dòng 52: elementpath.select(root, f\"/Employees/Employee[@emplid='\\'{bar.replace('\\'', '&apos;')}\\'']\"). Việc chỉ thay single quote bằng &apos; không phải là parameterization hay validation đủ chặt; attacker vẫn có thể chèn các ký tự đặc biệt XPath như ], [, @, //, or, 1=1 để thay đổi cấu trúc truy vấn, dẫn đến bypass điều kiện hoặc truy xuất dữ liệu XML không mong muốn. Do đó finding là true positive.",
+  "cited_refs": [
+   "BenchmarkTest00927.py:33-44",
+   "BenchmarkTest00927.py:52",
+   "BenchmarkTest00927.py:27-66"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1849,
+  "completion_tokens": 979,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00928:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.85,
+  "reasoning": "Bằng chứng cho thấy user input `bar` (từ `param`) được chèn vào XPath query tại dòng 69, nhưng trước đó có validation chặn ký tự apostrophe đơn (`'`) tại dòng 61-65. Vì query được xây dựng với string literal bọc bằng single quote (`@emplid='{bar}'`), việc chặn apostrophe đơn ngăn chặn khả năng thoát khỏi string literal để thay đổi cấu trúc XPath. Không có bằng chứng về vector injection khác không cần apostrophe trong ngữ cảnh này, nên finding được coi là false positive.",
+  "cited_refs": [
+   "BenchmarkTest00928.py:61-65",
+   "BenchmarkTest00928.py:69"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 2034,
+  "completion_tokens": 2120,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00930:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Code nhận dữ liệu XML từ request.query_string, sau đó unquote_plus và base64 decode thành biến bar, rồi truyền vào xml.dom.minidom.parseString(bar, parser). Parser được tạo bằng xml.sax.make_parser() và bật feature_external_ges, cho phép xử lý external general entities. Vì dữ liệu XML đến từ người dùng và không sử dụng defusedxml, đây là nguy cơ XXE/CWE-611 hợp lệ.",
+  "cited_refs": [
+   "BenchmarkTest00930.py:33-46",
+   "BenchmarkTest00930.py:48-56"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1935,
+  "completion_tokens": 552,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00931:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Input XML được lấy trực tiếp từ request.query_string, sau đó gán vào biến bar và parse bằng xml.dom.minidom.parseString với parser SAX. Parser được cấu hình parser.setFeature(xml.sax.handler.feature_external_ges, True), cho phép xử lý external general entities, tạo điều kiện cho XXE. Việc escape output không ngăn được việc phân tích XML và giải quyết entity ngoài. Do đó finding là true positive.",
+  "cited_refs": [
+   "BenchmarkTest00931.py:33-42",
+   "BenchmarkTest00931.py:44-49",
+   "BenchmarkTest00931.py:57-65"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1957,
+  "completion_tokens": 846,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00935:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Mặc dù `param` được lấy từ `request.query_string` và có thể do người dùng kiểm soát, nhưng giá trị này không được đưa vào XPath query. Tại `BenchmarkTest00935.py:44-49`, `num = 86` và điều kiện `7 * 42 - num > 200` luôn đúng vì `294 - 86 = 208 > 200`, nên `bar` luôn được gán chuỗi cố định `'This_should_always_happen'`. Do đó, `query` tại `BenchmarkTest00935.py:57-59` không chứa dữ liệu user-controlled, không thỏa tiêu chí XPath injection.",
+  "cited_refs": [
+   "BenchmarkTest00935.py:44-49",
+   "BenchmarkTest00935.py:57-59"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1913,
+  "completion_tokens": 752,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00937:CWE-643",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1925,
+  "completion_tokens": 4546,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00942:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng `bar` có nguồn gốc từ request, nhưng không được ghép trực tiếp vào chuỗi XPath. Chuỗi truy vấn ở dòng 63 là tĩnh: `/Employees/Employee[@emplid=$name]`, và `bar` được truyền như biến XPath thông qua `name=bar` ở dòng 64. Đây là cơ chế variable binding của lxml, không phải string interpolation/concatenation, nên attacker không thể chèn thêm biểu thức XPath vào query. Do đó không thỏa tiêu chí XPath injection.",
+  "cited_refs": [
+   "BenchmarkTest00942.py:63-64"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1970,
+  "completion_tokens": 499,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00943:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy query XPath là chuỗi cố định: query = f'/Employees/Employee[@emplid=$name]', và giá trị được truyền qua biến XPath name=bar chứ không được ghép trực tiếp vào chuỗi query. Ngoài ra, bar chỉ có thể nhận param nếu điều kiện 7 * 18 + num > 200 là false; với num = 106, 7 * 18 + num = 232 > 200, nên bar luôn là chuỗi cố định \"This_should_always_happen\". Do đó user-controlled input không thực sự flow vào XPath query expression.",
+  "cited_refs": [
+   "BenchmarkTest00943.py:44-46",
+   "BenchmarkTest00943.py:54-55"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1899,
+  "completion_tokens": 898,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00980:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Code gọi RESPONSE.set_cookie(...) với secure=False, do đó cookie được đặt mà không có Secure attribute. Điều này khớp CWE-614: cookie có thể được gửi qua kênh không mã hóa. Mặc dù httponly=True, nhưng không khắc phục được việc thiếu secure=True.",
+  "cited_refs": [
+   "BenchmarkTest00980.py:66-69"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1863,
+  "completion_tokens": 297,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00982:CWE-601",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Input từ request.query_string là user-controlled, được trích theo tham số 'BenchmarkTest00982=', unquote_plus, gán vào biến bar và truyền trực tiếp vào flask.redirect(bar) tại dòng 48. Không có bất kỳ validation nào về origin, allowlist, prefix hay loại bỏ protocol-relative/absolute URL, nên attacker có thể chỉ định URL chuyển hướng bất kỳ, gây open redirect.",
+  "cited_refs": [
+   "BenchmarkTest00982.py:33-48",
+   "BenchmarkTest00982.py:48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1415,
+  "completion_tokens": 524,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00986:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "Input người dùng được lấy trực tiếp từ request.query_string, trích xuất theo tham số 'BenchmarkTest00986=', sau đó được gán vào biến bar và truyền vào eval(bar). Không có kiểm tra, sanitize hay ast.literal_eval, nên attacker có thể cung cấp biểu thức Python tùy ý để thực thi. Đây là code injection theo CWE-94.",
+  "cited_refs": [
+   "BenchmarkTest00986.py:33-55",
+   "BenchmarkTest00986.py:42-55"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1595,
+  "completion_tokens": 361,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00987:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "eval(bar) tại BenchmarkTest00987.py:61 không nhận dữ liệu người dùng. bar được gán từ conf35919.get('section35919', 'keyA-35919') tại BenchmarkTest00987.py:51, trong khi keyA-35919 được set hardcoded là 'a_Value' tại BenchmarkTest00987.py:49. User-controlled param chỉ được set vào keyB-35919 tại BenchmarkTest00987.py:50 và không được đọc vào bar. Do đó không có dữ liệu người dùng chảy vào eval, không thỏa tiêu chí CWE-94.",
+  "cited_refs": [
+   "BenchmarkTest00987.py:28-68",
+   "BenchmarkTest00987.py:48-69",
+   "BenchmarkTest00987.py:53-53"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1893,
+  "completion_tokens": 1640,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00988:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "exec() ở line 64 không nhận dữ liệu người dùng trong luồng thực thi này. Biến guess được gán cứng là possible[1] với possible = \"ABC\", nên guess luôn là 'B'. Do đó nhánh match guess chỉ chọn case 'B': bar = 'bob', không phải param do người dùng kiểm soát. Ngoài ra, bar = 'bob' không thỏa điều kiện bắt đầu/kết thúc bằng dấu nháy đơn nên hàm trả về trước khi đến exec(). Vì vậy không có user-controlled input được thực thi như mã.",
+  "cited_refs": [
+   "BenchmarkTest00988.py:44-45",
+   "BenchmarkTest00988.py:50-51",
+   "BenchmarkTest00988.py:57-61",
+   "BenchmarkTest00988.py:64"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1821,
+  "completion_tokens": 1840,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00989:CWE-94",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1732,
+  "completion_tokens": 5696,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00992:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu được pickle.loads() giải tuần tự hóa tại dòng 55 bắt nguồn từ request.query_string, tức là dữ liệu do người dùng kiểm soát. Các bước trung gian như urllib.parse.unquote_plus và html.escape không phải là sanitizer an toàn cho pickle; chúng không ngăn pickle bytes được tạo bởi attacker. base64.urlsafe_b64decode(bar) chỉ giải mã base64, sau đó pickle.loads() có thể thực thi mã tùy ý thông qua __reduce__ hoặc các cơ chế pickle. Do đó đây là deserialization of untrusted data bằng pickle, phù hợp CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00992.py:55",
+   "BenchmarkTest00992.py:33-46",
+   "BenchmarkTest00992.py:27-29"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1721,
+  "completion_tokens": 460,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest00993:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Tại BenchmarkTest00993.py:57, pickle.loads() được gọi trên base64.urlsafe_b64decode(bar). Biến bar được gán từ param, và param được trích trực tiếp từ request.query_string sau khi unquote_plus, tức là dữ liệu do người dùng cung cấp. Vì TestParam là chuỗi cố định chứa 'should', nhánh else luôn thực thi bar = param, nên không có cơ chế nào thay thế dữ liệu người dùng bằng giá trị an toàn. pickle.loads() trên dữ liệu không tin cậy có thể thực thi mã tùy ý, phù hợp với CWE-502.",
+  "cited_refs": [
+   "BenchmarkTest00993.py:28-68",
+   "BenchmarkTest00993.py:45-69"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1745,
+  "completion_tokens": 634,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01006:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị `bar` được lấy trực tiếp từ `request.path` qua `param = parts[1]` và không bị thay đổi thực chất bởi các thao tác list: sau `lst.append('safe')`, `lst.append(param)`, `lst.append('moresafe')`, `lst.pop(0)`, `bar = lst[0]` vẫn là `param`. Sau đó `fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'` và `open(fileName, 'rb')` được gọi mà không có kiểm tra `os.path.basename()`, `os.path.abspath()`, `os.path.realpath()` hay xác nhận đường dẫn nằm trong `TESTFILES_DIR`. Do đó attacker có thể truyền `../` trong path để đọc file ngoài thư mục cho phép, phù hợp CWE-22.",
+  "cited_refs": [
+   "BenchmarkTest01006.py:31-32",
+   "BenchmarkTest01006.py:36-43",
+   "BenchmarkTest01006.py:51-52"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1797,
+  "completion_tokens": 533,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01007:CWE-22",
+  "label": "abstain",
+  "confidence": 0.85,
+  "reasoning": "Giá trị `bar` được lấy từ `request.path.split(\"/\")` của route cố định `/benchmark/pathtraver-01/BenchmarkTest01007`, không phải tham số do người dùng tự do điều khiển như query/body. Ngoài ra, trước khi gọi `open()`, code đã kiểm tra và chặn nếu `bar` chứa chuỗi `../`, nên không có bằng chứng trong code slice cho thấy attacker có thể thoát khỏi `TESTFILES_DIR` bằng path traversal.",
+  "cited_refs": [
+   "BenchmarkTest01007.py:27-32",
+   "BenchmarkTest01007.py:47-51"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [
+   "ungrounded_fp_downgraded"
+  ],
+  "transcript": [],
+  "prompt_tokens": 1888,
+  "completion_tokens": 3256,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01008:CWE-22",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1878,
+  "completion_tokens": 4265,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01025:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Code sử dụng thư viện xml chuẩn của Python để parse dữ liệu do người dùng kiểm soát. Biến bar được lấy từ request.path.split('/')[1], sau đó được truyền vào xml.dom.minidom.parseString(bar, parser). Trước đó, parser được tạo bằng xml.sax.make_parser() và bật feature_external_ges = True, cho phép xử lý external general entities. Đây là điều kiện dẫn đến XXE theo CWE-611, vì attacker có thể khai thác external entity để đọc tệp hoặc gây DoS. Do đó finding là true positive.",
+  "cited_refs": [
+   "BenchmarkTest01025.py:42",
+   "BenchmarkTest01025.py:46-50",
+   "BenchmarkTest01025.py:31-40"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1733,
+  "completion_tokens": 766,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01082:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng `param` từ `request.path` được xử lý thành `bar` và chỉ được đặt vào HTTP response header `{'yourBenchmarkTest01082': bar}`. Body của response là chuỗi tĩnh `'The value of the bar parameter is now in a custom header.'`, không chứa `bar` hay bất kỳ dữ liệu người dùng nào. Vì vậy, không có dữ liệu người dùng được render vào HTML response body, nên không tạo ra XSS theo CWE-79. `make_response()` ở đây không autoescape HTML nhưng body không có nội dung HTML động từ user input.",
+  "cited_refs": [
+   "BenchmarkTest01082.py:34-50",
+   "BenchmarkTest01082.py:28-49",
+   "BenchmarkTest01082.py:21-29"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1449,
+  "completion_tokens": 948,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01083:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy giá trị người dùng `bar` chỉ được đưa vào custom header `{'yourBenchmarkTest01083': bar}`, không được chèn vào body HTML. Body của response là chuỗi cố định `RESPONSE` được gán từ literal `'The value of the bar parameter is now in a custom header.'`, không chứa dữ liệu người dùng. Do đó, `make_response()` ở đây không render dữ liệu untrusted vào HTML, không tạo điều kiện cho browser thực thi mã như XSS. Cảnh báo của rule về `make_response()` với unknown content không áp dụng vì content body là static và user data chỉ nằm trong header.",
+  "cited_refs": [
+   "BenchmarkTest01083.py:33-49"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1438,
+  "completion_tokens": 882,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01087:CWE-614",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie(...) với secure=False, do đó cookie không được bảo vệ bằng cờ Secure và có thể bị gửi qua kênh không mã hóa. Điều này khớp với CWE-614: Sensitive Cookie Without 'Secure' Attribute. Mặc dù httponly=True được đặt, nhưng thiếu secure=True vẫn là cấu hình không an toàn.",
+  "cited_refs": [
+   "BenchmarkTest01087.py:58-61"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1721,
+  "completion_tokens": 305,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01089:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie(...) với tham số secure=True và httponly=True. Vì CWE-614 ở đây là cookie thiếu thuộc tính Secure, trong khi code đã bật secure=True nên finding không đúng. Việc thiếu samesite='Lax' có thể là vấn đề cấu hình khác, nhưng không đủ để xác nhận CWE-614.",
+  "cited_refs": [
+   "BenchmarkTest01089.py:60-63"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1795,
+  "completion_tokens": 323,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01090:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie(...) với secure=True và httponly=True. CWE-614 yêu cầu cookie thiếu thuộc tính Secure, nhưng ở đây secure=True đã được thiết lập, nên cookie không bị gửi qua kênh không mã hóa do thiếu Secure attribute. Việc thiếu samesite có thể là vấn đề cấu hình khác, nhưng không đủ để xác nhận CWE-614.",
+  "cited_refs": [
+   "BenchmarkTest01090.py:62-65"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1782,
+  "completion_tokens": 344,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01096:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Tại BenchmarkTest01096.py:47, pickle.loads() được gọi trên dữ liệu base64.urlsafe_b64decode(bar). Biến bar được gán từ param tại dòng 38, và param được lấy từ request.path tại dòng 31-32, tức là dữ liệu HTTP do client cung cấp. pickle.loads() là cơ chế deserialization không an toàn, có thể thực thi mã tùy ý khi xử lý dữ liệu không tin cậy, phù hợp với CWE-502. Do đó finding là true positive.",
+  "cited_refs": [
+   "BenchmarkTest01096.py:28-58",
+   "BenchmarkTest01096.py:35-59",
+   "BenchmarkTest01096.py:47"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1564,
+  "completion_tokens": 3505,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01098:CWE-78",
+  "label": "abstain",
+  "confidence": 0.85,
+  "reasoning": "Bằng chứng cho thấy route là fixed: '/benchmark/cmdi-00/BenchmarkTest01098', nên request.path.split('/')[1] sẽ là 'benchmark' cố định. Giá trị bar được suy ra từ chuỗi cố định này, không có bằng chứng về dữ liệu người dùng thực sự có thể thay đổi bar. Mặc dù subprocess.run() được gọi với shell=True và chuỗi lệnh f-string, nhưng trong phạm vi bằng chứng không có untrusted input chảy vào lệnh, nên không đủ điều kiện CWE-78 exploitable. Đây có thể là bad practice, nhưng không phải command injection thực tế.",
+  "cited_refs": [
+   "BenchmarkTest01098.py:27-39",
+   "BenchmarkTest01098.py:45-53"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [
+   "ungrounded_fp_downgraded"
+  ],
+  "transcript": [],
+  "prompt_tokens": 1639,
+  "completion_tokens": 3916,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01099:CWE-502",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy biến `bar` được gán từ `copy` (line 42). `copy` được khởi tạo từ `string28092` rỗng (line 38) và chỉ được thêm chuỗi cố định `'SomeOKString'` (line 41). Việc `string28092 += param` (line 40) không làm thay đổi `copy` vì string trong Python là immutable và `copy` đã được gán trước đó. Do đó, `bar` không chứa `param` từ `request.path`, tức là không có dữ liệu untrusted chảy vào `yaml.load(bar, Loader=yaml.Loader)`. Vì CWE-502 yêu cầu dữ liệu không tin cậy được deserialization, finding này là false positive.",
+  "cited_refs": [
+   "BenchmarkTest01099.py:35-58"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1536,
+  "completion_tokens": 3098,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01106:CWE-22",
+  "label": "false_positive",
+  "confidence": 0.97,
+  "reasoning": "Giá trị được truyền vào open() là fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'. Tuy nhiên, bar không phải user-controlled: bar được khởi tạo là 'safe!' sau đó được gán lại từ conf86865.get('section86865', 'keyA-86865'), trong khi keyA-86865 đã được set cứng là 'a_Value'. User input param chỉ được set vào keyB-86865 và không được sử dụng để gán cho bar. Do đó không có đường dẫn do người dùng điều khiển dẫn đến open().",
+  "cited_refs": [
+   "BenchmarkTest01106.py:37-42",
+   "BenchmarkTest01106.py:56-57"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1947,
+  "completion_tokens": 809,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01107:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.78,
+  "reasoning": "bar có thể nhận giá trị từ request thông qua param = scr.get_safe_value(...), và do guess = possible[0] luôn là 'A', nhánh case 'A' gán bar = param. Giá trị này sau đó được nối trực tiếp vào fileName và truyền vào open(fileName, 'rb'). Kiểm tra if '../' in bar chỉ chặn chuỗi '../' cụ thể, không đủ để ngăn path traversal trong các trường hợp khác như '..\\' trên Windows, chuỗi encoded, hoặc thiếu bước normalize/resolve/basename. Vì vậy vẫn tồn tại nguy cơ user-controlled path dẫn đến truy cập tệp ngoài thư mục cho phép.",
+  "cited_refs": [
+   "BenchmarkTest01107.py:33-40",
+   "BenchmarkTest01107.py:53-57",
+   "BenchmarkTest01107.py:60-61"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1912,
+  "completion_tokens": 2297,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01108:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Giá trị 'bar' được suy ra từ 'param' lấy từ request (line 33), sau đó chỉ được base64 encode/decode mà không có bước chuẩn hóa hoặc giới hạn đường dẫn. 'bar' được nối trực tiếp vào 'helpers.utils.TESTFILES_DIR' để tạo 'fileName' (line 42) và được dùng trong open(fileName, 'wb') (line 43). Không có os.path.basename(), os.path.abspath(), realpath, confine, hoặc kiểm tra boundary nào trong bằng chứng, nên attacker có thể đưa chuỗi chứa '../' qua base64 để thoát khỏi TESTFILES_DIR và ghi file bất kỳ. Đây là path traversal thực tế.",
+  "cited_refs": [
+   "BenchmarkTest01108.py:33-43"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1719,
+  "completion_tokens": 631,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01114:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.86,
+  "reasoning": "Giá trị 'bar' được lấy từ 'param', mà 'param' đến từ request thông qua 'scr.get_safe_value(\"BenchmarkTest01114\")' tại dòng 33. Khi 'param' khác rỗng, 'bar' được gán trực tiếp từ 'param' qua danh sách tại dòng 36-42. Sau đó 'bar' được nhúng trực tiếp vào đường dẫn tệp tại dòng 47: 'fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'' và được dùng trong 'open(fileName, \"wb\")' tại dòng 48. Trong code slice không có bước chuẩn hóa hoặc giới hạn đường dẫn như 'os.path.basename()', 'os.path.abspath()', kiểm tra prefix thư mục, hay loại bỏ '../'. Do đó, nếu 'param' chứa chuỗi path traversal, attacker có thể khiến 'open()' ghi tệp ngoài 'TESTFILES_DIR'.",
+  "cited_refs": [
+   "BenchmarkTest01114.py:33",
+   "BenchmarkTest01114.py:36-42",
+   "BenchmarkTest01114.py:47-48"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1659,
+  "completion_tokens": 623,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01155:CWE-79",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy `param` từ request chỉ được gán vào `keyB-95902` của ConfigParser, nhưng `bar` được đọc từ `keyA-95902` có giá trị tĩnh `'a_Value'`. Body của response trong `make_response` là chuỗi tĩnh `'The value of the bar parameter is now in a custom header.'`, không chứa `param` hay `bar`. `bar` chỉ được đặt vào custom header, không có bằng chứng header này được render vào HTML context. Do đó không có dữ liệu người dùng được đưa vào HTML response mà không escape, không đủ điều kiện CWE-79.",
+  "cited_refs": [
+   "BenchmarkTest01155.py:37-53",
+   "BenchmarkTest01155.py:28-52"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1674,
+  "completion_tokens": 937,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01164:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Dữ liệu từ request được gán vào bar và truyền trực tiếp vào eval(). TestParam là hằng số chứa 'should', nên nhánh else luôn chạy và bar = param. Không có bằng chứng cho thấy get_safe_value() hoặc các bước khác đã loại bỏ khả năng thực thi mã Python. try/except và escape_for_html() không ngăn code injection.",
+  "cited_refs": [
+   "BenchmarkTest01164.py:33-43"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1430,
+  "completion_tokens": 615,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01165:CWE-94",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "eval(bar) ở dòng 56 không nhận dữ liệu người dùng trong luồng thực thi này. Biến guess được gán cố định là possible[1] với possible = \"ABC\", nên guess luôn là 'B'. Trong match guess, case 'B' gán bar = 'bob', không phải param. Do đó bar không đến từ request. Ngoài ra, bar = 'bob' không thỏa điều kiện bắt đầu và kết thúc bằng dấu nháy đơn, nên sanitizer ở dòng 48 sẽ trả về trước khi eval được thực thi. Vì vậy không có user-controlled input được thực thi như mã.",
+  "cited_refs": [
+   "BenchmarkTest01165.py:35-42",
+   "BenchmarkTest01165.py:48-52"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1630,
+  "completion_tokens": 1147,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01166:CWE-94",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1611,
+  "completion_tokens": 6622,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01172:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Dòng 46 gọi pickle.loads() trên dữ liệu bắt nguồn từ HTTP request: param được lấy từ request tại dòng 33, sau đó được base64 encode/decode và truyền vào pickle.loads tại dòng 46. pickle.loads() có thể thực thi mã tùy ý khi giải tuần tự hóa dữ liệu không tin cậy, do đó đây là CWE-502. Việc bọc trong try/except không loại bỏ rủi ro.",
+  "cited_refs": [
+   "code_slice @ BenchmarkTest01172.py:28-57",
+   "code_slice @ BenchmarkTest01172.py:34-58",
+   "call_path @ BenchmarkTest01172.py:21-29"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1600,
+  "completion_tokens": 433,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01173:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "User input từ request được đọc qua scr.get_safe_value(\"BenchmarkTest01173\"), sau đó được base64 encode/decode nhưng không được sanitize hay escape. Giá trị này được chèn trực tiếp vào chuỗi lệnh shell bằng f-string: argStr += f\"echo {bar}\", rồi thực thi bằng subprocess.run(argStr, shell=True, ...). Khi shell=True, toàn bộ chuỗi được shell giải thích, nên attacker có thể chèn ký tự đặc biệt hoặc lệnh shell. Đây là mẫu command injection điển hình theo tiêu chí: user input flows into subprocess with shell=True và string-interpolated into shell command.",
+  "cited_refs": [
+   "BenchmarkTest01173.py:33-51",
+   "BenchmarkTest01173.py:51"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1627,
+  "completion_tokens": 694,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01177:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Finding được đánh giá cho CWE-614 là cookie thiếu thuộc tính 'Secure'. Tuy nhiên, trong code, response.set_cookie(...) được gọi với secure=True, nên cookie đã được cấu hình chỉ gửi qua HTTPS. Do đó không thỏa điều kiện 'Sensitive Cookie Without Secure Attribute'. Việc thiếu httponly hoặc samesite có thể là vấn đề cấu hình cookie khác, nhưng không phải CWE-614.",
+  "cited_refs": [
+   "BenchmarkTest01177.py:26-30"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1391,
+  "completion_tokens": 391,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01179:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Giá trị 'param' được lấy trực tiếp từ request.form.get(\"BenchmarkTest01179\") và không được validate/sanitize trước khi được nối vào đường dẫn tệp: fileName = f'{helpers.utils.TESTFILES_DIR}/{param}'. Sau đó fileName được truyền vào open(fileName, 'wb'), cho phép ghi tệp. Kẻ tấn công có thể truyền chuỗi như '../...' để thoát khỏi TESTFILES_DIR và ghi tệp ngoài thư mục cho phép, phù hợp với CWE-22 Path Traversal.",
+  "cited_refs": [
+   "BenchmarkTest01179.py:31-40"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1678,
+  "completion_tokens": 415,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01180:CWE-22",
+  "label": "true_positive",
+  "confidence": 0.88,
+  "reasoning": "User-controlled input from request.form is used directly in a file path passed to open(). The only validation is a literal check for '../', which is insufficient to prevent path traversal because it does not canonicalize the path, enforce a base-directory boundary, or block other traversal vectors such as backslash sequences, encoded variants, or other path manipulation. No safe helper or realpath/abspath check is present in the provided evidence.",
+  "cited_refs": [
+   "BenchmarkTest01180.py:31",
+   "BenchmarkTest01180.py:38-42",
+   "BenchmarkTest01180.py:45-46"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1724,
+  "completion_tokens": 1522,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01184:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dù `param` có nguồn gốc từ `request.form`, nó không được ghép trực tiếp vào chuỗi XPath. Chuỗi query ở dòng 43 là tĩnh: `f'/Employees/Employee[@emplid=$name]'`, không có nội dung người dùng được chèn vào. Ở dòng 44, `param` được truyền như biến XPath thông qua `name=param`, đây là cơ chế variable binding của lxml, không phải string interpolation/concatenation. Do đó attacker không thể phá vỡ cấu trúc truy vấn bằng cách chèn ký tự đặc biệt vào chuỗi query.",
+  "cited_refs": [
+   "BenchmarkTest01184.py:43-44"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1680,
+  "completion_tokens": 675,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01188:CWE-94",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Bằng chứng cho thấy giá trị người dùng từ request.form.getlist(\"BenchmarkTest01188\") được gán vào biến param và truyền trực tiếp vào exec(param) mà không có validation, allowlist hay sanitization. Đây là code injection / arbitrary Python execution theo CWE-94.",
+  "cited_refs": [
+   "BenchmarkTest01188.py:31-38",
+   "BenchmarkTest01188.py:38"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1415,
+  "completion_tokens": 370,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01191:CWE-78",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "User input `param` từ form request (dòng 34) được chèn trực tiếp vào chuỗi lệnh shell `f\"echo {param}\"` (dòng 50), sau đó được truyền cho `sh -c` hoặc `cmd.exe -c` qua `subprocess.run(argList, ...)` (dòng 52). Mặc dù `subprocess.run` không dùng `shell=True`, nhưng việc gọi `sh -c`/`cmd.exe -c` với chuỗi lệnh chứa user input tương đương với thực thi shell command string, cho phép attacker inject thêm lệnh (ví dụ `; id`, `&& ...`). Đây là OS command injection theo tiêu chí CWE-78.",
+  "cited_refs": [
+   "code_slice @ BenchmarkTest01191.py:28-57",
+   "code_slice @ BenchmarkTest01191.py:40-59",
+   "call_path @ BenchmarkTest01191.py:21-29"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1497,
+  "completion_tokens": 941,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01202:CWE-22",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1785,
+  "completion_tokens": 3304,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01204:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Dữ liệu người dùng `param` không được ghép trực tiếp vào chuỗi XPath. Chuỗi truy vấn là `/Employees/Employee[@emplid=$name]`, sau đó `param` được truyền như biến XPath qua `root.xpath(query, name=param)`. Đây là cách dùng variable binding/parameterization, không phải string interpolation/concatenation, nên không cho phép attacker thay đổi cấu trúc truy vấn XPath.",
+  "cited_refs": [
+   "BenchmarkTest01204.py:42-43"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1682,
+  "completion_tokens": 521,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01207:CWE-614",
+  "label": "false_positive",
+  "confidence": 0.95,
+  "reasoning": "Bằng chứng cho thấy cookie được đặt bằng RESPONSE.set_cookie(cookie, value, path=request.path, secure=True, httponly=True). Vì secure=True đã được thiết lập, cookie không thuộc CWE-614 (Sensitive Cookie Without 'Secure' Attribute). Dòng text 'secure flag set to false' chỉ là nội dung phản hồi hiển thị, không thay đổi thuộc tính cookie. Việc thiếu samesite có thể là vấn đề cấu hình khác, nhưng không đủ để xác nhận CWE-614.",
+  "cited_refs": [
+   "BenchmarkTest01207.py:42-61",
+   "BenchmarkTest01207.py:28-59"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1686,
+  "completion_tokens": 713,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01208:CWE-601",
+  "label": "true_positive",
+  "confidence": 0.99,
+  "reasoning": "Mã lấy trực tiếp giá trị từ request.args.get(\"BenchmarkTest01208\") tại dòng 31 và truyền vào flask.redirect(param) tại dòng 38 mà không có bất kỳ kiểm tra, whitelist, url_for hay urlparse nào. Người dùng có thể cung cấp URL bên ngoài, dẫn đến open redirect theo CWE-601.",
+  "cited_refs": [
+   "BenchmarkTest01208.py:31-38"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1393,
+  "completion_tokens": 273,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01209:CWE-601",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1594,
+  "completion_tokens": 5123,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01211:CWE-611",
+  "label": "true_positive",
+  "confidence": 0.9,
+  "reasoning": "Mã nhận dữ liệu XML từ request.args.getlist và truyền trực tiếp vào xml.dom.minidom.parseString với parser do xml.sax.make_parser() tạo. Không có defusedxml, không có cấu hình tắt external entities/DTD, và comment 'all features are disabled by default' không phải bằng chứng giảm nguy cơ. Do đó nguy cơ XXE/CWE-611 là hợp lý.",
+  "cited_refs": [
+   "BenchmarkTest01211.py:31-44"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1672,
+  "completion_tokens": 901,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01212:CWE-611",
+  "label": "abstain",
+  "confidence": 0.0,
+  "reasoning": "LLM trả về không parse được",
+  "cited_refs": [],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1704,
+  "completion_tokens": 6036,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01216:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.98,
+  "reasoning": "Mã gọi pickle.loads() trên dữ liệu được lấy từ HTTP request thông qua query parameter 'BenchmarkTest01216', sau đó base64 decode. Theo tài liệu, pickle.loads() trên dữ liệu từ HTTP request là nguy cơ nghiêm trọng vì có thể thực thi mã tùy ý khi deserialization. Do đó finding CWE-502 là đúng.",
+  "cited_refs": [
+   "BenchmarkTest01216.py:46",
+   "BenchmarkTest01216.py:34-58"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1554,
+  "completion_tokens": 369,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01217:CWE-643",
+  "label": "false_positive",
+  "confidence": 0.9,
+  "reasoning": "User-controlled param is interpolated into the XPath query at BenchmarkTest01217.py:57-58, but before that the code explicitly rejects any param containing a single quote at BenchmarkTest01217.py:49-53. Because the interpolated value is placed inside a single-quoted XPath string literal, a single quote is the only character that can terminate the literal and allow query structure manipulation. Other XPath special characters remain literal data inside the string and cannot break out of the predicate. Therefore the finding is a false positive.",
+  "cited_refs": [
+   "BenchmarkTest01217.py:49-53",
+   "BenchmarkTest01217.py:57-58"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1897,
+  "completion_tokens": 2815,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01222:CWE-22",
+  "label": "abstain",
+  "confidence": 0.85,
+  "reasoning": "Giá trị `param` được lấy từ `request.path.split(\"/\")[1]`, nhưng view chỉ được route cố định `/benchmark/pathtraver-02/BenchmarkTest01222` gọi. Do đó `parts[1]` thực tế là segment cố định `benchmark`, không phải giá trị do attacker tự do điều khiển để chèn `../` hoặc tên tệp bất kỳ. Không có bằng chứng cho thấy route có wildcard/variable hay `request.path` có thể chứa segment thứ hai khác ngoài `benchmark`. Vì vậy không đủ bằng chứng để xác nhận path traversal thực tế.",
+  "cited_refs": [
+   "BenchmarkTest01222.py:27-32",
+   "BenchmarkTest01222.py:40-41"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [
+   "ungrounded_fp_downgraded"
+  ],
+  "transcript": [],
+  "prompt_tokens": 1613,
+  "completion_tokens": 1700,
+  "llm_calls": 1
+ },
+ {
+  "finding_id": "BenchmarkTest01230:CWE-502",
+  "label": "true_positive",
+  "confidence": 0.95,
+  "reasoning": "Dòng 43 gọi pickle.loads() trên dữ liệu được lấy từ request thông qua param = scr.get_safe_value(\"BenchmarkTest01230\") và base64.urlsafe_b64decode(param). Theo tài liệu, pickle.loads() trên dữ liệu từ HTTP request là nguy cơ nghiêm trọng vì attacker có thể tạo pickle bytes để thực thi mã tùy ý. Không có bằng chứng cho thấy get_safe_value() vô hiệu hóa rủi ro pickle hoặc đảm bảo dữ liệu là trusted.",
+  "cited_refs": [
+   "BenchmarkTest01230.py:31-55",
+   "BenchmarkTest01230.py:28-54"
+  ],
+  "extra_refs": [],
+  "strategy": "S1_single",
+  "policy_events": [],
+  "transcript": [],
+  "prompt_tokens": 1542,
+  "completion_tokens": 416,
+  "llm_calls": 1
+ }
+]

@@ -11,6 +11,7 @@ This folder contains a local skill pack for turning the current repository into 
 - `aegis-sast-remediation`: safe remediation planning and patch writing
 - `aegis-sast-benchmark`: benchmark design, baselines, and thesis evaluation
 - `aegis-frontend-design`: enterprise cybersecurity operational dashboard design standards (anti-AI-slop, no-mock-data, minimal copy, SecOps workbench)
+- `aegis-v3-spec-agent`, `aegis-v3-hunt-agent`, `aegis-v3-court-triage`, `aegis-v3-supplychain`, `aegis-v3-witness`, `aegis-v3-eval`: pipeline v3 (package `aegis/`)
 
 ## Suggested Use Order
 

@@ -1,0 +1,36 @@
+{
+ "S1_single": {
+  "n": 22,
+  "tp": 11,
+  "fp": 9,
+  "fn": 0,
+  "tn": 2,
+  "precision": 0.55,
+  "recall": 1.0,
+  "f1": 0.7096774193548387,
+  "fp_reduction": 0.18181818181818182,
+  "recall_loss": 0.0,
+  "abstain_rate": 0.45454545454545453,
+  "prompt_tokens": 35954,
+  "completion_tokens": 23205,
+  "llm_calls": 22,
+  "tokens_per_finding": 2689.0454545454545
+ },
+ "S3_court": {
+  "n": 22,
+  "tp": 11,
+  "fp": 11,
+  "fn": 0,
+  "tn": 0,
+  "precision": 0.5,
+  "recall": 1.0,
+  "f1": 0.6666666666666666,
+  "fp_reduction": 0.0,
+  "recall_loss": 0.0,
+  "abstain_rate": 0.5909090909090909,
+  "prompt_tokens": 170595,
+  "completion_tokens": 168633,
+  "llm_calls": 100,
+  "tokens_per_finding": 15419.454545454546
+ }
+}

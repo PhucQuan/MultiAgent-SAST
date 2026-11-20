@@ -8,7 +8,7 @@ license = "MIT"
 homepage = "https://github.com/PhucQuan/aegis-sast"
 repository = "https://github.com/PhucQuan/aegis-sast"
 keywords = ["security", "sast", "static-analysis", "pentesting", "vulnerability-detection", "ai"]
-packages = [{include = "aegis_sast"}]
+packages = [{include = "aegis_sast"}, {include = "aegis"}]
 
 [tool.poetry.dependencies]
 python = "^3.10"
@@ -26,6 +26,7 @@ diskcache = "^5.6.0"
 tqdm = "^4.66.0"
 rich = "^13.7.0"
 pyyaml = "^6.0"
+pydantic = "^2.0"
 tenacity = "^8.2.0"
 fastapi = ">=0.115.0"
 uvicorn = {version = ">=0.30.0", extras = ["standard"]}
@@ -38,6 +39,7 @@ ruff = "^0.1.0"
 
 [tool.poetry.scripts]
 aegis-sast = "aegis_sast.cli:main"
+aegis = "aegis.cli:main"
 
 [tool.poetry.extras]
 ai = ["google-genai", "langgraph", "openai", "pydantic-settings"]
