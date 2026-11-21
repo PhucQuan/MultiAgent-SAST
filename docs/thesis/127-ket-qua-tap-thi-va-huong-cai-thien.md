@@ -3,7 +3,37 @@
 Ngày đo: 21/11/2026. Dữ liệu: phần tập thi của bộ OWASP Benchmark bản Python, gồm 887 case, trong đó 322 case có lỗ hổng thật.
 Tập thi được tách riêng từ đầu và không dùng để chỉnh lời nhắc hay luật, nên số đo trên tập này phản ánh khả năng tổng quát hóa.
 
-## Kết quả gộp toàn bộ 1.230 ca
+## Bảng điểm OWASP chính thức cho tuyến SAST mặc định
+
+Ngày 21/11/2026, toàn bộ 1.230 ca của OWASP Benchmark Python v0.1 được chấm bằng tiện ích scorecard chính thức của OWASP BenchmarkUtils. Tập có 452 ca lỗ hổng thật và 778 ca an toàn, thuộc 14 nhóm CWE. Tuyến SAST mặc định trong lượt này gồm bộ phân tích Aegis, Semgrep và hợp nhất cảnh báo; cả hai engine hoàn tất, lần lượt tạo 880 và 819 phát hiện thô, hợp nhất còn 1.131 vị trí.
+
+**Điểm OWASP tổng thể: 14,91/100.** Theo định nghĩa của [OWASP Benchmark](https://owasp.org/projects/benchmark?tab=scoring), điểm từng nhóm là chỉ số Youden chuẩn hóa, tức (TPR − FPR) × 100; điểm tổng là trung bình trên các nhóm, không phải F1. Khi tính thêm các chỉ số vi mô theo 1.230 ca: TP=161, FN=291, TN=572, FP=206; Precision=0,439, Recall=0,356 và F1=0,393. Vì vậy, cần dùng 14,91/100 khi đối chiếu theo scorecard OWASP và chỉ dùng F1=0,393 như chỉ số bổ sung ở mức ca. Scorecard được sinh bằng [OWASP BenchmarkUtils](https://github.com/OWASP-Benchmark/BenchmarkUtils).
+
+| Nhóm lỗ hổng | CWE | Ca | TP | FN | TN | FP | TPR (%) | FPR (%) | Điểm nhóm (%) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Chèn lệnh hệ điều hành | 78 | 20 | 13 | 0 | 0 | 7 | 100,00 | 100,00 | 0,00 |
+| Chèn mã | 94 | 53 | 20 | 0 | 0 | 33 | 100,00 | 100,00 | 0,00 |
+| Giải tuần tự hóa không an toàn | 502 | 54 | 18 | 0 | 24 | 12 | 100,00 | 33,33 | 66,67 |
+| Thuật toán băm yếu | 328 | 151 | 0 | 71 | 80 | 0 | 0,00 | 0,00 | 0,00 |
+| Chèn truy vấn LDAP | 90 | 29 | 4 | 12 | 11 | 2 | 25,00 | 15,38 | 9,62 |
+| Duyệt đường dẫn | 22 | 168 | 41 | 24 | 49 | 54 | 63,08 | 52,43 | 10,65 |
+| Chuyển hướng không an toàn | 601 | 34 | 7 | 6 | 17 | 4 | 53,85 | 19,05 | 34,80 |
+| Cookie thiếu thuộc tính bảo mật | 614 | 39 | 24 | 0 | 0 | 15 | 100,00 | 100,00 | 0,00 |
+| Chèn truy vấn SQL | 89 | 16 | 5 | 0 | 11 | 0 | 100,00 | 0,00 | 100,00 |
+| Vượt ranh giới tin cậy | 501 | 37 | 0 | 18 | 19 | 0 | 0,00 | 0,00 | 0,00 |
+| Số ngẫu nhiên yếu | 330 | 326 | 0 | 99 | 227 | 0 | 0,00 | 0,00 | 0,00 |
+| Chèn biểu thức XPath | 643 | 186 | 13 | 38 | 97 | 38 | 25,49 | 28,15 | -2,66 |
+| Chèn mã kịch bản trên trang | 79 | 89 | 8 | 23 | 37 | 21 | 25,81 | 36,21 | -10,40 |
+| Chèn thực thể XML ngoài | 611 | 28 | 8 | 0 | 0 | 20 | 100,00 | 100,00 | 0,00 |
+| **Tổng / điểm OWASP** | — | **1.230** | **161** | **291** | **572** | **206** | — | — | **14,91** |
+
+Đối chứng trong cùng lần chấm, theo cùng bộ chuẩn và cách ánh xạ CWE: Aegis riêng đạt 14,48/100 (TP=130, FN=322, TN=592, FP=186; F1=0,339); Semgrep riêng đạt 7,40/100 (TP=89, FN=363, TN=680, FP=98; F1=0,279). Tổ hợp cải thiện điểm OWASP và độ phủ so với từng engine riêng, nhưng vẫn có báo nhầm cao ở một số nhóm và bỏ sót nhiều ca ở nhóm băm yếu, số ngẫu nhiên yếu, LDAP, XPath và XSS.
+
+Đây là kết quả của tuyến SAST đã chạy được trên toàn bộ tập, không phải bằng chứng rằng mọi mô-đun tùy chọn của sản phẩm đã được đánh giá. Lớp khám phá không được bật. Lớp phân loại đa tác tử có cấu hình thử nghiệm nhưng 20/20 lượt gọi mô hình trong lượt chạy tương ứng gặp lỗi HTTP 403, nên không được tính vào scorecard. Các tích hợp động hoặc chuyên biệt khác không tham gia lượt chấm mã nguồn này. Không được diễn giải 14,91/100 như điểm của AI triage hoặc của toàn bộ tích hợp sản phẩm.
+
+Phép đo trước đó cho ra F1=0,2681 bằng bộ chấm nội bộ đã gộp nhóm CWE; con số đó không phải điểm OWASP chính thức và được thay thế ở đây bằng scorecard theo từng CWE. Kết quả F1=0,872 của thí nghiệm lần theo đường đi trên tập thi là một cấu hình nghiên cứu riêng, không trộn vào bảng điểm toàn bộ 1.230 ca này.
+
+## Kết quả gộp của làn nghiên cứu lần theo đường đi
 
 Dùng cấu hình thử nghiệm “cổng hạ kết luận, giữ cảnh báo”, các lượt phát triển và tập thi ghi nhận:
 

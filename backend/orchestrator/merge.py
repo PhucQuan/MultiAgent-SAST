@@ -39,6 +39,7 @@ FAMILIES = (
     "XPATH_INJECTION",
     "HARDCODED_SECRET",
     "WEAK_CRYPTO",
+    "COOKIE_SECURITY",
     "TRUST_BOUNDARY",
     "BROKEN_AUTHENTICATION",
     "BROKEN_ACCESS_CONTROL",
@@ -69,6 +70,9 @@ _CWE_TO_FAMILY = {
     "CWE-827": "XXE",
     "CWE-90": "LDAP_INJECTION",
     "CWE-643": "XPATH_INJECTION",
+    "CWE-328": "WEAK_CRYPTO",
+    "CWE-330": "WEAK_CRYPTO",
+    "CWE-614": "COOKIE_SECURITY",
     "CWE-798": "HARDCODED_SECRET",
     "CWE-259": "HARDCODED_SECRET",
     "CWE-327": "WEAK_CRYPTO",
@@ -102,6 +106,9 @@ _KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
                            "os_command", "shell injection", "rce")),
     ("INSECURE_DESERIALIZATION", ("deserializ", "pickle", "yaml_load",
                                   "marshal", "shelve", "jsonpickle")),
+    ("COOKIE_SECURITY", ("secure_set_cookie", "cookie_httponly",
+                          "cookie_samesite", "cookie_secure",
+                          "secure_cookie")),
     ("PATH_TRAVERSAL", ("path_traversal", "path-traversal", "traversal",
                         "path_injection", "directory_traversal")),
     ("SSRF", ("ssrf", "server_side_request", "server-side-request")),
@@ -147,6 +154,10 @@ def map_family(rule_id: str = "", title: str = "", cwe: str = "",
     text = " ".join(
         part.lower() for part in (rule_id, title, vuln_type) if part
     ).replace("-", "_")
+    # XPath là loại chèn truy vấn riêng; nhận diện trước các từ chung như
+    # "path" để không bị gộp nhầm vào duyệt đường dẫn.
+    if "xpath" in text:
+        return "XPATH_INJECTION"
     for family, needles in _KEYWORD_RULES:
         for needle in needles:
             if needle in text:
@@ -155,8 +166,6 @@ def map_family(rule_id: str = "", title: str = "", cwe: str = "",
         return "XSS"
     if "ldap" in text:
         return "LDAP_INJECTION"
-    if "xpath" in text:
-        return "XPATH_INJECTION"
 
     # Dynamic family preservation: if vuln_type is explicitly provided and not generic,
     # normalize into uppercase family slug instead of hiding under OTHER.

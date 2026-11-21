@@ -1,6 +1,6 @@
 # Kết quả đánh giá và kiến trúc Aegis-SAST
 
-Tài liệu này tóm tắt kết quả chấm trên OWASP Benchmark Python và mô tả luồng xử lý hiện tại của Aegis-SAST. Kết quả chính là phép đo riêng trên tập thi gồm 887 trường hợp; số gộp cả tập phát triển chỉ dùng để mô tả, không thay thế phép đo tập thi.
+Tài liệu này tóm tắt kết quả chấm trên OWASP Benchmark Python và mô tả luồng xử lý hiện tại của Aegis-SAST. Tài liệu phân biệt scorecard OWASP của tuyến SAST mặc định trên 1.230 ca với thí nghiệm lần theo đường đi trên tập thi 887 ca; hai kết quả đo các cấu hình khác nhau.
 
 Ngày đo: 21/11/2026.
 
@@ -28,6 +28,24 @@ Cấu hình cuối giảm số báo nhầm so với lọc mô hình đơn, đồ
 | **Gộp** | **1.230** | **452** | **556** | **443 / 113 / 9** | **0,797** | **0,980** | **0,879** |
 
 F1 gộp 0,879 là thống kê mô tả vì tập phát triển đã được dùng để hoàn thiện quy trình. Khi báo cáo khả năng tổng quát hóa, dùng kết quả tập thi riêng: F1 0,872.
+
+## Scorecard OWASP của tuyến SAST mặc định
+
+Ngày 21/11/2026, toàn bộ 1.230 ca được chấm bằng tiện ích scorecard OWASP BenchmarkUtils. Tuyến đo gồm Aegis, Semgrep và hợp nhất cảnh báo. Hai engine hoàn tất, lần lượt tạo 880 và 819 phát hiện thô; sau hợp nhất còn 1.131 vị trí. Thời gian quét là 517 giây.
+
+| Cấu hình | Điểm OWASP (0–100) | TP | FN | TN | FP | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Aegis | 14,48 | 130 | 322 | 592 | 186 | 0,411 | 0,288 | 0,339 |
+| Semgrep | 7,40 | 89 | 363 | 680 | 98 | 0,476 | 0,197 | 0,279 |
+| **Aegis + Semgrep + hợp nhất** | **14,91** | **161** | **291** | **572** | **206** | **0,439** | **0,356** | **0,393** |
+
+Theo quy ước [OWASP Benchmark](https://owasp.org/projects/benchmark?tab=scoring), điểm từng nhóm là (TPR − FPR) × 100 và điểm tổng là trung bình theo nhóm, không phải F1. Bảng theo từng CWE cho thấy nhóm SQL đạt 100 điểm; các nhóm deserialization, redirect và path traversal có điểm dương thấp hơn; XSS và XPath âm; một số nhóm có TPR=100% nhưng FPR cũng 100% nên điểm nhóm bằng 0. Bảng phân rã đủ 14 nhóm nằm trong phần kết quả benchmark của khóa luận.
+
+Kết quả này bao phủ toàn bộ tuyến SAST mặc định đã chạy, không đại diện cho mọi tích hợp tùy chọn của sản phẩm. Lớp khám phá chưa bật. Lượt thử AI triage có 20/20 lỗi HTTP 403 nên không được tính vào điểm. Các lớp tích hợp động hoặc chuyên biệt không tham gia chấm mã nguồn. Vì vậy, không diễn giải 14,91/100 là điểm của AI triage hoặc của mọi mô-đun.
+
+Phép đo nội bộ trước đó từng ghi F1=0,2681 do bộ chấm tự ánh xạ và gộp nhóm CWE. Đây không phải điểm OWASP chính thức và đã được thay bằng scorecard theo CWE ở trên. Kết quả F1=0,872 thuộc làn nghiên cứu lần theo đường đi trên tập thi, không so sánh trực tiếp với cấu hình SAST đa engine này.
+
+Đây là lượt đo thăm dò trên toàn bộ bộ dữ liệu sau khi tập thi đã từng được dùng cho thí nghiệm nghiên cứu khác; không xem đây là phép đo độc lập mới hoặc bằng chứng tổng quát hóa. Các phép đo tiếp theo cần bộ dữ liệu độc lập hoặc giao thức tách tập mới.
 
 ## Nhóm báo nhầm cần ưu tiên
 
