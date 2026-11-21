@@ -39,7 +39,7 @@ Ngày 21/11/2026, toàn bộ 1.230 ca được chấm bằng tiện ích scoreca
 | Semgrep | 7,40 | 89 | 363 | 680 | 98 | 0,476 | 0,197 | 0,279 |
 | **Aegis + Semgrep + hợp nhất** | **14,91** | **161** | **291** | **572** | **206** | **0,439** | **0,356** | **0,393** |
 
-Theo quy ước [OWASP Benchmark](https://owasp.org/projects/benchmark?tab=scoring), điểm từng nhóm là (TPR − FPR) × 100 và điểm tổng là trung bình theo nhóm, không phải F1. Bảng theo từng CWE cho thấy nhóm SQL đạt 100 điểm; các nhóm deserialization, redirect và path traversal có điểm dương thấp hơn; XSS và XPath âm; một số nhóm có TPR=100% nhưng FPR cũng 100% nên điểm nhóm bằng 0. Bảng phân rã đủ 14 nhóm nằm trong phần kết quả benchmark của khóa luận.
+Theo quy ước [OWASP Benchmark](https://owasp.org/projects/benchmark?tab=scoring), điểm từng nhóm là (TPR − FPR) × 100 và điểm tổng là trung bình theo nhóm, không phải F1. Với toàn bộ ca, F1 vi mô là 0,393; F1 trung bình theo 14 nhóm là 0,448. Bảng theo từng CWE cho thấy nhóm SQL đạt 100 điểm; các nhóm deserialization, redirect và path traversal có điểm dương thấp hơn; XSS và XPath âm; một số nhóm có TPR=100% nhưng FPR cũng 100% nên điểm nhóm bằng 0. Bảng phân rã đủ 14 nhóm và F1 từng nhóm nằm trong phần kết quả benchmark của khóa luận.
 
 Kết quả này bao phủ toàn bộ tuyến SAST mặc định đã chạy, không đại diện cho mọi tích hợp tùy chọn của sản phẩm. Lớp khám phá chưa bật. Lượt thử AI triage có 20/20 lỗi HTTP 403 nên không được tính vào điểm. Các lớp tích hợp động hoặc chuyên biệt không tham gia chấm mã nguồn. Vì vậy, không diễn giải 14,91/100 là điểm của AI triage hoặc của mọi mô-đun.
 
