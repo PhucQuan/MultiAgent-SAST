@@ -62,6 +62,30 @@ This directory is for operational scripts that support the thesis workflow.
 
 ## Chấm OWASP Benchmark Python bằng Aegis v3
 
+### Yêu cầu cài đặt
+
+- Windows và Python 3.12 (dự án hỗ trợ Python từ 3.10 trở lên).
+- Trong thư mục gốc dự án, cài Aegis cùng phần tích hợp LLM tương thích OpenAI:
+
+```powershell
+python -m pip install ".[ai]"
+```
+
+- Đặt bộ OWASP Benchmark Python tại `D:\BenchmarkPython`; cần có tệp nhãn chuẩn và thư mục mã kiểm thử.
+- Nếu chưa có bộ dữ liệu, tải bản chính thức:
+
+```powershell
+git clone https://github.com/OWASP-Benchmark/BenchmarkPython.git D:\BenchmarkPython
+```
+
+- Cấu hình `.env.local` cục bộ với tên mô hình, địa chỉ máy chủ tương thích OpenAI có hậu tố `/v1`, và khóa API do người dùng cấp. Không đưa khóa vào lệnh, log hay Git.
+- Tạo thư mục làm việc trên ổ D: để lưu bộ đệm LLM, tệp tạm, log và báo cáo. Không cần cài Semgrep để chạy lệnh chấm Aegis này; điểm Semgrep trong luận văn là mốc đối chứng đã đo trước.
+
+```powershell
+New-Item -ItemType Directory -Force -Path `
+  D:\aegis_work\logs, D:\aegis_work\results | Out-Null
+```
+
 Lệnh chấm đầu-cuối dùng bản mã OWASP Benchmark Python đã đặt tại `D:\BenchmarkPython`. Bộ đệm LLM, tệp tạm, nhật ký và báo cáo lớn nên chuyển sang ổ D:.
 
 Chạy trên tập phát triển khi còn hoàn thiện quy trình:

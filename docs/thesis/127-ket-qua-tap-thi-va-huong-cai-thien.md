@@ -3,6 +3,18 @@
 Ngày đo: 21/11/2026. Dữ liệu: phần tập thi của bộ OWASP Benchmark bản Python, gồm 887 case, trong đó 322 case có lỗ hổng thật.
 Tập thi được tách riêng từ đầu và không dùng để chỉnh lời nhắc hay luật, nên số đo trên tập này phản ánh khả năng tổng quát hóa.
 
+## Kết quả gộp toàn bộ 1.230 ca
+
+Dùng cấu hình thử nghiệm “cổng hạ kết luận, giữ cảnh báo”, các lượt phát triển và tập thi ghi nhận:
+
+| Phần dữ liệu | Tổng ca | Ca thật | Cảnh báo giữ | TP / FP / FN | P | R | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Phát triển | 343 | 130 | 160 | 130 / 30 / 0 | 0,812 | 1,000 | 0,897 |
+| Tập thi | 887 | 322 | 396 | 313 / 83 / 9 | 0,790 | 0,972 | 0,872 |
+| **Gộp 1.230 ca** | **1.230** | **452** | **556** | **443 / 113 / 9** | **0,797** | **0,980** | **0,879** |
+
+Kết quả gộp cho biết công cụ giữ được 443/452 lỗ hổng thật và bỏ sót 9 ca trên toàn bộ dữ liệu. Vì tập phát triển đã được dùng để hoàn thiện quy trình, F1 gộp 0,879 chỉ là thống kê mô tả; số đo tập thi riêng ở dưới là kết quả chính để báo cáo khả năng tổng quát hóa. Không dùng kết quả gộp để thay thế điểm tập thi.
+
 ## 1. Bảng kết quả tập thi
 
 Lượt đánh giá cuối được chạy một lần sau khi khóa mã và cấu hình, trên toàn bộ tập thi OWASP Benchmark Python gồm 887 ca, trong đó 322 ca có lỗ hổng thật. Bảng dưới phân biệt cấu hình lọc trực tiếp với cấu hình thử nghiệm có cổng. Kết quả Semgrep là mốc đối chứng đã đo trước; lượt chạy cuối chỉ chạy Aegis.
