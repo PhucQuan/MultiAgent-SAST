@@ -67,7 +67,7 @@ This directory is for operational scripts that support the thesis workflow.
 Máy cần có Git và Python 3.12. Mở PowerShell rồi chạy lần lượt các lệnh sau để tải nhánh đã chuẩn bị, tạo môi trường Python và cài thư viện:
 
 ```powershell
-git clone --branch codex/pathgate-dev-cve --single-branch https://github.com/PhucQuan/MultiAgent-SAST.git C:\Aegis-SAST
+git clone https://github.com/PhucQuan/MultiAgent-SAST.git C:\Aegis-SAST
 Set-Location C:\Aegis-SAST
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
