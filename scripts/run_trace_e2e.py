@@ -7,6 +7,7 @@ giống hệt lần đo Semgrep + S1 (sổ tay bật, 8192 token, nhiệt độ 
 """
 from __future__ import annotations
 
+import argparse
 import json
 import random
 import re
@@ -55,13 +56,16 @@ def boot(all_names, real_of, kept_of, n=2000, seed=3):
     return {k: (sorted(v)[int(0.025 * n)], sorted(v)[int(0.975 * n)]) for k, v in acc.items()}
 
 
-def main(which: str):
-    expected = load_expected(next(BENCH.glob("expectedresults*.csv")))
+def main(which: str, bench: Path = BENCH, output_dir: Path | None = None):
+    expected_files = sorted(bench.glob("expectedresults*.csv"))
+    if not expected_files:
+        raise FileNotFoundError(f"Không tìm thấy expectedresults*.csv trong {bench}")
+    expected = load_expected(expected_files[0])
     dev, test = split(sorted(expected))
     names = set(dev if which == "dev" else test)
     r_total = sum(1 for n in names if expected[n]["real"])
 
-    surf = Surface(BENCH)
+    surf = Surface(bench)
     best: dict[str, object] = {}
     for r in generate_routes(surf):                     # đã xếp theo điểm giảm dần
         m = re.search(r"testcode/(BenchmarkTest\d+)\.py$", r.file)
@@ -79,15 +83,16 @@ def main(which: str):
           f"cần LLM {sum(flow.values())}, lỗi dùng API {len(findings) - sum(flow.values())}", flush=True)
 
     kb = AgentGGKnowledge()
-    packs = build_packs(findings, BENCH / "testcode", lambda f, p: p.items.extend(kb.evidence(f, k=1, language="python")))
+    packs = build_packs(findings, bench / "testcode", lambda f, p: p.items.extend(kb.evidence(f, k=1, language="python")))
     llm = OpenAICompatLLM.from_env(max_tokens=8192)
     v = triage_with(SingleLLM(llm), findings, packs, "research", 0.0, 8,
                     lambda d, t: print(f"  [S1] {d}/{t}", file=sys.stderr, flush=True))
     gate = triage_with(PathGate(llm, surf, lambda f: f if "/" in f else f"testcode/{f}"), findings, packs, "research", 0.0, 8,
                        lambda d, t: print(f"  [Cổng] {d}/{t}", file=sys.stderr, flush=True))
-    out = ROOT / f"artifacts/aegis_v3/trace_e2e_{which}"
+    out = output_dir or ROOT / f"artifacts/aegis_v3/trace_e2e_{which}"
     out.mkdir(parents=True, exist_ok=True)
     (out / "S1.json").write_text(json.dumps([x.model_dump(mode="json") for x in v.values()], ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / "PathGate.json").write_text(json.dumps([x.model_dump(mode="json") for x in gate.values()], ensure_ascii=False, indent=1), encoding="utf-8")
 
     lab = {i: v[i].label.value for i in ids}
     toks = {i: v[i].prompt_tokens + v[i].completion_tokens for i in ids}
@@ -102,13 +107,15 @@ def main(which: str):
     }
     arms["S1 + cổng đường đi (loại nếu đường đi không hợp lệ)"] = {i: arms["S1 trên mọi tuyến"][i] and path_ok[i] for i in ids}
     arms["S1 + cổng hạ kết luận (giữ cảnh báo)"] = {i: gate[i].label.value != "false_positive" for i in ids}
-    res = {"split": which, "real_total": r_total, "candidates": len(ids), "arms": {}}
+    res = {"split": which, "benchmark_root": str(bench), "expected_results": expected_files[0].name,
+           "cases": len(names), "real_total": r_total, "candidates": len(ids), "arms": {}}
     res["path_gate"] = {
         "validated": sum(any(e.startswith("path_ok") for e in gate[i].policy_events) for i in ids),
         "not_required_nonflow": sum("path_not_required_nonflow" in gate[i].policy_events for i in ids),
         "downgraded_kept": sum(any(e.startswith("path_invalid") for e in gate[i].policy_events)
                                 and gate[i].label.value == "abstain" for i in ids),
         "api_errors": gate_err,
+        "valid_for_metrics": gate_err == 0,
     }
     for name, kept in arms.items():
         st = stats(ids, truth, kept, r_total)
@@ -139,5 +146,14 @@ def main(which: str):
         print(f"  {k:<16} thật giữ {c['real_kept']}/{c['real']}   giả giữ {c['fake_kept']}/{c['fake']}")
 
 
+def parse_args(argv: list[str] | None = None):
+    parser = argparse.ArgumentParser(description="Đo Aegis v3 trên OWASP Benchmark Python.")
+    parser.add_argument("split", choices=("dev", "test"), help="Tập phát triển hoặc tập thi.")
+    parser.add_argument("--benchmark-root", type=Path, default=BENCH, help="Thư mục OWASP Benchmark Python.")
+    parser.add_argument("--output-dir", type=Path, help="Nơi lưu báo cáo JSON; mặc định lưu trong artifacts.")
+    return parser.parse_args(argv)
+
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    args = parse_args()
+    main(args.split, args.benchmark_root, args.output_dir)

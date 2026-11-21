@@ -59,3 +59,27 @@ This directory is for operational scripts that support the thesis workflow.
 - keep scripts small and task-specific
 - prefer calling package code instead of duplicating logic
 - document inputs and outputs at the top of each script
+
+## Chấm OWASP Benchmark Python bằng Aegis v3
+
+Lệnh chấm đầu-cuối dùng bản mã OWASP Benchmark Python đã đặt tại `D:\BenchmarkPython`. Bộ đệm LLM, tệp tạm, nhật ký và báo cáo lớn nên chuyển sang ổ D:.
+
+Chạy trên tập phát triển khi còn hoàn thiện quy trình:
+
+```powershell
+$env:AEGIS_WORK = "D:\aegis_work"
+python scripts/run_trace_e2e.py dev `
+  --benchmark-root D:\BenchmarkPython `
+  --output-dir D:\aegis_work\results\aegis_owasp_dev *> D:\aegis_work\logs\aegis_owasp_dev.log
+```
+
+Sau khi khóa mã và cấu hình, chạy tập thi đúng một lần:
+
+```powershell
+$env:AEGIS_WORK = "D:\aegis_work"
+python scripts/run_trace_e2e.py test `
+  --benchmark-root D:\BenchmarkPython `
+  --output-dir D:\aegis_work\results\aegis_owasp_test_final *> D:\aegis_work\logs\aegis_owasp_test_final.log
+```
+
+Lệnh in độ chính xác, độ phủ, F1, khoảng tin cậy, kết quả theo nhóm lỗi, số token và tỷ lệ câu trả lời không đọc được. Thư mục kết quả chứa bảng tổng hợp cùng hồ sơ lọc cơ bản và hồ sơ cổng đường đi. Chỉ diễn giải số đo cổng khi bộ đếm lỗi gọi API bằng không. Tập thi là phép đánh giá cuối, không dùng để sửa mã, lời nhắc hay luật.

@@ -261,3 +261,29 @@ Tập luyện (343 case, 130 lỗi thật), cùng tuyến đề cử, cùng S1:
 | Câu trả lời không đọc được | 4,1% | 6,1% |
 
 Các loại khác không đổi theo hướng xấu: không loại nào mất lỗi thật. Hạn chế: mẫu ranh giới tin cậy trên tập luyện chỉ có 4 lỗi thật, nên đây là bằng chứng nhỏ, và chênh lệch Precision nằm trong dao động giữa các lần chạy (đã quan sát lệch khoảng 3 kết luận trên 244 giữa hai lần chạy cùng cấu hình). Chưa đo lại tập thi; cần đo lại cả đường Semgrep + S1/S5 với lời nhắc mới để so sánh công bằng.
+
+## 12. Định hướng nghiên cứu: tìm lỗi không cần mô tả từng CVE
+
+### 12.1 Câu hỏi và ranh giới tuyên bố
+
+Mục tiêu nghiên cứu không phải viết một luật hoặc hướng dẫn riêng cho từng CVE. Câu hỏi là: **khi chỉ nhận toàn bộ mã nguồn Python và một yêu cầu rà soát bảo mật chung, agent có thể tự phát hiện, lần theo và đưa ra bằng chứng cho lỗ hổng ở cấp kho mã hay không?** Trong lượt tìm kiếm, agent không được cung cấp mã CVE, mô tả bản vá, vị trí lỗi, loại CWE cụ thể hay luật được viết riêng cho ca đó.
+
+Không nên tuyên bố công cụ tìm được mọi lỗ hổng. Không gian lỗi bảo mật không hữu hạn trong một danh mục thực tế, ngữ cảnh triển khai có thể quyết định khả năng khai thác, và mô hình có thể bỏ sót hoặc suy luận sai. Tuyên bố có thể kiểm chứng là mức tổng quát hóa trên những dự án, loại lỗi và thời điểm công bố đã tách khỏi quá trình phát triển.
+
+### 12.2 Phân biệt kiến thức chung với luật theo từng lỗi
+
+Hướng dẫn của agent nên mô tả mục tiêu rà soát, cách dùng công cụ đọc mã, yêu cầu trích dẫn bằng chứng và cách tự bác bỏ giả thuyết. Đây là quy trình chung, không phải bộ mô tả từng lỗ hổng đã biết. Phân tích tĩnh hiện có vẫn hữu ích để dựng đồ thị lời gọi, truy vết giá trị, tìm ranh giới tin cậy và kiểm tra vị trí; danh mục điểm vào và điểm nguy hiểm được xem là một nguồn gợi ý có giới hạn, không phải danh sách đầy đủ quyết định agent được phép tìm gì.
+
+Một kiến trúc nghiên cứu có thể tách bốn vai trò: (1) khảo sát dự án và xác định bề mặt tiếp xúc; (2) lập giả thuyết rủi ro từ những bất thường trong mã; (3) thu thập thêm mã liên quan theo yêu cầu của giả thuyết; (4) thẩm tra độc lập luồng dữ liệu, điều kiện bảo vệ, khả năng tiếp cận và bằng chứng ngược. Agent được phép bắt đầu từ điểm đáng ngờ do chính nó tìm ra, không chỉ từ điểm nguy hiểm có sẵn trong danh mục. Mỗi phát hiện phải liên kết đến bằng chứng mã kiểm tra được; trường hợp thiếu bằng chứng được giữ ở trạng thái chưa chắc.
+
+DeepAudit mô tả quy trình nhiều agent gồm khảo sát, phân tích và xác minh trong môi trường thử nghiệm; tài liệu của dự án cũng liệt kê các họ lỗi mà hệ thống tập trung hỗ trợ. Shannon mã nguồn mở ghép phân tích mã với kiểm thử khai thác trên ứng dụng đang chạy, và chỉ đưa vào báo cáo lỗi có bằng chứng khai thác tái lập được. Đây là hai hướng tham khảo cho tổ chức điều tra và xác minh, nhưng khác phạm vi với Aegis SAST tĩnh; không nên so sánh trực tiếp số liệu hay khẳng định tương đương chỉ từ mô tả tính năng. Tham khảo [DeepAudit](https://github.com/lintsinghua/DeepAudit) và [Shannon](https://github.com/KeygraphHQ/shannon).
+
+### 12.3 Thiết kế đánh giá mù và không tối ưu theo tập thi
+
+Với mỗi dự án, chuẩn bị hai ảnh chụp mã: trước vá và sau vá. Người vận hành nạp mã nguồn, chạy rà soát chung và lưu báo cáo trước khi mở thông tin CVE, bản vá hoặc vị trí lỗi cho người chấm. Sau đó, người chấm đối chiếu báo cáo với bản vá và đánh giá thủ công xem phát hiện có đúng nguyên nhân, đúng luồng và có bằng chứng đủ hay không. Báo cáo còn nguyên trên bản đã vá được tính là chưa phân biệt được bản an toàn; báo cáo khác ngoài vùng vá được xem xét riêng, không tự động gán là báo nhầm vì có thể là lỗi chưa công bố.
+
+Không thêm luật, gợi ý hoặc ví dụ riêng theo từng ca kiểm tra. Chia tập theo dự án, tránh để các phiên bản của cùng dự án xuất hiện ở cả tập phát triển và tập đánh giá cuối. Ưu tiên lỗi công bố sau mốc kiến thức của mô hình nếu xác định được mốc đó. OWASP Benchmark được dùng như phép đo chuẩn hóa bổ sung, không làm mục tiêu duy nhất của agent; tập thi OWASP chỉ chạy một lần sau khi khóa mã và cấu hình.
+
+So sánh tối thiểu ba cấu hình trên cùng dự án: phân tích tĩnh hiện có; LLM điều tra mã mà không nhận luật riêng theo CVE; và agent được dẫn hướng bởi đồ thị mã cùng bước thẩm tra độc lập. Báo cáo độ chính xác và độ phủ theo CVE, độ chính xác vị trí, tỷ lệ phân biệt được cặp trước/sau vá, số cảnh báo ngoài vùng vá đã được con người phân loại, tỷ lệ giả thuyết thiếu căn cứ, thời gian và chi phí. Cần công bố số dự án, số CVE, cách chọn mẫu, khoảng tin cậy và mọi trường hợp không thể chấm.
+
+Ba cặp mã trong thí điểm hiện tại chỉ chứng minh quy trình đọc và đối chiếu có thể chạy; chúng không phải phép đo mù vì các lát mã được chọn theo chú giải có sẵn, và một trường hợp còn được bổ sung mã của thành phần liên quan cho lượt LLM. Không dùng kết quả đó làm bằng chứng rằng agent đã tự phát hiện lỗ hổng chưa biết trước. Trước khi đưa ra kết luận tổng quát, cần xây dựng một tập gồm nhiều dự án độc lập, khóa tiêu chí chấm trước khi chạy và công bố toàn bộ ca bỏ sót cùng ca báo nhầm đã được người đánh giá xác nhận.
