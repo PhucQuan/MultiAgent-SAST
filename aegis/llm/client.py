@@ -114,7 +114,18 @@ class OpenAICompatLLM:
                    api_key=env.get("OPENAI_COMPATIBLE_API_KEY", "x"), **kw)
 
     def chat(self, system: str, user: str, *, temperature: float = 0.0) -> str:
-        key = hashlib.sha256(json.dumps([self.model, system, user, temperature, self.max_tokens]).encode()).hexdigest()
+        return self._chat(system, user, temperature=temperature)
+
+    def chat_json(self, system: str, user: str, *, temperature: float = 0.0) -> str:
+        """Gọi chế độ JSON của máy chủ tương thích OpenAI để ép khuôn dạng đầu ra."""
+        return self._chat(system, user, temperature=temperature, response_format={"type": "json_object"})
+
+    def _chat(self, system: str, user: str, *, temperature: float = 0.0,
+              response_format: dict | None = None) -> str:
+        key_data = [self.model, system, user, temperature, self.max_tokens]
+        if response_format is not None:
+            key_data.append(response_format)
+        key = hashlib.sha256(json.dumps(key_data).encode()).hexdigest()
         path = self.cache_dir / f"{key}.json" if self.cache_dir else None
         if path and path.exists():
             d = json.loads(path.read_text(encoding="utf-8"))
@@ -125,9 +136,15 @@ class OpenAICompatLLM:
         last: Exception | None = None
         for attempt in range(self.retries):
             try:
-                r = self.client.chat.completions.create(
-                    model=self.model, temperature=temperature, max_tokens=self.max_tokens,
-                    messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
+                request = {
+                    "model": self.model,
+                    "temperature": temperature,
+                    "max_tokens": self.max_tokens,
+                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                }
+                if response_format is not None:
+                    request["response_format"] = response_format
+                r = self.client.chat.completions.create(**request)
                 text = r.choices[0].message.content or ""
                 u = r.usage
                 p = getattr(u, "prompt_tokens", None) or estimate_tokens(system + user)

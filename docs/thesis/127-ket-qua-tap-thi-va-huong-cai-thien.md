@@ -1,6 +1,6 @@
 # 127. Kết quả đo trên tập thi và hướng cải thiện
 
-Ngày đo: 20/11/2026. Dữ liệu: phần tập thi của bộ OWASP Benchmark bản Python, gồm 887 case, trong đó 322 case có lỗ hổng thật.
+Ngày đo: 21/11/2026. Dữ liệu: phần tập thi của bộ OWASP Benchmark bản Python, gồm 887 case, trong đó 322 case có lỗ hổng thật.
 Tập thi được tách riêng từ đầu và không dùng để chỉnh lời nhắc hay luật, nên số đo trên tập này phản ánh khả năng tổng quát hóa.
 
 ## 1. Bảng kết quả
@@ -40,46 +40,50 @@ Nhận xét chính:
 Tổng cộng có 83 cảnh báo nhầm. Riêng **duyệt đường dẫn và XPath chiếm 52 cảnh báo, tức 63%**. Đây là chỗ đáng cải thiện nhất.
 Có 2,2% case mà câu trả lời của mô hình không đọc được. Những case này được xử lý theo hướng giữ lại cảnh báo, nên chúng góp vào số báo nhầm.
 
-## 3. Hướng cải thiện đề xuất (xếp theo lợi ích dự kiến)
+## 3. Thử nghiệm và hướng cải thiện
 
-### 3.1 Dùng bộ kiểm tra đường đi làm cổng thứ hai (đã thử, chưa đạt)
+### 3.1 Chẩn đoán và điều chỉnh cổng đường đi
 
-**Kết quả thử trên tập phát triển (244 tuyến, 130 thật, không có lỗi gọi API):** bộ lọc LLM đạt độ chính xác 0,855, độ phủ 1,000, F1 0,922. Khi thêm cổng và loại mọi kết luận có đường đi không hợp lệ, độ chính xác 0,804, độ phủ **0,346**, F1 0,484. Cổng loại phần lớn lỗ hổng thật nên **chưa dùng được ở dạng này** và chưa được bật trong quy trình chính; số đo ở mục 1 không dùng cổng. Chưa xác định chắc nguyên nhân; giả thuyết là bộ kiểm tra bác những đường đi mà mô hình khai đúng ý nhưng khác cách bộ kiểm tra tính chặng. Hướng tiếp: thống kê lý do bị bác trên các lỗ hổng thật, nới bộ kiểm tra hoặc dùng cổng để hạ mức cảnh báo thay vì loại hẳn.
+Trên mẫu chẩn đoán gồm 80 tuyến có lỗ hổng thật, 48 tuyến cần xác minh luồng dữ liệu và 32 tuyến là điểm nguy hiểm không đòi hỏi luồng dữ liệu. Trong nhóm thứ nhất, 25 tuyến được xác minh, 23 tuyến bị bác; nguyên nhân thường gặp là không chứng minh được liên kết giữa hai chặng liên tiếp. Trong nhóm thứ hai, 30/32 tuyến bị bác, dù yêu cầu lần theo nguồn đến điểm nguy hiểm không phù hợp với loại điểm nguy hiểm này. Một số câu trả lời của mô hình cũng không đọc được hoặc khai thiếu chặng. Đây là mẫu chẩn đoán, không phải toàn bộ tập phát triển.
 
-Thiết kế ban đầu:
+Điều chỉnh thử nghiệm bỏ qua kiểm tra đường đi với điểm nguy hiểm không cần luồng dữ liệu. Nếu đường đi còn lại không được xác minh sau lượt hỏi lại, kết luận được hạ thành cần người xem xét nhưng cảnh báo vẫn được giữ. Trên tập phát triển gồm 244 tuyến, trong đó có 130 tuyến thật, máy chủ không gặp lỗi gọi API. Có 52 tuyến được xác minh, 56 tuyến không cần kiểm tra luồng dữ liệu và 47 kết luận được hạ mức nhưng vẫn giữ cảnh báo. Bộ lọc đơn đạt độ chính xác 0,812, độ phủ 1,000 và F1 0,897. Cổng theo cách loại cảnh báo đạt độ chính xác 0,898 nhưng độ phủ chỉ 0,746 và F1 0,815; cách hạ kết luận, giữ cảnh báo đạt cùng kết quả với bộ lọc đơn: độ chính xác 0,812, độ phủ 1,000 và F1 0,897. Vì vậy, cách giữ cảnh báo tránh làm mất lỗ hổng thật trong lượt đo này nhưng chưa cải thiện độ chính xác. Cổng vẫn chưa bật mặc định; các số liệu ở mục 1 không dùng cổng.
 
-- **Hiện trạng ban đầu:** bộ lọc LLM chỉ trả lời "có lỗ hổng" hoặc "an toàn". Bộ kiểm tra hồ sơ đường đi (bước 4 trong thiết kế ở tài liệu 126) đã viết xong và có kiểm thử, nhưng chưa được dùng khi đo.
-- **Đề xuất:** khi kết luận "có lỗ hổng", mô hình phải nộp kèm đường đi cụ thể từ chỗ nhận dữ liệu người dùng tới điểm nguy hiểm. Bộ kiểm tra xác minh đường đi đó bằng phân tích mã, không dùng LLM; nếu không hợp lệ thì yêu cầu mô hình xem lại một lần. Khi kết luận "an toàn", mô hình phải chỉ ra chỗ làm sạch dữ liệu.
-- **Lý do:** phần lớn báo nhầm ở nhóm duyệt đường dẫn và XPath là các case có bước làm sạch hoặc nhánh điều kiện khiến dữ liệu không tới được điểm nguy hiểm. Bắt mô hình chỉ ra đường đi cụ thể sẽ làm lộ ra những kết luận thiếu căn cứ.
-- **Cách đo:** chạy lại trên tập phát triển trước. Chỉ khi cải thiện ở đó mới đo lại tập thi một lần, để tránh chỉnh theo tập thi.
+### 3.2 Giảm báo nhầm ở duyệt đường dẫn và XPath
 
-### 3.2 Kiến thức riêng cho hai nhóm duyệt đường dẫn và XPath
+Lời nhắc đã được bổ sung cách đánh giá theo luồng thực tế: với đường dẫn, kiểm tra đường dẫn sau chuẩn hóa có còn nằm trong thư mục gốc hay không, và việc chỉ lấy tên tệp có loại được dấu phân cách của hệ điều hành không; với XPath, phân biệt truy vấn có tham số với ghép chuỗi, xét ngữ cảnh dấu nháy và không xem mã hóa HTML/XML là biện pháp thoát XPath. Trên lượt đo phát triển mới, nhóm duyệt đường dẫn còn 8/27 cảnh báo nhầm và nhóm XPath còn 7/33. Tổng 15 trường hợp này không giảm so với lượt đo phát triển trước; do đó chưa có bằng chứng rằng lời nhắc mới đã cải thiện hai nhóm. Cần tiếp tục phân loại từng trường hợp an toàn và mở rộng bằng chứng mã đưa cho mô hình.
 
-- Bổ sung vào lời nhắc danh sách các kiểu làm sạch phổ biến của từng nhóm, chẳng hạn chuẩn hóa đường dẫn rồi kiểm tra thư mục gốc, chỉ lấy tên tệp, truy vấn XPath có tham số, hoặc so với danh sách giá trị cho phép.
-- Kèm phân tích các case báo nhầm trên tập phát triển (không dùng tập thi) để tìm mẫu chung.
+### 3.3 Câu trả lời có cấu trúc và lượt hỏi lại
 
-### 3.3 Giảm số câu trả lời không đọc được (2,2%)
+Mô hình được yêu cầu trả lời theo cấu trúc JSON và chỉ được hỏi lại một lần khi định dạng hoặc nhãn không hợp lệ; câu trả lời hợp lệ nhưng chủ động chọn chưa đủ bằng chứng không bị hỏi lại. Tỷ lệ không đọc được trong lượt đo phát triển cuối là 0,4% (1/244), giảm so với 2,5% ở lượt trước. Độ chính xác, độ phủ và F1 lần lượt là 0,812, 1,000 và 0,897. Một lượt đo phát triển trước đó đạt độ chính xác 0,850; do lời nhắc và cách xử lý khác nhau, chưa thể quy sự khác biệt cho riêng định dạng có cấu trúc. Kết quả cho thấy lỗi định dạng giảm, nhưng chưa chứng minh được cải thiện tổng thể về phân loại.
 
-- Ép mô hình trả lời theo khuôn dạng có cấu trúc và tự động hỏi lại một lần khi không đọc được, thay vì mặc định giữ cảnh báo.
-- Lợi ích dự kiến: bớt một phần báo nhầm mà không mất độ phủ.
+### 3.4 Các lỗ hổng bước đề cử bỏ sót
 
-### 3.4 Nâng trần độ phủ của bước đề cử tuyến
+Rà soát chỉ đọc 8 lỗ hổng thật mà bước đề cử bỏ sót trên tập thi cho thấy chúng cùng liên quan đến kiểu truy vấn XPath đã biên dịch. Quan sát này được ghi nhận để định hướng công việc sau, nhưng chưa dùng để sửa luật hay lời nhắc nhằm giữ nguyên tính độc lập của tập thi. Bộ lọc cũng từng đánh rơi một trường hợp chuyển hướng mở trong số đo tập thi.
 
-- Bước đề cử bỏ sót 8/322 lỗ hổng thật (2,5%), và bộ lọc đánh rơi thêm 1 case chuyển hướng mở. Cần xem từng case bị sót để biết thiếu nguồn dữ liệu, thiếu điểm nguy hiểm hay thiếu lời gọi giữa các tệp.
+### 3.5 Thí điểm với CVE Python đã công bố
 
-### 3.5 Kiểm chứng ngoài bộ dữ liệu tổng hợp
+Theo quy trình trong tài liệu 126, đã khảo sát ba cặp mã trước và sau bản vá: Langflow, MLflow và Google ADK, tương ứng với CVE-2026-33309, CVE-2026-0596 và CVE-2026-4810. Thông tin ảnh hưởng và phiên bản đã sửa được đối chiếu với [cảnh báo Langflow](https://github.com/advisories/GHSA-g2j9-7rj2-gm6c), [cảnh báo MLflow](https://github.com/advisories/GHSA-rvhj-8chj-8v3c) và [cảnh báo Google ADK](https://github.com/advisories/GHSA-rg7c-g689-fr3x).
 
-- OWASP Benchmark là mã sinh tự động với cấu trúc lặp lại, nên kết quả trên đó có thể lạc quan hơn thực tế.
-- Bước tiếp theo về mặt nghiên cứu là đo trên các lỗ hổng thật đã công bố (CVE) trong dự án Python mã nguồn mở, theo kế hoạch của agent lần theo mã ở tài liệu 126.
+Đây là thí điểm trên các lát mã nguồn gắn với điểm vào, điểm nguy hiểm và đường đi đã công bố, không phải phép quét toàn bộ ba kho mã. Phân tích tĩnh tìm được điểm nguy hiểm phù hợp trong một trường hợp nhưng không nối được chắc chắn với điểm vào đã chú giải; hai trường hợp còn lại chưa tạo được tuyến nguồn đến điểm nguy hiểm phù hợp. Với trường hợp MLflow, khi cung cấp thêm đoạn mã của thành phần dựng lệnh, bộ lọc nhận diện đúng bản dễ tổn thương; trên bản đã vá, mô hình chọn cần xem xét thay vì kết luận an toàn. Như vậy, thử nghiệm cho thấy khả năng nhận diện có điều kiện khi bằng chứng liên quan được cung cấp, nhưng chưa chứng minh được khả năng phân biệt bản trước và sau vá một cách tự động. Ba trường hợp không đủ để suy rộng độ chính xác hoặc độ phủ.
 
 ### 3.6 Điều kiện máy khi chạy đo
 
-- Trong lúc đo, tệp bộ nhớ hoán đổi của Windows phình từ 17,7 GB lên 22,9 GB và làm ổ C: gần đầy. Đó nhiều khả năng là nguyên nhân hai lượt chạy trước dừng giữa chừng.
-- Nên đặt tệp hoán đổi sang ổ D: hoặc giảm số luồng chạy song song trước các lượt đo lớn.
+Trong các lần đo trước, tệp bộ nhớ hoán đổi của Windows tăng từ 17,7 GB lên 22,9 GB và làm ổ C: gần đầy; đây có thể là một nguyên nhân khiến một số lượt chạy dừng giữa chừng. Các lượt đo hiện tại ghi dữ liệu lớn và bộ nhớ đệm LLM trên ổ D:.
 
 ## 4. Phân tách theo yêu cầu khóa luận
 
-- **Đã hiện thực:** đề cử tuyến theo bản đồ mã, bộ lọc LLM, bộ kiểm tra đường đi và cổng thử nghiệm (chưa đạt, chưa bật mặc định), quy trình đo có tách tập phát triển và tập thi.
-- **Khoảng trống kỹ thuật:** chưa nối cổng kiểm tra đường đi, báo nhầm tập trung ở hai nhóm lỗi, còn câu trả lời không đọc được.
-- **Đóng góp nghiên cứu:** cho thấy tách vai trò "đề cử rộng bằng phân tích mã" và "lọc bằng LLM" cho F1 0,872, so với 0,425 của Semgrep có cùng bộ lọc trên cùng tập thi.
-- **Giá trị trình diễn:** bảng ở mục 1, cùng ví dụ một đường đi bị bộ kiểm tra bác bỏ.
+### Hiện trạng
+
+Aegis dựng bản đồ mã Python, đề cử tuyến từ nguồn đến điểm nguy hiểm, dùng LLM đánh giá cảnh báo và có bộ kiểm tra đường đi bằng mã. Trên tập thi OWASP Python, cấu hình đề cử tuyến kết hợp bộ lọc đạt F1 0,872. Cổng đường đi vẫn là thử nghiệm, chưa bật mặc định. Thí điểm CVE mới giới hạn ở ba cặp lát mã nguồn.
+
+### Khoảng trống kỹ thuật
+
+Bộ kiểm tra đường đi còn bác các tuyến thật khi thiếu bằng chứng liên kết giữa chặng; các điểm nguy hiểm không cần luồng dữ liệu không nên chịu cùng điều kiện kiểm tra. Báo nhầm vẫn tập trung ở duyệt đường dẫn và XPath. Tỷ lệ câu trả lời không đọc được chưa về không, và bước đề cử còn bỏ sót một số lỗ hổng. Thí điểm CVE chưa xác minh được toàn bộ luồng từ điểm vào đến điểm nguy hiểm trên các dự án.
+
+### Đóng góp nghiên cứu
+
+Kết quả tập thi cho thấy cách phối hợp đề cử tuyến có độ phủ cao với lọc LLM đạt F1 0,872, cao hơn mức 0,425 của Semgrep kết hợp cùng bộ lọc trên cùng tập. Thí nghiệm trên tập phát triển cũng chỉ ra rằng dùng kiểm tra đường đi để loại cảnh báo làm giảm độ phủ, trong khi hạ mức kết luận và giữ cảnh báo bảo toàn độ phủ ở lượt đo này. Hai kết quả cần được trình bày cùng giới hạn về dữ liệu tổng hợp và độ dao động của mô hình.
+
+### Giá trị trình diễn
+
+Có thể trình bày luồng từ điểm nhận dữ liệu, qua các chặng xử lý, đến thao tác nguy hiểm; sau đó cho thấy bằng chứng nào được LLM dùng và cách bộ kiểm tra độc lập xác minh tuyến. Ví dụ CVE MLflow minh họa cả giới hạn hiện tại: mô hình nhận ra bản dễ tổn thương khi có đủ đoạn mã liên quan, nhưng chưa đủ bằng chứng để xác nhận bản đã vá là an toàn.

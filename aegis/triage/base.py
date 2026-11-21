@@ -68,7 +68,8 @@ def salvage(raw: str) -> dict | None:
 
 def ask_json(llm: LLM, system: str, user: str) -> dict | None:
     """Gọi LLM, luôn trả dict hoặc None (LLM đôi khi bọc kết quả trong list)."""
-    raw = llm.chat(system, user)
+    chat_json = getattr(llm, "chat_json", None)
+    raw = chat_json(system, user) if callable(chat_json) else llm.chat(system, user)
     data = extract_json(raw)
     if isinstance(data, list):
         data = next((d for d in data if isinstance(d, dict)), None)

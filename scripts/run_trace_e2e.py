@@ -91,7 +91,8 @@ def main(which: str):
 
     lab = {i: v[i].label.value for i in ids}
     toks = {i: v[i].prompt_tokens + v[i].completion_tokens for i in ids}
-    path_ok = {i: any(e.startswith("path_ok") for e in gate[i].policy_events) or lab[i] == "false_positive" for i in ids}
+    path_ok = {i: any(e.startswith(("path_ok", "path_not_required_nonflow")) for e in gate[i].policy_events)
+               or lab[i] == "false_positive" for i in ids}
     gate_err = sum(1 for i in ids if gate[i].reasoning.startswith("error:"))
     print(f"cổng: {gate_err}/{len(ids)} case lỗi gọi API (số liệu cổng chỉ đáng tin khi bằng 0)", flush=True)
     arms = {
@@ -100,7 +101,15 @@ def main(which: str):
         "S1 trên tuyến cần luồng dữ liệu; lỗi dùng API giữ theo luật": {i: (lab[i] != "false_positive") if flow[i] else True for i in ids},
     }
     arms["S1 + cổng đường đi (loại nếu đường đi không hợp lệ)"] = {i: arms["S1 trên mọi tuyến"][i] and path_ok[i] for i in ids}
+    arms["S1 + cổng hạ kết luận (giữ cảnh báo)"] = {i: gate[i].label.value != "false_positive" for i in ids}
     res = {"split": which, "real_total": r_total, "candidates": len(ids), "arms": {}}
+    res["path_gate"] = {
+        "validated": sum(any(e.startswith("path_ok") for e in gate[i].policy_events) for i in ids),
+        "not_required_nonflow": sum("path_not_required_nonflow" in gate[i].policy_events for i in ids),
+        "downgraded_kept": sum(any(e.startswith("path_invalid") for e in gate[i].policy_events)
+                                and gate[i].label.value == "abstain" for i in ids),
+        "api_errors": gate_err,
+    }
     for name, kept in arms.items():
         st = stats(ids, truth, kept, r_total)
         all_names = sorted(names)

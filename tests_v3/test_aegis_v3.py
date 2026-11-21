@@ -143,6 +143,25 @@ def test_retriever():
     assert r.search("sql query injection")[0].ref == "CWE-89"
 
 
+def test_ask_json_uses_structured_mode_when_available():
+    from aegis.triage.base import ask_json
+
+    class JsonModeLLM:
+        def __init__(self):
+            self.json_calls = 0
+
+        def chat_json(self, system, user):
+            self.json_calls += 1
+            return '{"ok":true}'
+
+        def chat(self, system, user):
+            raise AssertionError("phải ưu tiên chế độ JSON có cấu trúc")
+
+    llm = JsonModeLLM()
+    assert ask_json(llm, "s", "u") == {"ok": True}
+    assert llm.json_calls == 1
+
+
 def _verdict_json(label, conf=0.9, refs=None):
     return json.dumps({"label": label, "confidence": conf, "reasoning": "r", "cited_refs": refs or []})
 
@@ -162,6 +181,12 @@ def test_s0_s1_and_policy_downgrades(tmp_path):
     junk = SingleLLM(ScriptedLLM(lambda s, u: "không phải json")).triage(f, pack)
     assert junk.label is Label.ABSTAIN                                                # fail-open
     assert good.llm_calls == 1 and good.prompt_tokens > 0
+
+    replies = iter(["không phải json", _verdict_json("true_positive")])
+    retried = SingleLLM(ScriptedLLM(lambda s, u: next(replies))).triage(f, pack)
+    assert retried.label is Label.TP and retried.llm_calls == 2
+    abstain = SingleLLM(ScriptedLLM(lambda s, u: _verdict_json("abstain"))).triage(f, pack)
+    assert abstain.label is Label.ABSTAIN and abstain.llm_calls == 1
 
 
 def test_court_transcript_and_abstain(tmp_path):

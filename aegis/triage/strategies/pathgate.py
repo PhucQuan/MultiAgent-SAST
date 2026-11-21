@@ -45,6 +45,12 @@ class PathGate:
         v = self.base.triage(finding, pack)
         if v.label is Label.FP:
             return v
+        sink_path = self.file_map(finding.file)
+        matched_sinks = [sink for func in self.surface.funcs.values() for sink in func.sinks
+                         if sink.file == sink_path and sink.line == finding.line and sink.cwe == finding.cwe]
+        if matched_sinks and not any(sink.flow for sink in matched_sinks):
+            v.policy_events.append("path_not_required_nonflow")
+            return v
         head = f"Finding {finding.id}: {finding.cwe} tại {finding.file}:{finding.line}\n\n{pack.render()}"
         errors: list[str] = []
         for attempt in range(2):
@@ -61,4 +67,7 @@ class PathGate:
                 return v
             errors = res.errors
         v.policy_events.append("path_invalid: " + errors[0])
+        v.label = Label.ABSTAIN
+        v.confidence = 0.0
+        v.reasoning = (v.reasoning + "\n\nKhông xác minh được hồ sơ đường đi sau một lượt sửa; giữ cảnh báo ở trạng thái cần người xem lại.").strip()
         return v

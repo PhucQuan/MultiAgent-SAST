@@ -206,6 +206,28 @@ def test_pathgate_ok_retry_and_invalid(tmp_path):
     v = PathGate(_FakeLLM([tp, bad, good]), s).triage(f, EvidencePack(finding_id="x"))
     assert v.policy_events == ["path_ok_after_retry"]
     v = PathGate(_FakeLLM([tp, bad, bad]), s).triage(f, EvidencePack(finding_id="x"))
-    assert v.label is Label.TP and v.policy_events[0].startswith("path_invalid")
+    assert v.label is Label.ABSTAIN and v.policy_events[0].startswith("path_invalid")
+    assert v.confidence == 0.0 and "giữ cảnh báo" in v.reasoning
     fp = _FakeLLM(['{"label":"false_positive","confidence":0.9,"reasoning":"r","cited_refs":[]}'])
     assert PathGate(fp, s).triage(f, EvidencePack(finding_id="x")).policy_events == [] and fp.calls == 1
+
+
+def test_pathgate_skips_data_path_for_nonflow_sink(tmp_path):
+    from aegis.ir.models import EvidencePack, Finding, Label
+    from aegis.triage.strategies.pathgate import PathGate
+
+    root = _proj(tmp_path, {"app.py": (
+        "import hashlib\n"
+        "from flask import Flask\n"
+        "app = Flask(__name__)\n"
+        "@app.route('/')\n"
+        "def h():\n"
+        "    value = hashlib.new('md5')\n"
+        "    return value.hexdigest()\n")})
+    s = Surface(root)
+    llm = _FakeLLM(['{"label":"true_positive","confidence":0.9,"reasoning":"r","cited_refs":[]}'])
+    f = Finding(engine="trace", rule_id="r", cwe="CWE-328", file="app.py", line=6, message="m", origin="hunt")
+    v = PathGate(llm, s).triage(f, EvidencePack(finding_id=f.id))
+    assert v.label is Label.TP
+    assert v.policy_events == ["path_not_required_nonflow"]
+    assert llm.calls == 1
