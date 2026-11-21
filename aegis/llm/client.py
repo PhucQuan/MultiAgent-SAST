@@ -1,0 +1,181 @@
+"""LLM client: 1 interface, cache theo hash, đếm token an toàn đa luồng, có bản giả cho test."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Protocol
+
+_tls = threading.local()
+
+
+@dataclass
+class Usage:
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    calls: int = 0
+    cache_hits: int = 0
+
+    def add(self, p: int, c: int) -> None:
+        self.prompt_tokens += p
+        self.completion_tokens += c
+        self.calls += 1
+
+
+def begin_scope() -> Usage:
+    """Bắt đầu đo usage cho MỘT lần triage trên luồng hiện tại (an toàn khi chạy song song)."""
+    _tls.scope = Usage()
+    return _tls.scope
+
+
+def _record(p: int, c: int, hit: bool = False) -> None:
+    s = getattr(_tls, "scope", None)
+    if s is not None:
+        if hit:
+            s.cache_hits += 1
+        s.add(p, c)
+
+
+class LLM(Protocol):
+    usage: Usage
+
+    def chat(self, system: str, user: str, *, temperature: float = 0.0) -> str: ...
+
+
+def extract_json(text: str):
+    """Lấy JSON đầu tiên trong câu trả lời (chịu được ```json ... ``` và khối <think>)."""
+    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
+    m = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
+    if m:
+        text = m.group(1).strip()
+    # Thử cấu trúc xuất hiện sớm nhất trước, để "[{...}]" ra list chứ không ra object bên trong.
+    pairs = sorted((("{", "}"), ("[", "]")), key=lambda p: text.find(p[0]) if p[0] in text else len(text) + 1)
+    for start, end in pairs:
+        i, j = text.find(start), text.rfind(end)
+        if i != -1 and j > i:
+            try:
+                return json.loads(text[i : j + 1])
+            except json.JSONDecodeError:
+                continue
+    return None
+
+
+def estimate_tokens(s: str) -> int:
+    return max(1, len(s) // 4)
+
+
+def load_env(*files: str) -> dict[str, str]:
+    """Đọc .env rồi .env.local (file sau ghi đè), cuối cùng biến môi trường thật ghi đè tất cả."""
+    env: dict[str, str] = {}
+    for fn in files:
+        p = Path(fn)
+        if p.is_file():
+            for line in p.read_text(encoding="utf-8").splitlines():
+                m = re.match(r"\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$", line)
+                if m and not line.lstrip().startswith("#"):
+                    env[m.group(1)] = m.group(2).strip("\"'")
+    env.update({k: v for k, v in os.environ.items() if k.startswith(("OPENAI_COMPATIBLE", "AEGIS_"))})
+    return env
+
+
+class OpenAICompatLLM:
+    """OpenAI-compatible (vLLM, Ollama, LM Studio, OpenAI). Cache đĩa => chạy lại tái lập được."""
+
+    def __init__(self, model: str, base_url: str | None = None, api_key: str = "x",
+                 cache_dir: str | Path | None = "auto", max_tokens: int = 2048,
+                 timeout: float = 180, retries: int = 3):
+        from openai import OpenAI  # import trễ: không bắt buộc khi test
+
+        self.model, self.max_tokens, self.retries = model, max_tokens, retries
+        self.client = OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0)
+        self.usage = Usage()
+        self._lock = threading.Lock()
+        if cache_dir == "auto":
+            from ..workdir import cache_dir as _auto_cache  # theo AEGIS_WORK nếu có
+
+            cache_dir = _auto_cache()
+        self.cache_dir = Path(cache_dir) if cache_dir else None
+        if self.cache_dir:
+            try:
+                self.cache_dir.mkdir(parents=True, exist_ok=True)
+            except OSError:  # không tạo được thư mục đệm thì chạy không có đệm, không dừng
+                self.cache_dir = None
+
+    @classmethod
+    def from_env(cls, *env_files: str, **kw) -> "OpenAICompatLLM":
+        env = load_env(*(env_files or (".env", ".env.local")))
+        return cls(model=kw.pop("model", None) or env["OPENAI_COMPATIBLE_MODEL"],
+                   base_url=env["OPENAI_COMPATIBLE_BASE_URL"],
+                   api_key=env.get("OPENAI_COMPATIBLE_API_KEY", "x"), **kw)
+
+    def chat(self, system: str, user: str, *, temperature: float = 0.0) -> str:
+        return self._chat(system, user, temperature=temperature)
+
+    def chat_json(self, system: str, user: str, *, temperature: float = 0.0) -> str:
+        """Gọi chế độ JSON của máy chủ tương thích OpenAI để ép khuôn dạng đầu ra."""
+        return self._chat(system, user, temperature=temperature, response_format={"type": "json_object"})
+
+    def _chat(self, system: str, user: str, *, temperature: float = 0.0,
+              response_format: dict | None = None) -> str:
+        key_data = [self.model, system, user, temperature, self.max_tokens]
+        if response_format is not None:
+            key_data.append(response_format)
+        key = hashlib.sha256(json.dumps(key_data).encode()).hexdigest()
+        path = self.cache_dir / f"{key}.json" if self.cache_dir else None
+        if path and path.exists():
+            d = json.loads(path.read_text(encoding="utf-8"))
+            with self._lock:
+                self.usage.cache_hits += 1
+            _record(d.get("p", 0), d.get("c", 0), hit=True)  # cache hit vẫn tính token để so sánh chi phí
+            return d["text"]
+        last: Exception | None = None
+        for attempt in range(self.retries):
+            try:
+                request = {
+                    "model": self.model,
+                    "temperature": temperature,
+                    "max_tokens": self.max_tokens,
+                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                }
+                if response_format is not None:
+                    request["response_format"] = response_format
+                r = self.client.chat.completions.create(**request)
+                text = r.choices[0].message.content or ""
+                u = r.usage
+                p = getattr(u, "prompt_tokens", None) or estimate_tokens(system + user)
+                c = getattr(u, "completion_tokens", None) or estimate_tokens(text)
+                with self._lock:
+                    self.usage.add(p, c)
+                _record(p, c)
+                truncated = getattr(r.choices[0], "finish_reason", None) == "length"
+                if path and not truncated:  # câu trả lời bị cắt không được lưu đệm, lần sau gọi lại
+                    try:
+                        path.write_text(json.dumps({"text": text, "p": p, "c": c}), encoding="utf-8")
+                    except OSError:  # đĩa đầy hoặc không ghi được: vẫn trả câu trả lời đã có, chỉ mất bộ nhớ đệm
+                        pass
+                return text
+            except Exception as e:  # noqa: BLE001 - mọi lỗi mạng/rate-limit đều retry
+                last = e
+                time.sleep(2 ** attempt)
+        raise RuntimeError(f"LLM lỗi sau {self.retries} lần thử: {last}")
+
+
+@dataclass
+class ScriptedLLM:
+    """LLM giả cho test: handler(system, user) -> str."""
+    handler: Callable[[str, str], str]
+    usage: Usage = field(default_factory=Usage)
+    log: list[tuple[str, str]] = field(default_factory=list)
+
+    def chat(self, system: str, user: str, *, temperature: float = 0.0) -> str:
+        self.log.append((system, user))
+        out = self.handler(system, user)
+        p, c = estimate_tokens(system + user), estimate_tokens(out)
+        self.usage.add(p, c)
+        _record(p, c)
+        return out

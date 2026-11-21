@@ -1,0 +1,266 @@
+"""Bước 1: dựng bản đồ ứng dụng bằng AST (không dùng LLM).
+
+Từ một thư mục mã Python, tìm: các hàm, đồ thị lời gọi, điểm vào (hàm xử lý yêu cầu, chỗ đọc dữ liệu người dùng)
+và điểm nguy hiểm theo danh mục. Lời gọi không giải được chắc chắn được đánh dấu mơ hồ, không đoán.
+"""
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .catalog import (NON_TAINT_PARAMS, OTHER_SOURCE_ATTRS, OTHER_SOURCE_CALLS, REQUEST_ATTRS, REQUEST_ROOTS,
+                      ROUTE_DECORATORS, ROUTE_RETURN_CWE, ROUTE_RETURN_LABEL, SESSION_CWE, SESSION_LABEL, SESSION_ROOTS,
+                      Rules)
+
+SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "site-packages", ".tox", "build", "dist"}
+
+
+def dotted(n: ast.AST) -> str | None:
+    if isinstance(n, ast.Name):
+        return n.id
+    if isinstance(n, ast.Attribute):
+        d = dotted(n.value)
+        return f"{d}.{n.attr}" if d else None
+    if isinstance(n, (ast.Call, ast.Subscript)):
+        return dotted(n.func if isinstance(n, ast.Call) else n.value)
+    return None
+
+
+@dataclass
+class Sink:
+    cwe: str
+    label: str
+    file: str
+    line: int
+    api: str
+    flow: bool
+    func_id: str
+    node: ast.AST = field(repr=False, default=None)
+    weak: bool = False  # khớp theo tên phương thức hoặc giá trị trả về, độ tin cậy thấp hơn
+
+
+@dataclass
+class CallSite:
+    node: ast.Call = field(repr=False)
+    line: int
+    callees: list[str]
+    ambiguous: bool = False
+
+
+@dataclass
+class Func:
+    id: str
+    file: str
+    qual: str
+    name: str
+    line: int
+    end: int
+    params: list[str]
+    decorators: list[str]
+    class_qual: str | None
+    entry_kind: str | None = None          # route | view | None
+    node: ast.AST = field(repr=False, default=None)
+    calls: list[CallSite] = field(default_factory=list)
+    sinks: list[Sink] = field(default_factory=list)
+    source_lines: list[int] = field(default_factory=list)
+
+
+def _own_nodes(fn: ast.AST):
+    """Duyệt thân hàm nhưng không đi vào hàm hoặc lớp lồng bên trong (chúng là Func riêng)."""
+    stack = list(reversed(getattr(fn, "body", [])))
+    while stack:
+        n = stack.pop()
+        yield n
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        stack.extend(reversed(list(ast.iter_child_nodes(n))))
+
+
+class Surface:
+    def __init__(self, root: str | Path, rules: Rules | None = None):
+        self.root = Path(root)
+        self.rules = rules or Rules()
+        self.funcs: dict[str, Func] = {}
+        self.imports: dict[str, dict[str, str]] = {}       # tệp -> {tên: đường dẫn đầy đủ}
+        self.module_file: dict[str, str] = {}               # tên mô-đun -> tệp
+        self._by_qual: dict[tuple[str, str], Func] = {}
+        self._methods: dict[str, list[Func]] = {}
+        self.stats = {"files": 0, "syntax_errors": 0, "unresolved_calls": 0, "resolved_calls": 0}
+        self._build()
+
+    # ---- dựng ---------------------------------------------------------------------------------
+    def _files(self):
+        for p in sorted(self.root.rglob("*.py")):
+            if SKIP_DIRS & set(p.relative_to(self.root).parts):
+                continue
+            yield p
+
+    def _build(self) -> None:
+        trees: dict[str, ast.Module] = {}
+        for p in self._files():
+            rel = p.relative_to(self.root).as_posix()
+            try:
+                trees[rel] = ast.parse(p.read_text(encoding="utf-8", errors="replace"))
+            except (SyntaxError, ValueError):
+                self.stats["syntax_errors"] += 1
+                continue
+            mod = rel[:-3].replace("/", ".")
+            self.module_file[mod[: -len(".__init__")] if mod.endswith(".__init__") else mod] = rel
+        self.stats["files"] = len(trees)
+        for rel, tree in trees.items():
+            self.imports[rel] = self._imports(rel, tree)
+            self._collect(rel, tree)
+        for f in self.funcs.values():
+            self._by_qual[(f.file, f.qual)] = f
+            if f.class_qual and f.name != "<module>":
+                self._methods.setdefault(f.name, []).append(f)
+        for f in self.funcs.values():
+            self._scan(f)
+
+    def _imports(self, rel: str, tree: ast.Module) -> dict[str, str]:
+        table: dict[str, str] = {}
+        pkg = rel.rsplit("/", 1)[0].replace("/", ".") if "/" in rel else ""
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Import):
+                for a in n.names:
+                    table[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+            elif isinstance(n, ast.ImportFrom):
+                base = n.module or ""
+                if n.level:
+                    parts = pkg.split(".") if pkg else []
+                    parts = parts[: len(parts) - (n.level - 1)] if n.level > 1 else parts
+                    base = ".".join([x for x in parts + ([base] if base else []) if x])
+                for a in n.names:
+                    table[a.asname or a.name] = f"{base}.{a.name}" if base else a.name
+        return table
+
+    def _collect(self, rel: str, tree: ast.Module) -> None:
+        mod = Func(id=f"{rel}::<module>", file=rel, qual="<module>", name="<module>", line=1,
+                   end=getattr(tree, "end_lineno", 1) or 1, params=[], decorators=[], class_qual=None, node=tree)
+        self.funcs[mod.id] = mod
+
+        def walk(body, prefix: str, cls: str | None) -> None:
+            for n in body:
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    qual = f"{prefix}{n.name}"
+                    a = n.args
+                    params = [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs] + ([a.vararg.arg] if a.vararg else []) + ([a.kwarg.arg] if a.kwarg else [])
+                    decos = [d for d in (dotted(x) for x in n.decorator_list) if d]
+                    kind = None
+                    if any(d.rsplit(".", 1)[-1] in ROUTE_DECORATORS and "." in d for d in decos):
+                        kind = "route"
+                    elif "request" in params[:2]:
+                        kind = "view"
+                    f = Func(id=f"{rel}::{qual}", file=rel, qual=qual, name=n.name, line=n.lineno, end=n.end_lineno or n.lineno,
+                             params=params, decorators=decos, class_qual=cls, entry_kind=kind, node=n)
+                    self.funcs[f.id] = f
+                    walk(n.body, qual + ".", cls)
+                elif isinstance(n, ast.ClassDef):
+                    cq = f"{prefix}{n.name}"
+                    walk(n.body, cq + ".", cq)
+                else:
+                    walk(list(ast.iter_child_nodes(n)), prefix, cls)
+
+        walk(tree.body, "", None)
+
+    # ---- phân giải tên ------------------------------------------------------------------------
+    def resolve(self, rel: str, name: str | None) -> str | None:
+        if not name:
+            return None
+        head, _, rest = name.partition(".")
+        full = self.imports.get(rel, {}).get(head)
+        if full:
+            return f"{full}.{rest}" if rest else full
+        return name
+
+    def is_source(self, rel: str, n: ast.AST) -> bool:
+        if isinstance(n, ast.Call):  # đối tượng yêu cầu được truyền nguyên vẹn vào một hàm (hàm bọc, tiện ích): kết quả coi như nhiễm
+            for x in list(n.args) + [k.value for k in n.keywords]:
+                if isinstance(x, ast.Name) and self.resolve(rel, x.id) in REQUEST_ROOTS:
+                    return True
+        if isinstance(n, (ast.Attribute, ast.Subscript, ast.Call)):
+            d = self.resolve(rel, dotted(n))
+            if not d:
+                return False
+            if d in OTHER_SOURCE_CALLS or any(d == a or d.startswith(a + ".") for a in OTHER_SOURCE_ATTRS):
+                return True
+            for root in REQUEST_ROOTS:
+                if d.startswith(root + "."):
+                    return d[len(root) + 1:].split(".")[0] in REQUEST_ATTRS
+        return False
+
+    # ---- quét từng hàm ------------------------------------------------------------------------
+    def _scan(self, f: Func) -> None:
+        imports_here = set(self.imports.get(f.file, {}).values()) | set(self.imports.get(f.file, {}))
+        for n in _own_nodes(f.node):
+            if isinstance(n, ast.Call):
+                self._scan_call(f, n, imports_here)
+            if isinstance(n, (ast.Attribute, ast.Subscript, ast.Call)) and self.is_source(f.file, n):
+                if getattr(n, "lineno", 0) not in f.source_lines:
+                    f.source_lines.append(n.lineno)
+            if isinstance(n, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+                targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+                for t in targets:
+                    if isinstance(t, ast.Subscript) and self.resolve(f.file, dotted(t.value)) in SESSION_ROOTS | {"session"}:
+                        f.sinks.append(Sink(SESSION_CWE, SESSION_LABEL, f.file, n.lineno, "session[...] =", True, f.id, n))
+            if isinstance(n, ast.Return) and n.value is not None and f.entry_kind and not isinstance(n.value, ast.Constant):
+                f.sinks.append(Sink(ROUTE_RETURN_CWE, ROUTE_RETURN_LABEL, f.file, n.lineno, "return", True, f.id, n, weak=True))
+        f.source_lines.sort()
+
+    def _scan_call(self, f: Func, call: ast.Call, imports_here: set[str]) -> None:
+        raw = dotted(call.func)
+        full = self.resolve(f.file, raw)
+        last = call.func.attr if isinstance(call.func, ast.Attribute) else (call.func.id if isinstance(call.func, ast.Name) else "")
+        for r in self.rules.sinks:
+            hit, weak = False, False
+            if full and any(full == e or (e.endswith(".*") and full.startswith(e[:-1])) for e in r.exact):
+                hit = True
+            elif last and last in r.methods and (not r.needs_import or any(m in imports_here or any(i.startswith(m) for i in imports_here) for m in r.needs_import)):
+                hit, weak = True, True
+            if hit and (r.check is None or r.check(call)):
+                f.sinks.append(Sink(r.cwe, r.label, f.file, call.lineno, full or last, r.flow, f.id, call, weak))
+        callees, amb = self._callees(f, call, raw, full, last)
+        f.calls.append(CallSite(call, call.lineno, callees, amb))
+        self.stats["resolved_calls" if callees else "unresolved_calls"] += 1
+
+    def _callees(self, f: Func, call: ast.Call, raw: str | None, full: str | None, last: str) -> tuple[list[str], bool]:
+        rel = f.file
+        if isinstance(call.func, ast.Name):
+            parts = f.qual.split(".") if f.qual != "<module>" else []
+            for i in range(len(parts), -1, -1):
+                q = ".".join(parts[:i] + [call.func.id])
+                for cand in (q, q + ".__init__"):
+                    if (rel, cand) in self._by_qual:
+                        return [self._by_qual[(rel, cand)].id], False
+        if raw and raw.split(".")[0] in {"self", "cls"} and f.class_qual and isinstance(call.func, ast.Attribute):
+            q = f"{f.class_qual}.{call.func.attr}"
+            if (rel, q) in self._by_qual:
+                return [self._by_qual[(rel, q)].id], False
+        if full:
+            segs = full.split(".")
+            for k in range(len(segs) - 1, 0, -1):
+                mod = ".".join(segs[:k])
+                if mod in self.module_file:
+                    q = ".".join(segs[k:])
+                    t = self.module_file[mod]
+                    for cand in (q, q + ".__init__"):
+                        if (t, cand) in self._by_qual:
+                            return [self._by_qual[(t, cand)].id], False
+                    break
+            if len(segs) == 1 and segs[0] in self.imports.get(rel, {}).values():
+                pass
+        if isinstance(call.func, ast.Attribute) and last and not last.startswith("__"):
+            cands = self._methods.get(last, [])
+            if len(cands) == 1:
+                return [cands[0].id], False
+            if len(cands) > 1:
+                return [], True
+        return [], False
+
+    # ---- thống kê -----------------------------------------------------------------------------
+    def entries(self, public_api: bool = False) -> list[Func]:
+        out = [f for f in self.funcs.values() if f.entry_kind or (f.source_lines and f.name != "<module>")]
+        if public_api:
+            out += [f for f in self.funcs.values() if f not in out and f.name != "<module>" and not f.name.startswith("_") and f.params]
+        return out

@@ -1,0 +1,160 @@
+{
+ "split": "dev",
+ "real_total": 130,
+ "candidates": 244,
+ "arms": {
+  "S0 (mọi tuyến, không lọc)": {
+   "precision": 0.5327868852459017,
+   "recall": 1.0,
+   "f1": 0.6951871657754011,
+   "kept": 244,
+   "tp": 130,
+   "ci": {
+    "precision": [
+     0.46835443037974683,
+     0.5928853754940712
+    ],
+    "recall": [
+     1.0,
+     1.0
+    ],
+    "f1": [
+     0.6379310344827586,
+     0.7444168734491314
+    ]
+   },
+   "tokens_per_case": 0
+  },
+  "S1 trên mọi tuyến": {
+   "precision": 0.8141025641025641,
+   "recall": 0.9769230769230769,
+   "f1": 0.8881118881118881,
+   "kept": 156,
+   "tp": 127,
+   "ci": {
+    "precision": [
+     0.75,
+     0.8733333333333333
+    ],
+    "recall": [
+     0.9473684210526315,
+     1.0
+    ],
+    "f1": [
+     0.8475836431226765,
+     0.9247311827956989
+    ]
+   },
+   "tokens_per_case": 2516.6024590163934
+  },
+  "S1 trên tuyến cần luồng dữ liệu; lỗi dùng API giữ theo luật": {
+   "precision": 0.8141025641025641,
+   "recall": 0.9769230769230769,
+   "f1": 0.8881118881118881,
+   "kept": 156,
+   "tp": 127,
+   "ci": {
+    "precision": [
+     0.75,
+     0.8733333333333333
+    ],
+    "recall": [
+     0.9473684210526315,
+     1.0
+    ],
+    "f1": [
+     0.8475836431226765,
+     0.9247311827956989
+    ]
+   },
+   "tokens_per_case": 2097.5819672131147
+  }
+ },
+ "by_category": {
+  "pathtraver": {
+   "real": 17,
+   "real_kept": 17,
+   "fake": 27,
+   "fake_kept": 8
+  },
+  "sqli": {
+   "real": 2,
+   "real_kept": 2,
+   "fake": 5,
+   "fake_kept": 0
+  },
+  "xpathi": {
+   "real": 8,
+   "real_kept": 8,
+   "fake": 33,
+   "fake_kept": 11
+  },
+  "xxe": {
+   "real": 2,
+   "real_kept": 2,
+   "fake": 8,
+   "fake_kept": 2
+  },
+  "weakrand": {
+   "real": 26,
+   "real_kept": 26,
+   "fake": 0,
+   "fake_kept": 0
+  },
+  "hash": {
+   "real": 21,
+   "real_kept": 21,
+   "fake": 0,
+   "fake_kept": 0
+  },
+  "securecookie": {
+   "real": 9,
+   "real_kept": 9,
+   "fake": 0,
+   "fake_kept": 0
+  },
+  "redirect": {
+   "real": 7,
+   "real_kept": 7,
+   "fake": 5,
+   "fake_kept": 2
+  },
+  "xss": {
+   "real": 12,
+   "real_kept": 12,
+   "fake": 18,
+   "fake_kept": 1
+  },
+  "trustbound": {
+   "real": 4,
+   "real_kept": 1,
+   "fake": 3,
+   "fake_kept": 0
+  },
+  "codeinj": {
+   "real": 6,
+   "real_kept": 6,
+   "fake": 8,
+   "fake_kept": 4
+  },
+  "ldapi": {
+   "real": 6,
+   "real_kept": 6,
+   "fake": 3,
+   "fake_kept": 1
+  },
+  "cmdi": {
+   "real": 4,
+   "real_kept": 4,
+   "fake": 2,
+   "fake_kept": 0
+  },
+  "deserialization": {
+   "real": 6,
+   "real_kept": 6,
+   "fake": 2,
+   "fake_kept": 0
+  }
+ },
+ "unparsable": 0.040983606557377046
+}

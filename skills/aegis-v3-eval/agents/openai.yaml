@@ -1,0 +1,7 @@
+interface:
+  display_name: "Aegis v3 Evaluation"
+  short_description: "Fair benchmark of S0-S4 strategies"
+  default_prompt: "Use $aegis-v3-eval to run the OWASP benchmark and report P/R/F1, FP-reduction, recall-loss, cost."
+
+policy:
+  allow_implicit_invocation: true

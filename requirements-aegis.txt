@@ -1,0 +1,8 @@
+# Thư viện cần để chạy gói aegis (quét + chấm benchmark). Python 3.10 trở lên.
+pydantic>=2.0
+pyyaml>=6.0
+openai>=1.0
+semgrep>=1.50
+# Chỉ cần nếu muốn vẽ lại sơ đồ và dựng file Word báo cáo:
+# matplotlib
+# python-docx

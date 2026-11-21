@@ -59,3 +59,54 @@ This directory is for operational scripts that support the thesis workflow.
 - keep scripts small and task-specific
 - prefer calling package code instead of duplicating logic
 - document inputs and outputs at the top of each script
+
+## Chấm OWASP Benchmark Python bằng Aegis v3
+
+### Chạy trên máy Windows mới
+
+Máy cần có Git và Python 3.12. Mở PowerShell rồi chạy lần lượt các lệnh sau để tải nhánh đã chuẩn bị, tạo môi trường Python và cài thư viện:
+
+```powershell
+git clone https://github.com/PhucQuan/MultiAgent-SAST.git C:\Aegis-SAST
+Set-Location C:\Aegis-SAST
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip install -r requirements-ai.txt
+```
+
+Tải bộ OWASP Benchmark Python chính thức vào ổ D:. Bộ này cần có tệp nhãn chuẩn và mã kiểm thử:
+
+```powershell
+git clone https://github.com/OWASP-Benchmark/BenchmarkPython.git D:\BenchmarkPython
+```
+
+Tạo tệp cấu hình cục bộ rồi điền `OPENAI_COMPATIBLE_MODEL`, `OPENAI_COMPATIBLE_BASE_URL` (địa chỉ kết thúc bằng `/v1`) và `OPENAI_COMPATIBLE_API_KEY` bằng thông tin mô hình, máy chủ và khóa API của người chấm. Không chia sẻ hoặc commit tệp này. Tạo thư mục trên ổ D: để chứa bộ đệm và kết quả. Không cần cài Semgrep để chạy phép chấm Aegis.
+
+```powershell
+Copy-Item .env.example .env.local
+New-Item -ItemType Directory -Force -Path `
+  D:\aegis_work\logs, D:\aegis_work\results | Out-Null
+```
+
+Sau khi cấu hình `.env.local`, chấm tập thi bằng một lệnh. Lệnh dùng bộ dữ liệu ở `D:\BenchmarkPython` và lưu bộ đệm, tệp tạm, báo cáo trên ổ D::
+
+```powershell
+$env:AEGIS_WORK='D:\aegis_work'; python scripts/run_trace_e2e.py test --benchmark-root D:\BenchmarkPython --output-dir D:\aegis_work\results\aegis_owasp_test
+```
+
+Lệnh in độ chính xác, độ phủ, F1, khoảng tin cậy, kết quả theo nhóm lỗi, số token và tỷ lệ câu trả lời không đọc được. Không cần chạy lại tập thi để cài đặt hoặc chuẩn bị máy. Tập thi chỉ nên chạy một lần sau khi đã khóa mã và cấu hình.
+
+### Chấm trên tập phát triển khi còn điều chỉnh
+
+Chỉ dùng lệnh dưới đây trong giai đoạn hoàn thiện quy trình:
+
+```powershell
+$env:AEGIS_WORK = "D:\aegis_work"
+python scripts/run_trace_e2e.py dev `
+  --benchmark-root D:\BenchmarkPython `
+  --output-dir D:\aegis_work\results\aegis_owasp_dev *> D:\aegis_work\logs\aegis_owasp_dev.log
+```
+
+Thư mục kết quả chứa bảng tổng hợp cùng hồ sơ lọc cơ bản và hồ sơ cổng đường đi. Chỉ diễn giải số đo cổng khi bộ đếm lỗi gọi API bằng không. Tập thi là phép đánh giá cuối, không dùng để sửa mã, lời nhắc hay luật.
