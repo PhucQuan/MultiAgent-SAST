@@ -1,6 +1,16 @@
-# Thiết kế agent lần theo mã để tìm lỗ hổng (CVE)
+# Thiết kế hướng lần theo mã để tìm lỗ hổng (CVE)
 
-Ngày 19/11/2026. Bản thiết kế để nhóm và thầy góp ý trước khi viết mã. Chưa có dòng mã nào của hướng này được chạy.
+Bản thiết kế khởi tạo ngày 19/11/2026; trạng thái được cập nhật ngày 22/11/2026. Phần dưới giữ lại câu hỏi nghiên cứu ban đầu và phân biệt rõ phần đã có nguyên mẫu với phần mới dừng ở thiết kế.
+
+## Trạng thái nguyên mẫu ngày 22/11/2026
+
+Đã có nguyên mẫu chạy được cho một phần phương pháp: phân tích AST để dựng bề mặt nguồn và điểm nguy hiểm, sinh và xếp hạng tuyến trên đồ thị lời gọi có giới hạn, đóng gói bằng chứng mã, dùng một lượt LLM để phân loại, rồi yêu cầu mô hình nêu các chặng để bộ kiểm tra tĩnh xác minh. Câu trả lời sai định dạng được hỏi lại một lần. Khi đường đi không xác minh được, nguyên mẫu hạ kết luận thành “chưa đủ bằng chứng” và vẫn giữ cảnh báo.
+
+Đây **chưa phải agent tự chủ đi tìm CVE** theo vòng lặp đọc mã, chọn công cụ và tự mở rộng điều tra như đề xuất ở các mục sau. Hiện LLM đánh giá những tuyến do phân tích tĩnh đề cử; nó không tự quyết định file tiếp theo cần đọc. Vì vậy, đóng góp có thể kiểm chứng ở thời điểm này là **đề cử tuyến có định hướng bằng đồ thị, triage có bằng chứng và kiểm tra đường đi bằng mã**. Cơ chế điều tra tự chủ vẫn là hướng phát triển.
+
+Trên tập thi OWASP Python gồm 887 ca, cấu hình có S1 và cổng hạ kết luận, giữ cảnh báo khi không xác minh được đường đi, đạt Precision 0,790, Recall 0,972 và F1 0,872; không có lỗi gọi API trong lượt đo. Đây là kết quả của làn nghiên cứu riêng, không phải kết quả của lệnh quét sản phẩm mặc định Aegis + Semgrep. Tập phát triển, cổng loại cảnh báo, các phép đo CVE và các biến thể khác phải được đọc riêng theo tài liệu kết quả.
+
+Các giả thuyết về agent tự chủ, khả năng tìm CVE chưa biết, khả năng chống ghi nhớ CVE và hiệu quả trên nhiều dự án **chưa được kiểm chứng**. Thí điểm ba CVE chỉ là kiểm tra quy trình với mẫu rất nhỏ; không đủ để trả lời các câu hỏi đó.
 
 ## 1. Vì sao đổi hướng
 

@@ -3,6 +3,8 @@
 Ngày đo: 21/11/2026. Dữ liệu: phần tập thi của bộ OWASP Benchmark bản Python, gồm 887 case, trong đó 322 case có lỗ hổng thật.
 Tập thi được tách riêng từ đầu và không dùng để chỉnh lời nhắc hay luật, nên số đo trên tập này phản ánh khả năng tổng quát hóa.
 
+**Phân biệt hai luồng:** điểm OWASP 14,91/100 ở phần đầu là của luồng SAST mặc định Aegis + Semgrep, chấm theo CWE. F1 0,872 ở phần sau là của nguyên mẫu nghiên cứu gồm đề cử tuyến, S1 và cổng hạ kết luận; đây không phải một bước đang được gọi trong luồng SAST mặc định. Không cộng hoặc gộp hai điểm để tạo kết quả “toàn hệ thống”. Muốn đánh giá cấu hình tích hợp, cần định nghĩa và chạy một phép đo riêng trên cùng các ca, với quy tắc gộp đã khóa trước.
+
 ## Bảng điểm OWASP chính thức cho tuyến SAST mặc định
 
 Ngày 21/11/2026, toàn bộ 1.230 ca của OWASP Benchmark Python v0.1 được chấm bằng tiện ích scorecard chính thức của OWASP BenchmarkUtils. Tập có 452 ca lỗ hổng thật và 778 ca an toàn, thuộc 14 nhóm CWE. Tuyến SAST mặc định trong lượt này gồm bộ phân tích Aegis, Semgrep và hợp nhất cảnh báo; cả hai engine hoàn tất, lần lượt tạo 880 và 819 phát hiện thô, hợp nhất còn 1.131 vị trí.
