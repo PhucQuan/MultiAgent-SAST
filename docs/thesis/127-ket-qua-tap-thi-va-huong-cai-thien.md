@@ -54,19 +54,40 @@ F1 vi mô được tính từ tổng TP, FP, FN trên toàn bộ ca; F1 trung b�
 
 Đây là kết quả của tuyến SAST đã chạy được trên toàn bộ tập, không phải bằng chứng rằng mọi mô-đun tùy chọn của sản phẩm đã được đánh giá. Lớp khám phá không được bật. Lớp phân loại đa tác tử có cấu hình thử nghiệm nhưng 20/20 lượt gọi mô hình trong lượt chạy tương ứng gặp lỗi HTTP 403, nên không được tính vào scorecard. Các tích hợp động hoặc chuyên biệt khác không tham gia lượt chấm mã nguồn này. Không được diễn giải 14,91/100 như điểm của AI triage hoặc của toàn bộ tích hợp sản phẩm.
 
-Phép đo trước đó cho ra F1=0,2681 bằng bộ chấm nội bộ đã gộp nhóm CWE; con số đó không phải điểm OWASP chính thức và được thay thế ở đây bằng scorecard theo từng CWE. Kết quả F1=0,872 của thí nghiệm lần theo đường đi trên tập thi là một cấu hình nghiên cứu riêng, không trộn vào bảng điểm toàn bộ 1.230 ca này.
+Phép đo trước đó cho ra F1=0,2681 bằng bộ chấm nội bộ đã gộp nhóm CWE; con số đó không phải điểm OWASP chính thức và được thay thế ở đây bằng scorecard theo từng CWE. Điểm 14,91/100 mô tả tuyến phát hiện SAST mặc định trước khi lọc bằng S1. Scorecard của làn nghiên cứu đã lọc được trình bày riêng bên dưới.
 
-## Kết quả gộp của làn nghiên cứu lần theo đường đi
+## Scorecard OWASP của làn nghiên cứu sau lọc S1
 
-Dùng cấu hình thử nghiệm “cổng hạ kết luận, giữ cảnh báo”, các lượt phát triển và tập thi ghi nhận:
+Ngày 22/11/2026, các phán quyết S1 đã lưu của tập phát triển và tập thi được ghép theo mã ca rồi chấm lại bằng OWASP BenchmarkUtils trên đủ 1.230 ca. Đây là phép chấm lại đầu ra hiện có, không gọi lại LLM hay quét lại tập thi. Quy tắc là: ca thật chỉ tính đúng khi cảnh báo khớp CWE chuẩn; ca an toàn tính báo nhầm nếu còn cảnh báo sau S1. Các trường hợp S1 không kết luận được được giữ lại để người dùng xem xét, nên được tính là cảnh báo trong scorecard.
 
-| Phần dữ liệu | Tổng ca | Ca thật | Cảnh báo giữ | TP / FP / FN | P | R | F1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Phát triển | 343 | 130 | 160 | 130 / 30 / 0 | 0,812 | 1,000 | 0,897 |
-| Tập thi | 887 | 322 | 396 | 313 / 83 / 9 | 0,790 | 0,972 | 0,872 |
-| **Gộp 1.230 ca** | **1.230** | **452** | **556** | **443 / 113 / 9** | **0,797** | **0,980** | **0,879** |
+| Cấu hình | Ca | TP | FP | FN | TN | Precision | Recall | F1 vi mô | Điểm OWASP |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SAST mặc định trước S1: Aegis + Semgrep + hợp nhất | 1.230 | 161 | 206 | 291 | 572 | 0,439 | 0,356 | 0,393 | 14,91/100 |
+| **Làn nghiên cứu: đề cử tuyến + S1, giữ trường hợp cần xem xét** | **1.230** | **443** | **105** | **9** | **673** | **0,808** | **0,980** | **0,886** | **81,62/100** |
 
-Kết quả gộp cho biết công cụ giữ được 443/452 lỗ hổng thật và bỏ sót 9 ca trên toàn bộ dữ liệu. Vì tập phát triển đã được dùng để hoàn thiện quy trình, F1 gộp 0,879 chỉ là thống kê mô tả; số đo tập thi riêng ở dưới là kết quả chính để báo cáo khả năng tổng quát hóa. Không dùng kết quả gộp để thay thế điểm tập thi.
+Làn nghiên cứu giữ 443/452 ca thật và bỏ sót 9 ca. Precision vi mô tăng từ 0,439 lên 0,808; Recall từ 0,356 lên 0,980; F1 từ 0,393 lên 0,886. Điểm OWASP tăng từ 14,91 lên 81,62. Đây là so sánh mô tả giữa hai cấu hình, không phải thí nghiệm ablation hoàn toàn đồng nhất: tuyến nghiên cứu có bước đề cử và đánh giá riêng, còn cấu hình mặc định là đầu ra hai engine đa năng sau hợp nhất.
+
+| Nhóm lỗ hổng | Số ca | TP | FP | FN | TN | Precision (%) | Recall (%) | F1 (%) | Điểm OWASP (%) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Chèn lệnh hệ điều hành | 20 | 13 | 2 | 0 | 5 | 86,67 | 100,00 | 92,86 | 71,43 |
+| Chèn mã | 53 | 20 | 7 | 0 | 26 | 74,07 | 100,00 | 85,11 | 78,79 |
+| Giải tuần tự hóa không an toàn | 54 | 18 | 3 | 0 | 33 | 85,71 | 100,00 | 92,31 | 91,67 |
+| Thuật toán băm yếu | 151 | 71 | 0 | 0 | 80 | 100,00 | 100,00 | 100,00 | 100,00 |
+| Chèn truy vấn LDAP | 29 | 16 | 3 | 0 | 10 | 84,21 | 100,00 | 91,43 | 76,92 |
+| Duyệt đường dẫn | 168 | 65 | 42 | 0 | 61 | 60,75 | 100,00 | 75,58 | 59,22 |
+| Chuyển hướng không an toàn | 34 | 12 | 5 | 1 | 16 | 70,59 | 92,31 | 80,00 | 68,50 |
+| Cookie thiếu thuộc tính bảo mật | 39 | 24 | 0 | 0 | 15 | 100,00 | 100,00 | 100,00 | 100,00 |
+| Chèn truy vấn SQL | 16 | 5 | 0 | 0 | 11 | 100,00 | 100,00 | 100,00 | 100,00 |
+| Vượt ranh giới tin cậy | 37 | 18 | 5 | 0 | 14 | 78,26 | 100,00 | 87,80 | 73,68 |
+| Số ngẫu nhiên yếu | 326 | 99 | 0 | 0 | 227 | 100,00 | 100,00 | 100,00 | 100,00 |
+| Chèn biểu thức XPath | 186 | 43 | 27 | 8 | 108 | 61,43 | 84,31 | 71,07 | 64,31 |
+| Chèn mã kịch bản trên trang | 89 | 31 | 4 | 0 | 54 | 88,57 | 100,00 | 93,94 | 93,10 |
+| Chèn thực thể XML ngoài | 28 | 8 | 7 | 0 | 13 | 53,33 | 100,00 | 69,57 | 65,00 |
+| **Vi mô / điểm trung bình OWASP** | **1.230** | **443** | **105** | **9** | **673** | **80,84** | **98,01** | **88,60** | **81,62** |
+
+F1 vi mô là 0,886; F1 trung bình theo 14 nhóm là 0,8855. Điểm OWASP 81,62/100 là trung bình theo CWE của TPR−FPR đã chuẩn hóa, không phải F1. Làn nghiên cứu phát hiện được lỗ hổng thật trong cả 14 nhóm; phần yếu nhất còn lại là precision của duyệt đường dẫn (60,75%) và độ phủ XPath (84,31%).
+
+Kết quả gộp 1.230 ca gồm cả tập phát triển đã dùng để hoàn thiện quy trình lẫn tập thi. Vì thế, 0,886 và 81,62/100 là số mô tả toàn bộ dữ liệu, không phải ước lượng độc lập về khả năng tổng quát hóa. Kết quả tập thi riêng — F1=0,872, Recall=0,972, Precision=0,790 — vẫn là số chính để báo cáo trên tập giữ lại. Không dùng kết quả gộp để thay thế kết quả đó.
 
 ## 1. Bảng kết quả tập thi
 

@@ -19,15 +19,16 @@ Tập thi có 887 trường hợp, gồm 322 trường hợp có lỗ hổng th�
 
 Cấu hình cuối giảm số báo nhầm so với lọc mô hình đơn, đồng thời vẫn giữ 313/322 lỗ hổng thật. Khoảng tin cậy 95% của độ chính xác là 0,75–0,83 và của độ phủ là 0,95–0,99. Cổng hạ mức là cấu hình thử nghiệm, chưa bật mặc định. Kết quả Semgrep là mốc đối chứng được đo trước, không phải lượt chạy đồng thời với Aegis.
 
-## Kết quả gộp mô tả
+## Kết quả gộp của làn nghiên cứu
 
-| Phần dữ liệu | Tổng trường hợp | Lỗ hổng thật | Cảnh báo | Đúng / nhầm / bỏ sót | Độ chính xác | Độ phủ | F1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Phát triển | 343 | 130 | 160 | 130 / 30 / 0 | 0,812 | 1,000 | 0,897 |
-| Tập thi | 887 | 322 | 396 | 313 / 83 / 9 | 0,790 | 0,972 | 0,872 |
-| **Gộp** | **1.230** | **452** | **556** | **443 / 113 / 9** | **0,797** | **0,980** | **0,879** |
+Phán quyết S1 đã lưu trên 244 tuyến phát triển và 626 tuyến tập thi được ghép theo mã ca, sau đó chấm lại bằng nhãn CWE chuẩn trên 1.230 ca. Tổng hợp có 443 TP, 105 FP, 9 FN và 673 TN; Precision=0,808, Recall=0,980, F1 vi mô=0,886 và điểm OWASP=81,62/100. Bảng theo 14 nhóm lỗi nằm trong tài liệu kết quả benchmark.
 
-F1 gộp 0,879 là thống kê mô tả vì tập phát triển đã được dùng để hoàn thiện quy trình. Khi báo cáo khả năng tổng quát hóa, dùng kết quả tập thi riêng: F1 0,872.
+| Cấu hình | Số ca | TP | FP | FN | TN | Precision | Recall | F1 vi mô | OWASP |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SAST mặc định trước S1 | 1.230 | 161 | 206 | 291 | 572 | 0,439 | 0,356 | 0,393 | 14,91 |
+| **Làn nghiên cứu sau S1** | **1.230** | **443** | **105** | **9** | **673** | **0,808** | **0,980** | **0,886** | **81,62** |
+
+Đây là tổng hợp mô tả vì có cả tập phát triển đã dùng trong quá trình hoàn thiện. Kết quả tập thi riêng vẫn là căn cứ đánh giá giữ lại: F1=0,872, Precision=0,790, Recall=0,972. Không lấy số gộp thay cho kết quả tập thi khi kết luận khả năng tổng quát hóa.
 
 ## Scorecard OWASP của tuyến SAST mặc định
 
@@ -69,7 +70,7 @@ Vòng phản biện chỉ quay lại investigation planner khi còn bất đồn
 
 ### Trace-based research lane dùng để chấm OWASP
 
-Kết quả F1 0,872 trong bảng thuộc một lane nghiên cứu riêng, không phải toàn bộ multi-engine enterprise pipeline. Lane này dùng Python AST để lập call graph và đánh dấu source/sink theo catalog; bounded DFS tối đa bốn cạnh sinh tuyến. Taint propagation qua phép gán được tính lặp đến điểm cố định, sau đó dùng làm ranking signal cùng độ dài tuyến, loại entry và độ tin cậy của sink match. Tối đa ba tuyến được giữ cho mỗi sink.
+Kết quả F1 0,872 trên tập thi và 0,886 khi mô tả gộp 1.230 ca trong bảng thuộc một lane nghiên cứu riêng, không phải toàn bộ multi-engine enterprise pipeline. Làn này dùng Python AST để lập call graph và đánh dấu source/sink theo catalog; bounded DFS tối đa bốn cạnh sinh tuyến. Taint propagation qua phép gán được tính lặp đến điểm cố định, sau đó dùng làm ranking signal cùng độ dài tuyến, loại entry và độ tin cậy của sink match. Tối đa ba tuyến được giữ cho mỗi sink.
 
 Single-LLM triage phân loại từng tuyến; PathGate yêu cầu một path claim rồi kiểm tra vị trí, source/sink và quan hệ giữa các hop. Claim sai định dạng hoặc không hợp lệ được hỏi lại một lần; nếu vẫn không qua kiểm tra thì kết quả được hạ xuống trạng thái cần xem xét thủ công và vẫn được giữ như cảnh báo. Lane này có catalog hữu hạn và taint analysis xấp xỉ, không xác minh ngữ nghĩa sanitizer đầy đủ; nó là đối tượng đo thực nghiệm, chưa thay thế kiến trúc sản phẩm mặc định.
 
