@@ -5,7 +5,8 @@ expectedresults-0.1.csv. By default, the checkout is datasets/BenchmarkPython.
 Outputs: the unified scan report and OWASP-style score tables under reports/.
 
 This evaluates the default deterministic product path: Aegis + Semgrep,
-cross-engine merging, and the unified report/gate. Optional LLM discovery and
+cross-engine merging, and the unified report/gate. Scoring matches reported
+CWEs to each benchmark case's expected CWE. Optional LLM discovery and
 multi-agent triage are intentionally disabled because they need external model
 credentials and are not part of the reproducible default score.
 """
@@ -46,6 +47,7 @@ CATEGORY_NAMES = {
     "xxe": "Chèn thực thể XML ngoài",
 }
 CASE_ID_RE = re.compile(r"BenchmarkTest\d+", re.IGNORECASE)
+CWE_ID_RE = re.compile(r"CWE-(\d+)", re.IGNORECASE)
 
 
 def parse_args() -> argparse.Namespace:
@@ -64,6 +66,11 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="Thư mục lưu báo cáo; mặc định là reports/benchmark/full_product/<thời điểm chạy>.",
     )
+    parser.add_argument(
+        "--score-existing-dir",
+        type=Path,
+        help="Chấm lại báo cáo đã có trong thư mục này, không chạy lại bộ quét.",
+    )
     return parser.parse_args()
 
 
@@ -74,6 +81,14 @@ def case_id_from_path(value: Any) -> str | None:
 
 def safe_divide(numerator: float, denominator: float) -> float:
     return numerator / denominator if denominator else 0.0
+
+
+def normalize_cwe(value: Any) -> str | None:
+    rendered = str(value or "").strip()
+    if rendered.isdigit():
+        return rendered
+    match = CWE_ID_RE.search(rendered)
+    return match.group(1) if match else None
 
 
 def load_expected(path: Path) -> list[dict[str, Any]]:
@@ -88,34 +103,61 @@ def load_expected(path: Path) -> list[dict[str, Any]]:
             cases.append({
                 "id": (case_id_from_path(row[0]) or row[0].strip()).lower(),
                 "category": category,
-                "family": OWASP_CATEGORY_TO_FAMILY[category],
                 "vulnerable": row[2].strip().lower() == "true",
-                "cwe": row[3].strip(),
+                "cwe": normalize_cwe(row[3]),
             })
     if not cases:
         raise ValueError(f"Không đọc được ca OWASP từ: {path}")
     return cases
 
 
+def load_cwe_findings(scan_dir: Path) -> list[dict[str, Any]]:
+    findings: list[dict[str, Any]] = []
+    aegis_reports = sorted((scan_dir / "aegis").glob("aegis_sast_report_*.json"))
+    if aegis_reports:
+        data = json.loads(aegis_reports[-1].read_text(encoding="utf-8"))
+        for item in data.get("findings", []):
+            metadata = item.get("metadata") or {}
+            evidence_metadata = (item.get("evidence") or {}).get("metadata") or {}
+            cwes = metadata.get("cwe") or evidence_metadata.get("cwe") or []
+            if isinstance(cwes, str):
+                cwes = [cwes]
+            findings.append({"file": item.get("file"), "cwe": cwes, "engine": "aegis"})
+
+    semgrep_report = scan_dir / "semgrep" / "semgrep.json"
+    if semgrep_report.is_file():
+        data = json.loads(semgrep_report.read_text(encoding="utf-8"))
+        for item in data.get("results", []):
+            cwes = ((item.get("extra") or {}).get("metadata") or {}).get("cwe") or []
+            if isinstance(cwes, str):
+                cwes = [cwes]
+            findings.append({"file": item.get("path"), "cwe": cwes, "engine": "semgrep"})
+    return findings
+
+
 def score_findings(cases: list[dict[str, Any]], findings: list[dict[str, Any]]) -> dict[str, Any]:
-    by_case_family: dict[tuple[str, str], bool] = defaultdict(bool)
+    by_case_cwe: dict[tuple[str, str], bool] = defaultdict(bool)
     unmapped = []
     for finding in findings:
         case_id = case_id_from_path(finding.get("file"))
-        family = str(finding.get("family") or "").upper()
-        if not case_id or not family:
-            unmapped.append({"file": finding.get("file", ""), "family": family})
+        raw_cwes = finding.get("cwe") or []
+        if isinstance(raw_cwes, str):
+            raw_cwes = [raw_cwes]
+        cwes = {normalize_cwe(cwe) for cwe in raw_cwes}
+        cwes.discard(None)
+        if not case_id or not cwes:
+            unmapped.append({"file": finding.get("file", ""), "engine": finding.get("engine", "")})
             continue
-        by_case_family[(case_id, family)] = True
+        for cwe in cwes:
+            by_case_cwe[(case_id, cwe)] = True
 
     rows = []
     total = {key: 0 for key in ("tp", "fp", "fn", "tn", "cases")}
     for category in CATEGORY_NAMES:
         category_cases = [case for case in cases if case["category"] == category]
-        family = OWASP_CATEGORY_TO_FAMILY[category]
         tp = fp = fn = tn = 0
         for case in category_cases:
-            detected = by_case_family[(case["id"], family)]
+            detected = bool(case["cwe"] and by_case_cwe[(case["id"], case["cwe"])])
             if case["vulnerable"]:
                 tp += int(detected)
                 fn += int(not detected)
@@ -130,7 +172,7 @@ def score_findings(cases: list[dict[str, Any]], findings: list[dict[str, Any]]) 
         rows.append({
             "category": category,
             "name_vi": CATEGORY_NAMES[category],
-            "family": family,
+            "cwe": category_cases[0]["cwe"] if category_cases else None,
             "cases": len(category_cases),
             "tp": tp, "fp": fp, "fn": fn, "tn": tn,
             "precision": precision, "recall": recall, "f1": f1,
@@ -187,9 +229,9 @@ def write_outputs(output_dir: Path, scan: dict[str, Any], score: dict[str, Any])
     lines.extend([
         f"| **Tổng vi mô / trung bình điểm OWASP** | **{summary['cases']}** | **{summary['tp']}** | **{summary['fp']}** | **{summary['fn']}** | **{summary['tn']}** | **{summary['precision'] * 100:.2f}** | **{summary['recall'] * 100:.2f}** | **{summary['micro_f1'] * 100:.2f}** | **{summary['owasp_score']:.2f}** |",
         "",
-        f"F1 vĩ mô theo 14 nhóm: {summary['macro_f1'] * 100:.2f}%. Điểm OWASP được tính theo từng nhóm là 100 × (Recall − FPR), rồi lấy trung bình đều trên 14 nhóm.",
+        f"F1 vĩ mô theo 14 nhóm: {summary['macro_f1'] * 100:.2f}%. Điểm OWASP được tính bằng cách đối chiếu CWE trong cảnh báo với CWE nhãn chuẩn từng ca, áp dụng 100 × (Recall − FPR) cho mỗi nhóm rồi lấy trung bình 14 nhóm.",
         "",
-        "Đối chiếu dùng họ lỗ hổng chuẩn hóa của báo cáo hợp nhất với nhóm OWASP của từng ca. Đây là phép chấm theo nhóm CWE/loại lỗi, không phải đối sánh chính xác toàn bộ mã CWE của từng cảnh báo.",
+        "Bảng dùng CWE trong kết quả gốc của Aegis và Semgrep, gộp trùng theo mã ca và CWE trước khi chấm. Cảnh báo thiếu CWE hoặc không gắn được với mã ca được thống kê riêng, không tự suy đoán nhãn.",
         f"",
         f"Số cảnh báo không gắn được với mã ca: {len(score['unmapped_findings'])}.",
         "",
@@ -216,21 +258,26 @@ def main() -> int:
     output_dir = output_dir.resolve()
     cases = load_expected(expected_path)
 
-    print(f"Đang quét {len(cases)} ca bằng Aegis + Semgrep; có thể mất nhiều phút...")
-    scan = run_enterprise_scan(
-        target=str(testcode),
-        output_dir=str(output_dir / "scan"),
-        engines=("aegis", "semgrep"),
-        options=EnterpriseOptions(ai_triage=False, discovery=False),
-    )
-    engine_errors = [item for item in scan.get("engines", []) if item.get("status") != "completed"]
-    if engine_errors:
-        for item in engine_errors:
-            print(f"LỖI {item.get('engine')}: {item.get('error') or item.get('status')}", file=sys.stderr)
-        print("Không tạo điểm số vì một hay nhiều bộ quét chưa hoàn tất.", file=sys.stderr)
-        return 3
+    if args.score_existing_dir:
+        output_dir = args.score_existing_dir.resolve()
+        scan = json.loads((output_dir / "full_product_report.json").read_text(encoding="utf-8"))
+        print("Chấm lại báo cáo sẵn có theo CWE nhãn chuẩn; không chạy lại bộ quét.")
+    else:
+        print(f"Đang quét {len(cases)} ca bằng Aegis + Semgrep; có thể mất nhiều phút...")
+        scan = run_enterprise_scan(
+            target=str(testcode),
+            output_dir=str(output_dir / "scan"),
+            engines=("aegis", "semgrep"),
+            options=EnterpriseOptions(ai_triage=False, discovery=False),
+        )
+        engine_errors = [item for item in scan.get("engines", []) if item.get("status") != "completed"]
+        if engine_errors:
+            for item in engine_errors:
+                print(f"LỖI {item.get('engine')}: {item.get('error') or item.get('status')}", file=sys.stderr)
+            print("Không tạo điểm số vì một hay nhiều bộ quét chưa hoàn tất.", file=sys.stderr)
+            return 3
 
-    score = score_findings(cases, scan.get("findings", []))
+    score = score_findings(cases, load_cwe_findings(output_dir / "scan"))
     write_outputs(output_dir, scan, score)
     summary = score["summary"]
     print("\nKết quả toàn bộ luồng mặc định: Aegis + Semgrep + hợp nhất")

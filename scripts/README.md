@@ -86,7 +86,7 @@ Lệnh cuối quét toàn bộ `testcode` rồi in bảng theo 14 nhóm lỗi. B
 python scripts/benchmark_full_product.py D:\BenchmarkPython
 ```
 
-Bảng có TP, FP, FN, TN, Precision, Recall, F1 và điểm OWASP. Điểm OWASP được tính theo từng nhóm bằng 100 × (Recall − FPR), rồi lấy trung bình 14 nhóm. Đây là công thức điểm Benchmark của OWASP. Vì báo cáo hợp nhất chuẩn hóa cảnh báo theo họ lỗ hổng, việc đối chiếu ở đây là theo nhóm lỗi, không khẳng định khớp chính xác mọi mã CWE của từng cảnh báo. Hãy khóa mã và cấu hình trước khi chạy tập thi; không dùng kết quả tập thi để tiếp tục điều chỉnh bộ quét.
+Bảng có TP, FP, FN, TN, Precision, Recall, F1 và điểm OWASP. Điểm theo từng nhóm dùng công thức 100 × (Recall − FPR), rồi lấy trung bình 14 nhóm. Bộ chấm so khớp CWE trong phát hiện gốc của hai engine với CWE chuẩn của từng ca, sau đó gộp trùng theo mã ca và CWE. Vì vậy điểm này được tính theo CWE, không dựa riêng vào họ lỗ hổng đã hợp nhất. Có thể dùng tùy chọn `--score-existing-dir` để chấm lại báo cáo đã có mà không quét lại. Hãy khóa mã và cấu hình trước khi chạy tập thi; không dùng kết quả tập thi để tiếp tục điều chỉnh bộ quét.
 
 ### Phép chấm làn nghiên cứu S1
 
