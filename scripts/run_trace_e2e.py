@@ -29,6 +29,8 @@ from aegis.llm.client import OpenAICompatLLM  # noqa: E402
 from aegis.trace import Surface, generate_routes  # noqa: E402
 from aegis.triage.strategies.pathgate import PathGate  # noqa: E402
 from aegis.triage.strategies.simple import SingleLLM  # noqa: E402
+from aegis.triage.strategies.cascade import Cascade  # noqa: E402
+from aegis.triage.strategies.court import Court  # noqa: E402
 
 BENCH = Path("D:/BenchmarkPython")
 
@@ -56,7 +58,8 @@ def boot(all_names, real_of, kept_of, n=2000, seed=3):
     return {k: (sorted(v)[int(0.025 * n)], sorted(v)[int(0.975 * n)]) for k, v in acc.items()}
 
 
-def main(which: str, bench: Path = BENCH, output_dir: Path | None = None):
+def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, include_s5: bool = False,
+         workers: int = 8, theta: float = 0.8):
     expected_files = sorted(bench.glob("expectedresults*.csv"))
     if not expected_files:
         raise FileNotFoundError(f"Không tìm thấy expectedresults*.csv trong {bench}")
@@ -85,17 +88,27 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None):
     kb = AgentGGKnowledge()
     packs = build_packs(findings, bench / "testcode", lambda f, p: p.items.extend(kb.evidence(f, k=1, language="python")))
     llm = OpenAICompatLLM.from_env(max_tokens=8192)
-    v = triage_with(SingleLLM(llm), findings, packs, "research", 0.0, 8,
+    v = triage_with(SingleLLM(llm), findings, packs, "research", 0.0, workers,
                     lambda d, t: print(f"  [S1] {d}/{t}", file=sys.stderr, flush=True))
-    gate = triage_with(PathGate(llm, surf, lambda f: f if "/" in f else f"testcode/{f}"), findings, packs, "research", 0.0, 8,
+    gate = triage_with(PathGate(llm, surf, lambda f: f if "/" in f else f"testcode/{f}"), findings, packs, "research", 0.0, workers,
                        lambda d, t: print(f"  [Cổng] {d}/{t}", file=sys.stderr, flush=True))
+    s5_gate = {}
+    if include_s5:
+        s5 = Cascade(SingleLLM(llm), Court(llm), theta=theta)
+        s5_gate = triage_with(
+            PathGate(llm, surf, lambda f: f if "/" in f else f"testcode/{f}", base_strategy=s5),
+            findings, packs, "research", 0.0, workers,
+            lambda d, t: print(f"  [S1→hội đồng→kiểm chứng] {d}/{t}", file=sys.stderr, flush=True))
     out = output_dir or ROOT / f"artifacts/aegis_v3/trace_e2e_{which}"
     out.mkdir(parents=True, exist_ok=True)
     (out / "S1.json").write_text(json.dumps([x.model_dump(mode="json") for x in v.values()], ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "PathGate.json").write_text(json.dumps([x.model_dump(mode="json") for x in gate.values()], ensure_ascii=False, indent=1), encoding="utf-8")
+    if include_s5:
+        (out / "S5PathGate.json").write_text(json.dumps([x.model_dump(mode="json") for x in s5_gate.values()], ensure_ascii=False, indent=1), encoding="utf-8")
 
     lab = {i: v[i].label.value for i in ids}
     toks = {i: v[i].prompt_tokens + v[i].completion_tokens for i in ids}
+    s5_toks = {i: s5_gate[i].prompt_tokens + s5_gate[i].completion_tokens for i in ids} if include_s5 else {}
     path_ok = {i: any(e.startswith(("path_ok", "path_not_required_nonflow")) for e in gate[i].policy_events)
                or lab[i] == "false_positive" for i in ids}
     gate_err = sum(1 for i in ids if gate[i].reasoning.startswith("error:"))
@@ -107,6 +120,8 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None):
     }
     arms["S1 + cổng đường đi (loại nếu đường đi không hợp lệ)"] = {i: arms["S1 trên mọi tuyến"][i] and path_ok[i] for i in ids}
     arms["S1 + cổng hạ kết luận (giữ cảnh báo)"] = {i: gate[i].label.value != "false_positive" for i in ids}
+    if include_s5:
+        arms["S1→hội đồng cho ca chưa chắc + cổng hạ kết luận"] = {i: s5_gate[i].label.value != "false_positive" for i in ids}
     res = {"split": which, "benchmark_root": str(bench), "expected_results": expected_files[0].name,
            "cases": len(names), "real_total": r_total, "candidates": len(ids), "arms": {}}
     res["path_gate"] = {
@@ -117,13 +132,23 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None):
         "api_errors": gate_err,
         "valid_for_metrics": gate_err == 0,
     }
+    if include_s5:
+        res["s5_path_gate"] = {
+            "multiagent_escalations": sum(any(e == "cascade:escalated" for e in s5_gate[i].policy_events) for i in ids),
+            "path_verified": sum(any(e.startswith("path_ok") for e in s5_gate[i].policy_events) for i in ids),
+            "downgraded_kept": sum(any(e.startswith("path_invalid") for e in s5_gate[i].policy_events)
+                                    and s5_gate[i].label.value == "abstain" for i in ids),
+            "api_errors": sum(1 for i in ids if s5_gate[i].reasoning.startswith("error:")),
+            "llm_calls": sum(s5_gate[i].llm_calls for i in ids),
+        }
     for name, kept in arms.items():
         st = stats(ids, truth, kept, r_total)
         all_names = sorted(names)
         real_of = {x: expected[x]["real"] for x in all_names}
         kept_of = {x: bool(kept.get(f"{x}:{expected[x]['cwe']}", False)) if f"{x}:{expected[x]['cwe']}" in kept else False for x in all_names}
         st["ci"] = boot(all_names, real_of, kept_of)
-        st["tokens_per_case"] = (sum(toks[i] for i in ids if flow[i] or "S1 trên mọi" in name) / len(ids)) if "S0" not in name else 0
+        arm_toks = s5_toks if name.startswith("S1→hội đồng") else toks
+        st["tokens_per_case"] = (sum(arm_toks[i] for i in ids if flow[i] or "S1 trên mọi" in name or name.startswith("S1→hội đồng")) / len(ids)) if "S0" not in name else 0
         res["arms"][name] = st
     kept = arms["S1 trên tuyến cần luồng dữ liệu; lỗi dùng API giữ theo luật"]
     bycat = defaultdict(lambda: [0, 0, 0, 0])
@@ -151,9 +176,12 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("split", choices=("dev", "test"), help="Tập phát triển hoặc tập thi.")
     parser.add_argument("--benchmark-root", type=Path, default=BENCH, help="Thư mục OWASP Benchmark Python.")
     parser.add_argument("--output-dir", type=Path, help="Nơi lưu báo cáo JSON; mặc định lưu trong artifacts.")
+    parser.add_argument("--with-s5", action="store_true", help="thêm S1→hội đồng nhiều vai cho ca chưa chắc rồi kiểm tra đường đi")
+    parser.add_argument("--workers", type=int, default=4, help="số ca gọi mô hình đồng thời; giảm xuống nếu máy chủ không ổn định")
+    parser.add_argument("--theta", type=float, default=0.8, help="ngưỡng độ tin cậy để chuyển sang hội đồng")
     return parser.parse_args(argv)
 
 
 if __name__ == "__main__":
     args = parse_args()
-    main(args.split, args.benchmark_root, args.output_dir)
+    main(args.split, args.benchmark_root, args.output_dir, args.with_s5, args.workers, args.theta)

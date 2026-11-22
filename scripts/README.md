@@ -62,9 +62,11 @@ This directory is for operational scripts that support the thesis workflow.
 
 ## Chấm OWASP Benchmark Python bằng Aegis v3
 
-### Chạy trên máy Windows mới
+Lệnh bên dưới chấm **luồng sản phẩm mặc định**: Aegis và Semgrep cùng quét mã, hệ thống hợp nhất cảnh báo trùng, sau đó đối chiếu 1.230 ca với nhãn OWASP. Đây không phải kết quả riêng của bộ lọc S1. Hai lớp khám phá LLM và phân loại đa tác tử là tùy chọn, không nằm trong điểm số mặc định; vì vậy máy chấm không cần khóa API hay tệp `.env.local`.
 
-Máy cần có Git và Python 3.12. Mở PowerShell rồi chạy lần lượt các lệnh sau để tải nhánh đã chuẩn bị, tạo môi trường Python và cài thư viện:
+### Chạy trên Windows
+
+Máy cần Git, Python 3.12 và kết nối Internet để tải bộ dữ liệu, thư viện và cấu hình quét Semgrep. Mở PowerShell:
 
 ```powershell
 git clone https://github.com/PhucQuan/MultiAgent-SAST.git C:\Aegis-SAST
@@ -73,30 +75,22 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-python -m pip install -r requirements-ai.txt
+python -m pip install semgrep
+git clone https://github.com/OWASP-Benchmark/BenchmarkPython.git datasets\BenchmarkPython
+python scripts/benchmark_full_product.py
 ```
 
-Tải bộ OWASP Benchmark Python chính thức vào ổ D:. Bộ này cần có tệp nhãn chuẩn và mã kiểm thử:
+Lệnh cuối quét toàn bộ `testcode` rồi in bảng theo 14 nhóm lỗi. Báo cáo chi tiết được lưu trong thư mục có thời điểm chạy dưới `reports\benchmark\full_product\`, gồm báo cáo quét hợp nhất, bảng CSV, Markdown và JSON. Nếu bộ dữ liệu đã nằm ở nơi khác, truyền đường dẫn thư mục làm đối số:
 
 ```powershell
-git clone https://github.com/OWASP-Benchmark/BenchmarkPython.git D:\BenchmarkPython
+python scripts/benchmark_full_product.py D:\BenchmarkPython
 ```
 
-Tạo tệp cấu hình cục bộ rồi điền `OPENAI_COMPATIBLE_MODEL`, `OPENAI_COMPATIBLE_BASE_URL` (địa chỉ kết thúc bằng `/v1`) và `OPENAI_COMPATIBLE_API_KEY` bằng thông tin mô hình, máy chủ và khóa API của người chấm. Không chia sẻ hoặc commit tệp này. Tạo thư mục trên ổ D: để chứa bộ đệm và kết quả. Không cần cài Semgrep để chạy phép chấm Aegis.
+Bảng có TP, FP, FN, TN, Precision, Recall, F1 và điểm OWASP. Điểm theo từng nhóm dùng công thức 100 × (Recall − FPR), rồi lấy trung bình 14 nhóm. Bộ chấm so khớp CWE trong phát hiện gốc của hai engine với CWE chuẩn của từng ca, sau đó gộp trùng theo mã ca và CWE. Vì vậy điểm này được tính theo CWE, không dựa riêng vào họ lỗ hổng đã hợp nhất. Có thể dùng tùy chọn `--score-existing-dir` để chấm lại báo cáo đã có mà không quét lại. Hãy khóa mã và cấu hình trước khi chạy tập thi; không dùng kết quả tập thi để tiếp tục điều chỉnh bộ quét.
 
-```powershell
-Copy-Item .env.example .env.local
-New-Item -ItemType Directory -Force -Path `
-  D:\aegis_work\logs, D:\aegis_work\results | Out-Null
-```
+### Phép chấm làn nghiên cứu S1
 
-Sau khi cấu hình `.env.local`, chấm tập thi bằng một lệnh. Lệnh dùng bộ dữ liệu ở `D:\BenchmarkPython` và lưu bộ đệm, tệp tạm, báo cáo trên ổ D::
-
-```powershell
-$env:AEGIS_WORK='D:\aegis_work'; python scripts/run_trace_e2e.py test --benchmark-root D:\BenchmarkPython --output-dir D:\aegis_work\results\aegis_owasp_test
-```
-
-Lệnh in độ chính xác, độ phủ, F1, khoảng tin cậy, kết quả theo nhóm lỗi, số token và tỷ lệ câu trả lời không đọc được. Không cần chạy lại tập thi để cài đặt hoặc chuẩn bị máy. Tập thi chỉ nên chạy một lần sau khi đã khóa mã và cấu hình.
+`scripts/run_trace_e2e.py` là thí nghiệm riêng cho đề cử tuyến và bộ lọc LLM S1. Lệnh này cần cấu hình mô hình và không đại diện cho luồng sản phẩm mặc định ở phần trên. Dùng nó khi cần tái lập riêng thí nghiệm nghiên cứu, không dùng thay cho lệnh chấm toàn bộ luồng mặc định.
 
 ### Chấm trên tập phát triển khi còn điều chỉnh
 

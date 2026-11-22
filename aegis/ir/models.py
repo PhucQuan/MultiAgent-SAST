@@ -24,7 +24,7 @@ class Finding(BaseModel):
     line: int
     end_line: int | None = None
     message: str = ""
-    origin: Literal["detector", "hunt", "sca"] = "detector"
+    origin: Literal["detector", "hunt", "sca", "trace"] = "detector"
 
     def model_post_init(self, _ctx) -> None:
         if not self.id:

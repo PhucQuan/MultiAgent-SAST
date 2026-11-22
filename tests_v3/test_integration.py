@@ -68,6 +68,45 @@ def test_pipeline_end_to_end_with_reports(tmp_path):
     assert "Finding được giữ" in Path(paths["md"]).read_text(encoding="utf-8")
 
 
+def test_pipeline_combines_route_proposal_s1_and_path_verification(tmp_path):
+    from aegis.triage.strategies.simple import SingleLLM
+
+    project = tmp_path / "integrated"
+    project.mkdir()
+    (project / "util.py").write_text(
+        "import subprocess\ndef go(cmd):\n    subprocess.run(cmd, shell=True)\n", encoding="utf-8")
+    (project / "app.py").write_text(
+        "from flask import request\nfrom util import go\ndef init(app):\n"
+        "    @app.route('/x')\n    def h():\n"
+        "        p = request.args.get('q')\n        c = 'echo ' + p\n"
+        "        go(c)\n        return ''\n", encoding="utf-8")
+
+    class EmptyDetector:
+        name = "empty"
+
+        def run(self, target):
+            return []
+
+    def reply(system, user):
+        if "đường đi của dữ liệu" in system:
+            return ('{"hops":[{"file":"app.py","line":6},{"file":"app.py","line":7},'
+                    '{"file":"app.py","line":8},{"file":"util.py","line":3}]}')
+        return '{"label":"true_positive","confidence":0.9,"reasoning":"evidence","cited_refs":[]}'
+
+    llm = ScriptedLLM(reply)
+    result = Pipeline(
+        SingleLLM(llm),
+        Config(agentgg_playbooks=False, trace_routes=True, verify_paths=True, mode="research"),
+        llm=llm,
+        detectors=[EmptyDetector()],
+    ).run(project)
+
+    assert result.stats["trace_routes"]["candidates"] > 0
+    assert len(result.items) == 1
+    assert result.items[0][1].strategy == "verified(S1_single)"
+    assert "path_ok" in result.items[0][1].policy_events
+
+
 def test_pipeline_fail_open_and_fp_suppression_in_sarif(tmp_path):
     proj = tmp_path / "p"
     proj.mkdir()

@@ -90,13 +90,17 @@ else:
 CASE_ID_RE = re.compile(r"benchmarktest(\d+)", re.IGNORECASE)
 OWASP_CATEGORY_TO_FAMILY = {
     "cmdi": "COMMAND_INJECTION",
+    "hash": "WEAK_CRYPTO",
     "codeinj": "CODE_INJECTION",
     "deserialization": "INSECURE_DESERIALIZATION",
     "ldapi": "LDAP_INJECTION",
     "pathtraver": "PATH_TRAVERSAL",
     "redirect": "OPEN_REDIRECT",
+    "securecookie": "COOKIE_SECURITY",
     "sqli": "SQL_INJECTION",
     "ssrf": "SSRF",
+    "trustbound": "TRUST_BOUNDARY",
+    "weakrand": "WEAK_CRYPTO",
     "xpathi": "XPATH_INJECTION",
     "xss": "XSS",
     "xxe": "XXE",

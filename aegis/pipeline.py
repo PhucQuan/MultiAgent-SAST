@@ -39,6 +39,8 @@ class Config:
     min_fp_confidence: float = 0.0
     workers: int = 4
     language: str = "python"
+    trace_routes: bool = False
+    verify_paths: bool = False
 
 
 @dataclass
@@ -66,6 +68,7 @@ class Pipeline:
         self.backend, self.knowledge = query_backend, knowledge
         self.detectors = detectors if detectors is not None else [SemgrepDetector(self.cfg.semgrep_config, self.cfg.extra_rules)]
         self.stats: dict = {"skipped": {}}
+        self._trace_surface = None
 
     # ---- Spec (hướng 3) ---------------------------------------------------
     def _spec_rules(self, root: Path) -> list[str]:
@@ -112,6 +115,30 @@ class Pipeline:
             reach, dropped = sca_findings(root, self.cfg.advisories)
             findings += reach
             self.stats["sca"] = {"reachable": len(reach), "dropped_unreachable": len(dropped)}
+        if self.cfg.trace_routes:
+            if self.cfg.language.lower() != "python":
+                self.stats["skipped"]["trace_routes"] = "đề cử tuyến hiện chỉ hỗ trợ Python"
+            else:
+                from .trace import Surface, generate_routes
+                self._trace_surface = Surface(root)
+                routes = generate_routes(self._trace_surface)
+                best = {}
+                for route in routes:
+                    key = (route.file, route.line, route.cwe, route.api)
+                    best.setdefault(key, route)  # generate_routes đã xếp theo điểm giảm dần
+                for route in best.values():
+                    findings.append(Finding(
+                        engine="trace", rule_id=f"trace.{route.cwe}", cwe=route.cwe,
+                        file=route.file, line=route.line, severity="medium",
+                        message=f"{route.label}: {route.api}; {route.hops} lời gọi; "
+                                f"điểm tuyến {route.score:.2f}; dữ liệu có thể nhiễm={route.tainted}",
+                        origin="trace"))
+                self.stats["trace_routes"] = {
+                    "files": self._trace_surface.stats["files"],
+                    "candidates": len(best),
+                    "resolved_calls": self._trace_surface.stats["resolved_calls"],
+                    "unresolved_calls": self._trace_surface.stats["unresolved_calls"],
+                }
         return _dedupe(findings)
 
     @staticmethod
@@ -130,12 +157,14 @@ class Pipeline:
                 packs[f.id].items += self.knowledge.evidence(f, k=1, language=self.cfg.language)
         return packs
 
-    def triage_all(self, findings: list[Finding], packs: dict[str, EvidencePack]) -> list[tuple[Finding, Verdict]]:
+    def triage_all(self, findings: list[Finding], packs: dict[str, EvidencePack],
+                   strategy: Strategy | None = None) -> list[tuple[Finding, Verdict]]:
+        strategy = strategy or self.strategy
         def one(f: Finding) -> tuple[Finding, Verdict]:
             try:
-                v = self.strategy.triage(f, packs[f.id])
+                v = strategy.triage(f, packs[f.id])
             except Exception as e:  # noqa: BLE001 - fail-open: lỗi => giữ finding
-                v = Verdict(finding_id=f.id, label=Label.ABSTAIN, strategy=self.strategy.name, reasoning=f"error: {e}")
+                v = Verdict(finding_id=f.id, label=Label.ABSTAIN, strategy=strategy.name, reasoning=f"error: {e}")
             return f, apply_policy(v, f, packs[f.id], self.cfg.mode, self.cfg.min_fp_confidence)
 
         with ThreadPoolExecutor(max_workers=self.cfg.workers) as ex:
@@ -154,7 +183,19 @@ class Pipeline:
                 packs[fid].items.append(poc_evidence(ex))
         else:
             matched = {}
-        items = self.triage_all(findings, packs)
+        strategy = self.strategy
+        if self.cfg.verify_paths:
+            if self.cfg.language.lower() != "python":
+                self.stats["skipped"]["path_verification"] = "kiểm tra đường đi hiện chỉ hỗ trợ Python"
+            elif self.llm is None:
+                self.stats["skipped"]["path_verification"] = "cần LLM để tạo hồ sơ đường đi"
+            else:
+                if self._trace_surface is None:
+                    from .trace import Surface
+                    self._trace_surface = Surface(root)
+                from .triage.strategies.pathgate import PathGate
+                strategy = PathGate(self.llm, self._trace_surface, base_strategy=self.strategy)
+        items = self.triage_all(findings, packs, strategy=strategy)
         if matched:
             items = [(f, promote(v, matched[f.id]) if f.id in matched else v) for f, v in items]
             self.stats["shannon_confirmed"] = len(matched)
