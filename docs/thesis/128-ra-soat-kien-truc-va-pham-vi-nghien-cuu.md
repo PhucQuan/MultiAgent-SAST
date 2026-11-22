@@ -16,33 +16,13 @@ S1 **có thể chạy trên một dự án Python khác** qua giao diện quét 
 
 ## 2. Kiến trúc nghiên cứu tích hợp
 
-Sơ đồ dưới đây thể hiện cách các thành phần phối hợp trong một pipeline. AST và đồ thị lời gọi tạo ứng viên; S1 làm lượt đánh giá đầu; hội đồng chỉ nhận ca chưa chắc; bộ kiểm tra độc lập xác minh hồ sơ trước khi đưa ra báo cáo. Nhánh hội đồng là tùy chọn, không chạy lặp cho mọi cảnh báo.
+Sơ đồ thể hiện pipeline từ mã nguồn đến báo cáo và phép đánh giá. AST cùng đồ thị lời gọi tạo tuyến ứng viên; S1 thực hiện lượt triage đầu; hội đồng nhiều vai chỉ nhận ca chưa chắc; bộ kiểm tra độc lập xác minh hồ sơ trước khi chốt mức cảnh báo. Các nhánh mở rộng được vẽ riêng vì chưa tham gia scorecard S1/S5.
 
-```mermaid
-flowchart LR
-    A[Kho mã Python] --> B[Phân tích AST]
-    B --> C[Đồ thị lời gọi và mô hình luồng dữ liệu]
-    C --> D[Đề cử tuyến nguồn đến điểm nguy hiểm]
-    A --> E[Bộ dò tĩnh đa luật]
-    D --> F[Chuẩn hóa và hợp nhất cảnh báo]
-    E --> F
-    F --> G[Đóng gói mã, luồng dữ liệu và tri thức bảo mật]
-    G --> H[S1: LLM đánh giá ban đầu]
-    H --> I{Đủ tin cậy?}
-    I -- Có --> K[Kiểm tra hồ sơ đường đi bằng mã]
-    I -- Chưa --> J[Hội đồng nhiều vai: lập luận, phản biện, thẩm định]
-    J --> K
-    K --> L{Đường đi được xác minh?}
-    L -- Có --> M[Phán quyết có bằng chứng]
-    L -- Chưa --> N[Hạ mức và giữ để con người xem xét]
-    M --> O[Chuẩn hóa báo cáo và chấm theo CWE]
-    N --> O
-    O --> P[Báo cáo kỹ thuật và chỉ số đánh giá]
-```
+![Sơ đồ kiến trúc tích hợp Aegis-SAST](assets/128-so-do-kien-truc-aegis.svg)
+
+*Hình 1. Kiến trúc tích hợp của pipeline nghiên cứu và các thành phần mở rộng tùy chọn.*
 
 Các thành phần tùy chọn như sinh luật theo CWE, truy vấn phân tích tĩnh chuyên biệt và kiểm chứng động có thể bổ sung trước bước chuẩn hóa báo cáo. Chúng không được gộp vào kết quả dưới đây vì chưa tham gia phép đo tích hợp.
-
-**Kho mã Python → phân tích AST và đồ thị lời gọi → hợp nhất cảnh báo và đề cử tuyến → đóng gói mã cùng bằng chứng → S1 sàng lọc → hội đồng nhiều vai cho ca chưa chắc → kiểm tra đường đi độc lập → giữ, loại hoặc hạ kết luận → chấm theo CWE.**
 
 | Tầng | Vai trò trong phương pháp | Mức độ hiện thực và bằng chứng |
 |---|---|---|
