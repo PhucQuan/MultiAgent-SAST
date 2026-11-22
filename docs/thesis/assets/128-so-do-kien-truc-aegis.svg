@@ -49,36 +49,37 @@
   <rect x="345" y="205" width="500" height="12" rx="6" fill="#2563eb"/>
   <text x="375" y="255" class="head">Mô hình mã tĩnh</text>
   <rect x="375" y="280" width="195" height="63" class="inner"/>
-  <text x="472" y="307" text-anchor="middle" class="body">AST parsing</text>
-  <text x="472" y="330" text-anchor="middle" class="micro">cấu trúc cú pháp</text>
+  <text x="472" y="307" text-anchor="middle" class="body">AST indexing</text>
+  <text x="472" y="330" text-anchor="middle" class="micro">hàm • decorator • import • API</text>
   <rect x="595" y="280" width="220" height="63" class="inner"/>
-  <text x="705" y="307" text-anchor="middle" class="body">Đồ thị lời gọi</text>
-  <text x="705" y="330" text-anchor="middle" class="micro">liên kết hàm và mô-đun</text>
+  <text x="705" y="307" text-anchor="middle" class="body">Call graph</text>
+  <text x="705" y="330" text-anchor="middle" class="micro">import-resolved • weak method match</text>
   <rect x="375" y="362" width="195" height="63" class="inner"/>
-  <text x="472" y="389" text-anchor="middle" class="body">Source / Sink / CWE</text>
-  <text x="472" y="412" text-anchor="middle" class="micro">điểm vào và điểm nguy hiểm</text>
+  <text x="472" y="389" text-anchor="middle" class="body">Source / Sink catalog</text>
+  <text x="472" y="412" text-anchor="middle" class="micro">entry point • CWE • API</text>
   <rect x="595" y="362" width="220" height="63" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
-  <text x="705" y="389" text-anchor="middle" class="body">Phân tích dữ liệu nhiễm</text>
-  <text x="705" y="412" text-anchor="middle" class="micro">đề cử, xếp hạng tuyến</text>
+  <text x="705" y="389" text-anchor="middle" class="body">Taint fixed-point</text>
+  <text x="705" y="412" text-anchor="middle" class="micro">propagate qua assignment / argument</text>
 
   <rect x="890" y="205" width="310" height="250" class="card"/>
   <rect x="890" y="205" width="310" height="12" rx="6" fill="#0f766e"/>
   <text x="920" y="255" class="head">Tạo ứng viên</text>
-  <rect x="920" y="280" width="250" height="66" rx="12" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
+  <rect x="920" y="278" width="250" height="66" rx="12" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
   <text x="1045" y="309" text-anchor="middle" class="body">Aegis + Semgrep</text>
   <text x="1045" y="332" text-anchor="middle" class="micro">cảnh báo theo luật tĩnh</text>
-  <rect x="920" y="365" width="250" height="62" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
-  <text x="1045" y="392" text-anchor="middle" class="body">Tuyến nguồn → Sink</text>
-  <text x="1045" y="415" text-anchor="middle" class="micro">ứng viên do đồ thị đề cử</text>
+  <rect x="920" y="357" width="250" height="79" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+  <text x="1045" y="382" text-anchor="middle" class="body">Bounded route search</text>
+  <text x="1045" y="404" text-anchor="middle" class="micro">DFS ≤ 4 call edges • top-3 / sink</text>
+  <text x="1045" y="425" text-anchor="middle" class="micro">rank: taint • entry type • depth • match strength</text>
 
   <rect x="1245" y="205" width="365" height="250" class="card"/>
   <rect x="1245" y="205" width="365" height="12" rx="6" fill="#7c3aed"/>
   <text x="1275" y="255" class="head">Chuẩn hóa và gói bằng chứng</text>
-  <text x="1280" y="295" class="body">• Mã liên quan và vị trí</text>
-  <text x="1280" y="328" class="body">• Luồng dữ liệu và cạnh gọi</text>
-  <text x="1280" y="361" class="body">• Tên, định nghĩa CWE</text>
-  <text x="1280" y="394" class="body">• Playbook bảo mật bổ trợ</text>
-  <text x="1280" y="429" class="micro">Khử trùng lặp trước khi phân loại</text>
+  <text x="1280" y="292" class="body">• Code slice: ±12 lines</text>
+  <text x="1280" y="324" class="body">• Enclosing function + callers</text>
+  <text x="1280" y="356" class="body">• Sanitizer pattern hints</text>
+  <text x="1280" y="388" class="body">• CWE definition + playbook</text>
+  <text x="1280" y="424" class="micro">Deterministic evidence • refs kiểm chứng được</text>
 
   <!-- Main arrows across the top -->
   <path d="M300 330H345" class="line"/>
@@ -100,9 +101,9 @@
   <rect x="375" y="630" width="62" height="30" rx="15" fill="#2563eb"/>
   <text x="406" y="650" text-anchor="middle" class="pill">S1</text>
   <text x="455" y="653" class="head">LLM triage đơn</text>
-  <text x="375" y="695" class="body">TP • FP • chưa đủ bằng chứng</text>
-  <text x="375" y="730" class="small">Một lượt đánh giá; sai khuôn dạng</text>
-  <text x="375" y="754" class="small">được hỏi lại một lần</text>
+  <text x="375" y="695" class="body">JSON: TP • FP • ABSTAIN</text>
+  <text x="375" y="730" class="small">Evidence-grounded classification</text>
+  <text x="375" y="754" class="small">Malformed output → retry một lần</text>
 
   <polygon points="760,625 850,690 760,755 670,690" fill="#fff7ed" stroke="#fdba74" stroke-width="2.5" filter="url(#shadow)"/>
   <text x="760" y="684" text-anchor="middle" class="body">Đủ tin cậy</text>
@@ -112,24 +113,25 @@
   <rect x="885" y="565" width="365" height="250" rx="20" fill="#fffaf0" stroke="#f5d08a" stroke-width="2" filter="url(#shadow)"/>
   <rect x="885" y="565" width="365" height="12" rx="6" fill="#d97706"/>
   <rect x="915" y="600" width="105" height="29" rx="14" fill="#d97706"/>
-  <text x="967" y="620" text-anchor="middle" class="pill">S5 • TÙY CHỌN</text>
-  <text x="915" y="664" class="head">Hội đồng nhiều vai</text>
-  <rect x="915" y="686" width="145" height="48" rx="10" fill="#fff" stroke="#f2d9a6"/>
-  <text x="987" y="716" text-anchor="middle" class="small">Lập luận ủng hộ</text>
-  <rect x="1075" y="686" width="145" height="48" rx="10" fill="#fff" stroke="#f2d9a6"/>
-  <text x="1147" y="716" text-anchor="middle" class="small">Phản biện</text>
-  <rect x="915" y="748" width="305" height="44" rx="10" fill="#fff" stroke="#f2d9a6"/>
-  <text x="1067" y="776" text-anchor="middle" class="small">Thẩm định bằng chứng • cùng mô hình nền</text>
+  <text x="967" y="620" text-anchor="middle" class="pill">S5 • OPTIONAL</text>
+  <text x="915" y="659" class="micro">Escalate nếu ABSTAIN hoặc confidence &lt; θ</text>
+  <text x="915" y="686" class="head">Cascade → Court</text>
+  <rect x="915" y="698" width="145" height="43" rx="10" fill="#fff" stroke="#f2d9a6"/>
+  <text x="987" y="725" text-anchor="middle" class="small">Prosecutor</text>
+  <rect x="1075" y="698" width="145" height="43" rx="10" fill="#fff" stroke="#f2d9a6"/>
+  <text x="1147" y="725" text-anchor="middle" class="small">Defense</text>
+  <rect x="915" y="751" width="305" height="44" rx="10" fill="#fff" stroke="#f2d9a6"/>
+  <text x="1067" y="779" text-anchor="middle" class="small">Rebuttal ×2 → Judge • cùng một LLM</text>
 
   <rect x="1310" y="565" width="330" height="250" class="card"/>
   <rect x="1310" y="565" width="330" height="12" rx="6" fill="#0f766e"/>
   <text x="1340" y="615" class="head">Kiểm chứng đường đi</text>
-  <text x="1340" y="653" class="body">• Tệp và dòng có tồn tại</text>
-  <text x="1340" y="685" class="body">• Chặng đầu khớp nguồn</text>
-  <text x="1340" y="717" class="body">• Chặng cuối khớp Sink / CWE</text>
-  <text x="1340" y="749" class="body">• Cạnh gọi / luồng dữ liệu giữa chặng</text>
-  <rect x="1340" y="770" width="143" height="27" rx="13" fill="#ccfbf1"/>
-  <text x="1411" y="789" text-anchor="middle" class="micro" fill="#115e59">Không dùng LLM</text>
+  <text x="1340" y="653" class="body">• File / line tồn tại</text>
+  <text x="1340" y="685" class="body">• Hop đầu ∈ source_lines</text>
+  <text x="1340" y="717" class="body">• Hop cuối ∈ sink(CWE)</text>
+  <text x="1340" y="749" class="body">• Call edge hoặc biến dữ liệu nối hop</text>
+  <rect x="1340" y="770" width="280" height="27" rx="13" fill="#ccfbf1"/>
+  <text x="1480" y="789" text-anchor="middle" class="micro" fill="#115e59">Không LLM • không chứng minh sanitizer hiệu lực</text>
 
   <rect x="1700" y="565" width="210" height="250" class="card"/>
   <rect x="1700" y="565" width="210" height="12" rx="6" fill="#334155"/>

@@ -22,6 +22,10 @@ Sơ đồ thể hiện pipeline từ mã nguồn đến báo cáo và phép đá
 
 *Hình 1. Kiến trúc tích hợp của pipeline nghiên cứu và các thành phần mở rộng tùy chọn.*
 
+Ở bước đề cử, tìm kiếm duyệt đồ thị theo chiều sâu, giới hạn tối đa bốn cạnh lời gọi và giữ tối đa ba tuyến cho mỗi điểm nguy hiểm. Điểm xếp hạng tăng khi dữ liệu có thể nhiễm và khi tuyến bắt đầu từ route/view; tăng ít hơn với điểm vào khác; giảm 0,5 cho mỗi cạnh lời gọi và giảm 1 nếu điểm nguy hiểm chỉ được khớp yếu. Lan truyền dữ liệu lặp đến điểm cố định qua phép gán, tham số lời gọi và một số thao tác trên container. Phân tích này chưa theo dõi thứ tự câu lệnh nên có thể đánh dấu nhiễm dư; điểm chỉ dùng xếp hạng, không quyết định kết luận.
+
+S1 trả một nhãn có cấu trúc và độ tin cậy. Cascade chuyển sang hội đồng khi nhãn là chưa đủ bằng chứng hoặc độ tin cậy thấp hơn ngưỡng θ. Hội đồng gồm Prosecutor, Defense, hai lượt phản biện và Judge; các vai hiện dùng cùng một mô hình nền nên không phải bỏ phiếu giữa các mô hình độc lập. Bộ kiểm chứng cuối xác nhận vị trí, nguồn, sink/CWE và liên kết lời gọi hoặc luồng dữ liệu giữa các chặng; nó không chứng minh sanitizer có hiệu lực bảo mật.
+
 Các thành phần tùy chọn như sinh luật theo CWE, truy vấn phân tích tĩnh chuyên biệt và kiểm chứng động có thể bổ sung trước bước chuẩn hóa báo cáo. Chúng không được gộp vào kết quả dưới đây vì chưa tham gia phép đo tích hợp.
 
 | Tầng | Vai trò trong phương pháp | Mức độ hiện thực và bằng chứng |
