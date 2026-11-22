@@ -12,7 +12,7 @@ from ...ir.models import EvidencePack, Finding, Label, Verdict
 from ...llm.client import LLM
 from ...trace.surface import Surface
 from ...trace.verify import Hop, PathClaim, verify_path
-from ..base import ask_json
+from ..base import Strategy, ask_json
 from .simple import SingleLLM
 
 PATH_SYSTEM = ('Bạn đã kết luận finding là lỗ hổng thật. Hãy chỉ ra đường đi của dữ liệu: chặng đầu là dòng đọc dữ liệu người dùng '
@@ -25,9 +25,11 @@ PATH_SYSTEM = ('Bạn đã kết luận finding là lỗ hổng thật. Hãy ch�
 class PathGate:
     name = "S1_pathgate"
 
-    def __init__(self, llm: LLM, surface: Surface, file_map: Callable[[str], str] = lambda f: f):
+    def __init__(self, llm: LLM, surface: Surface, file_map: Callable[[str], str] = lambda f: f,
+                 base_strategy: Strategy | None = None):
         self.llm, self.surface, self.file_map = llm, surface, file_map
-        self.base = SingleLLM(llm)
+        self.base = base_strategy or SingleLLM(llm)
+        self.name = f"verified({self.base.name})"
 
     def _claim(self, finding: Finding, data: dict | None) -> PathClaim | None:
         if not isinstance(data, dict):
@@ -43,11 +45,15 @@ class PathGate:
 
     def triage(self, finding: Finding, pack: EvidencePack) -> Verdict:
         v = self.base.triage(finding, pack)
+        v.strategy = self.name
         if v.label is Label.FP:
             return v
         sink_path = self.file_map(finding.file)
         matched_sinks = [sink for func in self.surface.funcs.values() for sink in func.sinks
                          if sink.file == sink_path and sink.line == finding.line and sink.cwe == finding.cwe]
+        if not matched_sinks:
+            v.policy_events.append("path_not_applicable_no_catalog_sink")
+            return v
         if matched_sinks and not any(sink.flow for sink in matched_sinks):
             v.policy_events.append("path_not_required_nonflow")
             return v
@@ -63,6 +69,12 @@ class PathGate:
                 continue
             res = verify_path(self.surface, claim)
             if res.ok:
+                if claim.verdict == "safe":
+                    v.label = Label.ABSTAIN
+                    v.confidence = 0.0
+                    v.policy_events.append("path_safe_claim_requires_review")
+                    v.reasoning = (v.reasoning + "\n\nMô hình khai có chặng làm sạch; bộ kiểm tra chỉ xác nhận vị trí, chưa chứng minh hiệu lực làm sạch. Giữ cảnh báo để người xem xét.").strip()
+                    return v
                 v.policy_events.append("path_ok" if attempt == 0 else "path_ok_after_retry")
                 return v
             errors = res.errors

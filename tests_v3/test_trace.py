@@ -198,16 +198,21 @@ def test_pathgate_ok_retry_and_invalid(tmp_path):
 
     root = _verify_project(tmp_path)
     s = Surface(root)
-    f = Finding(engine="trace", rule_id="r", cwe="CWE-78", file="app.py", line=8, message="m", origin="hunt", id="x")
+    f = Finding(engine="trace", rule_id="r", cwe="CWE-78", file="util.py", line=3, message="m", origin="hunt", id="x")
     tp = '{"label":"true_positive","confidence":0.9,"reasoning":"r","cited_refs":[]}'
-    good = '{"hops":[{"line":6},{"line":7},{"line":8},{"file":"util.py","line":3}]}'
-    bad = '{"hops":[{"line":7},{"line":8}]}'
+    good = '{"hops":[{"file":"app.py","line":6},{"file":"app.py","line":7},{"file":"app.py","line":8},{"file":"util.py","line":3}]}'
+    bad = '{"hops":[{"file":"app.py","line":7},{"file":"app.py","line":8}]}'
     assert "path_ok" in PathGate(_FakeLLM([tp, good]), s).triage(f, EvidencePack(finding_id="x")).policy_events
     v = PathGate(_FakeLLM([tp, bad, good]), s).triage(f, EvidencePack(finding_id="x"))
     assert v.policy_events == ["path_ok_after_retry"]
     v = PathGate(_FakeLLM([tp, bad, bad]), s).triage(f, EvidencePack(finding_id="x"))
     assert v.label is Label.ABSTAIN and v.policy_events[0].startswith("path_invalid")
     assert v.confidence == 0.0 and "giữ cảnh báo" in v.reasoning
+    safe = ('{"hops":[{"file":"app.py","line":6},{"file":"app.py","line":7},{"file":"app.py","line":8},{"file":"util.py","line":3}],'
+            '"safe":true,"sanitizer":{"file":"app.py","line":7}}')
+    v = PathGate(_FakeLLM([tp, safe]), s).triage(f, EvidencePack(finding_id="x"))
+    assert v.label is Label.ABSTAIN and "path_safe_claim_requires_review" in v.policy_events
+    assert "chưa chứng minh hiệu lực làm sạch" in v.reasoning
     fp = _FakeLLM(['{"label":"false_positive","confidence":0.9,"reasoning":"r","cited_refs":[]}'])
     assert PathGate(fp, s).triage(f, EvidencePack(finding_id="x")).policy_events == [] and fp.calls == 1
 

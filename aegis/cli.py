@@ -41,7 +41,8 @@ def cmd_scan(a) -> int:
     llm = _llm(a) if (a.strategy != "S0" or a.spec) else None
     cfg = Config(semgrep_config=a.config, extra_rules=a.rules, agentgg_regex_lane=a.agentgg_lane,
                  agentgg_playbooks=not a.no_playbook, spec_cwes=a.spec, hunt=a.hunt, mode=a.mode,
-                 shannon_report=a.shannon_report, workers=a.workers, language=a.language)
+                 shannon_report=a.shannon_report, workers=a.workers, language=a.language,
+                 trace_routes=a.trace_routes, verify_paths=a.verify_paths)
     pipe = Pipeline(make_strategies([a.strategy], llm, root, a.tau, theta=a.theta)[0], cfg, llm=llm,
                     query_backend=CodeQLBackend() if a.hunt else None)
     res = pipe.run(root)
@@ -77,6 +78,8 @@ def main(argv=None) -> int:
     s.add_argument("--config", default="auto", help="Semgrep config (rule dir/registry)")
     s.add_argument("--rules", nargs="*", default=[], help="rule Semgrep bổ sung")
     s.add_argument("--language", default="python")
+    s.add_argument("--trace-routes", action="store_true", help="thêm tuyến nguồn–điểm nguy hiểm từ đồ thị Python")
+    s.add_argument("--verify-paths", action="store_true", help="kiểm tra đường đi bằng mã; trường hợp không rõ vẫn giữ cảnh báo")
     s.add_argument("--agentgg-lane", action="store_true", help="chạy regex lane của AgentGG")
     s.add_argument("--no-playbook", action="store_true", help="tắt playbook AgentGG trong evidence")
     s.add_argument("--spec", nargs="*", default=[], metavar="CWE", help="bật Spec Agent cho các CWE")

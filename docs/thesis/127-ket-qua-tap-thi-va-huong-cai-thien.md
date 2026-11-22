@@ -163,6 +163,19 @@ Theo quy trình trong tài liệu 126, đã khảo sát ba cặp mã trước v�
 
 Trong các lần đo trước, tệp bộ nhớ hoán đổi của Windows tăng từ 17,7 GB lên 22,9 GB và làm ổ C: gần đầy; đây có thể là một nguyên nhân khiến một số lượt chạy dừng giữa chừng. Các lượt đo hiện tại ghi dữ liệu lớn và bộ nhớ đệm LLM trên ổ D:.
 
+### 3.7 Tích hợp S1 với hội đồng nhiều vai trên tập phát triển
+
+Ngày 22/11/2026, pipeline tích hợp được chạy trên tập phát triển gồm 343 ca, trong đó 130 ca thật. Bước đề cử tạo 244 tuyến. Lượt chạy báo cáo dùng tối đa hai ca gọi mô hình đồng thời; cổng ghi nhận **0/244 lỗi gọi API**, nên số liệu của lượt này hợp lệ theo tiêu chí vận hành. Một lượt chạy trước với mức đồng thời cao hơn gặp 11 lỗi kết nối và bị loại khỏi bảng.
+
+| Cấu hình trên cùng 244 tuyến | TP | Cảnh báo giữ | Precision | Recall trên 130 ca thật | F1 | Token trung bình mỗi ca |
+|---|---:|---:|---:|---:|---:|---:|
+| S1 và hạ kết luận khi không xác minh được đường đi | 130 | 159 | 0,818 | 1,000 | 0,900 | 2.301 |
+| S1 → hội đồng cho ca chưa chắc → kiểm tra đường đi | 129 | 156 | 0,827 | 0,992 | 0,902 | 4.724 |
+
+Hội đồng được gọi cho 14/244 ca; toàn nhánh dùng 453 lượt gọi mô hình. Chênh lệch F1 là 0,002, nhỏ hơn mức có thể kết luận từ một lần chạy; khoảng tin cậy 95% hai cấu hình chồng lấn rộng. Recall giảm một lỗi thật, trong khi token trung bình tăng khoảng 105%. Vì vậy, kết quả chưa chứng minh hội đồng cải thiện chất lượng so với S1; chỉ hỗ trợ quyết định giữ nhánh này ở chế độ tùy chọn để tiếp tục đánh giá.
+
+S1 ở lượt chạy hợp lệ này đạt Precision 0,818, Recall 1,000 và F1 0,900, khác nhẹ với lượt dev trước do máy chủ mô hình có thể trả lời khác dù giữ nhiệt độ bằng không. Đây là phép đo phát triển, không phải điểm benchmark cuối. **Không chạy lại tập thi** cho thí nghiệm tích hợp này; chỉ được chạy một lần sau khi khóa mã, ngưỡng, cấu hình máy chủ và quy tắc chấm.
+
 ## 4. Phân tách theo yêu cầu khóa luận
 
 ### Hiện trạng

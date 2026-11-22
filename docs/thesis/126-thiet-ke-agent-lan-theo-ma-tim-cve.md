@@ -12,6 +12,8 @@ Trên tập thi OWASP Python gồm 887 ca, cấu hình có S1 và cổng hạ k�
 
 Các giả thuyết về agent tự chủ, khả năng tìm CVE chưa biết, khả năng chống ghi nhớ CVE và hiệu quả trên nhiều dự án **chưa được kiểm chứng**. Thí điểm ba CVE chỉ là kiểm tra quy trình với mẫu rất nhỏ; không đủ để trả lời các câu hỏi đó.
 
+Ngày 22/11/2026, nguyên mẫu được nối thêm nhánh hội đồng nhiều vai sau S1 và trước bước xác minh đường đi. Trên tập phát triển, cấu hình S1 → hội đồng cho ca chưa chắc → kiểm tra đường đi đạt Precision 0,827, Recall 0,992 và F1 0,902, với 0/244 lỗi gọi mô hình ở cổng. So với S1 đơn, F1 chỉ tăng 0,002, Recall giảm một ca thật, còn token trung bình tăng khoảng 105%; do đó hội đồng vẫn là nhánh tùy chọn, chưa phải đóng góp đã chứng minh. Chi tiết phép đo được trình bày trong tài liệu kết quả benchmark.
+
 ## 1. Vì sao đổi hướng
 
 Aegis hiện tại làm theo kiểu "Semgrep tìm, LLM lọc". Trên tập thi OWASP Python (254 cảnh báo), phần lọc đã đạt mức giảm 70,7% cảnh báo sai mà không loại nhầm lỗi thật nào, nhưng Recall đầu-cuối chỉ 0,323. Lý do: Semgrep chỉ báo 104 trong 322 lỗi thật, mà lỗi không được báo thì không có gì để lọc.
@@ -20,8 +22,14 @@ Người đi tìm CVE không chờ công cụ báo. Họ tìm chỗ nhận dữ 
 
 Một số quan sát từ lượt đo trước ảnh hưởng thẳng đến thiết kế:
 - LLM có công cụ hiện tại (S2) chỉ gọi công cụ trung bình 0,2 bước mỗi cảnh báo, tức là gần như không đi tìm thêm gì. Muốn lần theo mã thì phải ép quy trình, không thể trông vào việc mô hình tự nguyện đi tìm.
-- Hội đồng nhiều vai tốn gấp 8 lần mà không hơn một LLM đơn, nên thiết kế này không dùng tranh luận.
+- Một phép đo trước cho thấy hội đồng nhiều vai chạy trên mọi cảnh báo tốn gấp 8 lần mà chưa hơn một LLM đơn. Vì vậy, không dùng tranh luận đại trà; chỉ chuyển ca chưa chắc sang các vai phản biện và thẩm định, rồi so sánh chi phí cùng chất lượng trên tập phát triển.
 - Kết luận chỉ được tin khi dẫn ra được dòng code có thật. Quy tắc này đã có và chạy tốt, giữ nguyên.
+
+### Thiết kế tích hợp theo hướng nhiều tác tử có chọn lọc
+
+Kiến trúc nghiên cứu được tổ chức thành một pipeline thống nhất: phân tích AST và đồ thị lời gọi để đề cử tuyến; mô hình thứ nhất đánh giá từng tuyến; chỉ ca có độ tin cậy thấp mới chuyển sang hội đồng gồm vai trò lập luận ủng hộ, phản biện và thẩm định; cuối cùng bộ kiểm tra tĩnh đối chiếu các chặng trong hồ sơ. Khi bằng chứng đường đi không đủ, hệ thống hạ kết luận thành cần xem xét thay vì xóa cảnh báo. Các vai trò hiện dùng chung một mô hình nền, nên đây là đa tác tử về quy trình và vai trò, chưa phải nhiều mô hình độc lập.
+
+Thiết kế này kế thừa nguyên tắc điều phối theo giai đoạn và chuyên môn hóa vai trò trong [QASecClaw](https://arxiv.org/abs/2605.01885), cách kết hợp đồ thị tĩnh với suy luận mô hình trong [SemTaint](https://arxiv.org/abs/2601.10865), và ý tưởng chỉ leo thang ca cần xác minh trong [VulnAgent-R2](https://arxiv.org/abs/2603.13384). Đây là tham khảo thiết kế, không phải số liệu đối chứng trực tiếp: các công trình dùng ngôn ngữ, tập dữ liệu và quy tắc chấm khác nhau. Aegis phải được đánh giá bằng ablation trên cùng tập phát triển để xác định liệu nhánh hội đồng có cải thiện chất lượng đủ bù chi phí hay không.
 
 ## 1b. Khung nghiên cứu
 
