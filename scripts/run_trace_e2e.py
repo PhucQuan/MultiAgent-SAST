@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import random
 import re
 import shutil
@@ -227,7 +228,8 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
     score.update(candidates=len(findings), routes=len(best_routes),
                  api_errors=api_errors, valid_for_metrics=api_errors == 0,
                  ci=_bootstrap(names, expected, predicted))
-    out = output_dir or ROOT / f"artifacts/aegis_v3/benchmark_{which}"
+    work_dir = Path(os.environ.get("AEGIS_WORK") or ("D:/aegis_work" if Path("D:/").exists() else ROOT / ".aegis_work"))
+    out = output_dir or work_dir / f"benchmark_{which}"
     out.mkdir(parents=True, exist_ok=True)
     (out / "findings.json").write_text(json.dumps(all_items, ensure_ascii=False, indent=1), encoding="utf-8")
     result = {
