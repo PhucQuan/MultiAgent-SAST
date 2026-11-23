@@ -7,6 +7,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from aegis_sast.integrations import import_semgrep_report
 
 
@@ -319,6 +321,8 @@ def test_owasp_python_runner_supports_code_injection_and_open_redirect():
 def test_owasp_java_runner_resolves_curated_rule_configs():
     module = _load_owasp_python_module()
     profile = module.resolve_profile("benchmark-java")
+    if any(not path.exists() for paths in profile["rulesets"].values() for path in paths):
+        pytest.skip("Java Semgrep reference rules are optional and are not present in this checkout")
 
     resolved = module.resolve_rule_configs(
         ["COMMAND_INJECTION", "PATH_TRAVERSAL", "INSECURE_DESERIALIZATION", "SQL_INJECTION"],

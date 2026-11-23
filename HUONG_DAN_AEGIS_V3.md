@@ -1,68 +1,119 @@
-# Hướng dẫn chạy Aegis v3 (quét và chấm benchmark)
+# Hướng dẫn cài đặt, quét và chấm Aegis-SAST v3
 
-Gói `aegis/` chạy bằng dòng lệnh, không cần backend riêng. Mọi bước đều chạy lại được trên máy khác.
+Hướng dẫn này dành cho máy Windows có Python 3.12. Gói v3 chạy bằng dòng lệnh; không cần khởi động backend riêng. Các lệnh PowerShell bên dưới dùng đường dẫn Windows thông thường.
 
-## 1. Cài đặt (một lần)
+## 1. Cài đặt
 
-```bash
-pip install -r requirements-aegis.txt
+Mở PowerShell tại thư mục dự án:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements-aegis.txt
+python -m pip install -r requirements-dev.txt
 python -m pytest tests_v3 -q
 ```
 
-Bộ test không cần LLM và không cần mạng, nên chạy được ngay sau khi cài. 39 test phải qua hết.
+Để quét mã, cần Semgrep trong môi trường Python. LLM không bắt buộc cho lượt quét tĩnh; nó cần thiết cho triage, hội đồng và xác minh hồ sơ đường đi.
 
-## 2. Cấu hình LLM (một lần)
+## 2. Cấu hình máy chủ LLM và thư mục dữ liệu
 
-Tạo file `.env.local` ở thư mục gốc, **không commit file này**. Hỏi nhóm trưởng để lấy địa chỉ và khóa:
+Tạo `.env.local` ở thư mục gốc của kho mã. Không gửi tệp này lên Git và không đưa khóa vào báo cáo:
 
-```
-OPENAI_COMPATIBLE_BASE_URL=http://<máy chủ>:<cổng>/v1
-OPENAI_COMPATIBLE_API_KEY=<khóa>
-OPENAI_COMPATIBLE_MODEL=Qwen/Qwen3.8-27B-FP8
+```text
+OPENAI_COMPATIBLE_BASE_URL=https://<dia-chi-may-chu>/v1
+OPENAI_COMPATIBLE_API_KEY=<khoa-do-nguoi-dung-cap>
+OPENAI_COMPATIBLE_MODEL=<ten-mo-hinh>
 AEGIS_WORK=D:/aegis_work
 ```
 
-`AEGIS_WORK` là nơi ghi bộ nhớ đệm LLM và file tạm của Semgrep. Đặt sang ổ còn nhiều chỗ trống. Có bộ nhớ đệm thì chạy lại cùng dữ liệu không tốn thêm lượt gọi LLM và cho kết quả y hệt.
+Địa chỉ máy chủ cần có phần `/v1`. Thư mục làm việc chứa bộ nhớ đệm mô hình và tệp tạm; chọn ổ có đủ dung lượng. Trên máy không có ổ D:, đổi giá trị này sang thư mục phù hợp với máy đó.
 
-## 3. Quét một thư mục
+## 3. Quét dự án
 
-```bash
-python -m aegis --mode research scan D:/duong/dan/repo --strategy S1 --config rules/semgrep-oss-full -o D:/aegis_work/ket_qua_quet
+Quét tĩnh, triage bằng một lượt LLM, thêm tuyến Python và kiểm tra hồ sơ đường đi:
+
+```powershell
+python -m aegis --mode research --workers 4 scan "D:\duong-dan\du-an" --strategy S1 --trace-routes --verify-paths --config rules/semgrep-oss-full -o "D:\aegis_work\ket-qua-quet"
 ```
 
-Ra ba file: `aegis-report.json` (đầy đủ, có biên bản lập luận), `aegis.sarif` (cảnh báo bị loại có `suppressions` kèm lý do) và `aegis-report.md`.
-Các cách lọc: `S0` không lọc, `S1` một LLM, `S2` LLM có công cụ, `S3` hội đồng, `S4` hội đồng có ngưỡng, `S5` S1 trước rồi hội đồng cho ca chưa chắc (`--theta`, mặc định 0,8, chọn trên tập luyện).
+Thay đường dẫn dự án bằng đường dẫn trên máy của bạn. Kết quả gồm báo cáo JSON đầy đủ, Markdown để đọc và SARIF để mở bằng công cụ tương thích. Trường hợp chưa xác minh được đường đi được giữ để rà soát; không diễn giải nó thành kết luận an toàn.
+
+Nếu chỉ cần quét tĩnh mà không dùng LLM:
+
+```powershell
+python -m aegis --mode product scan "D:\duong-dan\du-an" --strategy S0 --config rules/semgrep-oss-full -o "D:\aegis_work\ket-qua-quet"
+```
 
 ## 4. Chấm OWASP Benchmark Python
 
-Cần thư mục benchmark có `testcode/` và `expectedresults-*.csv`.
+Tải OWASP Benchmark Python từ nguồn chính thức và giải nén. Thư mục gốc phải có thư mục `testcode` và một tệp `expectedresults` dạng CSV. Không chấm đường dẫn này cho đến khi chuẩn bị xong dữ liệu.
 
-```bash
-python -m aegis --mode research --workers 8 bench owasp-python --root D:/BenchmarkPython --strategies S0 S1 S5 --theta 0.8 --split test --limit 120 -o D:/aegis_work/ket_qua_benchmark
+### Chạy tập phát triển
+
+Chỉ dùng tập phát triển để xem lỗi, điều chỉnh cấu hình và lời nhắc:
+
+```powershell
+python scripts/run_trace_e2e.py dev --benchmark-root "D:\BenchmarkPython" --output-dir "D:\aegis_work\owasp-dev" --workers 4
 ```
 
-- Chưa có kết quả Semgrep thì lệnh tự chạy Semgrep trên `testcode/` (khoảng 1 đến 3 phút) và lưu `semgrep.sarif`. Lần sau dùng lại.
-- Tập dữ liệu chia sẵn thành tập luyện và tập thi theo băm tên ca. Chỉ báo cáo trên `--split test`. Đừng chỉnh tham số trên tập thi.
-- `--limit 120` lấy mẫu phân tầng theo loại lỗi. Bỏ `--limit` để chạy toàn bộ tập thi (254 cảnh báo, lâu hơn nhiều vì hội đồng cần 5 lượt gọi LLM mỗi cảnh báo).
-- Kết quả: `results.md`, `results.json` và thư mục `verdicts/` (từng kết luận của từng cảnh báo).
+Lệnh tắt:
 
-Trên Windows có thể dùng lệnh tắt: `scripts\chay_aegis.cmd test`, `scripts\chay_aegis.cmd scan <thư mục>`, `scripts\chay_aegis.cmd bench D:\BenchmarkPython`.
+```powershell
+scripts\chay_aegis.cmd bench "D:\BenchmarkPython" dev
+```
 
-## 5. Cách đọc kết quả
+### Chạy tập thi cuối
 
-| Cột | Nghĩa |
+Sau khi khóa mã, mô hình, lời nhắc, ngưỡng và quy tắc chấm, chạy tập thi đúng một lần:
+
+```powershell
+python scripts/run_trace_e2e.py test --benchmark-root "D:\BenchmarkPython" --output-dir "D:\aegis_work\owasp-test-final" --workers 4
+```
+
+Hoặc:
+
+```powershell
+scripts\chay_aegis.cmd bench "D:\BenchmarkPython" test
+```
+
+Không thay đổi hệ thống dựa trên điểm tập thi. Số liệu kiểm tra đường đi chỉ hợp lệ khi dòng log báo **0 lỗi gọi API**; nếu có lỗi, cần chạy lại tập phát triển và không dùng lượt lỗi làm kết quả.
+
+## 5. Cấu hình triage khác
+
+Các chiến lược có sẵn gồm: không triage, một lượt LLM, LLM có công cụ, hội đồng nhiều vai, hội đồng có ngưỡng và kết hợp lượt đầu với hội đồng chọn lọc. Tham số đặt trước tiểu lệnh, ví dụ:
+
+```powershell
+python -m aegis --mode research --workers 4 --theta 0.8 bench owasp-python --root "D:\BenchmarkPython" --strategies S0 S1 S5 --split dev -o "D:\aegis_work\so-sanh-dev"
+```
+
+Đây là phép so sánh triage trên cảnh báo do Semgrep cung cấp; nó không phải cùng cấu hình với phép đo đề cử tuyến nêu ở mục 4. Không so trực tiếp các kết quả nếu khác detector, tập dữ liệu hoặc chính sách giữ cảnh báo.
+
+## 6. Đọc chỉ số và báo cáo
+
+- **TP:** cảnh báo đúng trên ca có lỗ hổng.
+- **FP:** cảnh báo còn lại trên ca an toàn.
+- **FN:** ca có lỗ hổng nhưng không được phát hiện hoặc bị loại.
+- **TN:** ca an toàn không còn cảnh báo.
+- **Precision:** TP / (TP + FP), phản ánh tỷ lệ cảnh báo được giữ là đúng.
+- **Recall:** TP / (TP + FN), phản ánh tỷ lệ lỗ hổng thật được giữ.
+- **F1:** trung bình điều hòa của Precision và Recall.
+- **Điểm OWASP:** scorecard riêng theo CWE, không đồng nghĩa với F1.
+
+Khi báo cáo, ghi rõ dữ liệu, số ca, cấu hình, tập phát triển hay tập thi, lỗi API, chi phí token và cách xử lý trường hợp chưa đủ bằng chứng. Không gọi F1 của một nhánh là điểm của toàn bộ dự án.
+
+## 7. Lỗi thường gặp
+
+| Hiện tượng | Cách xử lý |
 |---|---|
-| P | Tỉ lệ cảnh báo đúng trong số cảnh báo còn lại |
-| FP-red | Tỉ lệ cảnh báo sai được loại |
-| Recall-loss | Tỉ lệ lỗi thật bị loại nhầm (càng thấp càng tốt) |
-| Abstain | Tỉ lệ ca chuyển cho người xem |
-| Tok/finding | Token LLM mỗi cảnh báo |
+| Không tìm thấy lệnh Semgrep | Cài lại các gói trong danh sách phụ thuộc của v3 rồi kiểm tra môi trường Python đang kích hoạt |
+| Lỗi kết nối hoặc HTTP 403 | Kiểm tra địa chỉ có hậu tố `/v1`, mô hình được cấp quyền và khóa cục bộ; không ghi khóa vào log hoặc báo cáo |
+| Máy chủ giới hạn tốc độ | Giảm `--workers` xuống 1 hoặc 2 và thử trên tập phát triển |
+| Ổ đĩa đầy | Đặt `AEGIS_WORK` sang ổ còn dung lượng và dọn các kết quả tạm không cần thiết |
+| Mô hình trả lời sai định dạng | Hệ thống hỏi lại một lần; nếu vẫn không hợp lệ, kết quả không được tính như kết luận an toàn |
+| Báo cáo SARIF không mở được | Kiểm tra JSON đầu ra và thử với trình đọc SARIF tương thích phiên bản 2.1.0 |
 
-Cột R (Recall) trong bảng tính trên mẫu con nên không so sánh được với Recall của cả bộ benchmark. Recall đầu cuối tính riêng: Recall của Semgrep trên tập thi nhân với (1 trừ tỉ lệ lỗi thật bị loại nhầm).
+## 8. Tình trạng kết quả
 
-## 6. Lỗi thường gặp
-
-- **"No space left on device" hoặc Semgrep chạy rất chậm, ra kết quả rỗng:** ổ đĩa đầy. Đặt `AEGIS_WORK` sang ổ khác.
-- **"semgrep không có trong PATH":** `pip install semgrep`, rồi mở lại cửa sổ dòng lệnh.
-- **Nhiều ca "LLM trả về không parse được":** mô hình dùng hết token để suy luận. Tăng `--max-tokens` (mặc định 8192).
-- **Đường dẫn trên Windows:** dùng `D:/duong/dan` hoặc `D:\duong\dan`, đừng dùng kiểu `/tmp/...` của Git Bash vì Semgrep và Python bản Windows không hiểu.
+Tài liệu kết quả benchmark ghi riêng scorecard luồng sản phẩm mặc định, số đo pipeline nghiên cứu trên tập thi và thí nghiệm phát triển. Điểm giữ lại có thể báo cáo là F1 0,872 cho cấu hình đề cử tuyến, triage LLM và hạ kết luận trên tập thi 887 ca; đây không phải điểm của mọi tính năng tùy chọn hoặc điểm bảo đảm trên dự án thực.

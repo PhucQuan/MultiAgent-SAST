@@ -1,16 +1,16 @@
 # Rà soát kiến trúc và phạm vi nghiên cứu của Aegis-SAST
 
-Ngày 22/11/2026. Tài liệu này phân biệt luồng sản phẩm hiện có với nguyên mẫu nghiên cứu, xác định phần nào có bằng chứng thực nghiệm và đề xuất phạm vi nên dùng trong khóa luận.
+Ngày cập nhật: 23/11/2026. Tài liệu này phân biệt luồng sản phẩm hiện có với nguyên mẫu nghiên cứu, xác định phần nào có bằng chứng thực nghiệm và đề xuất phạm vi nên dùng trong khóa luận.
 
 ## 1. Kết luận kiến trúc
 
 Aegis-SAST có đường quét sản phẩm mặc định và một pipeline nghiên cứu tích hợp. Hai cấu hình dùng chung dữ liệu cảnh báo nhưng được báo cáo riêng vì mục tiêu và quy tắc đánh giá khác nhau:
 
 1. **Luồng sản phẩm mặc định:** Aegis và Semgrep quét mã, kết quả được chuẩn hóa, gộp trùng và xuất báo cáo. Lượt chấm 1.230 ca theo CWE đạt điểm OWASP 14,91/100, Precision 43,87%, Recall 35,62% và F1 vi mô 39,32%. Luồng này không gọi S1.
-2. **Pipeline nghiên cứu tích hợp:** hợp nhất cảnh báo từ bộ dò hiện có với tuyến nguồn–điểm nguy hiểm do phân tích tĩnh đề cử; S1 xử lý trước, hội đồng nhiều vai chỉ nhận ca chưa chắc, sau đó bộ kiểm tra tĩnh xác minh hồ sơ đường đi. Tuyến chưa đủ bằng chứng được giữ ở mức cần xem xét. Cấu hình này đã được chạy trên tập phát triển; kết quả chỉ là phép đo phát triển, chưa có điểm OWASP trên tập thi.
-3. **Kết quả nghiên cứu đã khóa trước đó:** cấu hình đề cử tuyến + S1 + chính sách hạ kết luận đạt Precision 0,790, Recall 0,972 và F1 0,872 trên 887 ca thi. Kết quả này không bao gồm hội đồng nhiều vai và không phải điểm của pipeline tích hợp mới.
+2. **Pipeline nghiên cứu tích hợp:** hợp nhất cảnh báo từ bộ dò hiện có với tuyến nguồn–điểm nguy hiểm do phân tích tĩnh đề cử; S1 xử lý trước, hội đồng nhiều vai chỉ nhận ca chưa chắc, sau đó bộ kiểm tra tĩnh xác minh hồ sơ đường đi. Tuyến chưa đủ bằng chứng được giữ ở mức cần xem xét. Phần đề cử tuyến + S1 đã có kết quả trên tập thi; hội đồng nhiều vai vẫn mới được đo trên tập phát triển.
+3. **Kết quả nghiên cứu mới nhất trên tập thi:** đề cử tuyến + S1, giữ theo luật các điểm nguy hiểm không cần luồng dữ liệu, không dùng cổng, đạt Precision 0,801, Recall 0,972 và F1 0,878. S1 trên mọi tuyến đạt F1 0,876. Lượt mới có 8/626 lỗi gọi API ở cổng đường đi, gồm sáu lỗi giới hạn tốc độ và hai lần máy chủ không có bộ xử lý sẵn sàng, nên các chỉ số có dùng cổng không hợp lệ. Kết quả cũ F1 0,872 thuộc cấu hình trước và chỉ nên được giữ làm lịch sử.
 
-Do đó, **không cộng các điểm 14,91 và F1 0,872**, cũng không gọi điểm nào là điểm của “toàn bộ tính năng”. Điểm 14,91 thuộc bộ dò sản phẩm; F1 0,872 thuộc làn đề cử tuyến + S1 đã khóa. Pipeline có thêm hội đồng là cấu hình mới, cần đo riêng trên tập phát triển và chỉ chạy tập thi sau khi khóa cấu hình.
+Do đó, **không cộng điểm 14,91/100 và F1 0,878**, cũng không gọi điểm nào là điểm của “toàn bộ tính năng”. Điểm 14,91 thuộc bộ dò sản phẩm; F1 0,878 thuộc làn đề cử tuyến + S1 kèm quy tắc giữ điểm nguy hiểm không cần luồng dữ liệu. Cổng đường đi và hội đồng nhiều vai chưa được xác nhận như một cấu hình tích hợp hoàn chỉnh trên tập thi.
 
 S1 **có thể chạy trên một dự án Python khác** qua giao diện quét nghiên cứu: bộ dò tạo finding trước, sau đó S1 đọc finding cùng bằng chứng và phân loại. Vì vậy S1 là thành phần dùng được trên dự án, nhưng không phải bộ phát hiện độc lập; lỗ hổng mà bước dò không tạo thành finding sẽ không được S1 đánh giá. Luồng sản phẩm mặc định hiện vẫn chưa nối sang chiến lược này, và kết quả OWASP không bảo đảm đạt được trên dự án thực.
 
@@ -35,7 +35,7 @@ Các thành phần tùy chọn như sinh luật theo CWE, truy vấn phân tích
 | Đóng gói bằng chứng | Cung cấp đoạn mã, vị trí và ngữ cảnh cần cho mô hình | Đã dùng trong phép đo; sổ tay tri thức được bật nên cần ablation riêng trước khi quy công cho nó |
 | S1 sàng lọc | Một lượt LLM phân loại có lỗi thật, báo nhầm hoặc chưa đủ bằng chứng; đầu ra sai khuôn dạng được hỏi lại một lần | Đã đo riêng; tỷ lệ không đọc được còn khác nhau theo tập |
 | Hội đồng nhiều vai có chọn lọc | S1 xử lý trước; chỉ ca dưới ngưỡng tin cậy mới chuyển qua các vai lập luận, phản biện và thẩm định | Đã chạy dev; chỉ 14/244 ca leo thang ở ngưỡng 0,8; cần xem ablation và chi phí |
-| Kiểm tra đường đi | Đối chiếu vị trí, nguồn, điểm nguy hiểm và liên kết giữa các chặng bằng phân tích tĩnh; khi thiếu bằng chứng thì hạ kết luận và giữ cảnh báo | Đã đo cùng S1 và hội đồng; cả hai lượt hợp lệ đều có 0 lỗi gọi mô hình ở cổng |
+| Kiểm tra đường đi | Đối chiếu vị trí, nguồn, điểm nguy hiểm và liên kết giữa các chặng bằng phân tích tĩnh; khi thiếu bằng chứng thì hạ kết luận và giữ cảnh báo | Đã đo trên tập phát triển không lỗi; lượt tập thi mới có 8 lỗi gọi API nên chỉ số cổng không hợp lệ |
 | Đánh giá | Đối chiếu theo CWE chuẩn, tính Precision, Recall, F1 và điểm Youden của OWASP | Có thước đo, nhưng các kết quả giữa hai luồng phải được giữ riêng |
 
 Pipeline nghiên cứu nên được mô tả là **phân tích tĩnh đề cử tuyến, triage nhiều vai có chọn lọc và kiểm chứng bằng mã**. Nó chưa phải agent tự chủ tự chọn tệp và công cụ để điều tra. Các vai trò hội đồng hiện gọi chung một mô hình nền, vì vậy chưa có tính độc lập giữa các mô hình.
@@ -46,14 +46,15 @@ Pipeline áp dụng ba nguyên tắc: điều phối theo giai đoạn và vai t
 
 ### Kết quả tích hợp trên tập phát triển
 
-Ngày 22/11/2026, chạy trên 343 ca dev, trong đó có 130 ca thật; phân tích tĩnh đề cử 244 ca. Lượt hợp lệ có 0/244 lỗi gọi mô hình ở cổng. Kết quả S1 thay đổi nhẹ giữa hai lần chạy cùng cấu hình, phù hợp với tính không hoàn toàn tất định của máy chủ mô hình; vì vậy, bảng dưới chỉ là một lần chạy hợp lệ, không phải ước lượng chắc chắn.
+Ngày 23/11/2026, chạy trên 343 ca phát triển, trong đó có 130 ca thật; phân tích tĩnh đề cử 244 ca. Sau khi bổ sung hướng dẫn tính nhánh hằng số và cách xử lý XPath riêng theo thư viện, lượt hợp lệ có 0/244 lỗi gọi mô hình ở cổng. Đây là một lần chạy phát triển, không phải ước lượng chắc chắn.
 
 | Cấu hình trên cùng 244 tuyến | TP | Cảnh báo giữ | Precision | Recall trên 130 ca thật | F1 | Token trung bình mỗi ca |
 |---|---:|---:|---:|---:|---:|---:|
-| S1 và hạ kết luận khi không xác minh được đường đi | 130 | 159 | 0,818 | 1,000 | 0,900 | 2.301 |
-| S1 → hội đồng cho ca chưa chắc → kiểm tra đường đi | 129 | 156 | 0,827 | 0,992 | 0,902 | 4.724 |
+| Triage một lượt, hạ kết luận khi thiếu bằng chứng đường đi | 130 | 156 | 0,833 | 1,000 | 0,909 | 2.552 |
 
-Hội đồng được gọi cho 14/244 ca; toàn nhánh tích hợp ghi nhận 453 lượt gọi mô hình. F1 tăng 0,002, nhưng khoảng tin cậy 95% của hai cấu hình chồng lấn rộng; Recall giảm một ca thật, còn số token trung bình tăng khoảng 105%. Chưa có bằng chứng cho thấy hội đồng cải thiện có ý nghĩa so với S1. Vì vậy, nên giữ nó như nhánh thử nghiệm tùy chọn, không bật mặc định và không dùng kết quả F1 0,902 làm thành tích chính. Lượt chạy đầu có 11 lỗi kết nối; không dùng lượt đó để báo điểm. Lượt báo cáo ở bảng đã chạy lại với mức đồng thời thấp hơn và không có lỗi.
+Lượt trước, ngày 22/11, hội đồng chọn lọc đạt F1 0,902 trên cùng tập phát triển nhưng dùng lời nhắc cũ, giữ ít hơn một ca thật và tốn khoảng 4.724 token trung bình mỗi ca. Sau lần cập nhật lời nhắc, hội đồng chưa được chạy lại; vì vậy không so trực tiếp 0,902 với kết quả hiện tại và không dùng kết quả cũ để khẳng định hội đồng tốt hơn. Hội đồng vẫn là nhánh tùy chọn.
+
+Trên tập phát triển, cảnh báo sai XPath giảm từ 7/33 xuống 4/33, còn duyệt đường dẫn giữ nguyên 8/27. Trên tập thi, S1 mới giữ 312/322 lỗ hổng thật và 78 ca an toàn bị cảnh báo; tỷ lệ đầu ra không đọc được là 3/626 (0,5%). Cổng có 8 lỗi gọi API, vì vậy không báo điểm của cổng cho lượt này.
 
 ## 3. Những phần nên tách khỏi đóng góp chính
 
@@ -64,7 +65,7 @@ Các thành phần dưới đây có thể tiếp tục tồn tại trong sản 
 | Aegis + Semgrep và hợp nhất báo cáo | Giữ làm cấu hình sản phẩm mặc định và đường cơ sở riêng | Luồng này chưa gọi S1; kết quả 14,91/100 không phải kết quả của phương pháp S1 |
 | Hội đồng nhiều vai | Giữ trong cấu hình nghiên cứu dưới dạng nhánh leo thang tùy chọn; chưa gộp vào kết quả chính | Dev chưa cho thấy cải thiện rõ, trong khi chi phí tăng; các vai hiện dùng chung mô hình nền |
 | Khám phá theo entropy | Để ngoài thí nghiệm chính | Chưa được bật trong lượt đo OWASP có thể báo cáo |
-| Agent truy vấn công cụ, sinh luật và dò theo CodeQL | Xem là nhánh thử nghiệm riêng | Không tham gia cấu hình đạt F1 0,872 |
+| Agent truy vấn công cụ, sinh luật và dò theo CodeQL | Xem là nhánh thử nghiệm riêng | Không tham gia cấu hình đạt F1 0,878 |
 | Kiểm chứng động bằng Shannon | Chỉ trình bày như tích hợp tùy chọn | Chưa có số đo chung trên cùng tập và cùng quy tắc chấm |
 | Plugin đa ngôn ngữ, API, dashboard và CI | Đưa vào phần triển khai sản phẩm hoặc demo | Là giá trị kỹ thuật, nhưng không phải biến nghiên cứu đã được đánh giá ở kết quả Python này |
 
@@ -72,9 +73,9 @@ Không cần xóa các thành phần trên khỏi mã nguồn chỉ để làm s
 
 ## 4. Các điểm cần khóa để kiến trúc nghiên cứu chặt chẽ
 
-### 4.1. Định nghĩa rõ S1 và cấu hình đạt F1 0,872
+### 4.1. Định nghĩa rõ S1 và cấu hình đạt F1 0,878
 
-S1 là một lượt LLM xử lý một finding đã có bằng chứng. F1 0,872 thuộc cấu hình đề cử tuyến + S1 + kiểm tra đường đi với chính sách giữ cảnh báo khi chưa xác minh được; đây không phải chỉ số của S1 đơn lẻ, cũng không phải điểm của sản phẩm mặc định. Bảng kết quả phải ghi đủ tên cấu hình, số ca, cách xử lý trường hợp chưa đủ bằng chứng và tình trạng lỗi API.
+S1 là một lượt LLM xử lý một finding đã có bằng chứng. F1 0,878 thuộc cấu hình đề cử tuyến + S1, với quy tắc giữ theo luật các điểm nguy hiểm không cần luồng dữ liệu; kết quả này không dùng cổng và không phải điểm của sản phẩm mặc định. Lượt tập thi có 8 lỗi API ở cổng, nên không được gán cho cổng các chỉ số trong cùng lần chạy. Bảng kết quả phải ghi rõ cấu hình, số ca, cách xử lý trường hợp chưa đủ bằng chứng và tình trạng lỗi dịch vụ.
 
 ### 4.2. Định lượng đóng góp của tri thức bổ sung
 

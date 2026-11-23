@@ -466,6 +466,6 @@ def test_owasp_score_report_auto_selects_mapped_families(tmp_path):
 
     summary = module.score_report(report, module.load_expected_cases(expected_path))
 
-    assert summary["families"] == ["COMMAND_INJECTION", "PATH_TRAVERSAL"]
+    assert summary["families"] == ["COMMAND_INJECTION", "PATH_TRAVERSAL", "WEAK_CRYPTO"]
     assert summary["expected_case_count"] == 3
     assert summary["modes"]["all"]["aggregate"]["tp"] == 1

@@ -19,6 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+# PowerShell cũ trên Windows có thể dùng mã hóa cp1252, không in được tiếng Việt
+# trong argparse và log. Ép UTF-8 để các lệnh hướng dẫn chạy được độc lập.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8")
+
 from analyze_bench import FAILED  # noqa: E402
 from aegis.eval.metrics import split  # noqa: E402
 from aegis.eval.owasp import load_expected  # noqa: E402
@@ -83,7 +89,7 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, includ
         truth[f.id], flow[f.id], cat[f.id] = e["real"], r.flow, e["category"]
     ids = [f.id for f in findings]
     print(f"{which}: {len(names)} case, {r_total} thật; tuyến đề cử cho {len(findings)} case ({sum(truth.values())} thật); "
-          f"cần LLM {sum(flow.values())}, lỗi dùng API {len(findings) - sum(flow.values())}", flush=True)
+          f"cần kiểm tra luồng dữ liệu {sum(flow.values())}, không cần luồng dữ liệu {len(findings) - sum(flow.values())}", flush=True)
 
     kb = AgentGGKnowledge()
     packs = build_packs(findings, bench / "testcode", lambda f, p: p.items.extend(kb.evidence(f, k=1, language="python")))

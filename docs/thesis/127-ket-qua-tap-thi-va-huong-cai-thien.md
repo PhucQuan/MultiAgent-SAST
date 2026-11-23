@@ -1,9 +1,9 @@
 # 127. Kết quả đo trên tập thi và hướng cải thiện
 
-Ngày đo: 21/11/2026. Dữ liệu: phần tập thi của bộ OWASP Benchmark bản Python, gồm 887 case, trong đó 322 case có lỗ hổng thật.
+Ngày đo lần gần nhất: 23/11/2026. Dữ liệu: phần tập thi của bộ OWASP Benchmark bản Python, gồm 887 ca, trong đó 322 ca có lỗ hổng thật.
 Tập thi được tách riêng từ đầu và không dùng để chỉnh lời nhắc hay luật, nên số đo trên tập này phản ánh khả năng tổng quát hóa.
 
-**Phân biệt hai luồng:** điểm OWASP 14,91/100 ở phần đầu là của luồng SAST mặc định Aegis + Semgrep, chấm theo CWE. F1 0,872 ở phần sau là của nguyên mẫu nghiên cứu gồm đề cử tuyến, S1 và cổng hạ kết luận; đây không phải một bước đang được gọi trong luồng SAST mặc định. Không cộng hoặc gộp hai điểm để tạo kết quả “toàn hệ thống”. Muốn đánh giá cấu hình tích hợp, cần định nghĩa và chạy một phép đo riêng trên cùng các ca, với quy tắc gộp đã khóa trước.
+**Phân biệt hai luồng:** điểm OWASP 14,91/100 là của luồng SAST mặc định Aegis + Semgrep, chấm theo CWE trên 1.230 ca. Kết quả mới nhất của làn nghiên cứu trên tập thi 887 ca là F1 0,878 cho đề cử tuyến + S1, trong đó giữ theo luật các điểm nguy hiểm không cần luồng dữ liệu; đây chưa phải điểm của toàn bộ tính năng sản phẩm. Cổng đường đi trong lượt mới gặp 8 lỗi gọi API trên 626 tuyến (6 lần giới hạn tốc độ, 2 lần máy chủ không có bộ xử lý sẵn sàng), nên mọi chỉ số có áp dụng cổng trong lượt này không hợp lệ. Không cộng hoặc gộp các điểm của hai luồng.
 
 ## Bảng điểm OWASP chính thức cho tuyến SAST mặc định
 
@@ -60,7 +60,7 @@ Phép đo trước đó cho ra F1=0,2681 bằng bộ chấm nội bộ đã gộ
 
 ## Scorecard OWASP của làn nghiên cứu sau lọc S1
 
-Ngày 22/11/2026, các phán quyết S1 đã lưu của tập phát triển và tập thi được ghép theo mã ca rồi chấm lại bằng OWASP BenchmarkUtils trên đủ 1.230 ca. Đây là phép chấm lại đầu ra hiện có, không gọi lại LLM hay quét lại tập thi. Quy tắc là: ca thật chỉ tính đúng khi cảnh báo khớp CWE chuẩn; ca an toàn tính báo nhầm nếu còn cảnh báo sau S1. Các trường hợp S1 không kết luận được được giữ lại để người dùng xem xét, nên được tính là cảnh báo trong scorecard.
+Ngày 22/11/2026, các phán quyết S1 của cấu hình lời nhắc trước được ghép theo mã ca rồi chấm lại bằng OWASP BenchmarkUtils trên đủ 1.230 ca. Đây là kết quả lịch sử của đầu ra đã lưu, không gọi lại LLM hay quét lại tập thi. Quy tắc là: ca thật chỉ tính đúng khi cảnh báo khớp CWE chuẩn; ca an toàn tính báo nhầm nếu còn cảnh báo sau S1. Các trường hợp S1 không kết luận được được giữ lại để người dùng xem xét, nên được tính là cảnh báo trong scorecard. Các số 0,886 và 81,62/100 ở phần này không phải kết quả của lời nhắc mới nhất.
 
 | Cấu hình | Ca | TP | FP | FN | TN | Precision | Recall | F1 vi mô | Điểm OWASP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -89,28 +89,29 @@ Làn nghiên cứu giữ 443/452 ca thật và bỏ sót 9 ca. Precision vi mô 
 
 F1 vi mô là 0,886; F1 trung bình theo 14 nhóm là 0,8855. Điểm OWASP 81,62/100 là trung bình theo CWE của TPR−FPR đã chuẩn hóa, không phải F1. Làn nghiên cứu phát hiện được lỗ hổng thật trong cả 14 nhóm; phần yếu nhất còn lại là precision của duyệt đường dẫn (60,75%) và độ phủ XPath (84,31%).
 
-Kết quả gộp 1.230 ca gồm cả tập phát triển đã dùng để hoàn thiện quy trình lẫn tập thi. Vì thế, 0,886 và 81,62/100 là số mô tả toàn bộ dữ liệu, không phải ước lượng độc lập về khả năng tổng quát hóa. Kết quả tập thi riêng — F1=0,872, Recall=0,972, Precision=0,790 — vẫn là số chính để báo cáo trên tập giữ lại. Không dùng kết quả gộp để thay thế kết quả đó.
+Kết quả gộp 1.230 ca gồm cả tập phát triển đã dùng để hoàn thiện quy trình lẫn tập thi. Vì thế, 0,886 và 81,62/100 là số lịch sử mô tả cấu hình trước trên toàn bộ dữ liệu, không phải ước lượng độc lập về khả năng tổng quát hóa. Tập thi riêng của cấu hình mới nhất được trình bày ở phần tiếp theo; không dùng kết quả gộp để thay thế kết quả đó.
 
 ## 1. Bảng kết quả tập thi
 
-Lượt đánh giá cuối được chạy một lần sau khi khóa mã và cấu hình, trên toàn bộ tập thi OWASP Benchmark Python gồm 887 ca, trong đó 322 ca có lỗ hổng thật. Bảng dưới phân biệt cấu hình lọc trực tiếp với cấu hình thử nghiệm có cổng. Kết quả Semgrep là mốc đối chứng đã đo trước; lượt chạy cuối chỉ chạy Aegis.
+Ngày 23/11/2026, sau khi điều chỉnh lời nhắc chỉ trên tập phát triển, lượt đánh giá tập thi được chạy với cấu hình đã khóa trên 887 ca, trong đó 322 ca có lỗ hổng thật. Kết quả Semgrep là mốc đối chứng đã đo trước. Ở lượt mới, bộ lọc S1 hoàn tất; cổng đường đi báo 8/626 lỗi gọi API (6 lỗi giới hạn tốc độ, 2 lỗi máy chủ không có bộ xử lý sẵn sàng), nên phép đo có cổng bị loại khỏi kết luận. Bảng vì vậy tách kết quả S1 khỏi kết quả cổng.
 
-| Cấu hình | Cảnh báo giữ | Đúng | Độ chính xác | Độ phủ | F1 |
-|---|---:|---:|---:|---:|---:|
-| Semgrep, không lọc | 254 | 104 | 0,409 | 0,323 | 0,361 |
-| Semgrep + bộ lọc LLM | 153 | 101 | 0,660 | 0,314 | 0,425 |
-| Aegis: tuyến đề cử, không lọc | 626 | 314 | 0,502 | 0,975 | 0,662 |
-| Aegis + S1 trên mọi tuyến | 406 | 313 | 0,771 | 0,972 | 0,860 |
-| Aegis + S1, giữ theo luật các điểm nguy hiểm không cần luồng dữ liệu | 407 | 314 | 0,771 | 0,975 | 0,861 |
-| **Aegis + S1 + cổng hạ kết luận, giữ cảnh báo** | **396** | **313** | **0,790** (0,75–0,83) | **0,972** (0,95–0,99) | **0,872** |
+| Cấu hình | TP | FP | FN | Cảnh báo giữ | Độ chính xác | Độ phủ | F1 | Tình trạng |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Semgrep, không lọc | 104 | 150 | 218 | 254 | 0,409 | 0,323 | 0,361 | Đối chứng đã đo |
+| Semgrep + bộ lọc LLM | 101 | 52 | 221 | 153 | 0,660 | 0,314 | 0,425 | Đối chứng đã đo |
+| Aegis: tuyến đề cử, không lọc | 314 | 312 | 8 | 626 | 0,502 | 0,975 | 0,662 | Đối chứng đã đo |
+| Aegis + S1 trên mọi tuyến | 312 | 78 | 10 | 390 | 0,800 | 0,969 | 0,876 | Hợp lệ; không dùng kết quả cổng |
+| **Aegis + S1; giữ theo luật điểm nguy hiểm không cần luồng dữ liệu** | **313** | **78** | **9** | **391** | **0,801** | **0,972** | **0,878** | **Hợp lệ; không dùng cổng** |
+| S1 + cổng hạ kết luận, vẫn giữ cảnh báo | — | — | — | — | — | — | — | **Không hợp lệ: 8/626 lỗi gọi API** |
 
-Khoảng trong ngoặc là khoảng tin cậy 95% tính bằng lấy mẫu lại.
+Các kết quả S1 mới được tính từ 322 ca thật và 565 ca an toàn; khoảng tin cậy 95% của S1 trên mọi tuyến là Precision 0,759–0,840, Recall 0,950–0,987 và F1 0,850–0,903.
 
 Nhận xét chính:
 
 - Bước đề cử tạo tuyến cho 314/322 lỗ hổng thật (độ phủ 0,975). Bộ lọc không thể phục hồi tám ca chưa được đề cử.
-- S1 trực tiếp giữ 314/322 lỗ hổng thật khi các điểm nguy hiểm không cần luồng dữ liệu được giữ theo luật. Cổng hạ kết luận làm giảm một cảnh báo đúng và loại mười cảnh báo nhầm, đưa F1 lên 0,872 trong lượt đánh giá này.
-- So với mốc Semgrep + S1 đã đo trước, cấu hình cổng hạ kết luận có độ chính xác cao hơn (0,790 so với 0,660) và độ phủ cao hơn (0,972 so với 0,314). Đây là so sánh giữa kết quả hiện tại và mốc đối chứng đã lưu, không phải hai lượt chạy đồng thời.
+- S1 trên mọi tuyến giữ 312/322 ca thật (F1 0,876); áp dụng quy tắc giữ theo luật cho các điểm nguy hiểm không cần luồng dữ liệu giữ 313/322 ca thật (F1 0,878). Cả hai số đều không áp dụng cổng và không phải điểm toàn bộ dự án.
+- Lượt hiện tại không cho phép kết luận về cổng đường đi: 8 lỗi gọi API có thể bị nhầm với hồ sơ không hợp lệ. F1 0,872 của lượt trước chỉ được giữ như kết quả lịch sử của cấu hình trước; không dùng làm số chính cho cấu hình lời nhắc mới.
+- So với mốc Semgrep + S1 đã đo trước, S1 trên mọi tuyến có độ chính xác cao hơn (0,800 so với 0,660) và độ phủ cao hơn (0,969 so với 0,314). Đây là so sánh giữa kết quả lưu ở các lượt đo khác nhau, không phải thử nghiệm đồng thời.
 
 ## 2. Kết quả theo nhóm lỗi
 
@@ -118,8 +119,8 @@ Bảng dưới thống kê các tuyến được đề cử và kết quả S1 c
 
 | Nhóm lỗi | Lỗ hổng thật được giữ | Ca an toàn bị giữ |
 |---|---:|---:|
-| Duyệt đường dẫn | 48/48 | **29/76** |
-| Chèn biểu thức XPath | 35/35 | **15/96** |
+| Duyệt đường dẫn | 47/48 | **24/76** |
+| Chèn biểu thức XPath | 35/35 | **14/96** |
 | Chèn mã | 14/14 | 10/25 |
 | Chèn XML thực thể ngoài | 6/6 | 7/12 |
 | Vượt ranh giới tin cậy | 14/14 | 3/16 |
@@ -131,7 +132,7 @@ Bảng dưới thống kê các tuyến được đề cử và kết quả S1 c
 | Chèn truy vấn SQL | 3/3 | 2/6 |
 | Băm yếu, số ngẫu nhiên yếu, cookie thiếu cờ bảo mật | 138/138 | 0/0 |
 
-Có 93 cảnh báo nhầm trong 407 cảnh báo được giữ ở cấu hình S1 kết hợp quy tắc giữ điểm nguy hiểm không cần luồng dữ liệu. Duyệt đường dẫn và XPath đóng góp 44/93 cảnh báo nhầm. Trong cấu hình cổng hạ kết luận, tổng số báo nhầm giảm xuống 83 và số lỗ hổng thật được giữ là 313/322.
+Trong kết quả S1 mới trên mọi tuyến có 78 cảnh báo nhầm trên 390 cảnh báo được giữ. Duyệt đường dẫn và XPath đóng góp 38/78 cảnh báo nhầm. Chỉ số này không áp dụng cổng đường đi.
 
 ## 3. Thử nghiệm và hướng cải thiện
 
@@ -139,15 +140,17 @@ Có 93 cảnh báo nhầm trong 407 cảnh báo được giữ ở cấu hình S
 
 Trên mẫu chẩn đoán gồm 80 tuyến có lỗ hổng thật, 48 tuyến cần xác minh luồng dữ liệu và 32 tuyến là điểm nguy hiểm không đòi hỏi luồng dữ liệu. Trong nhóm thứ nhất, 25 tuyến được xác minh, 23 tuyến bị bác; nguyên nhân thường gặp là không chứng minh được liên kết giữa hai chặng liên tiếp. Trong nhóm thứ hai, 30/32 tuyến bị bác, dù yêu cầu lần theo nguồn đến điểm nguy hiểm không phù hợp với loại điểm nguy hiểm này. Một số câu trả lời của mô hình cũng không đọc được hoặc khai thiếu chặng. Đây là mẫu chẩn đoán, không phải toàn bộ tập phát triển.
 
-Điều chỉnh bỏ qua kiểm tra đường đi với điểm nguy hiểm không cần luồng dữ liệu. Nếu đường đi còn lại không được xác minh sau lượt hỏi lại, kết luận được hạ thành cần người xem xét nhưng cảnh báo vẫn được giữ. Trên tập phát triển gồm 244 tuyến, trong đó có 130 tuyến thật, máy chủ không gặp lỗi gọi API. Có 52 tuyến được xác minh, 56 tuyến không cần kiểm tra luồng dữ liệu và 47 kết luận được hạ mức nhưng vẫn giữ cảnh báo. Bộ lọc đơn đạt độ chính xác 0,812, độ phủ 1,000 và F1 0,897. Cổng theo cách loại cảnh báo đạt độ chính xác 0,898 nhưng độ phủ chỉ 0,746 và F1 0,815; cách hạ kết luận, giữ cảnh báo đạt cùng kết quả với bộ lọc đơn. Trên tập thi đã khóa, cổng ghi 0/626 lỗi gọi API; 127 tuyến được xác minh, 137 tuyến không cần kiểm tra luồng dữ liệu và 123 kết luận được hạ mức nhưng vẫn giữ cảnh báo. Cách loại cảnh báo đạt độ chính xác 0,883, độ phủ 0,724 và F1 0,795; cách hạ kết luận, giữ cảnh báo đạt độ chính xác 0,790, độ phủ 0,972 và F1 0,872. Cổng chưa bật mặc định; bảng mục 1 tách rõ kết quả có và không có cổng.
+Điều chỉnh bỏ qua kiểm tra đường đi với điểm nguy hiểm không cần luồng dữ liệu. Nếu đường đi còn lại không được xác minh sau lượt hỏi lại, kết luận được hạ thành cần người xem xét nhưng cảnh báo vẫn được giữ. Trên tập phát triển mới gồm 244 tuyến, trong đó có 130 tuyến thật, máy chủ không gặp lỗi gọi API. Bộ lọc và chính sách hạ kết luận đạt Precision 0,833, Recall 1,000 và F1 0,909; loại cảnh báo theo cổng đạt Precision 0,898, Recall 0,746 và F1 0,815. Trên tập thi mới, cổng báo 8/626 lỗi gọi API; do đó số đếm xác minh và mọi chỉ số có dùng cổng đều không hợp lệ, không được so sánh như kết quả. Chính sách hạ kết luận vẫn chưa bật mặc định cho đến khi lỗi dịch vụ được tách khỏi trạng thái đường đi không hợp lệ và đo lại trên tập phát triển.
 
 ### 3.2 Giảm báo nhầm ở duyệt đường dẫn và XPath
 
-Lời nhắc đã được bổ sung cách đánh giá theo luồng thực tế: với đường dẫn, kiểm tra đường dẫn sau chuẩn hóa có còn nằm trong thư mục gốc hay không, và việc chỉ lấy tên tệp có loại được dấu phân cách của hệ điều hành không; với XPath, phân biệt truy vấn có tham số với ghép chuỗi, xét ngữ cảnh dấu nháy và không xem mã hóa HTML/XML là biện pháp thoát XPath. Trên lượt đo phát triển mới, nhóm duyệt đường dẫn còn 8/27 cảnh báo nhầm và nhóm XPath còn 7/33. Tổng 15 trường hợp này không giảm so với lượt đo phát triển trước; do đó chưa có bằng chứng rằng lời nhắc mới đã cải thiện hai nhóm. Cần tiếp tục phân loại từng trường hợp an toàn và mở rộng bằng chứng mã đưa cho mô hình.
+Ngày 23/11/2026, lời nhắc được sửa thêm để yêu cầu tính nhánh hằng số, thao tác trên danh sách/từ điển, phép cắt chuỗi và các điều kiện dừng sớm trước khi xác định dữ liệu có tới điểm nguy hiểm hay không. Với XPath, hướng dẫn được giới hạn theo thư viện: kiểm tra trực tiếp cho thấy lxml giữ chuỗi thay thế dấu nháy đơn như dữ liệu bên trong biểu thức, không đổi nó thành dấu nháy cú pháp. Không suy rộng hành vi này sang thư viện khác.
+
+Trên cùng tập phát triển 343 ca và 244 tuyến, lượt đo mới có 0/244 lỗi gọi API. Cấu hình triage và hạ kết luận đạt Precision 0,833, Recall 1,000, F1 0,909, giữ 156 cảnh báo; lượt trước giữ 159 cảnh báo với Precision 0,818, Recall 1,000, F1 0,900. Cảnh báo sai XPath giảm từ 7/33 xuống 4/33; duyệt đường dẫn giữ nguyên 8/27. Đây là cải thiện nhỏ tập trung ở XPath, không phải bằng chứng cải thiện toàn diện. Tỷ lệ không đọc được là 1/244 (0,4%); token trung bình tăng từ khoảng 2.301 lên 2.552 mỗi ca. Lượt này chỉ dùng tập phát triển; kết quả tập thi của cấu hình đã khóa sẽ được báo riêng ở mục 1.
 
 ### 3.3 Câu trả lời có cấu trúc và lượt hỏi lại
 
-Mô hình được yêu cầu trả lời theo cấu trúc JSON và chỉ được hỏi lại một lần khi định dạng hoặc nhãn không hợp lệ; câu trả lời hợp lệ nhưng chủ động chọn chưa đủ bằng chứng không bị hỏi lại. Trên tập phát triển, tỷ lệ không đọc được là 0,4% (1/244). Trên tập thi cuối, tỷ lệ này là 3,8% (24/626 tuyến cần LLM). Kết quả khác nhau giữa hai tập cho thấy định dạng có cấu trúc chưa loại bỏ được lỗi đầu ra; chưa có cơ sở để quy thay đổi chỉ số phân loại cho riêng cơ chế định dạng.
+Mô hình được yêu cầu trả lời theo cấu trúc JSON và chỉ được hỏi lại một lần khi định dạng hoặc nhãn không hợp lệ; câu trả lời hợp lệ nhưng chủ động chọn chưa đủ bằng chứng không bị hỏi lại. Trên tập phát triển, tỷ lệ không đọc được là 0,4% (1/244). Ở lượt tập thi mới, tỷ lệ này là 0,5% (3/626 tuyến cần LLM), giảm so với 3,8% (24/626) ở cấu hình trước. Đây là kết quả một lượt; định dạng có cấu trúc chưa loại bỏ lỗi đầu ra.
 
 ### 3.4 Các lỗ hổng bước đề cử bỏ sót
 
@@ -174,13 +177,13 @@ Ngày 22/11/2026, pipeline tích hợp được chạy trên tập phát triển
 
 Hội đồng được gọi cho 14/244 ca; toàn nhánh dùng 453 lượt gọi mô hình. Chênh lệch F1 là 0,002, nhỏ hơn mức có thể kết luận từ một lần chạy; khoảng tin cậy 95% hai cấu hình chồng lấn rộng. Recall giảm một lỗi thật, trong khi token trung bình tăng khoảng 105%. Vì vậy, kết quả chưa chứng minh hội đồng cải thiện chất lượng so với S1; chỉ hỗ trợ quyết định giữ nhánh này ở chế độ tùy chọn để tiếp tục đánh giá.
 
-S1 ở lượt chạy hợp lệ này đạt Precision 0,818, Recall 1,000 và F1 0,900, khác nhẹ với lượt dev trước do máy chủ mô hình có thể trả lời khác dù giữ nhiệt độ bằng không. Đây là phép đo phát triển, không phải điểm benchmark cuối. **Không chạy lại tập thi** cho thí nghiệm tích hợp này; chỉ được chạy một lần sau khi khóa mã, ngưỡng, cấu hình máy chủ và quy tắc chấm.
+Ngày 23/11/2026, sau khi khóa lời nhắc theo phép đo phát triển, pipeline được đưa vào lượt đánh giá tập thi một lần. Kết quả mới, số lỗi gọi API và tỷ lệ đầu ra không đọc được được cập nhật tại mục 1; các kết quả phát triển ở trên không được dùng thay cho số tập thi.
 
 ## 4. Phân tách theo yêu cầu khóa luận
 
 ### Hiện trạng
 
-Aegis dựng bản đồ mã Python, đề cử tuyến từ nguồn đến điểm nguy hiểm, dùng LLM đánh giá cảnh báo và có bộ kiểm tra đường đi bằng mã. Trên tập thi OWASP Python, cấu hình lọc trực tiếp đạt F1 0,861 khi giữ theo luật các điểm nguy hiểm không cần luồng dữ liệu; cấu hình cổng hạ kết luận đạt F1 0,872. Cổng vẫn là cấu hình thử nghiệm, chưa bật mặc định. Thí điểm CVE mới giới hạn ở ba cặp lát mã nguồn.
+Aegis dựng bản đồ mã Python, đề cử tuyến từ nguồn đến điểm nguy hiểm, dùng LLM đánh giá cảnh báo và có bộ kiểm tra đường đi bằng mã. Trên tập thi OWASP Python, cấu hình mới nhất đề cử tuyến + S1, giữ theo luật các điểm nguy hiểm không cần luồng dữ liệu, đạt F1 0,878. Số đo cổng mới không hợp lệ do 8 lỗi gọi API; cấu hình cổng vẫn chưa bật mặc định. Thí điểm CVE mới giới hạn ở ba cặp lát mã nguồn.
 
 ### Khoảng trống kỹ thuật
 
@@ -188,7 +191,7 @@ Bộ kiểm tra đường đi còn bác các tuyến thật khi thiếu bằng c
 
 ### Đóng góp nghiên cứu
 
-Lượt đánh giá cuối ghi nhận F1 0,861 cho lọc trực tiếp và 0,872 cho cấu hình thử nghiệm có cổng hạ kết luận; mốc Semgrep + bộ lọc LLM đã đo trước đạt F1 0,425. Trên tập phát triển, loại cảnh báo theo cổng làm giảm độ phủ; hạ kết luận và giữ cảnh báo bảo toàn độ phủ. Đây là các kết quả đo trên OWASP Benchmark, không chứng minh agent có thể phát hiện mọi lỗ hổng chưa biết trước. Cần đọc cùng giới hạn về dữ liệu tổng hợp và độ dao động của mô hình.
+Lượt tập thi mới ghi nhận F1 0,876 cho đề cử tuyến + S1 trên mọi tuyến, không dùng cổng; phép đo có cổng không hợp lệ do 8 lỗi gọi API. Mốc Semgrep + bộ lọc LLM đã đo trước đạt F1 0,425. Trên tập phát triển, loại cảnh báo theo cổng làm giảm độ phủ; hạ kết luận và giữ cảnh báo bảo toàn độ phủ. Đây là các kết quả đo trên OWASP Benchmark, không chứng minh agent có thể phát hiện mọi lỗ hổng chưa biết trước. Cần đọc cùng giới hạn về dữ liệu tổng hợp và độ dao động của mô hình.
 
 ### Giá trị trình diễn
 

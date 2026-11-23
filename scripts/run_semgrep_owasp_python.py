@@ -850,19 +850,50 @@ def resolve_rule_configs(
     *,
     ruleset_map: dict[str, list[Path]],
 ) -> dict[str, list[Path]]:
-    """Resolve community Semgrep rule paths for each selected family."""
+    """Resolve local community rules, with a bundled ruleset fallback.
+
+    The original curated paths point into the optional, git-ignored reference
+    snapshot. Python rules bundled with Aegis keep this benchmark runner usable
+    on a clean checkout that does not contain that snapshot.
+    """
+    bundled_root = REPO_ROOT / "rules" / "semgrep-oss-full"
+    bundled_by_name: dict[str, list[Path]] = {}
+    if bundled_root.is_dir():
+        for path in bundled_root.rglob("*.yaml"):
+            bundled_by_name.setdefault(path.name.casefold(), []).append(path)
+
     resolved: dict[str, list[Path]] = {}
     for family in families:
         config_paths = ruleset_map.get(family)
         if not config_paths:
             raise ValueError(f"No Semgrep config mapping exists for family {family!r}.")
-        missing = [str(path) for path in config_paths if not path.exists()]
+        resolved_paths = []
+        missing = []
+        for path in config_paths:
+            if path.exists():
+                resolved_paths.append(path.resolve())
+                continue
+            parts = list(path.parts)
+            language_index = next(
+                (index for index, part in enumerate(parts) if part.casefold() == "python"),
+                None,
+            )
+            if language_index is not None:
+                mirrored = bundled_root.joinpath(*parts[language_index + 1 :])
+                if mirrored.is_file():
+                    resolved_paths.append(mirrored.resolve())
+                    continue
+            candidates = bundled_by_name.get(path.name.casefold(), [])
+            if len(candidates) == 1:
+                resolved_paths.append(candidates[0].resolve())
+            else:
+                missing.append(str(path))
         if missing:
             missing_text = ", ".join(missing)
             raise FileNotFoundError(
                 f"Missing Semgrep community rule files for {family}: {missing_text}"
             )
-        resolved[family] = [path.resolve() for path in config_paths]
+        resolved[family] = resolved_paths
     return resolved
 
 

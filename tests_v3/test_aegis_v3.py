@@ -15,7 +15,7 @@ from aegis.spec import call_edges, emitter, taint_labeler, verifier
 from aegis.triage.policy import apply_policy
 from aegis.triage.strategies.agent_tools import AgentWithTools, ToolBox
 from aegis.triage.strategies.court import Court, WithAbstain
-from aegis.triage.strategies.simple import NoTriage, SingleLLM
+from aegis.triage.strategies.simple import NoTriage, SingleLLM, _single_system
 
 APP = '''import os
 import shlex
@@ -187,6 +187,19 @@ def test_s0_s1_and_policy_downgrades(tmp_path):
     assert retried.label is Label.TP and retried.llm_calls == 2
     abstain = SingleLLM(ScriptedLLM(lambda s, u: _verdict_json("abstain"))).triage(f, pack)
     assert abstain.label is Label.ABSTAIN and abstain.llm_calls == 1
+
+
+def test_targeted_triage_prompt_covers_control_flow_and_vulnerability_specific_checks():
+    path_prompt = _single_system(Finding(engine="trace", file="app.py", line=1, cwe="CWE-22"))
+    xpath_prompt = _single_system(Finding(engine="trace", file="app.py", line=1, cwe="CWE-643"))
+    sql_prompt = _single_system(Finding(engine="semgrep", file="app.py", line=1, cwe="CWE-89"))
+
+    assert "nhánh if/match" in path_prompt
+    assert "điều kiện từ chối có return" in path_prompt
+    assert "thư mục anh em" in path_prompt
+    assert "không được giải mã" in xpath_prompt
+    assert "không suy rộng kết luận này sang thư viện khác" in xpath_prompt.casefold()
+    assert "nhánh if/match" not in sql_prompt
 
 
 def test_court_transcript_and_abstain(tmp_path):
