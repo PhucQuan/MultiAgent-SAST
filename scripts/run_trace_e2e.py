@@ -1,26 +1,25 @@
-"""Đo đầu-cuối: tuyến do bước 1-2 đề cử -> khối lọc S1 -> Recall và Precision trên OWASP Python.
+"""Chấm cấu hình chuẩn duy nhất: Aegis + Semgrep + tuyến Python + S1.
 
-Mỗi (test case, loại lỗi) lấy tuyến xếp hạng cao nhất làm một cảnh báo, giống quy ước chấm của benchmark. Cấu hình lọc
-giống hệt lần đo Semgrep + S1 (sổ tay bật, 8192 token, nhiệt độ 0), nên khác biệt chỉ nằm ở nguồn cảnh báo.
-  python scripts/run_trace_e2e.py dev
-  python scripts/run_trace_e2e.py test    # chỉ chạy một lần khi đã khóa mọi thứ
+Việc chọn tuyến không đọc nhãn CWE. Nhãn chuẩn chỉ được dùng sau khi quét để tính
+ma trận nhầm lẫn. Cổng đường đi và hội đồng nhiều vai không thuộc cấu hình này.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import re
+import shutil
+import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-
-# PowerShell cũ trên Windows có thể dùng mã hóa cp1252, không in được tiếng Việt
-# trong argparse và log. Ép UTF-8 để các lệnh hướng dẫn chạy được độc lập.
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8")
@@ -28,166 +27,256 @@ for _stream in (sys.stdout, sys.stderr):
 from analyze_bench import FAILED  # noqa: E402
 from aegis.eval.metrics import split  # noqa: E402
 from aegis.eval.owasp import load_expected  # noqa: E402
-from aegis.eval.run import build_packs, triage_with  # noqa: E402
-from aegis.ir.models import Finding  # noqa: E402
-from aegis.knowledge.agentgg import AgentGGKnowledge  # noqa: E402
+from aegis.ir.models import Finding, Label, Verdict  # noqa: E402
 from aegis.llm.client import OpenAICompatLLM  # noqa: E402
+from aegis.pipeline import Config, Pipeline  # noqa: E402
 from aegis.trace import Surface, generate_routes  # noqa: E402
-from aegis.triage.strategies.pathgate import PathGate  # noqa: E402
 from aegis.triage.strategies.simple import SingleLLM  # noqa: E402
-from aegis.triage.strategies.cascade import Cascade  # noqa: E402
-from aegis.triage.strategies.court import Court  # noqa: E402
 
 BENCH = Path("D:/BenchmarkPython")
+CATEGORY_LABELS = {
+    "cmdi": "COMMAND_INJECTION", "codeinj": "CODE_INJECTION",
+    "deserialization": "INSECURE_DESERIALIZATION", "hash": "WEAK_CRYPTO",
+    "ldapi": "LDAP_INJECTION", "pathtraver": "PATH_TRAVERSAL",
+    "redirect": "OPEN_REDIRECT", "securecookie": "SECURE_COOKIE",
+    "sqli": "SQL_INJECTION", "trustbound": "TRUST_BOUNDARY",
+    "weakrand": "WEAK_RANDOM", "xpathi": "XPATH_INJECTION",
+    "xss": "XSS", "xxe": "XXE",
+}
+CASE_RE = re.compile(r"(BenchmarkTest\d+)", re.IGNORECASE)
 
 
-def stats(ids, truth, kept, r_total):
-    tp = sum(1 for i in ids if truth[i] and kept[i])
-    k = sum(1 for i in ids if kept[i])
-    p = tp / k if k else 0.0
-    r = tp / r_total if r_total else 0.0
-    return {"precision": p, "recall": r, "f1": 2 * p * r / (p + r) if p + r else 0.0, "kept": k, "tp": tp}
+def select_best_routes(routes, names):
+    """Chọn tuyến có điểm cao nhất mỗi ca, không nhận hay đọc CWE nhãn chuẩn."""
+    allowed = set(names)
+    best = {}
+    for route in routes:
+        match = CASE_RE.search(str(route.file).replace("\\", "/"))
+        case = match.group(1) if match else None
+        if case in allowed and (case not in best or route.score > best[case].score):
+            best[case] = route
+    return best
 
 
-def boot(all_names, real_of, kept_of, n=2000, seed=3):
-    """Lấy lại mẫu theo TOÀN BỘ case của tập (kể cả case không có tuyến, vốn tính là lỗi thật bị bỏ sót)."""
-    rng, acc = random.Random(seed), defaultdict(list)
+def _case_id(path: str) -> str | None:
+    match = CASE_RE.search(str(path).replace("\\", "/"))
+    return match.group(1) if match else None
+
+
+def _fingerprint(bench: Path, expected_file: Path) -> str:
+    digest = hashlib.sha256()
+    for path in [expected_file, *sorted((bench / "testcode").rglob("*.py"))]:
+        digest.update(path.relative_to(bench).as_posix().encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _revision() -> str:
+    try:
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True,
+                              capture_output=True, text=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def _endpoint_host(llm) -> str:
+    try:
+        parsed = urlsplit(str(llm.client.base_url))
+        host = parsed.hostname or ""
+        if parsed.port:
+            host += f":{parsed.port}"
+        return f"{parsed.scheme}://{host}" if host else "unavailable"
+    except (AttributeError, ValueError):
+        return "unavailable"
+
+
+def _binary_metrics(names, expected, predicted):
+    tp = fp = fn = tn = 0
+    for name in names:
+        positive = expected[name]["real"]
+        found = predicted.get(name, False)
+        if positive:
+            tp += int(found)
+            fn += int(not found)
+        else:
+            fp += int(found)
+            tn += int(not found)
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    fpr = fp / (fp + tn) if fp + tn else 0.0
+    return {"tp": tp, "fp": fp, "fn": fn, "tn": tn, "cases": len(names),
+            "precision": precision, "recall": recall,
+            "f1": 2 * precision * recall / (precision + recall) if precision + recall else 0.0,
+            "owasp_score": 100 * (recall - fpr)}
+
+
+def _bootstrap(names, expected, predicted, n=2000, seed=3):
+    rng, values = random.Random(seed), defaultdict(list)
     for _ in range(n):
-        s = [rng.choice(all_names) for _ in all_names]
-        tp = sum(1 for x in s if real_of[x] and kept_of[x])
-        k = sum(1 for x in s if kept_of[x])
-        real = sum(1 for x in s if real_of[x])
-        p, r = (tp / k if k else 0.0), (tp / real if real else 0.0)
-        acc["precision"].append(p)
-        acc["recall"].append(r)
-        acc["f1"].append(2 * p * r / (p + r) if p + r else 0.0)
-    return {k: (sorted(v)[int(0.025 * n)], sorted(v)[int(0.975 * n)]) for k, v in acc.items()}
+        sample = [rng.choice(names) for _ in names]
+        score = _binary_metrics(sample, expected, predicted)
+        for key in ("precision", "recall", "f1"):
+            values[key].append(score[key])
+    return {key: [sorted(vals)[int(.025 * n)], sorted(vals)[int(.975 * n)]]
+            for key, vals in values.items()}
 
 
-def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, include_s5: bool = False,
-         workers: int = 8, theta: float = 0.8):
-    expected_files = sorted(bench.glob("expectedresults*.csv"))
-    if not expected_files:
-        raise FileNotFoundError(f"Không tìm thấy expectedresults*.csv trong {bench}")
-    expected = load_expected(expected_files[0])
+def _per_category(names, expected, predicted):
+    groups = defaultdict(list)
+    for name in names:
+        groups[expected[name]["category"]].append(name)
+    result = {}
+    for raw, cases in sorted(groups.items()):
+        score = _binary_metrics(cases, expected, predicted)
+        score["name"] = CATEGORY_LABELS.get(raw, raw.upper())
+        result[score["name"]] = score
+    return result
+
+
+def _semgrep_version() -> str:
+    exe = shutil.which("semgrep")
+    if not exe:
+        return "missing"
+    try:
+        return subprocess.run([exe, "--version"], check=True, capture_output=True,
+                              text=True, timeout=15).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "unavailable"
+
+
+def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, workers: int = 1) -> int:
+    expected_file = bench / "expectedresults-0.1.csv"
+    code_root = bench / "testcode"
+    if not expected_file.is_file() or not code_root.is_dir():
+        raise FileNotFoundError("Cần OWASP Benchmark Python 0.1 gồm testcode/ và expectedresults-0.1.csv")
+    expected = load_expected(expected_file)
     dev, test = split(sorted(expected))
-    names = set(dev if which == "dev" else test)
-    r_total = sum(1 for n in names if expected[n]["real"])
+    names = sorted(dev if which == "dev" else test)
+    print(f"{which}: {len(names)} ca; thật={sum(expected[n]['real'] for n in names)}", flush=True)
 
-    surf = Surface(bench)
-    best: dict[str, object] = {}
-    for r in generate_routes(surf):                     # đã xếp theo điểm giảm dần
-        m = re.search(r"testcode/(BenchmarkTest\d+)\.py$", r.file)
-        if m and m.group(1) in names and r.cwe == expected[m.group(1)]["cwe"]:
-            best.setdefault(m.group(1), r)
-    findings, truth, flow, cat = [], {}, {}, {}
-    for n in sorted(best):
-        r, e = best[n], expected[n]
-        f = Finding(engine="trace", rule_id=f"trace.{r.cwe}", cwe=r.cwe, file=f"{n}.py", line=r.line,
-                    message=f"{r.label} ({r.api})", origin="hunt", id=f"{n}:{r.cwe}")
-        findings.append(f)
-        truth[f.id], flow[f.id], cat[f.id] = e["real"], r.flow, e["category"]
-    ids = [f.id for f in findings]
-    print(f"{which}: {len(names)} case, {r_total} thật; tuyến đề cử cho {len(findings)} case ({sum(truth.values())} thật); "
-          f"cần kiểm tra luồng dữ liệu {sum(flow.values())}, không cần luồng dữ liệu {len(findings) - sum(flow.values())}", flush=True)
-
-    kb = AgentGGKnowledge()
-    packs = build_packs(findings, bench / "testcode", lambda f, p: p.items.extend(kb.evidence(f, k=1, language="python")))
     llm = OpenAICompatLLM.from_env(max_tokens=8192)
-    v = triage_with(SingleLLM(llm), findings, packs, "research", 0.0, workers,
-                    lambda d, t: print(f"  [S1] {d}/{t}", file=sys.stderr, flush=True))
-    gate = triage_with(PathGate(llm, surf, lambda f: f if "/" in f else f"testcode/{f}"), findings, packs, "research", 0.0, workers,
-                       lambda d, t: print(f"  [Cổng] {d}/{t}", file=sys.stderr, flush=True))
-    s5_gate = {}
-    if include_s5:
-        s5 = Cascade(SingleLLM(llm), Court(llm), theta=theta)
-        s5_gate = triage_with(
-            PathGate(llm, surf, lambda f: f if "/" in f else f"testcode/{f}", base_strategy=s5),
-            findings, packs, "research", 0.0, workers,
-            lambda d, t: print(f"  [S1→hội đồng→kiểm chứng] {d}/{t}", file=sys.stderr, flush=True))
-    out = output_dir or ROOT / f"artifacts/aegis_v3/trace_e2e_{which}"
+    config = Config(semgrep_config=str(ROOT / "rules" / "semgrep-oss-full"),
+                    mode="research", workers=workers, language="python",
+                    agentgg_playbooks=True, trace_routes=False, verify_paths=False)
+    pipeline = Pipeline(SingleLLM(llm), config, llm=llm)
+    detected = pipeline.detect(code_root)
+    if "semgrep" in pipeline.stats.get("skipped", {}):
+        print("KHÔNG HỢP LỆ: Semgrep không chạy được.", file=sys.stderr)
+        return 2
+
+    selected_ids = set(names)
+    findings = []
+    seen = set()
+    for finding in detected:
+        case = _case_id(finding.file)
+        if case not in selected_ids:
+            continue
+        finding.file = f"{case}.py"
+        key = (finding.file, finding.line, finding.cwe or finding.rule_id)
+        if key not in seen:
+            seen.add(key)
+            findings.append(finding)
+
+    surface = Surface(bench)
+    best_routes = select_best_routes(generate_routes(surface), selected_ids)
+    route_flow = {}
+    for case, route in best_routes.items():
+        finding = Finding(engine="trace", rule_id=f"trace.{route.cwe}", cwe=route.cwe,
+                          file=f"{case}.py", line=route.line, severity="medium",
+                          message=f"{route.label}: {route.api}; {route.hops} lời gọi",
+                          origin="trace")
+        key = (finding.file, finding.line, finding.cwe or finding.rule_id)
+        route_flow[key] = bool(route.flow)
+        if key not in seen:
+            seen.add(key)
+            findings.append(finding)
+
+    flowless = {finding.id for finding in findings
+                if (finding.file, finding.line, finding.cwe or finding.rule_id) in route_flow
+                and not route_flow[(finding.file, finding.line, finding.cwe or finding.rule_id)]}
+    to_triage = [finding for finding in findings if finding.id not in flowless]
+    packs = pipeline.evidence(code_root, to_triage)
+    triaged = pipeline.triage_all(to_triage, packs)
+    verdicts = {finding.id: verdict for finding, verdict in triaged}
+
+    all_items = []
+    api_errors = 0
+    unparsable = 0
+    alerts_by_case = defaultdict(set)
+    for finding in findings:
+        if finding.id in flowless:
+            verdict = Verdict(finding_id=finding.id, label=Label.TP,
+                              strategy="rule_nonflow_sink", confidence=1.0,
+                              reasoning="Giữ theo luật: điểm nguy hiểm không yêu cầu luồng dữ liệu.")
+        else:
+            verdict = verdicts[finding.id]
+            api_errors += verdict.reasoning.startswith("error:")
+            unparsable += verdict.reasoning.startswith(FAILED)
+        case = _case_id(finding.file)
+        if case and verdict.label is not Label.FP:
+            alerts_by_case[case].add(finding.cwe)
+        all_items.append({"finding": finding.model_dump(mode="json"),
+                          "verdict": verdict.model_dump(mode="json")})
+
+    # Chỉ ở bước chấm mới đối chiếu loại lỗi dự đoán với nhãn chuẩn.
+    predicted = {name: expected[name]["cwe"] in alerts_by_case[name] for name in names}
+    score = _binary_metrics(names, expected, predicted)
+    category_scores = _per_category(names, expected, predicted)
+    score.update(candidates=len(findings), routes=len(best_routes),
+                 api_errors=api_errors, valid_for_metrics=api_errors == 0,
+                 ci=_bootstrap(names, expected, predicted))
+    out = output_dir or ROOT / f"artifacts/aegis_v3/benchmark_{which}"
     out.mkdir(parents=True, exist_ok=True)
-    (out / "S1.json").write_text(json.dumps([x.model_dump(mode="json") for x in v.values()], ensure_ascii=False, indent=1), encoding="utf-8")
-    (out / "PathGate.json").write_text(json.dumps([x.model_dump(mode="json") for x in gate.values()], ensure_ascii=False, indent=1), encoding="utf-8")
-    if include_s5:
-        (out / "S5PathGate.json").write_text(json.dumps([x.model_dump(mode="json") for x in s5_gate.values()], ensure_ascii=False, indent=1), encoding="utf-8")
-
-    lab = {i: v[i].label.value for i in ids}
-    toks = {i: v[i].prompt_tokens + v[i].completion_tokens for i in ids}
-    s5_toks = {i: s5_gate[i].prompt_tokens + s5_gate[i].completion_tokens for i in ids} if include_s5 else {}
-    path_ok = {i: any(e.startswith(("path_ok", "path_not_required_nonflow")) for e in gate[i].policy_events)
-               or lab[i] == "false_positive" for i in ids}
-    gate_err = sum(1 for i in ids if gate[i].reasoning.startswith("error:"))
-    print(f"cổng: {gate_err}/{len(ids)} case lỗi gọi API (số liệu cổng chỉ đáng tin khi bằng 0)", flush=True)
-    arms = {
-        "S0 (mọi tuyến, không lọc)": {i: True for i in ids},
-        "S1 trên mọi tuyến": {i: lab[i] != "false_positive" for i in ids},
-        "S1 trên tuyến cần luồng dữ liệu; lỗi dùng API giữ theo luật": {i: (lab[i] != "false_positive") if flow[i] else True for i in ids},
+    (out / "findings.json").write_text(json.dumps(all_items, ensure_ascii=False, indent=1), encoding="utf-8")
+    result = {
+        "profile": "aegis-python-full-s1-v1", "split": which,
+        "benchmark": {"cases": len(names), "expected_sha256": hashlib.sha256(expected_file.read_bytes()).hexdigest(),
+                      "dataset_sha256": _fingerprint(bench, expected_file)},
+        "configuration": {"engines": ["aegis-semgrep", "python-trace"],
+                          "triage": "S1", "path_gate": False, "multiagent": False,
+                          "route_selection": "highest-ranked route per case, independent of expected CWE",
+                          "workers": workers, "temperature": 0.0, "max_tokens": 8192,
+                          "min_request_interval_seconds": llm._min_request_interval,
+                          "retries": llm.retries, "model": llm.model,
+                          "endpoint_host": _endpoint_host(llm), "semgrep_version": _semgrep_version(),
+                          "source_revision": _revision(),
+                          "prompt_sha256": hashlib.sha256((ROOT / "aegis/triage/strategies/simple.py").read_bytes()).hexdigest()},
+        "score": score, "by_category": category_scores,
+        "owasp_score": sum(row["owasp_score"] for row in category_scores.values()) / max(1, len(category_scores)),
+        "unparsable": {"count": unparsable, "denominator": len(to_triage),
+                       "rate": unparsable / max(1, len(to_triage))},
     }
-    arms["S1 + cổng đường đi (loại nếu đường đi không hợp lệ)"] = {i: arms["S1 trên mọi tuyến"][i] and path_ok[i] for i in ids}
-    arms["S1 + cổng hạ kết luận (giữ cảnh báo)"] = {i: gate[i].label.value != "false_positive" for i in ids}
-    if include_s5:
-        arms["S1→hội đồng cho ca chưa chắc + cổng hạ kết luận"] = {i: s5_gate[i].label.value != "false_positive" for i in ids}
-    res = {"split": which, "benchmark_root": str(bench), "expected_results": expected_files[0].name,
-           "cases": len(names), "real_total": r_total, "candidates": len(ids), "arms": {}}
-    res["path_gate"] = {
-        "validated": sum(any(e.startswith("path_ok") for e in gate[i].policy_events) for i in ids),
-        "not_required_nonflow": sum("path_not_required_nonflow" in gate[i].policy_events for i in ids),
-        "downgraded_kept": sum(any(e.startswith("path_invalid") for e in gate[i].policy_events)
-                                and gate[i].label.value == "abstain" for i in ids),
-        "api_errors": gate_err,
-        "valid_for_metrics": gate_err == 0,
-    }
-    if include_s5:
-        res["s5_path_gate"] = {
-            "multiagent_escalations": sum(any(e == "cascade:escalated" for e in s5_gate[i].policy_events) for i in ids),
-            "path_verified": sum(any(e.startswith("path_ok") for e in s5_gate[i].policy_events) for i in ids),
-            "downgraded_kept": sum(any(e.startswith("path_invalid") for e in s5_gate[i].policy_events)
-                                    and s5_gate[i].label.value == "abstain" for i in ids),
-            "api_errors": sum(1 for i in ids if s5_gate[i].reasoning.startswith("error:")),
-            "llm_calls": sum(s5_gate[i].llm_calls for i in ids),
-        }
-    for name, kept in arms.items():
-        st = stats(ids, truth, kept, r_total)
-        all_names = sorted(names)
-        real_of = {x: expected[x]["real"] for x in all_names}
-        kept_of = {x: bool(kept.get(f"{x}:{expected[x]['cwe']}", False)) if f"{x}:{expected[x]['cwe']}" in kept else False for x in all_names}
-        st["ci"] = boot(all_names, real_of, kept_of)
-        arm_toks = s5_toks if name.startswith("S1→hội đồng") else toks
-        st["tokens_per_case"] = (sum(arm_toks[i] for i in ids if flow[i] or "S1 trên mọi" in name or name.startswith("S1→hội đồng")) / len(ids)) if "S0" not in name else 0
-        res["arms"][name] = st
-    kept = arms["S1 trên tuyến cần luồng dữ liệu; lỗi dùng API giữ theo luật"]
-    bycat = defaultdict(lambda: [0, 0, 0, 0])
-    for i in ids:
-        c = bycat[cat[i]]
-        c[0] += truth[i]
-        c[1] += truth[i] and kept[i]
-        c[2] += (not truth[i])
-        c[3] += (not truth[i]) and kept[i]
-    res["by_category"] = {k: {"real": a, "real_kept": b, "fake": c, "fake_kept": d} for k, (a, b, c, d) in bycat.items()}
-    res["unparsable"] = sum(1 for i in ids if v[i].reasoning.startswith(FAILED)) / len(ids)
-    (out / "summary.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / "summary.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    pc = lambda x: f"{x * 100:.1f}%"  # noqa: E731
-    for name, st in res["arms"].items():
-        print(f"{name:<62} P {st['precision']:.3f} ({st['ci']['precision'][0]:.2f}-{st['ci']['precision'][1]:.2f})  "
-              f"R {st['recall']:.3f} ({st['ci']['recall'][0]:.2f}-{st['ci']['recall'][1]:.2f})  F1 {st['f1']:.3f}  giữ {st['kept']}  token/case {st['tokens_per_case']:.0f}")
-    print("không đọc được:", pc(res["unparsable"]))
-    for k, c in sorted(res["by_category"].items()):
-        print(f"  {k:<16} thật giữ {c['real_kept']}/{c['real']}   giả giữ {c['fake_kept']}/{c['fake']}")
+    print(f"Cấu hình chuẩn Aegis + Semgrep + tuyến Python + S1 | API lỗi={api_errors}")
+    print(f"TP={score['tp']} FP={score['fp']} FN={score['fn']} TN={score['tn']} | "
+          f"Precision={score['precision']:.3f} Recall={score['recall']:.3f} "
+          f"F1={score['f1']:.3f} OWASP={result['owasp_score']:.2f}/100")
+    print("| Nhóm lỗi | TP | FP | FN | TN | Precision | Recall | F1 | OWASP |")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for name, row in category_scores.items():
+        print(f"| {name} | {row['tp']} | {row['fp']} | {row['fn']} | {row['tn']} | "
+              f"{row['precision']:.3f} | {row['recall']:.3f} | {row['f1']:.3f} | {row['owasp_score']:.1f} |")
+    print(f"| **Tổng** | **{score['tp']}** | **{score['fp']}** | **{score['fn']}** | **{score['tn']}** | "
+          f"**{score['precision']:.3f}** | **{score['recall']:.3f}** | **{score['f1']:.3f}** | **{result['owasp_score']:.2f}** |")
+    print(f"Báo cáo: {out / 'summary.json'}")
+    if api_errors:
+        print("KHÔNG HỢP LỆ: có lỗi API; không dùng điểm trong báo cáo.", file=sys.stderr)
+        return 2
+    return 0
 
 
 def parse_args(argv: list[str] | None = None):
-    parser = argparse.ArgumentParser(description="Đo Aegis v3 trên OWASP Benchmark Python.")
+    parser = argparse.ArgumentParser(description="Chấm cấu hình chuẩn Aegis-SAST trên OWASP Benchmark Python.")
     parser.add_argument("split", choices=("dev", "test"), help="Tập phát triển hoặc tập thi.")
-    parser.add_argument("--benchmark-root", type=Path, default=BENCH, help="Thư mục OWASP Benchmark Python.")
-    parser.add_argument("--output-dir", type=Path, help="Nơi lưu báo cáo JSON; mặc định lưu trong artifacts.")
-    parser.add_argument("--with-s5", action="store_true", help="thêm S1→hội đồng nhiều vai cho ca chưa chắc rồi kiểm tra đường đi")
-    parser.add_argument("--workers", type=int, default=4, help="số ca gọi mô hình đồng thời; giảm xuống nếu máy chủ không ổn định")
-    parser.add_argument("--theta", type=float, default=0.8, help="ngưỡng độ tin cậy để chuyển sang hội đồng")
+    parser.add_argument("--benchmark-root", type=Path, default=BENCH)
+    parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--workers", type=int, default=1)
     return parser.parse_args(argv)
 
 
 if __name__ == "__main__":
     args = parse_args()
-    main(args.split, args.benchmark_root, args.output_dir, args.with_s5, args.workers, args.theta)
+    raise SystemExit(main(args.split, args.benchmark_root, args.output_dir, args.workers))

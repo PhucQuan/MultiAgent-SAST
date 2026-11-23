@@ -2,8 +2,7 @@
 rem Chay Aegis tren Windows. Dung:
 rem   scripts\chay_aegis.cmd test                      chay bo test (khong can LLM)
 rem   scripts\chay_aegis.cmd scan D:\duong\dan\repo     quet + triage + kiem tra tuyen Python
-rem   scripts\chay_aegis.cmd bench D:\BenchmarkPython dev chay tap phat trien
-rem   scripts\chay_aegis.cmd bench D:\BenchmarkPython test chay tap thi (chi mot lan sau khi khoa)
+rem   scripts\chay_aegis.cmd bench D:\BenchmarkPython chay cau hinh benchmark chuan
 rem Truoc khi chay: pip install -r requirements-aegis.txt  va tao .env.local (xem HUONG_DAN_AEGIS_V3.md)
 setlocal
 cd /d "%~dp0.."
@@ -23,13 +22,15 @@ if "%1"=="scan" (
   goto :eof
 )
 if "%1"=="bench" (
-  if not "%3"=="" if not "%3"=="dev" if not "%3"=="test" (
-    echo Tap phai la dev hoac test.
+  if "%2"=="" (
+    echo Can truyen thu muc OWASP Benchmark Python.
     exit /b 2
   )
-  if "%3"=="test" python scripts\run_trace_e2e.py test --benchmark-root "%2" --output-dir "%WORKDIR%\owasp_trace_test" --workers 4
-  if "%3"=="dev" python scripts\run_trace_e2e.py dev --benchmark-root "%2" --output-dir "%WORKDIR%\owasp_trace_dev" --workers 4
-  if "%3"=="" python scripts\run_trace_e2e.py dev --benchmark-root "%2" --output-dir "%WORKDIR%\owasp_trace_dev" --workers 4
-  goto :eof
+  if not "%3"=="" (
+    echo Lenh benchmark chuan chi nhan mot tham so la thu muc OWASP Benchmark Python.
+    exit /b 2
+  )
+  python scripts\run_trace_e2e.py test --benchmark-root "%2" --output-dir "%WORKDIR%\owasp_benchmark_standard" --workers 1
+  exit /b %ERRORLEVEL%
 )
-echo Cach dung: scripts\chay_aegis.cmd [test ^| scan DUONG_DAN ^| bench THU_MUC_BENCHMARK [dev^|test]]
+echo Cach dung: scripts\chay_aegis.cmd [test ^| scan DUONG_DAN ^| bench THU_MUC_BENCHMARK]

@@ -7,40 +7,29 @@ Aegis-SAST có hai cấu hình vận hành liên quan nhưng không đồng nh�
 Sơ đồ dưới đây mô tả các khối khái niệm và luồng dữ liệu ở mức hiện thực hiện tại. Các nhánh tùy chọn được thể hiện bằng nét đứt; chúng không được xem là một phần của điểm benchmark nếu chưa tham gia cùng phép đo.
 
 ```mermaid
-flowchart TB
-    subgraph INPUT[Tiếp nhận và lập chỉ mục]
-        R[Kho mã nguồn] --> P[Phát hiện ngôn ngữ và hồ sơ quét]
-        P --> AST[Phân tích cú pháp AST]
-        AST --> CG[Đồ thị lời gọi và chỉ mục ký hiệu]
-    end
-
-    subgraph DETECT[Phát hiện tất định]
-        RULE[Luật và mẫu phát hiện]
-        TAINT[Phân tích nguồn, luồng dữ liệu và điểm nguy hiểm]
-        SEM[Máy quét Semgrep]
-        RULE --> MERGE
-        TAINT --> MERGE
-        SEM --> MERGE[Chuẩn hóa và hợp nhất cảnh báo]
-    end
-
-    CG --> TAINT
-    CG --> ROUTE[Đề cử tuyến nguồn đến điểm nguy hiểm]
-    ROUTE --> MERGE
-    MERGE --> EVIDENCE[Đóng gói mã nguồn và bằng chứng]
-
-    subgraph TRIAGE[Triage có bằng chứng]
-        EVIDENCE --> S1[Lượt phân loại bằng LLM]
-        S1 --> POLICY[Chính sách giữ, loại hoặc cần xem xét]
-        S1 -. ca chưa chắc .-> PANEL[Hội đồng lập luận nhiều vai]
-        PANEL --> POLICY
-    end
-
-    POLICY --> VERIFY[Kiểm tra vị trí và liên kết chặng bằng mã]
-    VERIFY --> REPORT[JSON, Markdown và SARIF]
-    REPORT --> REVIEW[Rà soát của chuyên gia]
-    REPORT --> EVAL[Đối chiếu ground truth và chỉ số]
-
-    OPTIONAL[Phân tích phụ thuộc, truy vấn chuyên biệt, kiểm chứng động] -. tùy cấu hình .-> MERGE
+flowchart LR
+    SRC[Python Source Repository] --> PARSE[Tree-sitter AST Parsing]
+    PARSE --> SYM[Symbol and Call Graph Index]
+    PARSE --> RULES[Aegis Static Rules]
+    PARSE --> SG[Semgrep Rules]
+    SYM --> CATALOG[Source and Sink Catalog]
+    CATALOG --> TAINT[Intraprocedural Taint Propagation]
+    SYM --> ROUTE[Bounded Interprocedural Route Generation]
+    TAINT --> ROUTE
+    RULES --> NORM[Finding Normalization and Deduplication]
+    SG --> NORM
+    ROUTE --> NORM
+    NORM --> EVIDENCE[Code Evidence Packaging]
+    EVIDENCE --> S1[Structured Single-LLM Triage]
+    S1 --> RETRY[Schema Validation and One Retry]
+    RETRY --> POLICY[Fail-Open Verdict Policy]
+    RETRY -. low confidence .-> PANEL[Selective Multi-Role Review]
+    PANEL --> POLICY
+    POLICY --> VERIFY[Static Path Consistency Check]
+    VERIFY --> REPORT[JSON, Markdown, SARIF Reports]
+    REPORT --> HUMAN[Security Analyst Review]
+    REPORT --> SCORE[OWASP Metric Evaluation]
+    DATA[Dependency and Dynamic Analysis] -. optional integrations .-> NORM
 ```
 
 ## 2. Trách nhiệm từng khối
@@ -67,10 +56,10 @@ flowchart TB
 
 ## 4. Cách diễn giải kết quả
 
-- Scorecard 14,91/100 thuộc luồng Aegis cộng Semgrep trên bộ 1.230 ca.
-- F1 0,876 thuộc cấu hình nghiên cứu đề cử tuyến và triage LLM trên 887 ca thi, không dùng cổng đường đi. Lượt mới có 8 lỗi gọi API tại cổng nên không có chỉ số cổng hợp lệ.
-- F1 0,902 là một lượt phát triển có hội đồng chọn lọc; mức tăng nhỏ đi kèm chi phí token cao hơn đáng kể, nên chưa đủ căn cứ bật mặc định.
-- Không dùng số gộp có tập phát triển để thay cho số tập thi. Không diễn giải điểm của một cấu hình như điểm toàn dự án.
+- Scorecard 14,91/100 là phép đo lịch sử của Aegis cộng Semgrep không triage trên 1.230 ca; chỉ dùng làm đường cơ sở của bộ dò.
+- Các điểm F1 trước đây của cấu hình có triage đã bị rút khỏi kết luận do phát hiện bộ chọn tuyến dùng loại CWE trong nhãn chuẩn. Không chạy lại trên cùng tập thi để tuyên bố kết quả giữ kín.
+- Trên tập phát triển, cổng loại cảnh báo đạt Precision 0,804 nhưng Recall 0,346, không có lỗi dịch vụ; không dùng để loại cảnh báo.
+- Hội đồng nhiều vai chưa chứng minh cải thiện đủ để bật mặc định. Không diễn giải điểm của một cấu hình như điểm toàn dự án.
 
 ## 5. Hướng hoàn thiện theo thứ tự
 

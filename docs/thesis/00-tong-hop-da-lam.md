@@ -10,15 +10,15 @@ Tuy vậy, chưa nên gọi toàn bộ dự án là hoàn thiện ở mức sả
 
 ```mermaid
 flowchart LR
-    A[Kho mã nguồn] --> B[Phát hiện tĩnh: quy tắc và phân tích cú pháp]
-    B --> C[Chuẩn hóa cảnh báo và bằng chứng]
-    C --> D[Triage bằng mô hình ngôn ngữ]
-    A --> E[Phân tích AST và đồ thị lời gọi]
-    E --> F[Đề cử tuyến nguồn đến điểm nguy hiểm]
-    F --> D
-    D --> G[Đối chiếu vị trí và liên kết đường đi]
-    G --> H[Báo cáo JSON, Markdown, SARIF]
-    H --> I[Chấm điểm và rà soát thủ công]
+    A[Python Source Repository] --> B[AST and Call Graph Analysis]
+    A --> C[Aegis and Semgrep Static Rules]
+    B --> D[Source-to-Sink Route Candidates]
+    C --> E[Finding Normalization and Evidence]
+    D --> E
+    E --> F[Evidence-Grounded LLM Triage]
+    F --> G[Static Path Consistency Check]
+    G --> H[JSON, Markdown, SARIF Reports]
+    H --> I[OWASP Evaluation and Analyst Review]
 ```
 
 Luồng quét sản phẩm mặc định và pipeline nghiên cứu có phần dùng chung, nhưng chưa phải cùng một cấu hình. Luồng mặc định hợp nhất cảnh báo từ Aegis và Semgrep. Pipeline nghiên cứu có thể đề cử tuyến bằng phân tích tĩnh, dùng mô hình ngôn ngữ để triage, rồi kiểm tra hồ sơ đường đi. Nhánh hội đồng nhiều vai chỉ xử lý các ca chưa chắc và hiện vẫn là tùy chọn.
@@ -36,26 +36,13 @@ Luồng quét sản phẩm mặc định và pipeline nghiên cứu có phần d
 | Benchmark | Có giao thức chia tập, so sánh đối chứng và tính chỉ số | Không gộp điểm giữa các cấu hình hoặc các phiên bản dữ liệu khác nhau |
 | Agent nhiều vai, sinh luật, truy vấn chuyên biệt, kiểm chứng động | Có các nhánh tùy chọn | Chưa có bằng chứng ablation đồng nhất để quy kết hiệu quả cho từng nhánh |
 
-## 4. Kết quả benchmark được phép trích dẫn
+## 4. Kết quả benchmark và tính hợp lệ
 
-### 4.1. OWASP Benchmark Python, tập thi 887 ca
+Phép đo lịch sử của bộ dò Aegis cộng Semgrep, không có triage LLM, đạt 14,91/100 theo scorecard OWASP trên 1.230 ca; Precision vi mô 0,439, Recall 0,356 và F1 0,393. Đây là đường cơ sở của khối phát hiện, không phải điểm của toàn pipeline.
 
-Đây là kết quả giữ lại của cấu hình đề cử tuyến, triage LLM và chính sách hạ kết luận khi kiểm tra đường đi chưa đủ bằng chứng. Tập thi có 322 ca thật và được dùng một lần sau khi khóa cấu hình.
+Các điểm triage trước đây trên 887 ca thi đã bị rút khỏi kết luận. Rà soát bộ chạy phát hiện bước chọn tuyến có dùng loại CWE theo nhãn chuẩn, tạo rò rỉ nhãn trước khâu triage. Không được trích dẫn các F1 cũ như kết quả độc lập. Vì tập thi đã tham gia quá trình dò lỗi phương pháp, cần một tập giữ kín mới để xác nhận hiệu quả của cấu hình tích hợp.
 
-| Hệ thống hoặc cấu hình | TP | FP | FN | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Semgrep, không triage | 104 | 150 | 218 | 0,409 | 0,323 | 0,361 |
-| Semgrep rồi triage LLM | 101 | 52 | 221 | 0,660 | 0,314 | 0,425 |
-| Aegis đề cử tuyến, không triage | 314 | 312 | 8 | 0,502 | 0,975 | 0,662 |
-| **Aegis đề cử tuyến + S1; giữ theo luật điểm nguy hiểm không cần luồng dữ liệu** | **313** | **78** | **9** | **0,801** | **0,972** | **0,878** |
-
-Kết quả trên là của làn nghiên cứu đề cử tuyến + S1 với quy tắc giữ các điểm nguy hiểm không cần luồng dữ liệu, không phải toàn bộ tính năng sản phẩm. Lượt tập thi mới có 8/626 lỗi gọi API ở cổng đường đi; F1 0,878 không dùng cổng. S1 trên mọi tuyến, không có quy tắc này, đạt F1 0,876.
-
-### 4.2. Scorecard OWASP của luồng sản phẩm mặc định
-
-Một phép đo riêng trên 1.230 ca theo scorecard OWASP cho luồng Aegis cộng Semgrep sau hợp nhất đạt **14,91/100**; Precision vi mô 43,87%, Recall 35,62%, F1 vi mô 39,32%. Điểm OWASP dùng trung bình theo nhóm CWE của TPR trừ FPR đã chuẩn hóa, nên không đồng nhất với F1.
-
-Hai kết quả trên khác tập, cấu hình và mục tiêu đánh giá. Không cộng hoặc trộn điểm 14,91/100 với F1 0,876 để tạo một điểm “toàn hệ thống”.
+Trên tập phát triển, phép đo cổng đường đi hợp lệ khi không có lỗi dịch vụ nhưng chỉ đạt Precision 0,804 và Recall 0,346. Do độ phủ giảm mạnh, cổng chưa được dùng để loại cảnh báo. Cấu hình chuẩn hiện giữ cảnh báo khi thiếu bằng chứng và không bật hội đồng nhiều vai trong điểm chính.
 
 ## 5. Khoảng trống cần xử lý
 
@@ -72,7 +59,7 @@ Hai kết quả trên khác tập, cấu hình và mục tiêu đánh giá. Khô
 
 **Khoảng trống kỹ thuật:** độ sâu giữa ngôn ngữ chưa cân bằng, phân tích đường đi còn xấp xỉ, một số nhánh chưa được đo chung và kết quả LLM có biến thiên.
 
-**Đóng góp nghiên cứu có bằng chứng:** đánh giá cấu hình đề cử tuyến và triage trên OWASP Benchmark Python, có đối chứng, phân chia tập và đo Precision, Recall, F1; khảo sát việc dùng kiểm tra tĩnh để bảo toàn cảnh báo khi đường đi chưa rõ.
+**Đóng góp nghiên cứu có bằng chứng:** thiết kế pipeline đề cử tuyến, triage dựa trên bằng chứng và kiểm tra đường đi độc lập. Hiệu quả tích hợp chưa có kết quả giữ kín hợp lệ; không tuyên bố cải thiện định lượng cho đến khi đánh giá độc lập hoàn tất.
 
 **Giá trị trình diễn:** quét dự án Python, xem bằng chứng, phân loại cảnh báo và xuất báo cáo có thể mở bằng công cụ hỗ trợ SARIF.
 

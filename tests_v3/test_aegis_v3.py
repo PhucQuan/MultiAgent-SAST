@@ -395,6 +395,28 @@ def test_llm_client_does_not_cache_truncated_answers(tmp_path):
     assert llm.chat("s", "u") == "đầy đủ" and llm.usage.cache_hits == 1 and llm.usage.calls == 2
 
 
+def test_llm_errors_redact_api_keys():
+    from aegis.llm.client import _retry_delay, _safe_error_message
+    from types import SimpleNamespace as NS
+
+    message = _safe_error_message(RuntimeError("throttled api_key: secret-token-123456789"), "secret-token-123456789")
+    assert "secret-token-123456789" not in message
+    assert "[REDACTED]" in message
+    rate_limit = NS(status_code=429, response=NS(headers={"retry-after": "2.5"}))
+    assert _retry_delay(rate_limit, 0) == 2.5
+
+
+def test_benchmark_route_selection_does_not_read_expected_cwe():
+    from types import SimpleNamespace as NS
+
+    from scripts.run_trace_e2e import select_best_routes
+
+    lower = NS(file="testcode/BenchmarkTest00001.py", cwe="CWE-79", score=1.0)
+    higher = NS(file="testcode/BenchmarkTest00001.py", cwe="CWE-22", score=3.0)
+    chosen = select_best_routes([lower, higher], {"BenchmarkTest00001"})
+    assert chosen["BenchmarkTest00001"] is higher
+
+
 def test_package_entrypoint_imports():
     import importlib
 

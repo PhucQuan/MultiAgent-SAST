@@ -6,16 +6,15 @@ Aegis-SAST là công cụ phân tích tĩnh bảo mật có kết hợp mô hìn
 
 ```mermaid
 flowchart LR
-    A[Mã nguồn] --> B[Phân tích cú pháp và luật]
-    B --> C[Đồ thị lời gọi và luồng dữ liệu]
-    B --> D[Máy quét bổ sung]
-    C --> E[Chuẩn hóa cảnh báo]
+    A[Python Source Repository] --> B[AST Parsing and Call Graph]
+    A --> C[Aegis and Semgrep Static Rules]
+    B --> D[Source-to-Sink Route Candidates]
+    C --> E[Finding Normalization and Evidence]
     D --> E
-    E --> F[Đóng gói bằng chứng]
-    F --> G[Triage bằng LLM]
-    G --> H[Kiểm tra đường đi và chính sách]
-    H --> I[Báo cáo JSON, Markdown, SARIF]
-    I --> J[Người rà soát và bộ chấm]
+    E --> F[Evidence-Grounded LLM Triage]
+    F --> G[Static Path Consistency Check]
+    G --> H[JSON, Markdown, SARIF Reports]
+    H --> I[OWASP Evaluation and Analyst Review]
 ```
 
 ## Hiện trạng và giới hạn
@@ -56,29 +55,27 @@ OPENAI_COMPATIBLE_MODEL=<ten-mo-hinh>
 AEGIS_WORK=D:/aegis_work
 ```
 
-Quét với phân tích tuyến, triage và kiểm tra đường đi:
+Quét một dự án Python bằng bộ phân tích và S1:
 
 ```powershell
-python -m aegis --mode research --workers 4 scan "D:\duong-dan\du-an" --strategy S1 --trace-routes --verify-paths --config rules/semgrep-oss-full -o "D:\aegis_work\ket-qua-quet"
+python -m aegis --mode research --workers 1 scan "D:\duong-dan\du-an" --strategy S1 --trace-routes --config rules/semgrep-oss-full -o "D:\aegis_work\ket-qua-quet"
 ```
 
-Kết quả gồm báo cáo đầy đủ dạng JSON, báo cáo Markdown và SARIF. Nếu chỉ muốn quét tĩnh không gọi mô hình, dùng `--strategy S0` và bỏ `--verify-paths`.
+Kết quả gồm JSON, Markdown và SARIF. Khi chưa đủ bằng chứng, cảnh báo được giữ để rà soát; bộ kiểm tra đường đi thử nghiệm không được dùng để loại cảnh báo trong cấu hình benchmark chuẩn.
 
 ## Chấm OWASP Benchmark Python
 
-Tải bộ OWASP Benchmark Python riêng và giải nén; thư mục gốc cần có `testcode/` cùng tệp kết quả chuẩn. Để hiệu chỉnh, chỉ dùng tập phát triển:
+Tải OWASP Benchmark Python 0.1 và giải nén; thư mục gốc cần có `testcode/` và đúng tệp `expectedresults-0.1.csv`. Lệnh dưới đây chạy cấu hình cố định và sinh bảng theo nhóm CWE cùng TP, FP, FN, TN, Precision, Recall và F1:
 
 ```powershell
-python scripts/run_trace_e2e.py dev --benchmark-root "D:\BenchmarkPython" --output-dir "D:\aegis_work\owasp-dev" --workers 4
+scripts\chay_aegis.cmd bench "D:\BenchmarkPython"
 ```
 
-Chỉ sau khi khóa mã, lời nhắc, ngưỡng và cấu hình mới chạy tập thi đúng một lần:
+Kết quả ở `D:\aegis_work\owasp_benchmark_standard\summary.json`. Hồ sơ ghi mã phiên bản, dấu vân tay dữ liệu, lời nhắc, tên mô hình và máy chủ đã bỏ thông tin nhạy cảm. Cấu hình cố định gồm bộ dò Aegis và Semgrep, đề cử tuyến Python và S1; giữ cảnh báo khi thiếu bằng chứng; không bật cổng hay hội đồng nhiều vai.
 
-```powershell
-python scripts/run_trace_e2e.py test --benchmark-root "D:\BenchmarkPython" --output-dir "D:\aegis_work\owasp-test-final" --workers 4
-```
+Nếu lệnh kết thúc với lỗi gọi API, bảng được đánh dấu không hợp lệ và không dùng để báo cáo. Mô hình bên ngoài có thể thay đổi cách trả lời giữa các lần chạy; dùng đúng phiên bản, máy chủ và dấu vân tay trong tệp kết quả khi so sánh hai máy. Không chỉnh lời nhắc dựa trên tập thi.
 
-Không dùng tập thi để điều chỉnh hệ thống. Chỉ tin số liệu cổng đường đi khi log xác nhận **0 lỗi gọi dịch vụ**. Chi tiết về cách đọc TP, FP, FN, TN, Precision, Recall, F1 và điểm OWASP được ghi trong tài liệu kết quả benchmark.
+**Lưu ý về bằng chứng hiện có:** các điểm triage trước đây trên tập thi 887 ca đã bị rút khỏi kết luận sau khi phát hiện bộ chạy cũ dùng nhãn CWE để chọn tuyến trước khâu triage. Tập thi này đã được dùng để dò lỗi phương pháp, nên kết quả chạy lại không còn là đánh giá giữ kín độc lập. Cần bộ dữ liệu kiểm chứng mới để đưa ra điểm tích hợp có thể trích dẫn trong nghiên cứu. Đường cơ sở lịch sử Aegis + Semgrep không triage đạt 14,91/100 theo scorecard OWASP trên 1.230 ca; đây không phải điểm của toàn pipeline.
 
 ## Cấu trúc kho mã
 
@@ -98,4 +95,4 @@ Không dùng tập thi để điều chỉnh hệ thống. Chỉ tin số liệu
 
 ## Tình trạng hoàn thiện
 
-Đây là nguyên mẫu nghiên cứu có thể cài đặt, chạy và đánh giá theo quy trình đã nêu. Dự án chưa đạt mức tuyên bố bao phủ mọi lỗ hổng hay sẵn sàng thay thế một nền tảng SAST vận hành thực tế. Các giới hạn chính là chênh lệch độ sâu giữa ngôn ngữ, bỏ sót của bước phát hiện/đề cử, biến thiên từ dịch vụ mô hình và quy mô nhỏ của đánh giá CVE thực.
+Đây là nguyên mẫu nghiên cứu có thể cài đặt, chạy và đánh giá theo một cấu hình benchmark chuẩn. Dự án chưa đạt mức tuyên bố bao phủ mọi lỗ hổng hay sẵn sàng thay thế một nền tảng SAST vận hành thực tế. Các giới hạn chính là chênh lệch độ sâu giữa ngôn ngữ, bỏ sót của bước phát hiện/đề cử, biến thiên từ dịch vụ mô hình và quy mô nhỏ của đánh giá CVE thực.

@@ -32,13 +32,13 @@ AEGIS_WORK=D:/aegis_work
 
 ## 3. Quét dự án
 
-Quét tĩnh, triage bằng một lượt LLM, thêm tuyến Python và kiểm tra hồ sơ đường đi:
+Quét dự án Python bằng phân tích tĩnh, đề cử tuyến và một lượt LLM:
 
 ```powershell
-python -m aegis --mode research --workers 4 scan "D:\duong-dan\du-an" --strategy S1 --trace-routes --verify-paths --config rules/semgrep-oss-full -o "D:\aegis_work\ket-qua-quet"
+python -m aegis --mode research --workers 1 scan "D:\duong-dan\du-an" --strategy S1 --trace-routes --config rules/semgrep-oss-full -o "D:\aegis_work\ket-qua-quet"
 ```
 
-Thay đường dẫn dự án bằng đường dẫn trên máy của bạn. Kết quả gồm báo cáo JSON đầy đủ, Markdown để đọc và SARIF để mở bằng công cụ tương thích. Trường hợp chưa xác minh được đường đi được giữ để rà soát; không diễn giải nó thành kết luận an toàn.
+Thay đường dẫn dự án bằng đường dẫn trên máy của bạn. Kết quả gồm JSON, Markdown và SARIF. Cảnh báo không đủ bằng chứng vẫn được giữ để người dùng rà soát.
 
 Nếu chỉ cần quét tĩnh mà không dùng LLM:
 
@@ -48,49 +48,17 @@ python -m aegis --mode product scan "D:\duong-dan\du-an" --strategy S0 --config 
 
 ## 4. Chấm OWASP Benchmark Python
 
-Tải OWASP Benchmark Python từ nguồn chính thức và giải nén. Thư mục gốc phải có thư mục `testcode` và một tệp `expectedresults` dạng CSV. Không chấm đường dẫn này cho đến khi chuẩn bị xong dữ liệu.
-
-### Chạy tập phát triển
-
-Chỉ dùng tập phát triển để xem lỗi, điều chỉnh cấu hình và lời nhắc:
+Tải OWASP Benchmark Python 0.1 và giải nén. Thư mục cần có `testcode` cùng `expectedresults-0.1.csv`. Bạn của bạn chỉ cần chạy lệnh chuẩn duy nhất:
 
 ```powershell
-python scripts/run_trace_e2e.py dev --benchmark-root "D:\BenchmarkPython" --output-dir "D:\aegis_work\owasp-dev" --workers 4
+scripts\chay_aegis.cmd bench "D:\BenchmarkPython"
 ```
 
-Lệnh tắt:
+Lệnh luôn dùng cùng cấu hình: bộ dò Aegis và Semgrep, đề cử tuyến Python không dùng nhãn chuẩn, S1, giữ cảnh báo khi thiếu bằng chứng; không chạy cổng thử nghiệm hay hội đồng. Bảng in ra và tệp kết quả có đủ TP, FP, FN, TN, Precision, Recall và F1 theo nhóm. Nếu API báo lỗi, chương trình đánh dấu lượt chấm không hợp lệ.
 
-```powershell
-scripts\chay_aegis.cmd bench "D:\BenchmarkPython" dev
-```
+**Giới hạn hiện tại:** các điểm triage trước đây trên tập thi 887 ca đã bị rút khỏi kết luận vì bộ chạy cũ dùng CWE chuẩn để chọn tuyến. Tập thi này đã được dùng để phát hiện và sửa lỗi phương pháp nên kết quả chạy lại không thể được xem là đánh giá giữ kín độc lập. Cần xác nhận trên một tập mới trước khi trích dẫn điểm tích hợp trong khóa luận. Đường cơ sở Aegis + Semgrep không triage đạt 14,91/100 theo scorecard OWASP trên 1.230 ca; đây không phải điểm của toàn pipeline.
 
-### Chạy tập thi cuối
-
-Sau khi khóa mã, mô hình, lời nhắc, ngưỡng và quy tắc chấm, chạy tập thi đúng một lần:
-
-```powershell
-python scripts/run_trace_e2e.py test --benchmark-root "D:\BenchmarkPython" --output-dir "D:\aegis_work\owasp-test-final" --workers 4
-```
-
-Hoặc:
-
-```powershell
-scripts\chay_aegis.cmd bench "D:\BenchmarkPython" test
-```
-
-Không thay đổi hệ thống dựa trên điểm tập thi. Số liệu kiểm tra đường đi chỉ hợp lệ khi dòng log báo **0 lỗi gọi API**; nếu có lỗi, cần chạy lại tập phát triển và không dùng lượt lỗi làm kết quả.
-
-## 5. Cấu hình triage khác
-
-Các chiến lược có sẵn gồm: không triage, một lượt LLM, LLM có công cụ, hội đồng nhiều vai, hội đồng có ngưỡng và kết hợp lượt đầu với hội đồng chọn lọc. Tham số đặt trước tiểu lệnh, ví dụ:
-
-```powershell
-python -m aegis --mode research --workers 4 --theta 0.8 bench owasp-python --root "D:\BenchmarkPython" --strategies S0 S1 S5 --split dev -o "D:\aegis_work\so-sanh-dev"
-```
-
-Đây là phép so sánh triage trên cảnh báo do Semgrep cung cấp; nó không phải cùng cấu hình với phép đo đề cử tuyến nêu ở mục 4. Không so trực tiếp các kết quả nếu khác detector, tập dữ liệu hoặc chính sách giữ cảnh báo.
-
-## 6. Đọc chỉ số và báo cáo
+## 5. Đọc chỉ số và báo cáo
 
 - **TP:** cảnh báo đúng trên ca có lỗ hổng.
 - **FP:** cảnh báo còn lại trên ca an toàn.
@@ -103,7 +71,7 @@ python -m aegis --mode research --workers 4 --theta 0.8 bench owasp-python --roo
 
 Khi báo cáo, ghi rõ dữ liệu, số ca, cấu hình, tập phát triển hay tập thi, lỗi API, chi phí token và cách xử lý trường hợp chưa đủ bằng chứng. Không gọi F1 của một nhánh là điểm của toàn bộ dự án.
 
-## 7. Lỗi thường gặp
+## 6. Lỗi thường gặp
 
 | Hiện tượng | Cách xử lý |
 |---|---|
@@ -114,6 +82,6 @@ Khi báo cáo, ghi rõ dữ liệu, số ca, cấu hình, tập phát triển ha
 | Mô hình trả lời sai định dạng | Hệ thống hỏi lại một lần; nếu vẫn không hợp lệ, kết quả không được tính như kết luận an toàn |
 | Báo cáo SARIF không mở được | Kiểm tra JSON đầu ra và thử với trình đọc SARIF tương thích phiên bản 2.1.0 |
 
-## 8. Tình trạng kết quả
+## 7. Tình trạng kết quả
 
-Tài liệu kết quả benchmark ghi riêng scorecard luồng sản phẩm mặc định, số đo pipeline nghiên cứu trên tập thi và thí nghiệm phát triển. Điểm giữ lại có thể báo cáo là F1 0,872 cho cấu hình đề cử tuyến, triage LLM và hạ kết luận trên tập thi 887 ca; đây không phải điểm của mọi tính năng tùy chọn hoặc điểm bảo đảm trên dự án thực.
+Hiện chưa có điểm tập thi hợp lệ cho cấu hình tích hợp sau khi sửa rò rỉ nhãn. Không dùng các điểm F1 cũ trong báo cáo. Trên tập phát triển, cổng đường đi đạt Precision 0,804 và Recall 0,346 với 0 lỗi dịch vụ; vì độ phủ thấp, không dùng cổng để loại cảnh báo.
