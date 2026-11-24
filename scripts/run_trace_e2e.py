@@ -148,7 +148,8 @@ def _semgrep_version() -> str:
         return "unavailable"
 
 
-def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, workers: int = 1, per_cwe: bool = False) -> int:
+def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, workers: int = 1, per_cwe: bool = False,
+         skills: bool = False) -> int:
     expected_file = bench / "expectedresults-0.1.csv"
     code_root = bench / "testcode"
     if not expected_file.is_file() or not code_root.is_dir():
@@ -161,7 +162,8 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
     llm = OpenAICompatLLM.from_env(max_tokens=8192)
     config = Config(semgrep_config=str(ROOT / "rules" / "semgrep-oss-full"),
                     mode="research", workers=workers, language="python",
-                    agentgg_playbooks=True, trace_routes=False, verify_paths=False)
+                    agentgg_playbooks=True, trace_routes=False, verify_paths=False,
+                    project_skills=skills, skills_root=str(bench))
     pipeline = Pipeline(SingleLLM(llm), config, llm=llm)
     detected = pipeline.detect(code_root)
     if "semgrep" in pipeline.stats.get("skipped", {}):
@@ -231,7 +233,7 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
                  api_errors=api_errors, valid_for_metrics=api_errors == 0,
                  ci=_bootstrap(names, expected, predicted))
     work_dir = Path(os.environ.get("AEGIS_WORK") or ("D:/aegis_work" if Path("D:/").exists() else ROOT / ".aegis_work"))
-    out = output_dir or work_dir / f"benchmark_{which}{'_percwe' if per_cwe else ''}"
+    out = output_dir or work_dir / f"benchmark_{which}{'_percwe' if per_cwe else ''}{'_skills' if skills else ''}"
     out.mkdir(parents=True, exist_ok=True)
     (out / "findings.json").write_text(json.dumps(all_items, ensure_ascii=False, indent=1), encoding="utf-8")
     result = {
@@ -239,7 +241,7 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
         "benchmark": {"cases": len(names), "expected_sha256": hashlib.sha256(expected_file.read_bytes()).hexdigest(),
                       "dataset_sha256": _fingerprint(bench, expected_file)},
         "configuration": {"engines": ["aegis-semgrep", "python-trace"],
-                          "triage": "S1", "path_gate": False, "multiagent": False,
+                          "triage": "S1", "project_skills": skills, "path_gate": False, "multiagent": False,
                           "route_selection": ("highest-ranked route per case and CWE" if per_cwe else "highest-ranked route per case") + ", independent of expected CWE",
                           "workers": workers, "temperature": 0.0, "max_tokens": 8192,
                           "min_request_interval_seconds": llm._min_request_interval,
@@ -280,9 +282,11 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--routes-per-cwe", action="store_true",
                         help="Thử nghiệm: giữ tuyến điểm cao nhất cho từng loại lỗi trong mỗi ca (mặc định: một tuyến mỗi ca).")
+    parser.add_argument("--project-skills", action="store_true",
+                        help="Tự sinh kỹ năng theo dự án (vai trò bảo mật của hàm tiện ích) trước khi lọc.")
     return parser.parse_args(argv)
 
 
 if __name__ == "__main__":
     args = parse_args()
-    raise SystemExit(main(args.split, args.benchmark_root, args.output_dir, args.workers, args.routes_per_cwe))
+    raise SystemExit(main(args.split, args.benchmark_root, args.output_dir, args.workers, args.routes_per_cwe, args.project_skills))

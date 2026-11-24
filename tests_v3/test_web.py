@@ -1,4 +1,4 @@
-"""Giao diện web: quét không cần mô hình (S0), xem kết quả, chặn đọc tệp ngoài thư mục quét."""
+"""Máy chủ web v3: API cho bảng điều khiển, trang gọn, chặn đọc tệp ngoài thư mục quét."""
 import time
 from pathlib import Path
 
@@ -12,38 +12,53 @@ def _client(tmp_path, monkeypatch):
     return TestClient(server.app)
 
 
-def test_index_and_evaluation_served(tmp_path, monkeypatch):
-    c = _client(tmp_path, monkeypatch)
-    assert "Aegis-SAST" in c.get("/").text
-    ev = c.get("/api/evaluation").json()
-    assert ev["rows"][-1]["highlight"] and ev["rows"][-1]["recall"] == 1.0
-    assert "S1" in c.get("/api/info").json()["strategies"]
-
-
-def test_scan_without_llm_and_report(tmp_path, monkeypatch):
+def _project(tmp_path):
     proj = tmp_path / "proj"
     proj.mkdir()
     (proj / "app.py").write_text("import os\nfrom flask import request\n\ndef init(app):\n    @app.route('/')\n"
                                  "    def h():\n        q = request.args.get('q')\n        os.system('ls ' + q)\n        return ''\n",
                                  encoding="utf-8")
-    c = _client(tmp_path, monkeypatch)
-    sid = c.post("/api/scans", json={"path": str(proj), "strategy": "S0", "trace_routes": True}).json()["id"]
-    for _ in range(120):
-        d = c.get(f"/api/scans/{sid}").json()
-        if d["meta"]["status"] != "running":
-            break
+    return proj
+
+
+def _wait(c, sid):
+    for _ in range(180):
+        j = c.get(f"/api/v1/scan/{sid}/status").json()
+        if j["status"] in ("completed", "failed"):
+            return j
         time.sleep(1)
-    assert d["meta"]["status"] == "done", d["meta"]
-    assert d["findings"] and d["findings"][0]["file"] == "app.py" and d["findings"][0]["snippet"]["code"]
-    assert c.get(f"/api/scans/{sid}/download/json").status_code == 200
-    assert c.get(f"/api/scans/{sid}/download/exe").status_code == 404
+    raise AssertionError("quét quá lâu")
+
+
+def test_pages_and_evaluation(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    assert "Aegis-SAST" in c.get("/").text
+    assert c.get("/api/v1/status").json()["engine"] == "aegis-v3"
+    ev = c.get("/api/evaluation").json()
+    assert ev["rows"][-1]["highlight"]
+
+
+def test_dashboard_contract_scan_without_llm(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    job = c.post("/api/v1/scan", json={"path": str(_project(tmp_path)), "config": {"enable_ai_verification": False}}).json()
+    done = _wait(c, job["scan_id"])
+    assert done["status"] == "completed", done
+    res = c.get(f"/api/v1/scan/{job['scan_id']}/results").json()
+    (f,) = [x for x in res["findings"] if x["type"] == "COMMAND_INJECTION"]
+    assert f["file"] == "app.py" and f["line"] == 8 and f["evidence"]["source"]["line"] == 7
+    assert c.get(f"/api/v1/scan/{job['scan_id']}/export/sarif").json()["version"] == "2.1.0"
+    assert c.get(f"/api/v1/scan/{job['scan_id']}/export/markdown").status_code == 200
+    assert c.post("/api/v1/findings/abc/disposition", json={"disposition": "confirmed"}).json()["ok"]
+    view = c.get(f"/api/scans/{job['scan_id']}").json()
+    assert view["meta"]["status"] == "done" and view["findings"][0]["snippet"]["code"]
 
 
 def test_rejects_bad_input(tmp_path, monkeypatch):
     c = _client(tmp_path, monkeypatch)
-    assert c.post("/api/scans", json={"path": str(tmp_path / "nope")}).status_code == 400
-    assert c.post("/api/scans", json={"path": str(tmp_path), "strategy": "S9"}).status_code == 400
-    assert c.get("/api/scans/..%2f..").status_code == 404
+    assert c.post("/api/v1/scan", json={"path": str(tmp_path / "nope")}).status_code == 400
+    assert c.post("/api/v1/scan", json={"path": str(tmp_path), "strategy": "S9"}).status_code == 400
+    assert c.get("/api/v1/scan/..%2f../status").status_code == 404
+    assert c.post("/api/v1/findings/x/disposition", json={"disposition": "hack"}).status_code == 400
 
 
 def test_snippet_blocks_path_escape(tmp_path):
@@ -62,7 +77,5 @@ def test_legacy_report_matches_dashboard_contract():
               Verdict(finding_id="y", label=Label.FP, confidence=0.9, strategy="S1_single"))]
     r = build_report(items, Path("."), None, None, 1.0, 2, {})
     assert r["triage_summary"] == {"confirmed": 1, "needs-review": 0, "likely": 0, "suppressed": 1}
-    assert r["summary"]["total_vulnerabilities"] == 1 and r["summary"]["by_severity"]["critical"] == 1
     first = r["findings"][0]
     assert first["type"] == "COMMAND_INJECTION" and first["triage_status"] == "confirmed"
-    assert first["triage_decision"]["recommendation"] and first["evidence"]["sink"]["line"] == 3

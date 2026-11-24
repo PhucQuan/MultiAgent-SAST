@@ -90,3 +90,8 @@ integrations/agentgg/agentgg-home/
 integrations/agentgg/agentgg-home-v1/
 integrations/**/.git/
 
+
+# Mã cũ và công cụ ngoài không còn thuộc sản phẩm (bản lưu ở thẻ legacy-truoc-don-dep)
+integrations/
+oss-scanner/
+.claude/

@@ -1,7 +1,0 @@
-interface:
-  display_name: "Aegis Hunt Agent"
-  short_description: "Hypothesis to CodeQL query with compile-fix loop"
-  default_prompt: "Use $aegis-v3-hunt-agent to hunt for vulnerabilities the base scanners missed."
-
-policy:
-  allow_implicit_invocation: true

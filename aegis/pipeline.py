@@ -41,6 +41,8 @@ class Config:
     language: str = "python"
     trace_routes: bool = False
     verify_paths: bool = False
+    project_skills: bool = False          # tự sinh kỹ năng theo dự án trước khi lọc
+    skills_root: str | None = None        # thư mục để đọc hàm tiện ích (mặc định: thư mục quét)
 
 
 @dataclass
@@ -138,6 +140,10 @@ class Pipeline:
                 for route in routes:
                     key = (route.file, route.line, route.cwe, route.api)
                     best.setdefault(key, route)  # generate_routes đã xếp theo điểm giảm dần
+                # Semgrep thường báo ở dòng nguồn, tuyến báo ở dòng điểm nguy hiểm: cùng một lỗi thì giữ bản của tuyến.
+                covered = {(r.file.replace("\\", "/"), r.cwe, ln) for r in best.values() for ln in [r.line, *r.source_lines]}
+                findings = [f for f in findings
+                            if (_relative_to(root, f.file), f.cwe, f.line) not in covered or f.origin == "trace"]
                 for route in best.values():
                     findings.append(Finding(
                         engine="trace", rule_id=f"trace.{route.cwe}", cwe=route.cwe,
@@ -164,6 +170,17 @@ class Pipeline:
 
     def evidence(self, root: Path, findings: list[Finding]) -> dict[str, EvidencePack]:
         packs = {f.id: build_evidence(f, root) for f in findings}
+        if self.cfg.project_skills and self.llm is not None and findings:
+            if getattr(self, "_skills", None) is None:
+                from .skills import synthesize
+                self._skills = synthesize(self.llm, Path(self.cfg.skills_root or root), self.cfg.language)
+                self.stats["project_skills"] = self._skills.stats
+            for f in findings:
+                try:
+                    text = (Path(root) / f.file).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                packs[f.id].items[1:1] = self._skills.for_file(text)   # ngay sau đoạn mã, trước tri thức chung (tránh bị cắt)
         if self.cfg.agentgg_playbooks:
             if self.knowledge is None:
                 self.knowledge = AgentGGKnowledge()

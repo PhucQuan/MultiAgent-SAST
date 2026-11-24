@@ -3,7 +3,7 @@ rem Chay Aegis tren Windows. Dung:
 rem   scripts\chay_aegis.cmd test                      chay bo test (khong can LLM)
 rem   scripts\chay_aegis.cmd scan D:\duong\dan\repo     quet + triage + kiem tra tuyen Python
 rem   scripts\chay_aegis.cmd bench D:\BenchmarkPython chay cau hinh benchmark chuan
-rem Truoc khi chay: pip install -r requirements-aegis.txt  va tao .env.local (xem HUONG_DAN_AEGIS_V3.md)
+rem Truoc khi chay: pip install -r requirements-aegis.txt  va tao .env.local (xem README.md)
 setlocal
 cd /d "%~dp0.."
 set PYTHONUTF8=1

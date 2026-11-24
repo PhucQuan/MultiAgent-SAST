@@ -1821,7 +1821,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
                       </div>
                       <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
                         Keep deterministic detection as the source of truth, then
-                        let AI re-review each triage record if Gemini is available.
+                        let the language model filter each alert with evidence (configured in .env.local).
                       </p>
                     </div>
                   </label>

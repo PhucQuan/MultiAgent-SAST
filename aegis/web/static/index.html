@@ -47,8 +47,7 @@ pre .hit{background:#5b2a24;display:block}
     <label>Thư mục dự án</label><input type="text" id="path" placeholder="Ví dụ: D:\du-an\ung-dung-flask">
     <div class="chips" id="examples"></div>
     <label>Cách lọc cảnh báo</label><select id="strategy"></select>
-    <label><input type="checkbox" id="trace" checked> Dùng phân tích đường đi dữ liệu giữa các hàm và tệp (tăng độ phủ)</label>
-    <p class="row"><button class="pri" id="go">Bắt đầu quét</button><span id="msg" class="mut"></span></p>
+       <p class="row"><button class="pri" id="go">Bắt đầu quét</button><span id="msg" class="mut"></span></p>
     <p class="mut">Cách lọc dùng mô hình ngôn ngữ cần cấu hình máy chủ mô hình trong tệp <code>.env.local</code>. Chọn "Không lọc" để chạy không cần mô hình.</p>
   </div>
   <div class="card"><h2>Các lượt quét gần đây</h2><div class="list" id="history"></div></div>
@@ -92,9 +91,9 @@ async function loadHistory(){
 }
 $("#go").onclick=async()=>{
   const btn=$("#go");btn.disabled=true;$("#msg").className="mut";$("#msg").textContent="Đang bắt đầu…";
-  try{const r=await api("/api/scans",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({path:$("#path").value.trim(),strategy:$("#strategy").value,trace_routes:$("#trace").checked})});
-    $("#msg").textContent="";show(r.id);
+  try{const r=await api("/api/v1/scan",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({path:$("#path").value.trim(),strategy:$("#strategy").value})});
+    $("#msg").textContent="";show(r.scan_id);
   }catch(e){$("#msg").className="err";$("#msg").textContent=e.message;}
   btn.disabled=false;loadHistory();
 };

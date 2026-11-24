@@ -1,7 +1,0 @@
-interface:
-  display_name: "Aegis Supply-Chain Reachability"
-  short_description: "SBOM + CVE reachability to cut SCA noise"
-  default_prompt: "Use $aegis-v3-supplychain to report only reachable dependency vulnerabilities."
-
-policy:
-  allow_implicit_invocation: true

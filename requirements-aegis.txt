@@ -1,10 +1,12 @@
-# Thư viện cần để chạy gói aegis (quét + chấm benchmark). Python 3.10 trở lên.
+# Thư viện để chạy Aegis-SAST (quét, giao diện web, chấm benchmark). Python 3.10 trở lên.
 pydantic>=2.0
 pyyaml>=6.0
 openai>=1.0
 semgrep>=1.50
+tree-sitter>=0.22
+tree-sitter-java>=0.21
+fastapi>=0.100
+uvicorn>=0.23
 # Chỉ cần nếu muốn vẽ lại sơ đồ và dựng file Word báo cáo:
 # matplotlib
 # python-docx
-fastapi>=0.100
-uvicorn>=0.23

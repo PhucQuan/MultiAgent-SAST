@@ -1,111 +1,85 @@
 # Aegis-SAST
 
-Aegis-SAST là công cụ phân tích tĩnh bảo mật có kết hợp mô hình ngôn ngữ. Hệ thống tìm cảnh báo bằng luật và phân tích mã, đóng gói bằng chứng, triage cảnh báo, kiểm tra một phần hồ sơ đường đi và xuất báo cáo để con người rà soát.
+Aegis-SAST là công cụ phân tích mã tĩnh (SAST) cho **Python và Java**, mục tiêu là **giữ độ phủ cao nhưng giảm cảnh báo sai** so với SAST truyền thống. Hệ thống kết hợp phân tích cấu trúc mã với mô hình ngôn ngữ, và mọi kết luận "báo nhầm" đều phải dựa trên bằng chứng có thật trong mã.
 
-## Kiến trúc
+## Cách hoạt động
 
 ```mermaid
 flowchart LR
-    A[Python Source Repository] --> B[AST Parsing and Call Graph]
-    A --> C[Aegis and Semgrep Static Rules]
-    B --> D[Source-to-Sink Route Candidates]
-    C --> E[Finding Normalization and Evidence]
-    D --> E
-    E --> F[Evidence-Grounded LLM Triage]
-    F --> G[Static Path Consistency Check]
-    G --> H[JSON, Markdown, SARIF Reports]
-    H --> I[OWASP Evaluation and Analyst Review]
+    A[Mã nguồn dự án] --> B[Bộ dò Semgrep]
+    A --> C[Đề cử tuyến: nguồn dữ liệu người dùng tới điểm nguy hiểm]
+    A --> S[Tự sinh kỹ năng theo dự án: vai trò bảo mật của hàm tiện ích]
+    B --> D[Gộp cảnh báo và đóng gói bằng chứng]
+    C --> D
+    S --> D
+    D --> E{Loại lỗi cần theo dõi luồng dữ liệu?}
+    E -- Không --> F[Luật kiểm tra thuật toán, cờ bảo mật]
+    E -- Có --> G[Bộ lọc có bằng chứng bằng mô hình ngôn ngữ]
+    F --> H[Báo cáo JSON, Markdown, SARIF và bảng điều khiển web]
+    G --> H
 ```
 
-## Hiện trạng và giới hạn
+1. **Đề cử tuyến bằng phân tích cấu trúc mã.** Python: đồ thị lời gọi giữa các hàm và tệp. Java: cây cú pháp, theo dõi dữ liệu trong phương thức, kể cả qua bộ sưu tập và lớp bọc yêu cầu, và đọc cấu hình `.properties` của dự án.
+2. **Tự sinh kỹ năng theo dự án.** Trước khi lọc, mô hình đọc mã thật của các hàm tiện ích dùng chung và các tệp chúng dùng, rồi ghi lại vai trò bảo mật của từng hàm (nguồn, làm sạch, chuyển tiếp, điểm nguy hiểm, trung tính). Mỗi mục được kiểm chứng bằng mã; mục không qua bị hạ mức. Bước này không đọc nhãn benchmark.
+3. **Phân loại có bằng chứng.** Mô hình chỉ được loại một cảnh báo khi trích dẫn được vị trí có thật trong gói bằng chứng. Thiếu căn cứ thì cảnh báo vẫn được giữ để người xem.
+4. **Luật cho loại lỗi không cần luồng dữ liệu** (băm yếu, mã hóa yếu, số ngẫu nhiên yếu, cookie thiếu cờ secure).
 
-- Có khung phân tích nhiều ngôn ngữ; Python là phạm vi nghiên cứu sâu nhất. Đề cử tuyến và xác minh đường đi hiện tập trung vào Python.
-- Có luồng quét kết hợp Aegis và Semgrep, mô hình finding/bằng chứng/kết luận, báo cáo JSON/Markdown/SARIF và giao diện xem báo cáo.
-- Pipeline nghiên cứu có thể bật đề cử tuyến nguồn–điểm nguy hiểm, triage một lượt bằng LLM, hội đồng nhiều vai chọn lọc và kiểm tra đường đi bằng mã. Các bước dùng LLM không phải lúc nào cũng tất định.
-- Bộ kiểm tra đường đi chưa chứng minh hiệu lực của mọi sanitizer. Khi không đủ bằng chứng, kết quả cần được con người rà soát.
-- Các nhánh sinh luật, truy vấn CodeQL, phân tích phụ thuộc và kiểm chứng động là tùy chọn; không được gộp vào số benchmark nếu chưa chạy trong cùng phép đo.
+## Cài đặt
 
-## Cài đặt nhanh
-
-Yêu cầu Python 3.12 được khuyến nghị. Trên Windows PowerShell:
+Python 3.10 trở lên; Node.js nếu muốn dùng bảng điều khiển web.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements-aegis.txt
 python -m pip install -r requirements-dev.txt
-```
-
-Kiểm tra gói và lệnh:
-
-```powershell
 python -m pytest tests_v3 -q
-python -m aegis --help
 ```
 
-## Quét một dự án Python
+Sao chép `.env.example` thành `.env.local` và điền máy chủ mô hình (địa chỉ kết thúc bằng `/v1`), khóa và tên mô hình. Không có mô hình vẫn quét được, chỉ không có bước lọc.
 
-Tạo cấu hình LLM cục bộ trong `.env.local` nếu muốn triage bằng mô hình. Không đưa khóa truy cập vào kho mã. Địa chỉ dịch vụ tương thích OpenAI cần kết thúc bằng `/v1`.
+## Dùng
 
-```text
-OPENAI_COMPATIBLE_BASE_URL=https://<may-chu>/v1
-OPENAI_COMPATIBLE_API_KEY=<khoa-cua-ban>
-OPENAI_COMPATIBLE_MODEL=<ten-mo-hinh>
-AEGIS_WORK=D:/aegis_work
-```
-
-Quét một dự án Python bằng bộ phân tích và S1:
-
-```powershell
-python -m aegis --mode research --workers 1 scan "D:\duong-dan\du-an" --strategy S1 --trace-routes --config rules/semgrep-oss-full -o "D:\aegis_work\ket-qua-quet"
-```
-
-Kết quả gồm JSON, Markdown và SARIF. Khi chưa đủ bằng chứng, cảnh báo được giữ để rà soát; bộ kiểm tra đường đi thử nghiệm không được dùng để loại cảnh báo trong cấu hình benchmark chuẩn.
-
-## Giao diện web
-
-Một lệnh mở cả máy chủ quét và bảng điều khiển (cần Node.js; lần đầu chạy `npm.cmd install` trong `apps/findings-dashboard`):
+**Giao diện web** (lần đầu chạy `npm.cmd install` trong `apps/findings-dashboard`):
 
 ```powershell
 scripts\chay_web.cmd
 ```
 
-Mở `http://localhost:3000`, bấm **New scan**, nhập thư mục dự án Python rồi bật "Enable AI triage overlay" để dùng bộ lọc có bằng chứng bằng mô hình (không bật thì chạy không cần mô hình). Bảng điều khiển hiện cảnh báo, đường đi dữ liệu từ nguồn tới điểm nguy hiểm, mã nguồn, lập luận và gợi ý sửa. Máy chủ quét luôn chạy Aegis v3 (phân tích tuyến cộng bộ lọc có bằng chứng).
+Mở `http://localhost:3000`, bấm **New scan**, nhập thư mục dự án và bật "Enable AI triage overlay" để dùng bộ lọc có bằng chứng. Bảng điều khiển hiện cảnh báo, đường đi dữ liệu, mã nguồn, lập luận và gợi ý sửa; xuất được SARIF và Markdown. Không có Node.js thì `python -m aegis serve` mở trang gọn ở `http://localhost:8000`.
 
-Nếu không có Node.js, `python -m aegis serve` mở một trang gọn (cổng 8000) chỉ gồm quét, xem kết quả và bảng so sánh với SAST truyền thống.
-
-## Chấm OWASP Benchmark Python
-
-Tải OWASP Benchmark Python 0.1 và giải nén; thư mục gốc cần có `testcode/` và đúng tệp `expectedresults-0.1.csv`. Lệnh dưới đây chạy cấu hình cố định và sinh bảng theo nhóm CWE cùng TP, FP, FN, TN, Precision, Recall và F1:
+**Dòng lệnh:**
 
 ```powershell
-scripts\chay_aegis.cmd bench "D:\BenchmarkPython"
+python -m aegis scan "D:\du-an" --strategy S1 --trace-routes --config rules/semgrep-oss-full -o "D:\aegis_work\ket-qua"
 ```
 
-Kết quả ở `D:\aegis_work\owasp_benchmark_standard\summary.json`. Hồ sơ ghi mã phiên bản, dấu vân tay dữ liệu, lời nhắc, tên mô hình và máy chủ đã bỏ thông tin nhạy cảm. Cấu hình cố định gồm bộ dò Aegis và Semgrep, đề cử tuyến Python và S1; giữ cảnh báo khi thiếu bằng chứng; không bật cổng hay hội đồng nhiều vai.
+## Chấm OWASP Benchmark
 
-Nếu lệnh kết thúc với lỗi gọi API, bảng được đánh dấu không hợp lệ và không dùng để báo cáo. Mô hình bên ngoài có thể thay đổi cách trả lời giữa các lần chạy; dùng đúng phiên bản, máy chủ và dấu vân tay trong tệp kết quả khi so sánh hai máy. Không chỉnh lời nhắc dựa trên tập thi.
+```powershell
+python scripts/run_trace_e2e.py dev --benchmark-root "D:\BenchmarkPython" --routes-per-cwe --project-skills
+python scripts/run_java_benchmark.py dev --benchmark-root "D:\BenchmarkJava" --project-skills
+```
 
-**Lưu ý về bằng chứng hiện có:** các điểm triage trước đây trên tập thi 887 ca đã bị rút khỏi kết luận sau khi phát hiện bộ chạy cũ dùng nhãn CWE để chọn tuyến trước khâu triage. Tập thi này đã được dùng để dò lỗi phương pháp, nên kết quả chạy lại không còn là đánh giá giữ kín độc lập. Cần bộ dữ liệu kiểm chứng mới để đưa ra điểm tích hợp có thể trích dẫn trong nghiên cứu. Đường cơ sở lịch sử Aegis + Semgrep không triage đạt 14,91/100 theo scorecard OWASP trên 1.230 ca; đây không phải điểm của toàn pipeline.
+Mỗi bộ benchmark được chia cố định thành tập phát triển (`dev`) và tập thi (`test`) theo băm tên ca. Chỉ chỉnh trên `dev`; `test` chạy một lần sau khi khóa cấu hình. Việc chọn tuyến không đọc nhãn chuẩn; nhãn chỉ dùng để chấm sau cùng. Lượt chạy có lỗi gọi API bị đánh dấu không hợp lệ.
+
+Kết quả hiện có và các giới hạn nằm ở [docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md](docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md).
 
 ## Cấu trúc kho mã
 
-- `aegis/`: pipeline nghiên cứu v3, CLI, phân tích tuyến, triage, báo cáo và đánh giá.
-- `aegis_sast/`: lõi quét và các thành phần sản phẩm đa ngôn ngữ.
-- `tests_v3/`, `tests/`: kiểm thử cho hai vùng triển khai.
-- `docs/thesis/`: tài liệu khóa luận, kiến trúc, kết quả và kế hoạch nghiên cứu.
-- `scripts/`: lệnh quét, chấm, xuất và kiểm tra môi trường.
+| Thư mục | Nội dung |
+|---|---|
+| `aegis/` | Lõi: bộ dò, đề cử tuyến Python/Java (`trace/`), kỹ năng theo dự án (`skills/`), bộ lọc (`triage/`), tri thức (`knowledge/`), máy chủ web (`web/`) |
+| `apps/findings-dashboard/` | Bảng điều khiển web (Next.js) |
+| `rules/semgrep-oss-full/` | Bộ luật Semgrep dùng cho bộ dò |
+| `scripts/` | Lệnh chạy web, quét, chấm benchmark |
+| `tests_v3/` | Kiểm thử |
+| `examples/` | Mã có lỗ hổng để thử nhanh |
+| `docs/thesis/` | Tài liệu khóa luận |
 
-## Tài liệu nên đọc
+Mã của các phiên bản cũ (`aegis_sast`, `backend`, `ai`, tích hợp AgentGG...) đã được gỡ khỏi nhánh chính; bản lưu ở thẻ Git `legacy-truoc-don-dep`.
 
-- [Tổng quan hiện trạng](docs/thesis/00-tong-hop-da-lam.md)
-- [Kiến trúc hiện tại và hướng hoàn thiện](docs/thesis/04-kien-truc-muc-tieu.md)
-- [Tổng kết nghiệm thu: giảm báo nhầm so với SAST truyền thống](docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md)
-- [Kết quả OWASP và hướng cải thiện](docs/thesis/127-ket-qua-tap-thi-va-huong-cai-thien.md)
-- [Thiết kế nghiên cứu trên CVE](docs/thesis/126-thiet-ke-agent-lan-theo-ma-tim-cve.md)
-- [Hướng dẫn chạy v3](HUONG_DAN_AEGIS_V3.md)
+## Giới hạn
 
-## Tình trạng hoàn thiện
-
-Đây là nguyên mẫu nghiên cứu có thể cài đặt, chạy và đánh giá theo một cấu hình benchmark chuẩn. Dự án chưa đạt mức tuyên bố bao phủ mọi lỗ hổng hay sẵn sàng thay thế một nền tảng SAST vận hành thực tế. Các giới hạn chính là chênh lệch độ sâu giữa ngôn ngữ, bỏ sót của bước phát hiện/đề cử, biến thiên từ dịch vụ mô hình và quy mô nhỏ của đánh giá CVE thực.
+- Kết quả benchmark là trên OWASP Benchmark, bộ mã sinh tự động có cấu trúc lặp lại; chưa kiểm chứng trên lỗ hổng thật (CVE).
+- Phân tích Java hiện theo dõi dữ liệu trong phạm vi một phương thức; Python có phân tích liên tệp.
+- Kết quả phụ thuộc mô hình ngôn ngữ và không hoàn toàn tất định; hồ sơ chạy ghi tên mô hình và dấu vân tay lời nhắc.

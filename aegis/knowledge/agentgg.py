@@ -20,7 +20,8 @@ import yaml
 from ..context.sca import Retriever
 from ..ir.models import Evidence, Finding
 
-DEFAULT_HOME = Path(__file__).resolve().parents[2] / "integrations/agentgg/agentgg-home/agentgg-agents/agents"
+# Playbook AgentGG (Apache 2.0) được chép sẵn trong gói để bản clone mới cũng có tri thức tham khảo.
+DEFAULT_HOME = Path(__file__).resolve().parent / "playbooks"
 
 # Danh mục AgentGG -> CWE đại diện (chỉ để gợi ý khi finding thiếu CWE).
 CATEGORY_CWE = {"injection": "CWE-89", "auth": "CWE-287", "cryptography": "CWE-327", "secrets": "CWE-798",

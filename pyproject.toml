@@ -1,63 +1,40 @@
 [tool.poetry]
 name = "aegis-sast"
-version = "1.0.0"
-description = "AI-Powered Static Application Security Testing CLI Tool for Pentesters"
-authors = ["PhucQuan <phucquan@example.com>"]
+version = "3.0.0"
+description = "SAST nhiều tầng cho Python và Java: đề cử tuyến bằng phân tích cấu trúc mã, lọc cảnh báo có bằng chứng bằng mô hình ngôn ngữ"
+authors = ["PhucQuan"]
 readme = "README.md"
 license = "MIT"
-homepage = "https://github.com/PhucQuan/aegis-sast"
-repository = "https://github.com/PhucQuan/aegis-sast"
-keywords = ["security", "sast", "static-analysis", "pentesting", "vulnerability-detection", "ai"]
-packages = [{include = "aegis_sast"}, {include = "aegis"}]
+repository = "https://github.com/PhucQuan/MultiAgent-SAST"
+keywords = ["security", "sast", "static-analysis", "llm", "false-positive-reduction"]
+packages = [{include = "aegis"}]
+include = ["aegis/web/static/*", "aegis/web/data/*", "aegis/knowledge/playbooks/**/*"]
 
 [tool.poetry.dependencies]
 python = "^3.10"
-tree-sitter = ">=0.22.0"
-tree-sitter-python = ">=0.22.0"
-tree-sitter-javascript = ">=0.21.0"
-tree-sitter-java = ">=0.21.0"
-tree-sitter-php = ">=0.21.0"
-click = "^8.1.0"
-google-genai = {version = ">=0.3.0", optional = true}
-langgraph = {version = ">=1.2.10,<2.0.0", optional = true}
-openai = {version = ">=1.0.0", optional = true}
-pydantic-settings = {version = ">=2.0.0", optional = true}
-diskcache = "^5.6.0"
-tqdm = "^4.66.0"
-rich = "^13.7.0"
-pyyaml = "^6.0"
 pydantic = "^2.0"
-tenacity = "^8.2.0"
-fastapi = ">=0.115.0"
-uvicorn = {version = ">=0.30.0", extras = ["standard"]}
+pyyaml = "^6.0"
+openai = ">=1.0"
+semgrep = ">=1.50"
+tree-sitter = ">=0.22"
+tree-sitter-java = ">=0.21"
+fastapi = ">=0.100"
+uvicorn = ">=0.23"
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^8.0.0"
-pytest-cov = "^4.1.0"
-black = "^24.0.0"
-ruff = "^0.1.0"
+pytest = "^8.0"
+httpx = ">=0.25"
 
 [tool.poetry.scripts]
-aegis-sast = "aegis_sast.cli:main"
 aegis = "aegis.cli:main"
-
-[tool.poetry.extras]
-ai = ["google-genai", "langgraph", "openai", "pydantic-settings"]
 
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
 
-[tool.black]
-line-length = 100
-target-version = ['py310']
-
 [tool.ruff]
-line-length = 100
+line-length = 130
 target-version = "py310"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = "test_*.py"
-python_functions = "test_*"
-addopts = "-v"
+testpaths = ["tests_v3"]
