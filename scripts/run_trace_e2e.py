@@ -47,15 +47,16 @@ CATEGORY_LABELS = {
 CASE_RE = re.compile(r"(BenchmarkTest\d+)", re.IGNORECASE)
 
 
-def select_best_routes(routes, names):
-    """Chọn tuyến có điểm cao nhất mỗi ca, không nhận hay đọc CWE nhãn chuẩn."""
+def select_best_routes(routes, names, per_cwe=False):
+    """Chọn tuyến có điểm cao nhất mỗi ca (hoặc mỗi cặp ca và loại lỗi), không nhận hay đọc CWE nhãn chuẩn."""
     allowed = set(names)
     best = {}
     for route in routes:
         match = CASE_RE.search(str(route.file).replace("\\", "/"))
         case = match.group(1) if match else None
-        if case in allowed and (case not in best or route.score > best[case].score):
-            best[case] = route
+        key = (case, route.cwe) if per_cwe else case
+        if case in allowed and (key not in best or route.score > best[key].score):
+            best[key] = route
     return best
 
 
@@ -147,7 +148,7 @@ def _semgrep_version() -> str:
         return "unavailable"
 
 
-def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, workers: int = 1) -> int:
+def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, workers: int = 1, per_cwe: bool = False) -> int:
     expected_file = bench / "expectedresults-0.1.csv"
     code_root = bench / "testcode"
     if not expected_file.is_file() or not code_root.is_dir():
@@ -181,9 +182,10 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
             findings.append(finding)
 
     surface = Surface(bench)
-    best_routes = select_best_routes(generate_routes(surface), selected_ids)
+    best_routes = select_best_routes(generate_routes(surface), selected_ids, per_cwe)
     route_flow = {}
-    for case, route in best_routes.items():
+    for route in best_routes.values():
+        case = _case_id(route.file)
         finding = Finding(engine="trace", rule_id=f"trace.{route.cwe}", cwe=route.cwe,
                           file=f"{case}.py", line=route.line, severity="medium",
                           message=f"{route.label}: {route.api}; {route.hops} lời gọi",
@@ -229,7 +231,7 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
                  api_errors=api_errors, valid_for_metrics=api_errors == 0,
                  ci=_bootstrap(names, expected, predicted))
     work_dir = Path(os.environ.get("AEGIS_WORK") or ("D:/aegis_work" if Path("D:/").exists() else ROOT / ".aegis_work"))
-    out = output_dir or work_dir / f"benchmark_{which}"
+    out = output_dir or work_dir / f"benchmark_{which}{'_percwe' if per_cwe else ''}"
     out.mkdir(parents=True, exist_ok=True)
     (out / "findings.json").write_text(json.dumps(all_items, ensure_ascii=False, indent=1), encoding="utf-8")
     result = {
@@ -238,7 +240,7 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
                       "dataset_sha256": _fingerprint(bench, expected_file)},
         "configuration": {"engines": ["aegis-semgrep", "python-trace"],
                           "triage": "S1", "path_gate": False, "multiagent": False,
-                          "route_selection": "highest-ranked route per case, independent of expected CWE",
+                          "route_selection": ("highest-ranked route per case and CWE" if per_cwe else "highest-ranked route per case") + ", independent of expected CWE",
                           "workers": workers, "temperature": 0.0, "max_tokens": 8192,
                           "min_request_interval_seconds": llm._min_request_interval,
                           "retries": llm.retries, "model": llm.model,
@@ -276,9 +278,11 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--benchmark-root", type=Path, default=BENCH)
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--routes-per-cwe", action="store_true",
+                        help="Thử nghiệm: giữ tuyến điểm cao nhất cho từng loại lỗi trong mỗi ca (mặc định: một tuyến mỗi ca).")
     return parser.parse_args(argv)
 
 
 if __name__ == "__main__":
     args = parse_args()
-    raise SystemExit(main(args.split, args.benchmark_root, args.output_dir, args.workers))
+    raise SystemExit(main(args.split, args.benchmark_root, args.output_dir, args.workers, args.routes_per_cwe))

@@ -14,6 +14,8 @@ OWASP Benchmark Python cung cấp ca có lỗ hổng và ca an toàn theo từng
 |---|---|---:|---|
 | Aegis + Semgrep, không triage | 1.230 ca, 14 nhóm lỗi | 14,91/100 điểm OWASP; Precision 0,439; Recall 0,356; F1 0,393 | Đường cơ sở lịch sử của bộ dò |
 | Pipeline tích hợp gồm phát hiện, đề cử tuyến và S1 | Tập thi 887 ca | Chưa có điểm hợp lệ | Điểm cũ bị rút do lỗi phương pháp; không chạy lại trên cùng tập |
+| Tuyến một mỗi ca + S1 (cấu hình chuẩn hiện tại) | Tập phát triển, 343 ca (130 thật) | Precision 0,832; Recall 0,838; F1 0,835; OWASP 76,58; 0 lỗi API | Số sơ bộ hợp lệ; bỏ sót toàn bộ 21 ca băm yếu |
+| Tuyến mỗi loại lỗi + S1 (ứng viên, cờ thử nghiệm) | Tập phát triển, 343 ca (130 thật) | Precision 0,833; Recall 1,000; F1 0,909; OWASP 83,29; 0 lỗi API | Số sơ bộ hợp lệ; chọn tuyến không đọc nhãn; cần khóa trước khi đo trên tập giữ kín |
 | Cổng loại cảnh báo theo hồ sơ đường đi | Tập phát triển | Precision 0,804; Recall 0,346; 0 lỗi dịch vụ | Không dùng để loại cảnh báo; độ phủ quá thấp |
 
 Các số trên không được cộng hoặc ghép thành một điểm duy nhất. Phép đo đầu là bộ dò không triage; phép đo thứ hai là pipeline nghiên cứu tích hợp; phép đo thứ ba chỉ đánh giá bộ kiểm tra đường đi trên tập phát triển.
@@ -78,3 +80,7 @@ OWASP Benchmark là tập tổng hợp, không thay thế kiểm chứng trên p
 **Giá trị trình diễn:** quét dự án Python, xem cảnh báo cùng bằng chứng, xuất báo cáo và chạy một lệnh chấm có hồ sơ cấu hình tái lập.
 
 Không tuyên bố hệ thống tìm được mọi lỗ hổng, tự chủ phát hiện mọi CVE hoặc đạt mức sẵn sàng vận hành thay thế sản phẩm SAST chuyên dụng.
+
+## 9. Ghi chú về hai cách chọn tuyến (cập nhật)
+
+Cấu hình chuẩn giữ một tuyến điểm cao nhất mỗi ca. Với nhóm băm yếu, tuyến này thua tuyến của loại lỗi khác trong cùng tệp nên 21/21 ca bị bỏ sót. Cách giữ một tuyến điểm cao nhất cho **từng loại lỗi** trong mỗi ca (cờ `--routes-per-cwe`) vẫn không đọc nhãn CWE và đưa độ phủ trên tập phát triển từ 0,838 lên 1,000 với độ chính xác gần như không đổi (0,832 so với 0,833). Hai số này chỉ đo trên tập phát triển. Nếu chọn cách này làm cấu hình chuẩn thì phải khóa trước, rồi đo một lần trên bộ dữ liệu giữ kín mới; không dùng tập thi OWASP đã được dùng để dò lỗi phương pháp. Các nhóm còn báo nhầm nhiều nhất ở tập phát triển: duyệt đường dẫn (10/27), XXE (4/8), XPath (4/33), XSS (4/18), LDAP (3/3).

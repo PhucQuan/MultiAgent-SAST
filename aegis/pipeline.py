@@ -49,6 +49,14 @@ class ScanResult:
     stats: dict
 
 
+def _relative_to(root: Path, file: str) -> str:
+    """Đưa đường dẫn về dạng tương đối so với thư mục quét (dấu gạch chéo xuôi) để gộp trùng giữa các bộ dò và không lộ đường dẫn máy."""
+    try:
+        return Path(file).resolve().relative_to(Path(root).resolve()).as_posix()
+    except (ValueError, OSError):
+        return file.replace("\\", "/")
+
+
 def _dedupe(fs: list[Finding]) -> list[Finding]:
     seen, out = {}, []
     for f in fs:
@@ -139,6 +147,8 @@ class Pipeline:
                     "resolved_calls": self._trace_surface.stats["resolved_calls"],
                     "unresolved_calls": self._trace_surface.stats["unresolved_calls"],
                 }
+        for f in findings:
+            f.file = _relative_to(root, f.file)
         return _dedupe(findings)
 
     @staticmethod

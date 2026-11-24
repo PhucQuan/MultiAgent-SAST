@@ -417,6 +417,18 @@ def test_benchmark_route_selection_does_not_read_expected_cwe():
     assert chosen["BenchmarkTest00001"] is higher
 
 
+def test_benchmark_route_selection_per_cwe_keeps_each_type():
+    from types import SimpleNamespace as NS
+
+    from scripts.run_trace_e2e import select_best_routes
+
+    a = NS(file="testcode/BenchmarkTest00001.py", cwe="CWE-79", score=1.0)
+    b = NS(file="testcode/BenchmarkTest00001.py", cwe="CWE-22", score=3.0)
+    c = NS(file="testcode/BenchmarkTest00001.py", cwe="CWE-22", score=2.0)
+    chosen = select_best_routes([a, b, c], {"BenchmarkTest00001"}, per_cwe=True)
+    assert sorted(map(id, chosen.values())) == sorted([id(a), id(b)])
+
+
 def test_package_entrypoint_imports():
     import importlib
 
@@ -461,3 +473,17 @@ def test_llm_answer_survives_cache_write_failure(tmp_path, monkeypatch):
     blocker = tmp_path / "file"
     blocker.write_text("x", encoding="utf-8")
     assert OpenAICompatLLM("m", base_url="http://127.0.0.1:9", api_key="k", cache_dir=blocker / "sub").cache_dir is None
+
+
+def test_pipeline_normalizes_finding_paths_relative_to_root(tmp_path):
+    from aegis.pipeline import _dedupe, _relative_to
+
+    (tmp_path / "pkg").mkdir()
+    absolute = str(tmp_path / "pkg" / "a.py")
+    assert _relative_to(tmp_path, absolute) == "pkg/a.py"
+    assert _relative_to(tmp_path, "pkg" + chr(92) + "a.py") == "pkg/a.py"
+    from aegis.ir.models import Finding
+
+    a = Finding(engine="semgrep", rule_id="r", cwe="CWE-78", file=_relative_to(tmp_path, absolute), line=5, message="m", origin="detector")
+    b = Finding(engine="trace", rule_id="t", cwe="CWE-78", file="pkg/a.py", line=5, message="m", origin="trace")
+    assert len(_dedupe([a, b])) == 1
