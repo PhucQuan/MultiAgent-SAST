@@ -1,0 +1,58 @@
+# 129. Tổng kết nghiệm thu: giảm báo nhầm so với SAST truyền thống
+
+Tài liệu này dùng cho buổi nghiệm thu. Mọi số đo là kết quả **sơ bộ trên tập phát triển** của OWASP Benchmark Python (343 ca, 130 ca có lỗ hổng thật, 213 ca an toàn). Không số nào là kết quả giữ kín; xem mục 5.
+
+## 1. Mục tiêu và ý tưởng chính
+
+Công cụ SAST truyền thống như Semgrep so khớp mẫu mã nên báo nhiều cảnh báo sai và bỏ sót lỗi cần theo dõi luồng dữ liệu qua nhiều hàm. Aegis-SAST kết hợp bộ dò tĩnh với các bước phân tích và mô hình ngôn ngữ để **giữ độ phủ cao nhưng loại bớt cảnh báo sai**. Điểm khác biệt nằm ở bốn kỹ thuật:
+
+1. **Đề cử tuyến bằng phân tích cấu trúc mã.** Dựng đồ thị lời gọi giữa các hàm và tệp, tìm các tuyến từ chỗ nhận dữ liệu người dùng tới điểm nguy hiểm theo từng loại lỗi, rồi xếp hạng. Bước này tìm được lỗi mà so khớp mẫu không thấy, và là nguồn của độ phủ.
+2. **Phân loại có bằng chứng.** Mỗi cảnh báo được đóng gói cùng đoạn mã, lời gọi liên quan, dấu hiệu làm sạch dữ liệu và tri thức của loại lỗi. Mô hình chỉ được kết luận "báo nhầm" khi trích dẫn được bằng chứng có thật trong gói; kết luận thiếu căn cứ bị hạ thành "chưa đủ bằng chứng" và cảnh báo vẫn được giữ. Nguyên tắc: **không bao giờ loại cảnh báo chỉ vì mô hình nói vậy**.
+3. **Kiểm tra đường đi bằng mã.** Khi mô hình khai đường đi của dữ liệu, một bộ kiểm tra không dùng mô hình xác minh từng chặng. Hiện chỉ dùng để bổ sung bằng chứng, chưa dùng để loại cảnh báo, vì thử loại cứng làm độ phủ rơi xuống 0,346.
+4. **Hội đồng nhiều vai chọn lọc.** Với cảnh báo mô hình kém chắc chắn, nhiều vai (bên buộc tội, bên bào chữa, trọng tài) tranh luận có bằng chứng. Đây là tùy chọn; chưa có số đo riêng trong quy trình chống rò rỉ, nên không tính vào kết quả bên dưới.
+
+## 2. Kết quả so với SAST truyền thống (tập phát triển, 0 lỗi gọi dịch vụ)
+
+Cách chấm: một ca được coi là "bị báo" khi có cảnh báo đúng loại lỗi của ca đó, đối chiếu với nhãn chuẩn chỉ sau khi quét xong.
+
+| Cấu hình | Báo đúng | Báo nhầm | Bỏ sót | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Semgrep, không lọc (SAST truyền thống) | 50 | 51 | 80 | 0,495 | 0,385 | 0,433 |
+| Semgrep + lọc bằng mô hình | 50 | 10 | 80 | 0,833 | 0,385 | 0,526 |
+| Semgrep + tuyến Python, không lọc | 130 | 117 | 0 | 0,526 | 1,000 | 0,690 |
+| **Aegis: Semgrep + tuyến Python + lọc có bằng chứng** | **130** | **26** | **0** | **0,833** | **1,000** | **0,909** |
+
+Đọc kết quả:
+- **Giảm báo nhầm:** bộ lọc có bằng chứng giảm báo nhầm 80% khi lọc riêng Semgrep (51 → 10) và 78% khi lọc kết hợp (117 → 26), mà không làm mất lỗ hổng thật nào.
+- **Tăng độ phủ:** tuyến từ phân tích cấu trúc nâng độ phủ từ 0,385 lên 1,000. Phần lớn độ phủ tăng đến từ nhóm băm yếu, mà Semgrep gắn nhãn loại lỗi lệch với nhãn chuẩn (CWE-327 so với CWE-328).
+- **Tổng hợp:** F1 từ 0,433 lên 0,909 trên cùng tập, cùng cách chấm.
+
+Điều kiện: cấu hình Aegis ở dòng cuối dùng cách chọn tuyến "mỗi loại lỗi trong mỗi ca" (cờ `--routes-per-cwe`), được chọn sau khi xem kết quả tập phát triển. Với cách chọn "một tuyến mỗi ca" ban đầu, F1 là 0,835 (Recall 0,838). Cả hai cách đều không đọc nhãn chuẩn khi chọn tuyến.
+
+## 3. Phân tích lỗi còn lại (tập phát triển)
+
+Báo nhầm tập trung ở duyệt đường dẫn (10/27 ca an toàn), XXE (4/8), XPath (4/33), XSS (4/18), LDAP (3/3). Nguyên nhân chính là các kiểu làm sạch dữ liệu mà mô hình chưa nhận ra: chuẩn hóa đường dẫn rồi kiểm tra thư mục gốc, truy vấn có tham số, danh sách giá trị cho phép, giá trị bị ghi đè ở nhánh điều kiện.
+
+## 4. Những gì hệ thống làm được và chưa làm được
+
+Làm được: quét thư mục mã Python, tìm cảnh báo bằng luật và tuyến, phân loại có bằng chứng, gộp cảnh báo trùng, xuất báo cáo JSON, Markdown và SARIF. Chạy thử trên ví dụ lỗi chèn lệnh nhiều tệp cho đúng 1 cảnh báo, đúng vị trí.
+
+Chưa làm được: phân tích liên tệp chỉ có cho Python; cổng loại cảnh báo theo đường đi chưa dùng được; hội đồng nhiều vai chưa có số đo độc lập; chưa kiểm chứng trên mã thật.
+
+## 5. Mối đe dọa tới tính hợp lệ (cần nói thẳng với hội đồng)
+
+- **Tập thi cũ đã bị dùng để dò lỗi phương pháp.** Các số F1 0,872 và tương tự trước đây đã bị rút vì bộ chạy cũ dùng nhãn loại lỗi để chọn tuyến. Không dùng lại tập này làm đánh giá giữ kín.
+- **Chọn cấu hình sau khi xem tập phát triển.** Cách chọn tuyến theo loại lỗi được chọn nhờ kết quả dev, nên số 0,909 có thể lạc quan. Chỉ số giữ kín mới có giá trị khẳng định.
+- **OWASP Benchmark là mã sinh tự động**, cấu trúc lặp lại; kết quả có thể tốt hơn so với mã thật.
+- **Mô hình ngôn ngữ không tất định hoàn toàn** và phụ thuộc máy chủ; hồ sơ chạy ghi mô hình, phiên bản mã và dấu vân tay dữ liệu.
+- **So sánh với Semgrep dùng bộ luật của dự án**, không phải mọi bộ luật thương mại.
+
+## 6. Việc cần làm để có kết luận khoa học vững
+
+1. Khóa cấu hình, rồi đo **một lần** trên bộ dữ liệu chưa từng dùng: khoảng 20–30 lỗ hổng Python thật (CVE) có bản vá công khai, theo thiết kế ở tài liệu 126, kèm cặp mã trước và sau vá để đo cả báo nhầm.
+2. Đo riêng hội đồng nhiều vai và bộ kiểm tra đường đi theo cặp trên tập phát triển trước khi tuyên bố đóng góp.
+3. Bổ sung kiến thức về kiểu làm sạch cho duyệt đường dẫn và XPath.
+
+## 7. Tái lập
+
+Lệnh chấm tập phát triển: `python scripts/run_trace_e2e.py dev --benchmark-root <thư mục benchmark> --routes-per-cwe`. Lệnh in bảng theo nhóm lỗi và ghi hồ sơ cấu hình. Nếu có lỗi gọi dịch vụ, lượt chạy bị đánh dấu không hợp lệ.

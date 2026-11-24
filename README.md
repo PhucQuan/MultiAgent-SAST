@@ -89,6 +89,7 @@ Nếu lệnh kết thúc với lỗi gọi API, bảng được đánh dấu kh�
 
 - [Tổng quan hiện trạng](docs/thesis/00-tong-hop-da-lam.md)
 - [Kiến trúc hiện tại và hướng hoàn thiện](docs/thesis/04-kien-truc-muc-tieu.md)
+- [Tổng kết nghiệm thu: giảm báo nhầm so với SAST truyền thống](docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md)
 - [Kết quả OWASP và hướng cải thiện](docs/thesis/127-ket-qua-tap-thi-va-huong-cai-thien.md)
 - [Thiết kế nghiên cứu trên CVE](docs/thesis/126-thiet-ke-agent-lan-theo-ma-tim-cve.md)
 - [Hướng dẫn chạy v3](HUONG_DAN_AEGIS_V3.md)
