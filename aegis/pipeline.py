@@ -58,10 +58,14 @@ def _relative_to(root: Path, file: str) -> str:
 
 
 def _dedupe(fs: list[Finding]) -> list[Finding]:
+    """Gộp cảnh báo trùng vị trí và loại lỗi. Khi trùng, ưu tiên bản từ tuyến dữ liệu vì nó mang kèm nguồn và đường đi."""
     seen, out = {}, []
     for f in fs:
         k = (f.file, f.line, f.cwe or f.rule_id)
         if k in seen:
+            if f.origin == "trace" and seen[k].origin != "trace":
+                out[out.index(seen[k])] = f
+                seen[k] = f
             continue
         seen[k] = f
         out.append(f)

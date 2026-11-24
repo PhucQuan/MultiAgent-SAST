@@ -6,3 +6,5 @@ semgrep>=1.50
 # Chỉ cần nếu muốn vẽ lại sơ đồ và dựng file Word báo cáo:
 # matplotlib
 # python-docx
+fastapi>=0.100
+uvicorn>=0.23

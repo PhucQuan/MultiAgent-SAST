@@ -1,0 +1,16 @@
+{
+  "dataset": "OWASP Benchmark Python, tập phát triển: 343 ca (130 có lỗ hổng thật, 213 an toàn)",
+  "note": "Kết quả sơ bộ trên tập phát triển; cấu hình được chọn sau khi xem tập này nên chưa phải đánh giá giữ kín. Việc chọn tuyến không đọc nhãn chuẩn.",
+  "rows": [
+    {"name": "Semgrep, không lọc (SAST truyền thống)", "tp": 50, "fp": 51, "fn": 80, "precision": 0.495, "recall": 0.385, "f1": 0.433},
+    {"name": "Semgrep + lọc có bằng chứng", "tp": 50, "fp": 10, "fn": 80, "precision": 0.833, "recall": 0.385, "f1": 0.526},
+    {"name": "Semgrep + tuyến Python, không lọc", "tp": 130, "fp": 117, "fn": 0, "precision": 0.526, "recall": 1.0, "f1": 0.690},
+    {"name": "Aegis: Semgrep + tuyến Python + lọc có bằng chứng", "tp": 130, "fp": 26, "fn": 0, "precision": 0.833, "recall": 1.0, "f1": 0.909, "highlight": true}
+  ],
+  "techniques": [
+    {"title": "Đề cử tuyến bằng phân tích cấu trúc mã", "text": "Dựng đồ thị lời gọi giữa các hàm và tệp, tìm đường đi dữ liệu từ nguồn người dùng tới điểm nguy hiểm. Đây là nguồn của độ phủ."},
+    {"title": "Phân loại có bằng chứng", "text": "Mô hình chỉ được loại cảnh báo khi trích dẫn bằng chứng có thật; thiếu căn cứ thì cảnh báo vẫn được giữ."},
+    {"title": "Kiểm tra đường đi bằng mã", "text": "Bộ kiểm tra không dùng mô hình xác minh từng chặng của đường đi dữ liệu mà mô hình khai."},
+    {"title": "Hội đồng nhiều vai chọn lọc", "text": "Với ca mô hình kém chắc chắn, bên buộc tội, bên bào chữa và trọng tài tranh luận có bằng chứng."}
+  ]
+}

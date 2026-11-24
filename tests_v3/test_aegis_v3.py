@@ -487,3 +487,14 @@ def test_pipeline_normalizes_finding_paths_relative_to_root(tmp_path):
     a = Finding(engine="semgrep", rule_id="r", cwe="CWE-78", file=_relative_to(tmp_path, absolute), line=5, message="m", origin="detector")
     b = Finding(engine="trace", rule_id="t", cwe="CWE-78", file="pkg/a.py", line=5, message="m", origin="trace")
     assert len(_dedupe([a, b])) == 1
+
+
+def test_dedupe_prefers_trace_finding_on_collision():
+    from aegis.ir.models import Finding
+    from aegis.pipeline import _dedupe
+
+    a = Finding(engine="semgrep", rule_id="r", cwe="CWE-78", file="a.py", line=5, message="m", origin="detector")
+    b = Finding(engine="trace", rule_id="t", cwe="CWE-78", file="a.py", line=5, message="m", origin="trace")
+    out = _dedupe([a, b])
+    assert len(out) == 1 and out[0].origin == "trace"
+    assert _dedupe([b, a])[0].origin == "trace"

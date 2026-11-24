@@ -8,7 +8,12 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 3600;
 
 const REPO_ROOT = path.resolve(/* turbopackIgnore: true */ process.cwd(), "..", "..");
-const BRIDGE_SCRIPT = path.join(REPO_ROOT, "scripts", "run_scan_pipeline_json.py");
+// Mặc định dùng Aegis v3 (đề cử tuyến + lọc có bằng chứng). Đặt AEGIS_BRIDGE=legacy để dùng bộ quét cũ.
+const BRIDGE_SCRIPT = path.join(
+  REPO_ROOT,
+  "scripts",
+  process.env.AEGIS_BRIDGE === "legacy" ? "run_scan_pipeline_json.py" : "run_aegis_v3_json.py",
+);
 const PYTHON_BIN = process.env.AEGIS_PYTHON ?? "python";
 const DEFAULT_BRIDGE_TIMEOUT_MS = 60 * 60 * 1000;
 const DEFAULT_PROGRESS_EVERY = 100;

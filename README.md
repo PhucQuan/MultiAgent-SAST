@@ -63,6 +63,18 @@ python -m aegis --mode research --workers 1 scan "D:\duong-dan\du-an" --strategy
 
 Kết quả gồm JSON, Markdown và SARIF. Khi chưa đủ bằng chứng, cảnh báo được giữ để rà soát; bộ kiểm tra đường đi thử nghiệm không được dùng để loại cảnh báo trong cấu hình benchmark chuẩn.
 
+## Giao diện web
+
+Một lệnh mở cả máy chủ quét và bảng điều khiển (cần Node.js; lần đầu chạy `npm.cmd install` trong `apps/findings-dashboard`):
+
+```powershell
+scripts\chay_web.cmd
+```
+
+Mở `http://localhost:3000`, bấm **New scan**, nhập thư mục dự án Python rồi bật "Enable AI triage overlay" để dùng bộ lọc có bằng chứng bằng mô hình (không bật thì chạy không cần mô hình). Bảng điều khiển hiện cảnh báo, đường đi dữ liệu từ nguồn tới điểm nguy hiểm, mã nguồn, lập luận và gợi ý sửa. Máy chủ quét luôn chạy Aegis v3 (phân tích tuyến cộng bộ lọc có bằng chứng).
+
+Nếu không có Node.js, `python -m aegis serve` mở một trang gọn (cổng 8000) chỉ gồm quét, xem kết quả và bảng so sánh với SAST truyền thống.
+
 ## Chấm OWASP Benchmark Python
 
 Tải OWASP Benchmark Python 0.1 và giải nén; thư mục gốc cần có `testcode/` và đúng tệp `expectedresults-0.1.csv`. Lệnh dưới đây chạy cấu hình cố định và sinh bảng theo nhóm CWE cùng TP, FP, FN, TN, Precision, Recall và F1:

@@ -45,7 +45,7 @@ _ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
         "AEGIS_ALLOWED_ORIGINS",
-        "http://localhost:3000,http://127.0.0.1:3000,"
+        "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3100,http://127.0.0.1:3100,"
         "http://localhost:8000,http://127.0.0.1:8000,"
         "http://localhost:8400,http://127.0.0.1:8400",
     ).split(",")
@@ -172,19 +172,14 @@ def _execute_scan_job(
     job.add_progress("init", f"Initiating multi-engine scan on {target_path.name}", engines=engines)
 
     try:
-        job.add_progress("engines", f"Executing engines: {', '.join(engines)}...")
-        raw_result = run_enterprise_scan(
-            target=str(target_path.resolve()),
-            output_dir=str(out_dir),
-            engines=engines,
-            options=options,
-            base_url=base_url,
-            api_key=api_key,
-            model=model,
-            allowed_roots=[
-                os.environ.get("AEGIS_ALLOWED_SCAN_ROOTS", str(PROJECT_ROOT))
-            ],
-        )
+        # Giao diện luôn dùng Aegis v3: đề cử tuyến bằng phân tích cấu trúc mã + lọc có bằng chứng (nếu bật AI).
+        from aegis.web.scan_service import run_scan
+
+        res = run_scan(target_path, bool(options.ai_triage), lambda stage, message: job.add_progress(stage, message))
+        report = res["report"]
+        raw_result = {"findings": report["findings"], "summary": report["summary"],
+                      "engines": [{"name": "aegis-v3", "files": res["files"]}]}
+        engines = ["aegis-v3"]
 
         job.add_progress("merge", "Normalizing and merging findings across all engines...")
 

@@ -59,6 +59,12 @@ def cmd_bench(a) -> int:
     return run_owasp_benchmark(a, llm, make_strategies)
 
 
+def cmd_serve(a) -> int:
+    from .web.server import serve
+    serve(a.host, a.port)
+    return 0
+
+
 def main(argv=None) -> int:
     for st in (sys.stdout, sys.stderr):
         if hasattr(st, "reconfigure"):
@@ -101,6 +107,11 @@ def main(argv=None) -> int:
     b.add_argument("--rounds", type=int, default=1)
     b.add_argument("-o", "--output", default="artifacts/aegis_v3/bench")
     b.set_defaults(fn=cmd_bench)
+
+    w = sub.add_parser("serve", help="mở giao diện web cục bộ")
+    w.add_argument("--host", default="127.0.0.1")
+    w.add_argument("--port", type=int, default=8000)
+    w.set_defaults(fn=cmd_serve)
 
     a = p.parse_args(argv)
     return a.fn(a)
