@@ -1,3 +1,4 @@
 -r requirements-aegis.txt
 pytest>=8.0
 httpx>=0.25
+pytest-cov>=5.0

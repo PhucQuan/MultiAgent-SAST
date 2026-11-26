@@ -15,7 +15,7 @@ Tài liệu phục vụ hai mục nộp hạn 30/11/2026: "Bản cam kết sản
 | P5 | Giao diện CLI, báo cáo JSON, Markdown, SARIF; bảng điều khiển web | Hoàn thành | `python -m aegis`, `apps/findings-dashboard` |
 | P6 | Bộ chấm benchmark có tách dev/test, khoảng tin cậy bootstrap, scorecard OWASP | Hoàn thành | `scripts/run_trace_e2e.py`, `scripts/run_java_benchmark.py`, `scripts/owasp_scorecard.py` |
 | P7 | Kiểm chứng trên CVE thật (Python 40, Java 20) | Đang làm: Python mới chạy 16 CVE hợp lệ, Java chưa chạy | `scripts/run_cve_eval.py`, tài liệu 132 |
-| P8 | CI/CD, báo cáo độ phủ test, quét secret, coding convention | **Chưa có**, cam kết hoàn thành trước 07/12 | sẽ thêm `.github/workflows` |
+| P8 | CI: kiểm thử hai phiên bản Python, báo cáo độ phủ, quét secret (gitleaks), tự quét mã bằng Semgrep | Đã có pipeline; chờ chạy trên GitHub để có lịch sử chạy; tài liệu coding convention còn thiếu | `.github/workflows/ci.yml` |
 
 **Phạm vi ngôn ngữ và loại lỗi (điều chỉnh theo thực tế).** Phiên bản cuối cam kết Python và Java. PHP và JavaScript từng có trong phiên bản cũ nhưng đã gỡ khỏi nhánh chính nên **không cam kết**, ghi là hướng mở rộng. Các loại lỗi đã đo được: SQL injection, command injection, code injection, path traversal, insecure deserialization, XSS, XXE, LDAP injection, XPath injection, open redirect, trust boundary, weak crypto, weak random, secure cookie. Các loại sau có playbook tri thức nhưng **chưa được đánh giá định lượng** nên không cam kết số liệu: SSRF, hardcoded secret, broken authentication, broken access control, CORS, CSRF, race condition, prompt injection.
 
@@ -38,7 +38,7 @@ Quy ước chung: bộ benchmark chia cố định thành dev và test theo băm
 | M11 | CVE thật, Python: tỷ lệ phát hiện sau triage, cùng họ CWE, trong tệp bị vá | thí điểm 40 CVE, báo cáo theo nhóm old/new và theo họ CWE | 2/16 (Semgrep 1/16) | Aegis ≥ Semgrep trên cùng tập; báo cáo kèm khoảng tin cậy; mục tiêu mở rộng ≥ 6/16 sau khi cải thiện xếp hạng cảnh báo |
 | M12 | CVE thật, Java | 20 CVE CWE-Bench-Java | chưa chạy | chạy xong và báo cáo (không có baseline Semgrep cho Java) |
 | M13 | Chi phí và thời gian | thời gian quét, số lần gọi LLM, token mỗi ca/dự án | CVE Python 15–40 phút mỗi dự án (trung vị 273 cảnh báo) | đo và báo cáo trên OWASP và CVE; không cam kết ngưỡng |
-| M14 | Chất lượng mã | số test tự động, độ phủ, quét secret, coding convention | 70 test đạt; chưa đo độ phủ | ≥ 70 test đạt; báo cáo độ phủ; CI chạy test mỗi lần đẩy mã |
+| M14 | Chất lượng mã | số test tự động, độ phủ, quét secret, coding convention | 70 test đạt; độ phủ 86% (3.037 dòng) | ≥ 70 test đạt; độ phủ ≥ 80%; CI chạy test mỗi lần đẩy mã |
 | M15 | Thực nghiệm người dùng | kịch bản tác vụ, thời gian triage thủ công với và không có Aegis, mức đồng thuận | chưa làm | ≥ 5 người tham gia ẩn danh, báo cáo thời gian và số cảnh báo xác nhận đúng |
 
 **Giới hạn cần nêu khi báo cáo.** (1) OWASP Benchmark là mã sinh tự động, lặp lại; điểm cao không suy ra được cho dự án thật, và kết quả CVE thật hiện thấp hơn nhiều. (2) Tập test Python từng được dùng để phát hiện lỗi rò rỉ nhãn của bộ chạy cũ nên không hoàn toàn held-out. (3) Luật crypto, hash, random, cookie đạt 100% nhiều khả năng do khớp mẫu của benchmark. (4) Phân tích Java chỉ theo dõi trong một phương thức nên FPR các loại cần luồng dữ liệu còn 56–75%. (5) Kết quả phụ thuộc mô hình ngôn ngữ và không hoàn toàn tất định.
