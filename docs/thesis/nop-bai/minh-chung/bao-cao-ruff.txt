@@ -1,0 +1,25 @@
+aegis\context\sca.py:38:13: E741 Ambiguous variable name: `l`
+aegis\context\sca.py:84:12: E741 Ambiguous variable name: `l`
+aegis\context\sca.py:107:34: B905 `zip()` without an explicit `strict=` parameter
+aegis\evidence\builder.py:79:20: E741 Ambiguous variable name: `l`
+aegis\evidence\builder.py:116:35: E741 Ambiguous variable name: `l`
+aegis\trace\java_routes.py:174:13: F841 Local variable `mtext` is assigned to but never used
+aegis\triage\strategies\agent_tools.py:50:126: E741 Ambiguous variable name: `l`
+aegis\triage\strategies\agent_tools.py:79:24: E741 Ambiguous variable name: `l`
+scripts\datasets\fetch_java_pilot.py:26:22: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_java_pilot.py:28:36: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_java_pilot.py:53:38: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_java_pilot.py:53:76: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_pilot.py:30:22: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_pilot.py:32:36: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_pilot.py:59:41: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_pilot.py:59:110: E702 Multiple statements on one line (semicolon)
+scripts\retry_errors.py:11:19: E702 Multiple statements on one line (semicolon)
+scripts\run_cve_eval.py:124:27: E702 Multiple statements on one line (semicolon)
+scripts\run_cve_eval.py:195:77: E702 Multiple statements on one line (semicolon)
+scripts\run_java_benchmark.py:69:10: B007 Loop control variable `case` not used within loop body
+tests_v3\test_aegis_v3.py:213:20: UP031 Use format specifiers instead of percent format
+tests_v3\test_aegis_v3.py:215:20: UP031 Use format specifiers instead of percent format
+tests_v3\test_aegis_v3.py:247:51: E741 Ambiguous variable name: `l`
+Found 23 errors.
+5 unsafe fixes available with `--fix --unsafe-fixes`.

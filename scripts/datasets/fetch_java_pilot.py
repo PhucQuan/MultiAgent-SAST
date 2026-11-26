@@ -1,8 +1,12 @@
 """Chọn 20 CVE Java từ CWE-Bench-Java theo quy tắc cố định và tải mã có lỗi và đã vá.
 Quy tắc thay thế (ghi trước khi chạy hệ thống): CVE không tải được thì lấy ứng viên kế tiếp cùng CWE theo thứ tự xáo trộn seed 2027.
 """
-import csv, json, random, subprocess
+import csv
+import json
+import random
+import subprocess
 from pathlib import Path
+
 SRC = Path(r"D:\aegis_work\datasets\iris\data\project_info.csv")
 ROOT = Path(r"D:\aegis_work\datasets\cwe_bench_java_pilot")
 QUOTA = {"CWE-022": 6, "CWE-079": 5, "CWE-094": 3, "CWE-078": 3, "CWE-502": 2, "CWE-611": 1}

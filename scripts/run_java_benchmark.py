@@ -26,6 +26,7 @@ for _s in (sys.stdout, sys.stderr):
 
 from analyze_bench import FAILED  # noqa: E402
 from run_trace_e2e import _binary_metrics, _bootstrap, _per_category  # noqa: E402
+
 from aegis.eval.metrics import split  # noqa: E402
 from aegis.eval.owasp import load_expected  # noqa: E402
 from aegis.eval.run import triage_with  # noqa: E402

@@ -19,7 +19,7 @@ def _proj(tmp_path):
     for i in range(3):
         (tmp_path / f"view{i}.py").write_text(
             "from helpers import get_safe_value, read_param\n"
-            f"def init(app):\n    v = get_safe_value(None, 'x')\n    w = read_param(None, 'y')\n", encoding="utf-8")
+            "def init(app):\n    v = get_safe_value(None, 'x')\n    w = read_param(None, 'y')\n", encoding="utf-8")
     return tmp_path
 
 

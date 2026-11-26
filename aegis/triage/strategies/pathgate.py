@@ -6,7 +6,7 @@ Cổng không đổi nhãn; kết quả ghi vào sự kiện chính sách để 
 """
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from ...ir.models import EvidencePack, Finding, Label, Verdict
 from ...llm.client import LLM

@@ -4,8 +4,11 @@ Quy tắc chọn (ghi trước khi chạy hệ thống): hạn ngạch theo CWE;
 và nửa công bố từ 2026-03-01 (để so sánh nguy cơ mô hình đã thuộc CVE); xáo trộn với seed 2027; mỗi repo tối đa 1 CVE.
 Chỉ tải hai commit: commit vá và commit cha (phiên bản có lỗi), bằng git fetch --depth 2.
 """
-import json, random, subprocess, sys
+import json
+import random
+import subprocess
 from pathlib import Path
+
 CAND = Path(r"D:\aegis_work\datasets\cve_python_candidates.json")
 ROOT = Path(r"D:\aegis_work\datasets\cve_python_pilot")
 QUOTA = {"CWE-22": 6, "CWE-79": 6, "CWE-78": 4, "CWE-77": 2, "CWE-89": 5, "CWE-94": 4, "CWE-95": 1,

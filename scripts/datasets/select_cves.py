@@ -1,6 +1,9 @@
 """Lọc ứng viên CVE Python từ dữ liệu OSV: CWE web, có đúng một commit vá trên GitHub, có mã CVE."""
-import collections, json, re
+import collections
+import json
+import re
 from pathlib import Path
+
 SRC = Path(r"D:\aegis_work\datasets\osv_pypi\json")
 OUT = Path(r"D:\aegis_work\datasets\cve_python_candidates.json")
 WEB = {"CWE-22", "CWE-23", "CWE-73", "CWE-78", "CWE-77", "CWE-79", "CWE-80", "CWE-89", "CWE-94", "CWE-95", "CWE-502", "CWE-611", "CWE-918", "CWE-1336", "CWE-601"}

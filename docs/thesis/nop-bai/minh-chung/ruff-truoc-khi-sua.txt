@@ -1,0 +1,48 @@
+aegis\context\sca.py:38:13: E741 Ambiguous variable name: `l`
+aegis\context\sca.py:84:12: E741 Ambiguous variable name: `l`
+aegis\context\sca.py:107:34: B905 `zip()` without an explicit `strict=` parameter
+aegis\eval\metrics.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+aegis\eval\run.py:7:1: UP035 [*] Import from `collections.abc` instead: `Callable`, `Iterable`
+aegis\evidence\builder.py:79:20: E741 Ambiguous variable name: `l`
+aegis\evidence\builder.py:116:35: E741 Ambiguous variable name: `l`
+aegis\llm\client.py:13:1: UP035 [*] Import from `collections.abc` instead: `Callable`
+aegis\llm\client.py:146:49: UP037 [*] Remove quotes from type annotation
+aegis\spec\verifier.py:8:1: UP035 [*] Import from `collections.abc` instead: `Callable`
+aegis\trace\catalog.py:12:1: UP035 [*] Import from `collections.abc` instead: `Callable`
+aegis\trace\java_routes.py:174:13: F841 Local variable `mtext` is assigned to but never used
+aegis\trace\surface.py:6:1: I001 [*] Import block is un-sorted or un-formatted
+aegis\trace\surface.py:12:23: F401 [*] `.catalog.NON_TAINT_PARAMS` imported but unused
+aegis\triage\strategies\agent_tools.py:50:126: E741 Ambiguous variable name: `l`
+aegis\triage\strategies\agent_tools.py:79:24: E741 Ambiguous variable name: `l`
+aegis\triage\strategies\pathgate.py:9:1: UP035 [*] Import from `collections.abc` instead: `Callable`
+aegis\web\scan_service.py:6:1: UP035 [*] Import from `collections.abc` instead: `Callable`
+scripts\datasets\fetch_java_pilot.py:4:1: E401 [*] Multiple imports on one line
+scripts\datasets\fetch_java_pilot.py:4:1: I001 [*] Import block is un-sorted or un-formatted
+scripts\datasets\fetch_java_pilot.py:22:22: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_java_pilot.py:24:36: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_java_pilot.py:49:38: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_java_pilot.py:49:76: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_pilot.py:7:1: E401 [*] Multiple imports on one line
+scripts\datasets\fetch_pilot.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+scripts\datasets\fetch_pilot.py:7:34: F401 [*] `sys` imported but unused
+scripts\datasets\fetch_pilot.py:27:22: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_pilot.py:29:36: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_pilot.py:56:41: E702 Multiple statements on one line (semicolon)
+scripts\datasets\fetch_pilot.py:56:110: E702 Multiple statements on one line (semicolon)
+scripts\datasets\select_cves.py:2:1: E401 [*] Multiple imports on one line
+scripts\datasets\select_cves.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+scripts\retry_errors.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+scripts\retry_errors.py:10:19: E702 Multiple statements on one line (semicolon)
+scripts\run_aegis_v3_json.py:11:8: F401 [*] `time` imported but unused
+scripts\run_cve_eval.py:124:27: E702 Multiple statements on one line (semicolon)
+scripts\run_cve_eval.py:195:77: E702 Multiple statements on one line (semicolon)
+scripts\run_java_benchmark.py:27:1: I001 [*] Import block is un-sorted or un-formatted
+scripts\run_java_benchmark.py:68:10: B007 Loop control variable `case` not used within loop body
+scripts\run_trace_e2e.py:28:1: I001 [*] Import block is un-sorted or un-formatted
+tests_v3\test_aegis_v3.py:213:20: UP031 Use format specifiers instead of percent format
+tests_v3\test_aegis_v3.py:215:20: UP031 Use format specifiers instead of percent format
+tests_v3\test_aegis_v3.py:247:51: E741 Ambiguous variable name: `l`
+tests_v3\test_aegis_v3.py:399:5: I001 [*] Import block is un-sorted or un-formatted
+tests_v3\test_skills.py:22:13: F541 [*] f-string without any placeholders
+Found 46 errors.
+[*] 23 fixable with `--fix` (5 unsafe fixes available with `--fix --unsafe-fixes`).

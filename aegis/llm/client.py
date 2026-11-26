@@ -7,10 +7,11 @@ import os
 import re
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Protocol
 
 _tls = threading.local()
 
@@ -143,7 +144,7 @@ class OpenAICompatLLM:
                 self.cache_dir = None
 
     @classmethod
-    def from_env(cls, *env_files: str, **kw) -> "OpenAICompatLLM":
+    def from_env(cls, *env_files: str, **kw) -> OpenAICompatLLM:
         env = load_env(*(env_files or (".env", ".env.local")))
         return cls(model=kw.pop("model", None) or env["OPENAI_COMPATIBLE_MODEL"],
                    base_url=env["OPENAI_COMPATIBLE_BASE_URL"],

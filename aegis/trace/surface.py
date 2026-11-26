@@ -9,9 +9,19 @@ import ast
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .catalog import (NON_TAINT_PARAMS, OTHER_SOURCE_ATTRS, OTHER_SOURCE_CALLS, REQUEST_ATTRS, REQUEST_ROOTS,
-                      ROUTE_DECORATORS, ROUTE_RETURN_CWE, ROUTE_RETURN_LABEL, SESSION_CWE, SESSION_LABEL, SESSION_ROOTS,
-                      Rules)
+from .catalog import (
+    OTHER_SOURCE_ATTRS,
+    OTHER_SOURCE_CALLS,
+    REQUEST_ATTRS,
+    REQUEST_ROOTS,
+    ROUTE_DECORATORS,
+    ROUTE_RETURN_CWE,
+    ROUTE_RETURN_LABEL,
+    SESSION_CWE,
+    SESSION_LABEL,
+    SESSION_ROOTS,
+    Rules,
+)
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "site-packages", ".tox", "build", "dist"}
 

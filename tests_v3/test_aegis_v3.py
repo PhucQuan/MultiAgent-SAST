@@ -396,8 +396,9 @@ def test_llm_client_does_not_cache_truncated_answers(tmp_path):
 
 
 def test_llm_errors_redact_api_keys():
-    from aegis.llm.client import _retry_delay, _safe_error_message
     from types import SimpleNamespace as NS
+
+    from aegis.llm.client import _retry_delay, _safe_error_message
 
     message = _safe_error_message(RuntimeError("throttled api_key: secret-token-123456789"), "secret-token-123456789")
     assert "secret-token-123456789" not in message

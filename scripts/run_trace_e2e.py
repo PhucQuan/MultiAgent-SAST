@@ -26,6 +26,7 @@ for _stream in (sys.stdout, sys.stderr):
         _stream.reconfigure(encoding="utf-8")
 
 from analyze_bench import FAILED  # noqa: E402
+
 from aegis.eval.metrics import split  # noqa: E402
 from aegis.eval.owasp import load_expected  # noqa: E402
 from aegis.ir.models import Finding, Label, Verdict  # noqa: E402

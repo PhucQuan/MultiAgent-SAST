@@ -35,6 +35,12 @@ build-backend = "poetry.core.masonry.api"
 [tool.ruff]
 line-length = 130
 target-version = "py310"
+extend-exclude = ["scripts/docs_v3", "rules", "refs", "scratch"]
+
+[tool.ruff.lint]
+# Quy tắc nhóm: lỗi cơ bản (E, F), thứ tự import (I), cú pháp hiện đại (UP), lỗi dễ gây bug (B)
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "B008"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests_v3"]
