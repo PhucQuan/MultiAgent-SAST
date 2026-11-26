@@ -130,3 +130,5 @@ Precision 0.741, Recall 0.971, F1 0.840; 1931 ca; Score = TPR − FPR (chuẩn O
 - Java đạt Score +60,2%, thấp hơn nhiều so với Python (+88,9%): các loại cần theo dõi luồng dữ liệu (SQL, path, LDAP, XSS) có FPR từ 56% đến 75%, vì phân tích Java hiện chỉ theo dõi trong phạm vi một phương thức.
 - Các loại kiểm tra bằng luật (crypto, hash, random, cookie) đạt 100%; nhiều khả năng luật khớp đúng mẫu mã của benchmark nên không suy ra được cho dự án thật.
 - Trên CVE thật, Aegis chỉ phát hiện 2/16 CVE Python sau triage (xem tài liệu 132), nên điểm OWASP là hiệu năng trên benchmark, không phải năng lực tổng quát.
+
+**Kiểm tra tái lập.** Chạy lại tập test với đúng cấu hình đã khóa (không chỉnh gì): Python TP 316, FP 51, FN 6, TN 514, F1 0,917, Score +89,1% (gốc: FP 52, F1 0,916, +88,9%); Java TP 975, FP 340, FN 30, TN 586, F1 0,841, Score +60,3% (gốc: TP 976, FP 342, F1 0,840, +60,2%). Chênh lệch tối đa 2 ca, do mô hình ngôn ngữ không hoàn toàn tất định. Bảng ở trên giữ số của lượt chấm gốc. Lượt chạy lại chỉ kiểm tra tái lập, không phải đo khả năng tổng quát hóa.
