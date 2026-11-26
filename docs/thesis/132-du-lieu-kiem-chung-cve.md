@@ -1,6 +1,6 @@
 # 132. Dữ liệu kiểm chứng trên lỗ hổng thật (tập thí điểm)
 
-Tập thí điểm phục vụ RQ5 của thuyết minh và giai đoạn 0 của kế hoạch 131: kiểm chứng Aegis ngoài benchmark tổng hợp. Quy tắc chọn và thay thế được viết trong script trước khi chạy hệ thống trên dữ liệu này; chưa có lượt quét nào chạy trên tập thí điểm.
+Tập thí điểm phục vụ RQ5 của thuyết minh và giai đoạn 0 của kế hoạch 131: kiểm chứng Aegis ngoài benchmark tổng hợp. Quy tắc chọn và thay thế được viết trong script trước khi chạy hệ thống trên dữ liệu này; kết quả của một lượt quét sơ bộ ghi ở mục 6.
 
 ## 1. Nguồn
 
@@ -40,3 +40,25 @@ Chỉ tải hai commit đó (`git fetch --depth`), không tải lịch sử. D�
 - **Chống ghi nhớ:** không đưa mã CVE, tên dự án hay thông điệp commit vào lời nhắc; báo cáo riêng hai nhóm "old" và "new".
 - **Xác nhận thủ công:** hai thành viên đánh giá độc lập các báo cáo nằm ngoài vị trí vá; đo mức đồng thuận.
 - Tập thí điểm dùng để kiểm tra quy trình và ước lượng sơ bộ. Kết luận chính cần tập lớn hơn theo kế hoạch 131.
+
+## 6. Kết quả sơ bộ (16 CVE Python, dừng sớm)
+
+Script `scripts/run_cve_eval.py` quét bản `vulnerable` và bản `fixed`. Mỗi CVE chạy khoảng 15 đến 40 phút, nên lượt đánh giá được **dừng sớm theo quyết định của nhóm**: chỉ 24 trong 40 CVE Python có kết quả; trong đó 16 hợp lệ, 4 lỗi gọi dịch vụ do máy chủ mô hình báo sai tên mô hình (chưa chạy lại), 4 không có thay đổi mã nguồn thuộc phạm vi. Java chưa chạy. Số liệu dưới đây là **ước lượng sơ bộ trên mẫu rất nhỏ**, không dùng để kết luận.
+
+Quy ước: một CVE được tính là phát hiện khi có cảnh báo cùng họ CWE, nằm trong tệp bị vá. Ngân sách triage là 80 cảnh báo mỗi dự án, xếp theo điểm tuyến; cảnh báo ngoài ngân sách được giữ nhưng không tính là phát hiện đã được xem xét.
+
+| Chỉ số | Kết quả |
+|---|---|
+| Aegis, cảnh báo đã được triage giữ lại | 2/16 |
+| Aegis, tính cả cảnh báo chưa triage (giữ theo fail-open) | 9/16 |
+| Semgrep cùng bộ luật | 1/16 |
+| Aegis còn báo lại lỗi trên bản đã vá (gần dòng sửa) | 7/16 |
+| Trung vị số cảnh báo mỗi dự án | 273 (tối đa 2.991) |
+
+Theo nhóm thời gian công bố: old 1/10, new 1/6 (cảnh báo đã triage). Theo họ CWE: SQL 1/3, path 1/3, command 0/6, XSS 0/3, code 0/1.
+
+**Nhận xét trung thực.**
+- Trên lỗ hổng thật, hiệu quả thấp hơn nhiều so với OWASP Benchmark (F1 0,916). Benchmark là mã sinh tự động có cấu trúc lặp lại, nên kết quả đó không chuyển sang dự án thật.
+- Nút thắt chính là số cảnh báo lớn so với ngân sách triage 80: đa số lỗ hổng thật nằm trong nhóm cảnh báo chưa được xem xét (9/16 so với 2/16). Cần xếp hạng cảnh báo tốt hơn hoặc tăng ngân sách.
+- 7/16 cảnh báo vẫn xuất hiện trên bản đã vá, nhưng vì định nghĩa "gần dòng sửa" còn thô nên chưa thể coi tất cả là false positive.
+- Mẫu nhỏ, định vị lỗi bằng tệp bị vá, chưa có xác nhận thủ công, Java chưa có số liệu và không có baseline Semgrep cho Java.

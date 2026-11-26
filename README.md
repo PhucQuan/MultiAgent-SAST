@@ -81,6 +81,6 @@ Mã của các phiên bản cũ (`aegis_sast`, `backend`, `ai`, tích hợp Agen
 
 ## Giới hạn
 
-- Kết quả benchmark là trên OWASP Benchmark, bộ mã sinh tự động có cấu trúc lặp lại; chưa kiểm chứng trên lỗ hổng thật (CVE).
+- Kết quả benchmark là trên OWASP Benchmark, bộ mã sinh tự động có cấu trúc lặp lại; thí điểm sơ bộ trên 16 CVE Python cho thấy hiệu quả thấp hơn nhiều (xem [docs/thesis/132-du-lieu-kiem-chung-cve.md](docs/thesis/132-du-lieu-kiem-chung-cve.md)), nên kết quả benchmark không nên suy ra cho dự án thật.
 - Phân tích Java hiện theo dõi dữ liệu trong phạm vi một phương thức; Python có phân tích liên tệp.
 - Kết quả phụ thuộc mô hình ngôn ngữ và không hoàn toàn tất định; hồ sơ chạy ghi tên mô hình và dấu vân tay lời nhắc.
