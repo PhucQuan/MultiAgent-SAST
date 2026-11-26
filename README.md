@@ -62,7 +62,7 @@ python scripts/run_java_benchmark.py dev --benchmark-root "D:\BenchmarkJava" --p
 
 Mỗi bộ benchmark được chia cố định thành tập phát triển (`dev`) và tập thi (`test`) theo băm tên ca. Chỉ chỉnh trên `dev`; `test` chạy một lần sau khi khóa cấu hình. Việc chọn tuyến không đọc nhãn chuẩn; nhãn chỉ dùng để chấm sau cùng. Lượt chạy có lỗi gọi API bị đánh dấu không hợp lệ.
 
-Kết quả hiện có và các giới hạn nằm ở [docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md](docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md).
+Kết quả trên tập held-out test (0 lỗi gọi dịch vụ): Python 887 ca, F1 0,916 (Semgrep cùng bộ luật: 0,361; false positive 150 → 52, recall 0,323 → 0,981); Java 1.931 ca, F1 0,840. Chi tiết, khoảng tin cậy và các giới hạn nằm ở [docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md](docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md).
 
 ## Cấu trúc kho mã
 
@@ -74,6 +74,7 @@ Kết quả hiện có và các giới hạn nằm ở [docs/thesis/129-tong-ket
 | `scripts/` | Lệnh chạy web, quét, chấm benchmark |
 | `tests_v3/` | Kiểm thử |
 | `examples/` | Mã có lỗ hổng để thử nhanh |
+| `datasets_manifest/`, `scripts/datasets/` | Danh sách và script tải tập CVE thật (Python, CWE-Bench-Java) dùng để kiểm chứng; mã nguồn tải về nằm ngoài kho |
 | `docs/thesis/` | Tài liệu khóa luận |
 
 Mã của các phiên bản cũ (`aegis_sast`, `backend`, `ai`, tích hợp AgentGG...) đã được gỡ khỏi nhánh chính; bản lưu ở thẻ Git `legacy-truoc-don-dep`.

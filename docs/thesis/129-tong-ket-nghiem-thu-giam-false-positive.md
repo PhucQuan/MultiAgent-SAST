@@ -56,3 +56,25 @@ Chưa làm được: phân tích liên tệp chỉ có cho Python; cổng loại
 ## 7. Tái lập
 
 Lệnh chấm tập phát triển: `python scripts/run_trace_e2e.py dev --benchmark-root <thư mục benchmark> --routes-per-cwe`. Lệnh in bảng theo nhóm lỗi và ghi hồ sơ cấu hình. Nếu có lỗi gọi dịch vụ, lượt chạy bị đánh dấu không hợp lệ.
+
+## 8. Kết quả trên tập held-out test (cập nhật 26/11/2026)
+
+Cấu hình được chọn trên tập dev theo quy tắc ghi trước khi chạy: dùng đặc tả taint theo dự án nếu F1 dev cao hơn khi không dùng. Cả hai ngôn ngữ đều thỏa (Python 0,919 → 0,932; Java 0,809 → 0,828), nên tập test chạy một lần với cấu hình có đặc tả. Cả hai lượt đều 0 lỗi gọi dịch vụ. Khoảng tin cậy 95% tính bằng bootstrap 2.000 lần.
+
+**Python, 887 ca (322 có lỗ hổng thật):**
+
+| Cấu hình | False positive | False negative | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|
+| Semgrep, không lọc | 150 | 218 | 0,409 | 0,323 | 0,361 |
+| Semgrep + LLM triage | 27 | 218 | 0,794 | 0,323 | 0,459 |
+| Semgrep + phân tích taint, không lọc | 326 | 6 | 0,492 | 0,981 | 0,656 |
+| **Aegis: taint + đặc tả theo dự án + LLM triage** | **52** | **6** | **0,859** (0,82–0,89) | **0,981** (0,97–0,99) | **0,916** (0,89–0,94) |
+
+So với Semgrep cùng bộ luật, false positive giảm từ 150 xuống 52 (−65%) trong khi recall tăng từ 0,323 lên 0,981. LLM triage loại 84% false positive do phân tích taint sinh ra (326 → 52) và không làm mất lỗ hổng thật nào. Sáu false negative còn lại đều thuộc XPath injection.
+
+**Java, 1.931 ca (1.005 có lỗ hổng thật):** Precision 0,741 (0,72–0,76), Recall 0,971 (0,96–0,98), F1 **0,840** (0,82–0,86). Bốn nhóm quyết bằng luật (cipher, hash, random, cookie) đúng toàn bộ. False positive tập trung ở SQL injection (117), XSS (82) và path traversal (73); false negative chủ yếu ở command injection (20 trên 79 ca thật).
+
+**Lưu ý khi trích dẫn:**
+- Tập test Python từng được dùng để phát hiện lỗi rò rỉ nhãn của bộ chạy cũ, nên kết quả Python không hoàn toàn là đánh giá giữ kín. Tập test Java chưa từng được chạy trước lượt này.
+- OWASP Benchmark là mã sinh tự động; luật cho nhóm mật mã đạt 100% nhiều khả năng một phần nhờ cấu trúc lặp lại của bộ dữ liệu.
+- Kiểm chứng trên lỗ hổng thật dùng tập thí điểm ở tài liệu 132.
