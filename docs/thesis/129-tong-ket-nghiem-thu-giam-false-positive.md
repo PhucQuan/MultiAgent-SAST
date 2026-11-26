@@ -78,3 +78,55 @@ So với Semgrep cùng bộ luật, false positive giảm từ 150 xuống 52 (�
 - Tập test Python từng được dùng để phát hiện lỗi rò rỉ nhãn của bộ chạy cũ, nên kết quả Python không hoàn toàn là đánh giá giữ kín. Tập test Java chưa từng được chạy trước lượt này.
 - OWASP Benchmark là mã sinh tự động; luật cho nhóm mật mã đạt 100% nhiều khả năng một phần nhờ cấu trúc lặp lại của bộ dữ liệu.
 - Kiểm chứng trên lỗ hổng thật dùng tập thí điểm ở tài liệu 132.
+
+
+## 9. Bảng scorecard theo chuẩn OWASP Benchmark (tập test)
+
+Score = TPR − FPR theo từng loại lỗi, tính bằng `scripts/owasp_scorecard.py` từ `summary.json` của lượt chấm gốc.
+
+#### OWASP Benchmark Python, tập test
+
+| Loại lỗi | TP | FN | TN | FP | TPR | FPR | Score |
+|---|---|---|---|---|---|---|---|
+| CODE_INJECTION | 14 | 0 | 21 | 4 | 100.0% | 16.0% | +84.0% |
+| COMMAND_INJECTION | 9 | 0 | 5 | 0 | 100.0% | 0.0% | +100.0% |
+| INSECURE_DESERIALIZATION | 12 | 0 | 25 | 2 | 100.0% | 7.4% | +92.6% |
+| LDAP_INJECTION | 10 | 0 | 10 | 0 | 100.0% | 0.0% | +100.0% |
+| OPEN_REDIRECT | 6 | 0 | 15 | 1 | 100.0% | 6.2% | +93.8% |
+| PATH_TRAVERSAL | 48 | 0 | 57 | 19 | 100.0% | 25.0% | +75.0% |
+| SECURE_COOKIE | 15 | 0 | 12 | 0 | 100.0% | 0.0% | +100.0% |
+| SQL_INJECTION | 3 | 0 | 6 | 0 | 100.0% | 0.0% | +100.0% |
+| TRUST_BOUNDARY | 14 | 0 | 13 | 3 | 100.0% | 18.8% | +81.2% |
+| WEAK_CRYPTO | 50 | 0 | 53 | 0 | 100.0% | 0.0% | +100.0% |
+| WEAK_RANDOM | 73 | 0 | 165 | 0 | 100.0% | 0.0% | +100.0% |
+| XPATH_INJECTION | 37 | 6 | 90 | 12 | 86.0% | 11.8% | +74.3% |
+| XSS | 19 | 0 | 31 | 9 | 100.0% | 22.5% | +77.5% |
+| XXE | 6 | 0 | 10 | 2 | 100.0% | 16.7% | +83.3% |
+| **Tổng** | 316 | 6 | 513 | 52 | 98.1% | 9.2% | **+88.9%** |
+
+Precision 0.859, Recall 0.981, F1 0.916; 887 ca; Score = TPR − FPR (chuẩn OWASP).
+
+#### OWASP Benchmark Java, tập test
+
+| Loại lỗi | TP | FN | TN | FP | TPR | FPR | Score |
+|---|---|---|---|---|---|---|---|
+| COMMAND_INJECTION | 59 | 20 | 52 | 30 | 74.7% | 36.6% | +38.1% |
+| CRYPTO | 95 | 0 | 81 | 0 | 100.0% | 0.0% | +100.0% |
+| LDAP_INJECTION | 22 | 0 | 6 | 17 | 100.0% | 73.9% | +26.1% |
+| PATH_TRAVERSAL | 99 | 5 | 25 | 73 | 95.2% | 74.5% | +20.7% |
+| SECURE_COOKIE | 22 | 0 | 23 | 0 | 100.0% | 0.0% | +100.0% |
+| SQL_INJECTION | 197 | 0 | 50 | 117 | 100.0% | 70.1% | +29.9% |
+| TRUST_BOUNDARY | 56 | 0 | 11 | 14 | 100.0% | 56.0% | +44.0% |
+| WEAK_CRYPTO | 95 | 0 | 76 | 0 | 100.0% | 0.0% | +100.0% |
+| WEAK_RANDOM | 148 | 0 | 192 | 0 | 100.0% | 0.0% | +100.0% |
+| XPATH_INJECTION | 10 | 0 | 5 | 9 | 100.0% | 64.3% | +35.7% |
+| XSS | 173 | 4 | 63 | 82 | 97.7% | 56.6% | +41.2% |
+| **Tổng** | 976 | 29 | 584 | 342 | 97.1% | 36.9% | **+60.2%** |
+
+Precision 0.741, Recall 0.971, F1 0.840; 1931 ca; Score = TPR − FPR (chuẩn OWASP).
+
+
+**Giới hạn khi diễn giải.**
+- Java đạt Score +60,2%, thấp hơn nhiều so với Python (+88,9%): các loại cần theo dõi luồng dữ liệu (SQL, path, LDAP, XSS) có FPR từ 56% đến 75%, vì phân tích Java hiện chỉ theo dõi trong phạm vi một phương thức.
+- Các loại kiểm tra bằng luật (crypto, hash, random, cookie) đạt 100%; nhiều khả năng luật khớp đúng mẫu mã của benchmark nên không suy ra được cho dự án thật.
+- Trên CVE thật, Aegis chỉ phát hiện 2/16 CVE Python sau triage (xem tài liệu 132), nên điểm OWASP là hiệu năng trên benchmark, không phải năng lực tổng quát.
