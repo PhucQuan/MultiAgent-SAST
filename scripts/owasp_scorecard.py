@@ -24,6 +24,9 @@ def table(path, title):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8")
     for i in range(1, len(sys.argv), 2):
         print(table(sys.argv[i], sys.argv[i + 1]))
         print()

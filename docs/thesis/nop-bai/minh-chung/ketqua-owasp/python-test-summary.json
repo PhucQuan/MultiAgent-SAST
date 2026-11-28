@@ -1,0 +1,235 @@
+{
+ "profile": "aegis-python-full-s1-v1",
+ "split": "test",
+ "benchmark": {
+  "cases": 887,
+  "expected_sha256": "0c5ae0f9a8cdcb49549c459a25651cc058c7b17d621fc064ade2bd942dad80b8",
+  "dataset_sha256": "60101a15d192f5412094ed352e4dc5b8145973514cf416d4302768664609f660"
+ },
+ "configuration": {
+  "engines": [
+   "aegis-semgrep",
+   "python-trace"
+  ],
+  "triage": "S1",
+  "project_skills": true,
+  "path_gate": false,
+  "multiagent": false,
+  "route_selection": "highest-ranked route per case and CWE, independent of expected CWE",
+  "workers": 8,
+  "temperature": 0.0,
+  "max_tokens": 8192,
+  "min_request_interval_seconds": 0.75,
+  "retries": 5,
+  "model": "Qwen/Qwen3.8-27B-FP8",
+  "endpoint_host": "https://stream-netmind.viettel.vn",
+  "semgrep_version": "1.168.0",
+  "source_revision": "a539be1ca5934ebaf954e80f408ecac7c886a115",
+  "prompt_sha256": "3831b42f788a0c30090a8a936b2d2f82e26c71e0876cacd33a458f8e2cfd7844"
+ },
+ "score": {
+  "tp": 316,
+  "fp": 52,
+  "fn": 6,
+  "tn": 513,
+  "cases": 887,
+  "precision": 0.8586956521739131,
+  "recall": 0.9813664596273292,
+  "f1": 0.9159420289855073,
+  "owasp_score": 88.93310613972407,
+  "candidates": 4211,
+  "routes": 1804,
+  "api_errors": 0,
+  "valid_for_metrics": true,
+  "ci": {
+   "precision": [
+    0.8218085106382979,
+    0.893048128342246
+   ],
+   "recall": [
+    0.9654088050314465,
+    0.9940476190476191
+   ],
+   "f1": [
+    0.8932926829268293,
+    0.9367429340511441
+   ]
+  }
+ },
+ "by_category": {
+  "COMMAND_INJECTION": {
+   "tp": 9,
+   "fp": 0,
+   "fn": 0,
+   "tn": 5,
+   "cases": 14,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "owasp_score": 100.0,
+   "name": "COMMAND_INJECTION"
+  },
+  "CODE_INJECTION": {
+   "tp": 14,
+   "fp": 4,
+   "fn": 0,
+   "tn": 21,
+   "cases": 39,
+   "precision": 0.7777777777777778,
+   "recall": 1.0,
+   "f1": 0.8750000000000001,
+   "owasp_score": 84.0,
+   "name": "CODE_INJECTION"
+  },
+  "INSECURE_DESERIALIZATION": {
+   "tp": 12,
+   "fp": 2,
+   "fn": 0,
+   "tn": 25,
+   "cases": 39,
+   "precision": 0.8571428571428571,
+   "recall": 1.0,
+   "f1": 0.923076923076923,
+   "owasp_score": 92.5925925925926,
+   "name": "INSECURE_DESERIALIZATION"
+  },
+  "WEAK_CRYPTO": {
+   "tp": 50,
+   "fp": 0,
+   "fn": 0,
+   "tn": 53,
+   "cases": 103,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "owasp_score": 100.0,
+   "name": "WEAK_CRYPTO"
+  },
+  "LDAP_INJECTION": {
+   "tp": 10,
+   "fp": 0,
+   "fn": 0,
+   "tn": 10,
+   "cases": 20,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "owasp_score": 100.0,
+   "name": "LDAP_INJECTION"
+  },
+  "PATH_TRAVERSAL": {
+   "tp": 48,
+   "fp": 19,
+   "fn": 0,
+   "tn": 57,
+   "cases": 124,
+   "precision": 0.7164179104477612,
+   "recall": 1.0,
+   "f1": 0.8347826086956522,
+   "owasp_score": 75.0,
+   "name": "PATH_TRAVERSAL"
+  },
+  "OPEN_REDIRECT": {
+   "tp": 6,
+   "fp": 1,
+   "fn": 0,
+   "tn": 15,
+   "cases": 22,
+   "precision": 0.8571428571428571,
+   "recall": 1.0,
+   "f1": 0.923076923076923,
+   "owasp_score": 93.75,
+   "name": "OPEN_REDIRECT"
+  },
+  "SECURE_COOKIE": {
+   "tp": 15,
+   "fp": 0,
+   "fn": 0,
+   "tn": 12,
+   "cases": 27,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "owasp_score": 100.0,
+   "name": "SECURE_COOKIE"
+  },
+  "SQL_INJECTION": {
+   "tp": 3,
+   "fp": 0,
+   "fn": 0,
+   "tn": 6,
+   "cases": 9,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "owasp_score": 100.0,
+   "name": "SQL_INJECTION"
+  },
+  "TRUST_BOUNDARY": {
+   "tp": 14,
+   "fp": 3,
+   "fn": 0,
+   "tn": 13,
+   "cases": 30,
+   "precision": 0.8235294117647058,
+   "recall": 1.0,
+   "f1": 0.9032258064516129,
+   "owasp_score": 81.25,
+   "name": "TRUST_BOUNDARY"
+  },
+  "WEAK_RANDOM": {
+   "tp": 73,
+   "fp": 0,
+   "fn": 0,
+   "tn": 165,
+   "cases": 238,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "owasp_score": 100.0,
+   "name": "WEAK_RANDOM"
+  },
+  "XPATH_INJECTION": {
+   "tp": 37,
+   "fp": 12,
+   "fn": 6,
+   "tn": 90,
+   "cases": 145,
+   "precision": 0.7551020408163265,
+   "recall": 0.8604651162790697,
+   "f1": 0.8043478260869564,
+   "owasp_score": 74.28180574555402,
+   "name": "XPATH_INJECTION"
+  },
+  "XSS": {
+   "tp": 19,
+   "fp": 9,
+   "fn": 0,
+   "tn": 31,
+   "cases": 59,
+   "precision": 0.6785714285714286,
+   "recall": 1.0,
+   "f1": 0.8085106382978724,
+   "owasp_score": 77.5,
+   "name": "XSS"
+  },
+  "XXE": {
+   "tp": 6,
+   "fp": 2,
+   "fn": 0,
+   "tn": 10,
+   "cases": 18,
+   "precision": 0.75,
+   "recall": 1.0,
+   "f1": 0.8571428571428571,
+   "owasp_score": 83.33333333333334,
+   "name": "XXE"
+  }
+ },
+ "owasp_score": 90.12198083367714,
+ "unparsable": {
+  "count": 12,
+  "denominator": 4073,
+  "rate": 0.0029462312791554137
+ }
+}

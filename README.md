@@ -55,6 +55,8 @@ python -m aegis scan "D:\du-an" --strategy S1 --trace-routes --config rules/semg
 
 ## Chấm OWASP Benchmark
 
+Chạy một lệnh để chấm cả Python và Java rồi in bảng scorecard: `scripts\cham_benchmark.cmd test D:\BenchmarkPython D:\BenchmarkJava`. Hướng dẫn từng bước cho người chấm: [docs/HUONG-DAN-CHAM-BENCHMARK.md](docs/HUONG-DAN-CHAM-BENCHMARK.md).
+
 ```powershell
 python scripts/run_trace_e2e.py dev --benchmark-root "D:\BenchmarkPython" --routes-per-cwe --project-skills
 python scripts/run_java_benchmark.py dev --benchmark-root "D:\BenchmarkJava" --project-skills
