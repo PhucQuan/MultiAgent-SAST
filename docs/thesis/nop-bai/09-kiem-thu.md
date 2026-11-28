@@ -49,4 +49,7 @@
 | D11 | Tập test Python từng được dùng để dò lỗi D1 nên không còn hoàn toàn độc lập | nhìn lại quy trình | **Ghi nhận** (không sửa được), nêu trong báo cáo |
 | D12 | 46 cảnh báo ruff | ruff | **Đã sửa**, còn 0 |
 | D14 | ESLint: 4 lỗi `set-state-in-effect` và 51 cảnh báo biến không dùng trong bảng điều khiển | ESLint | **Còn mở**, mức thấp |
+| D15 | Máy chủ web cố định ngôn ngữ Python nên bảng điều khiển chưa quét được Java | vẽ bản đồ mã bằng Floorplan | **Còn mở** |
+| D16 | Không endpoint nào của máy chủ web kiểm tra người gọi (17 endpoint) | Floorplan Health | **Còn mở**, chấp nhận được khi chạy cục bộ; cần xác thực nếu mở ra mạng |
+| D17 | Trang Integrations của bảng điều khiển còn lệnh mẫu gọi gói cũ `aegis_sast` đã gỡ | đọc mã khi mô tả tệp | **Còn mở** |
 | D13 | Chưa có lịch sử chạy CI trên GitHub | chưa đẩy lần chạy | **Còn mở**, hạn 07/12 |

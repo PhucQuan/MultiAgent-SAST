@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "tree",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\DELL\\codecuaquan\\Project_CV2026\\SAST_toolAI\\docs\\thesis\\so-do\\nguon\\aegis.features.json",
+    "sha256": "de7a4c8368206f7adfa057e91a4d120f1efd53fa0ac1a505998e9bea2f4104c1",
+    "bytes": 4828
+  },
+  "artifact": {
+    "path": "C:\\Users\\DELL\\codecuaquan\\Project_CV2026\\SAST_toolAI\\docs\\thesis\\so-do\\aegis-features.html",
+    "sha256": "d8633207dd922c9a7611afb496e01ad8cc2c5bc9646c47e12340d85d4d3c6a0f",
+    "bytes": 979178
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\DELL\\codecuaquan\\Project_CV2026\\SAST_toolAI\\docs\\thesis\\so-do\\aegis-features.finalize.json",
+    "summaryReceipt": "C:\\Users\\DELL\\codecuaquan\\Project_CV2026\\SAST_toolAI\\docs\\thesis\\so-do\\aegis-features.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\DELL\\codecuaquan\\Project_CV2026\\SAST_toolAI\\docs\\thesis\\so-do\\aegis-features.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.2",
+    "availableVersion": "3.3.2",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-28T05:58:58.439Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4184,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

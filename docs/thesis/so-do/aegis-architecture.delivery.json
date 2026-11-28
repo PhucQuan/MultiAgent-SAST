@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "198ff453-d906-4088-8d35-852d12e522e0",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\DELL\\codecuaquan\\Project_CV2026\\SAST_toolAI\\docs\\thesis\\so-do\\nguon\\aegis.architecture.json",
+  "output": "C:\\Users\\DELL\\codecuaquan\\Project_CV2026\\SAST_toolAI\\docs\\thesis\\so-do\\aegis-architecture.html",
+  "specification": {
+    "sha256": "b4da03fa59166a7ea6b503d2abf78fa02e6c470d68b2dd49ffc77ef4341aa7bb",
+    "bytes": 3841
+  },
+  "artifact": {
+    "sha256": "54a32a735001f7842770c6b25ebec779e261fba115139f2a7764c4f078e31265",
+    "bytes": 954666
+  }
+}
