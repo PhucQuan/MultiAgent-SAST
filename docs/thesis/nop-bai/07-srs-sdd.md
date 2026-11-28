@@ -16,7 +16,7 @@ Công cụ quét mã nguồn tìm lỗ hổng thường báo rất nhiều cản
 |---|---|---|
 | FR1 | Nhận một thư mục mã nguồn; báo lỗi rõ nếu thư mục không tồn tại | `test_scan_reports_missing_directory_clearly` |
 | FR2 | Chạy Semgrep để tìm cảnh báo; báo lỗi dễ hiểu khi Semgrep không trả kết quả | `test_semgrep_empty_output_gives_actionable_error` |
-| FR3 | Đề cử tuyến dữ liệu từ nơi nhập vào tới điểm nguy hiểm (Python liên tệp; Java trong một phương thức) | `test_taint_crosses_files_through_parameters`, `test_java_routes_find_sources_sinks_and_weak_algorithms` |
+| FR3 | Đề cử tuyến dữ liệu từ nơi nhập vào tới điểm nguy hiểm (Python liên tệp; Java trong một phương thức), cả hai chạy trong `Pipeline` | `test_taint_crosses_files_through_parameters`, `test_java_routes_find_sources_sinks_and_weak_algorithms`, `test_pipeline_java_routes_rule_verdicts_and_llm_for_flow` |
 | FR4 | Tự sinh vai trò bảo mật của hàm tiện ích trong dự án (nguồn, làm sạch, chuyển tiếp, điểm nguy hiểm, trung tính) và kiểm chứng trong mã | `test_synthesize_grounds_ids_and_verifies_roles` |
 | FR5 | Đóng gói bằng chứng cho mỗi cảnh báo (đoạn mã, đường gọi, hàm làm sạch) | `test_evidence_has_slice_sanitizer_callers` |
 | FR6 | LLM gán nhãn: đúng, sai, hoặc không đủ bằng chứng (giữ lại) | `test_s0_s1_and_policy_downgrades` |
@@ -40,7 +40,7 @@ Công cụ quét mã nguồn tìm lỗ hổng thường báo rất nhiều cản
 | NFR7 | Chạy trên Windows (đã kiểm tra), Python 3.10 trở lên; Linux sẽ được CI kiểm tra | `requirements-dev.txt`, CI |
 
 ## A5. Giới hạn đã biết
-- Phần đề cử tuyến Java mới gắn vào các script chấm điểm (`scripts/run_java_benchmark.py`, `scripts/run_cve_eval.py`). Lệnh `aegis scan` và web hiện chỉ đề cử tuyến cho Python. Đây là việc cần làm tiếp.
+- Đề cử tuyến Java đã gắn vào `Pipeline` (`aegis scan --language java --trace-routes`). Điểm Java F1 0,840 đo bằng script `scripts/run_java_benchmark.py`, còn đường `Pipeline` giữ mọi tuyến của mỗi ca nên chưa đo đầy đủ (mẫu 100 ca dev cho F1 0,717).
 - Java chỉ theo dõi dữ liệu trong một phương thức.
 
 # Phần B. SDD: thiết kế
@@ -49,7 +49,7 @@ Công cụ quét mã nguồn tìm lỗ hổng thường báo rất nhiều cản
 ```mermaid
 flowchart LR
     A[Thư mục mã nguồn] --> B[Detect: Semgrep]
-    A --> C[Trace: đề cử tuyến Python]
+    A --> C[Trace: đề cử tuyến Python và Java]
     A --> D[Skills: sinh vai trò hàm tiện ích]
     B --> E[Gộp và loại trùng cảnh báo]
     C --> E
@@ -65,7 +65,7 @@ flowchart LR
 | Module | Việc làm |
 |---|---|
 | `detect/` | Chạy Semgrep, đọc SARIF |
-| `trace/` | Đồ thị gọi hàm và theo dõi dữ liệu Python liên tệp (`surface.py`, `routes.py`); đề cử tuyến Java (`java_routes.py`); kiểm tra đường đi (`verify.py`) |
+| `trace/` | Đồ thị gọi hàm và theo dõi dữ liệu Python liên tệp (`surface.py`, `routes.py`); đề cử tuyến Java và luật kiểm tra thuật toán, cookie (`java_routes.py`); kiểm tra đường đi (`verify.py`) |
 | `skills/` | Sinh vai trò bảo mật cho hàm tiện ích rồi kiểm chứng trong mã (`synth.py`) |
 | `evidence/` | Cắt đoạn mã liên quan, tìm hàm làm sạch và nơi gọi |
 | `triage/` | Các chiến lược lọc (`simple`, `cascade`, `court`, `agent_tools`, `pathgate`) và `policy.py` |

@@ -3,7 +3,7 @@
 ## Cam kết trạng thái sản phẩm cuối kỳ
 | Thành phần | Trạng thái | Minh chứng |
 |---|---|---|
-| Quét Python và Java, báo cáo JSON, Markdown, SARIF | Hoàn thành, chạy được | `python -m aegis scan`, 70 test đạt |
+| Quét Python và Java, báo cáo JSON, Markdown, SARIF | Hoàn thành, chạy được | `python -m aegis scan`, 71 test đạt |
 | Bảng điều khiển web (Next.js và máy chủ FastAPI) | Hoàn thành, chạy local | `scripts\chay_web.cmd` |
 | Chấm OWASP Benchmark, scorecard TPR/FPR | Hoàn thành | `docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md` |
 | Đánh giá CVE thật | Chưa hoàn thành: mới 16 CVE Python hợp lệ, Java chưa chạy. Lý do: mỗi dự án quét 15 đến 40 phút. Hoàn thành trước 05/12 | `docs/thesis/132-du-lieu-kiem-chung-cve.md` |
@@ -23,7 +23,7 @@
 | 8 | Recall mất do triage | recall trước trừ sau | 0 điểm | ≤ 2 điểm |
 | 9 | Tái lập | chạy lại cùng cấu hình, chênh F1 | 0,001 | ≤ 0,01 |
 | 10 | CVE thật Python | phát hiện sau triage, cùng họ CWE, trong tệp bị vá | 2/16 (Semgrep 1/16) | Aegis ≥ Semgrep |
-| 11 | Số test đạt | `pytest tests_v3` | 70 | ≥ 70 |
+| 11 | Số test đạt | `pytest tests_v3` | 71 | ≥ 70 |
 | 12 | Độ phủ mã | `pytest --cov=aegis` | 86% | ≥ 80% |
 | 13 | Thời gian hoạt động môi trường demo | % thời gian truy cập được | chưa có môi trường trực tuyến | ≥ 95% trong tuần chấm, sau khi triển khai |
 

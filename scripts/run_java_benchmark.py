@@ -66,7 +66,7 @@ def main(which: str, bench: Path, output_dir: Path | None, workers: int, project
             best.setdefault((m.group(1), r.cwe), r)  # tuyến điểm cao nhất cho từng loại lỗi trong mỗi ca, không đọc nhãn
 
     findings, routes = [], {}
-    for (case, cwe), r in sorted(best.items()):
+    for (_case, cwe), r in sorted(best.items()):
         f = Finding(engine="trace", rule_id=f"trace.{cwe}", cwe=cwe, file=r.file, line=r.line, severity="medium",
                     message=f"{r.label}: {r.api}", origin="trace")
         findings.append(f)

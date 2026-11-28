@@ -210,9 +210,9 @@ def test_court_transcript_and_abstain(tmp_path):
 
     def handler(system, user):
         if "Công tố viên" in system:
-            return '{"argument":"tainted","cited_refs":["%s"]}' % ref
+            return f'{{"argument":"tainted","cited_refs":["{ref}"]}}'
         if "Luật sư" in system:
-            return '{"argument":"guard","cited_refs":["%s"],"found_mitigation":true}' % ref
+            return f'{{"argument":"guard","cited_refs":["{ref}"],"found_mitigation":true}}'
         if "Phản biện" in system:
             return '{"argument":"rebut","cited_refs":[]}'
         return _verdict_json("false_positive", 0.6, [ref])
@@ -244,7 +244,7 @@ def test_agent_tools_collects_evidence_and_blocks_traversal(tmp_path):
 
 def test_metrics_and_split():
     truth = {"a": True, "b": True, "c": False, "d": False}
-    v = {i: Verdict(finding_id=i, label=l) for i, l in
+    v = {i: Verdict(finding_id=i, label=lab) for i, lab in
          [("a", Label.TP), ("b", Label.FP), ("c", Label.FP), ("d", Label.ABSTAIN)]}
     s = score(truth, v)
     assert (s.tp, s.fn, s.tn, s.fp) == (1, 1, 1, 1)

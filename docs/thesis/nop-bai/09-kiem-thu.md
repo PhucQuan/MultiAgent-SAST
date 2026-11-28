@@ -13,9 +13,9 @@
 - **Lịch:** chạy tự động trong CI mỗi lần đẩy mã (chưa có lịch sử chạy trên GitHub).
 
 ## 2. Kết quả chạy
-- **70 test, 70 đạt, 0 lỗi.** (26/11/2026)
+- **71 test, 71 đạt, 0 lỗi.** (28/11/2026)
 - **Độ phủ mã: 86%** (3.037 dòng, 437 dòng chưa chạm tới). Chỗ phủ thấp: `spec/taint_labeler.py` 48%, `spec/verifier.py` 64%, `pipeline.py` 70%.
-- Số test theo tệp: `test_aegis_v3.py` 37, `test_integration.py` 10, `test_trace.py` 16, `test_web.py` 5, `test_skills.py` 2.
+- Số test theo tệp: `test_aegis_v3.py` 37, `test_integration.py` 11, `test_trace.py` 16, `test_web.py` 5, `test_skills.py` 2.
 
 ## 3. Test case theo chức năng (gồm ca lỗi)
 | Chức năng | Ca bình thường | Ca lỗi hoặc biên |
@@ -23,7 +23,7 @@
 | Đọc JSON từ LLM | `test_extract_json_fenced`, `test_ask_json_unwraps_list` | `test_extract_json_prefers_outermost_list`, `test_salvage_label_from_truncated_answer_but_not_from_thinking` (trả lời bị cắt) |
 | Quét thư mục | `test_pipeline_end_to_end_with_reports` | `test_scan_reports_missing_directory_clearly` (thư mục không có), `test_semgrep_empty_output_gives_actionable_error` |
 | Theo dõi dữ liệu Python | `test_flow_route_with_alias_and_taint`, `test_taint_crosses_files_through_parameters` | `test_constant_argument_is_not_tainted`, `test_untainted_parameter_stays_untainted_across_call`, `test_max_hops_limits_search` |
-| Đề cử tuyến Java | `test_java_routes_find_sources_sinks_and_weak_algorithms` | `test_java_algorithm_resolved_from_project_properties` |
+| Đề cử tuyến Java | `test_java_routes_find_sources_sinks_and_weak_algorithms`, `test_pipeline_java_routes_rule_verdicts_and_llm_for_flow` | `test_java_algorithm_resolved_from_project_properties` |
 | Kiểm tra đường đi | `test_verify_accepts_real_cross_file_path` | `test_verify_rejects_invented_paths` (đường đi bịa) |
 | Sinh vai trò hàm | `test_synthesize_grounds_ids_and_verifies_roles` | `test_shared_helpers_skip_framework_entry_points` |
 | Bằng chứng | `test_evidence_has_slice_sanitizer_callers`, `test_backward_slice_keeps_relevant_lines_and_guard` | `test_evidence_refuses_paths_outside_project` (tệp ngoài dự án) |
@@ -43,9 +43,10 @@
 | D5 | Tải mã CVE lỗi trên Windows (tên thư mục `aux`, ký tự `:`, đường dẫn dài) | tải 4 CVE thất bại | **Đã xử lý**: bật `core.longpaths`, thay bằng CVE kế tiếp |
 | D6 | Dùng bộ kiểm tra đường đi làm bộ lọc cứng làm recall rơi còn 0,346 | chấm trên tập dev | **Đã xử lý**: không dùng trong cấu hình chuẩn |
 | D7 | 4 CVE Python lỗi do máy chủ LLM trả lỗi "Invalid model name" thoáng qua | log lượt chạy | **Còn mở**: chưa chạy lại |
-| D8 | Đề cử tuyến Java chưa gắn vào lệnh `aegis scan` và web | rà mã khi viết SDD | **Còn mở**, cần gắn và đo lại |
+| D8 | Đề cử tuyến Java chưa gắn vào lệnh `aegis scan` và web | rà mã khi viết SDD | **Đã sửa** (28/11): gắn vào `Pipeline`, có test. Còn việc: đo đầy đủ đường này (mẫu 100 ca dev cho F1 0,717, thấp hơn script vì giữ mọi tuyến của ca) |
 | D9 | Java báo sai nhiều ở các loại cần luồng dữ liệu (56% đến 75%) vì chỉ theo dõi trong một phương thức | scorecard OWASP | **Còn mở** |
 | D10 | Mỗi dự án thật có trung vị 273 cảnh báo nhưng chỉ triage 80, nhiều lỗi thật không được xem xét | đánh giá CVE | **Còn mở** |
 | D11 | Tập test Python từng được dùng để dò lỗi D1 nên không còn hoàn toàn độc lập | nhìn lại quy trình | **Ghi nhận** (không sửa được), nêu trong báo cáo |
-| D12 | 23 cảnh báo ruff còn lại | ruff | **Còn mở**, mức thấp |
+| D12 | 46 cảnh báo ruff | ruff | **Đã sửa**, còn 0 |
+| D14 | ESLint: 4 lỗi `set-state-in-effect` và 51 cảnh báo biến không dùng trong bảng điều khiển | ESLint | **Còn mở**, mức thấp |
 | D13 | Chưa có lịch sử chạy CI trên GitHub | chưa đẩy lần chạy | **Còn mở**, hạn 07/12 |

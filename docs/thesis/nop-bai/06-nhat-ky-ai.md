@@ -2,7 +2,7 @@
 
 Công cụ: Claude Code (ứng dụng máy tính), mô hình ghi trong từng dòng. Nội dung dưới đây trích nguyên văn từ bản ghi tự động của công cụ, không viết lại theo trí nhớ. Giờ ghi theo UTC (giờ Việt Nam là UTC cộng 7).
 
-**Phạm vi của bản ghi này:** từ 15/11/2026 đến 26/11/2026 (105 prompt của một phiên làm việc). Bản ghi gốc của các tuần trước 15/11 không còn trong máy, nên chưa hoàn thành: các thành viên bổ sung phần dùng AI của mình (ChatGPT, Codex, Claude web) với ngày, công cụ và prompt gốc trước 08/12.
+**Phạm vi của bản ghi này:** từ 15/11/2026 đến 28/11/2026 (106 prompt của một phiên làm việc). Bản ghi gốc của các tuần trước 15/11 không còn trong máy, nên chưa hoàn thành: các thành viên bổ sung phần dùng AI của mình (ChatGPT, Codex, Claude web) với ngày, công cụ và prompt gốc trước 08/12.
 
 Việc xử lý thông tin nhạy cảm: một prompt có chứa khóa API của máy chủ LLM, khóa đã được che trước khi nộp. Khóa này đã xuất hiện trong bản ghi nên cần đổi (rotate).
 
@@ -112,4 +112,5 @@ Việc xử lý thông tin nhạy cảm: một prompt có chứa khóa API của
 | 102 | 2026-11-26 14:53 | claude-sonnet-5-5 | Viết tài liệu nộp môn học (mục tiêu, phạm vi, phân công, cam kết, metric) | @"Phạm Vi + Mục Tiêu.docx"<br>[Phần còn lại là danh sách mục nộp bài copy từ website môn học, đã lược bỏ; xem tệp gốc] |
 | 103 | 2026-11-26 14:55 | claude-sonnet-5-5 | Viết tài liệu nộp môn học (mục tiêu, phạm vi, phân công, cam kết, metric) | okeee làm đi chưa có thì hướng phát triển tham khảo các sản phẩm giải pháp hay các bài nghiên cứu mà viết |
 | 104 | 2026-11-26 15:28 | claude-sonnet-5-5 | Viết tài liệu nộp môn học (mục tiêu, phạm vi, phân công, cam kết, metric) | @"C:\Users\DELL\Downloads\Phạm Vi + Mục Tiêu.docx"<br>sao ko viết toàn bộ file docx như tui gửi đi nhỉ |
-| 105 | 2026-11-26 16:01 | claude-sonnet-5-5 | Viết tài liệu nộp môn học (mục tiêu, phạm vi, phân công, cam kết, metric) | viết hết luôn đii dùng văn sao cho dễ hiểu nhé thầy đọc văn ai thầy chửi |
+| 105 | 2026-11-26 16:01 | claude-sonnet-5-5 | Viết nốt các mục nộp 5 đến 13 bằng văn dễ hiểu | viết hết luôn đii dùng văn sao cho dễ hiểu nhé thầy đọc văn ai thầy chửi |
+| 106 | 2026-11-28 03:33 | claude-sonnet-5-5 | Làm nốt việc còn lại: nối Java vào pipeline, sửa ruff, ESLint, Docker | làm nốt đi được ko còn gì chưa làm ko |

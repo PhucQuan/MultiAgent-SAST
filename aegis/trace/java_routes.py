@@ -171,7 +171,6 @@ def generate_java_routes(root: str | Path, rel_to: str | Path | None = None, pro
         rel = p.resolve().relative_to(base.resolve()).as_posix()
         for cwe, label, api, node, needs_flow, weak in _sinks(tree.root_node, props):
             method = _enclosing_method(node)
-            mtext = _text(method)
             src_lines = []
             if method is not None:
                 for m in _walk(method):

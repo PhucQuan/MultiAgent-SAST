@@ -171,3 +171,40 @@ def test_semgrep_empty_output_gives_actionable_error(monkeypatch, tmp_path):
     with pytest.raises(sg.BackendUnavailable) as e:
         sg.SemgrepDetector().run(str(tmp_path))
     assert "mã 2" in str(e.value) and "đường dẫn" in str(e.value)
+
+
+def test_pipeline_java_routes_rule_verdicts_and_llm_for_flow(tmp_path):
+    """Lệnh quét Java: luật quyết thuật toán băm (MD5 yếu, SHA-256 an toàn), mô hình chỉ xử lý tuyến có luồng dữ liệu."""
+    from aegis.triage.strategies.simple import SingleLLM
+
+    project = tmp_path / "javaproj"
+    project.mkdir()
+    (project / "A.java").write_text(
+        "public class A { void m(HttpServletRequest request) throws Exception {\n"
+        'String p = request.getParameter("x");\n'
+        'Runtime.getRuntime().exec("ls " + p);\n'
+        'java.security.MessageDigest a = java.security.MessageDigest.getInstance("MD5");\n'
+        'java.security.MessageDigest b = java.security.MessageDigest.getInstance("SHA-256");\n'
+        "} }\n", encoding="utf-8")
+
+    class EmptyDetector:
+        name = "empty"
+
+        def run(self, target):
+            return []
+
+    calls = []
+
+    def reply(system, user):
+        calls.append(user)
+        return '{"label":"true_positive","confidence":0.9,"reasoning":"evidence","cited_refs":[]}'
+
+    result = Pipeline(SingleLLM(ScriptedLLM(reply)),
+                      Config(agentgg_playbooks=False, trace_routes=True, language="java", mode="research"),
+                      llm=ScriptedLLM(reply), detectors=[EmptyDetector()]).run(project)
+    (cmd,) = [v for f, v in result.items if f.cwe == "CWE-78"]
+    assert cmd.label is Label.TP and not cmd.strategy.startswith("rule_")   # tuyến có luồng dữ liệu do mô hình quyết
+    rule = [(f.cwe, v.label) for f, v in result.items if v.strategy.startswith("rule_")]
+    assert sorted(ln.value for c, ln in rule if c == "CWE-328") == ["false_positive", "true_positive"]
+    assert len(calls) == 1            # chỉ tuyến exec có luồng dữ liệu mới gọi mô hình
+    assert result.stats["trace_routes"]["language"] == "java"

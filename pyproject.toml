@@ -42,5 +42,9 @@ extend-exclude = ["scripts/docs_v3", "rules", "refs", "scratch"]
 select = ["E", "F", "I", "UP", "B"]
 ignore = ["E501", "B008"]
 
+[tool.ruff.lint.per-file-ignores]
+# script chạy một lần cho phép nhiều câu lệnh ngắn trên một dòng
+"scripts/**" = ["E702"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests_v3"]

@@ -35,8 +35,8 @@ def parse_sbom(root: Path) -> list[Dep]:
     deps: list[Dep] = []
     req = root / "requirements.txt"
     if req.is_file():
-        for l in req.read_text(encoding="utf-8", errors="replace").splitlines():
-            line = l.strip()
+        for raw_line in req.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = raw_line.strip()
             if not line or line.startswith(("#", "-")) or "://" in line:  # bỏ chú thích, "-r file", url
                 continue
             m = re.match(r"([A-Za-z0-9_.\-]+)\s*(?:==\s*([\w.\-]+))?", line)
@@ -81,9 +81,9 @@ def sca_findings(root: Path, advisories: list[Advisory]) -> tuple[list[Finding],
         if not calls:
             dropped.append(adv)
             continue
-        f, l = calls[0]
+        f, call_line = calls[0]
         reach.append(Finding(engine="sca", rule_id=adv.id, cwe=adv.cwe, severity=adv.severity,
-                             file=f, line=l, message=f"{adv.id}: {adv.summary}", origin="sca"))
+                             file=f, line=call_line, message=f"{adv.id}: {adv.summary}", origin="sca"))
     return reach, dropped
 
 
@@ -104,7 +104,7 @@ class Retriever:
     def search(self, query: str, k: int = 3) -> list[Evidence]:
         q = Counter(self._t(query))
         scored = []
-        for (ref, text), toks in zip(self.docs, self.tok):
+        for (ref, text), toks in zip(self.docs, self.tok, strict=False):
             c = Counter(toks)
             s = sum(q[w] * c[w] * self.idf.get(w, 0) for w in q) / (1 + math.log(1 + len(toks)))
             scored.append((s, ref, text))

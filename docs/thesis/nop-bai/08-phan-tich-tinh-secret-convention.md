@@ -5,18 +5,16 @@
 - Bộ quy tắc của nhóm khai báo trong `pyproject.toml`: E, F (lỗi cơ bản), I (thứ tự import), UP (cú pháp hiện đại), B (lỗi dễ gây bug).
 - **Trước khi sửa: 46 cảnh báo.** Báo cáo: [ruff-truoc-khi-sua.txt](minh-chung/ruff-truoc-khi-sua.txt).
 - Mình chạy `ruff --fix` (chỉ các sửa an toàn), chạy lại test: 70 test vẫn đạt.
-- **Sau khi sửa: còn 23 cảnh báo.** Báo cáo nguyên bản: [bao-cao-ruff.txt](minh-chung/bao-cao-ruff.txt).
+- **Sau khi sửa: 0 cảnh báo** ("All checks passed"). Báo cáo: [bao-cao-ruff.txt](minh-chung/bao-cao-ruff.txt). Các sửa gồm: đổi tên biến `l` thành tên rõ nghĩa, thêm `strict=` cho `zip`, bỏ biến không dùng, bỏ định dạng chuỗi kiểu `%`, và cho phép nhiều câu lệnh ngắn trên một dòng riêng với thư mục `scripts/` (khai báo trong `pyproject.toml`). 71 test vẫn đạt.
 
-| Quy tắc | Số | Ý nghĩa | Xử lý |
-|---|---|---|---|
-| E702 | 11 | nhiều câu lệnh trên một dòng | còn mở, nằm trong script chấm điểm |
-| E741 | 7 | tên biến mơ hồ (`l`) | còn mở |
-| UP031 | 2 | định dạng chuỗi kiểu cũ | còn mở |
-| B007, F841, B905 | 3 | biến không dùng, `zip` thiếu `strict` | còn mở |
+Các tệp trong `scripts/docs_v3`, `rules`, `refs`, `scratch` được loại khỏi kiểm tra vì là mã sinh tài liệu hoặc dữ liệu bên thứ ba.
 
-Các cảnh báo còn lại không ảnh hưởng chức năng. Nhóm sẽ sửa dần; các tệp trong `scripts/docs_v3`, `rules`, `refs`, `scratch` được loại khỏi kiểm tra vì là mã sinh tài liệu hoặc dữ liệu bên thứ ba.
-
-Bảng điều khiển Next.js (`apps/findings-dashboard`) chưa chạy ESLint. Việc chưa hoàn thành, sẽ làm trước 08/12.
+## 1b. Phân tích tĩnh bằng ESLint (bảng điều khiển Next.js)
+- Lệnh: `npx eslint src` trong `apps/findings-dashboard` (cấu hình `eslint.config.mjs`, bộ luật của Next.js).
+- Kết quả nguyên bản: [bao-cao-eslint.txt](minh-chung/bao-cao-eslint.txt): **55 vấn đề, gồm 4 lỗi và 51 cảnh báo**.
+- 51 cảnh báo là biến khai báo mà không dùng (`no-unused-vars`).
+- 4 lỗi cùng một loại (`react-hooks/set-state-in-effect`): gọi `setState` ngay trong `useEffect`. Đây là quy tắc về hiệu năng vẽ lại của React, không phải lỗi chạy sai; giao diện vẫn hoạt động.
+- Chưa sửa. Lý do: ưu tiên phần lõi. Dự kiến sửa trước 08/12.
 
 ## 2. Quét secret
 - Công cụ cam kết: **gitleaks**, chạy trong CI (`.github/workflows/ci.yml`, job `secret-scan`). Chưa chạy được lần nào trên GitHub, nên chưa có báo cáo gitleaks. Sẽ nộp báo cáo gốc sau lần chạy đầu, trước 07/12.

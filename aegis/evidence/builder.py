@@ -76,8 +76,8 @@ def find_callers(root: Path, func: str, limit: int = 5) -> list[tuple[str, int]]
         if any(part in {".venv", "node_modules", "__pycache__", ".git"} for part in p.parts):
             continue
         try:
-            for i, l in enumerate(_py_lines(p), 1):
-                if pat.search(l) and not l.lstrip().startswith(("def ", "#")):
+            for i, text in enumerate(_py_lines(p), 1):
+                if pat.search(text) and not text.lstrip().startswith(("def ", "#")):
                     out.append((str(p.relative_to(root)), i))
                     if len(out) >= limit:
                         return out
@@ -113,7 +113,7 @@ def build_evidence(finding: Finding, root: str | Path, radius: int = 12, dataflo
                 ca, cb, cbody = code_slice(clines, cl, 4)
                 pack.items.append(Evidence(kind="call_path", ref=f"{cf}:{ca}-{cb}", content=cbody))
 
-    hits = [(i, l.strip()) for i, l in enumerate(lines[a - 1 : b], a) if SANITIZER_HINTS.search(l)]
+    hits = [(i, text.strip()) for i, text in enumerate(lines[a - 1 : b], a) if SANITIZER_HINTS.search(text)]
     if hits:
         pack.items.append(Evidence(
             kind="sanitizer", ref=f"{finding.file}:{hits[0][0]}-{hits[-1][0]}",
