@@ -236,3 +236,38 @@ def test_pathgate_skips_data_path_for_nonflow_sink(tmp_path):
     assert v.label is Label.TP
     assert v.policy_events == ["path_not_required_nonflow"]
     assert llm.calls == 1
+
+
+# ---- Java ----------------------------------------------------------------------------------------
+def _java(tmp_path, body, props=""):
+    d = tmp_path / "j"
+    d.mkdir()
+    (d / "A.java").write_text("public class A { void m(HttpServletRequest request, HttpServletResponse response) throws Exception {\n"
+                              + body + "\n} }\n", encoding="utf-8")
+    if props:
+        (d / "app.properties").write_text(props, encoding="utf-8")
+    return d
+
+
+def test_java_routes_find_sources_sinks_and_weak_algorithms(tmp_path):
+    from aegis.trace.java_routes import generate_java_routes
+
+    d = _java(tmp_path, 'String p = request.getParameter("x");\nRuntime.getRuntime().exec("ls " + p);\n'
+                        'java.security.MessageDigest a = java.security.MessageDigest.getInstance("MD5");\n'
+                        'java.security.MessageDigest b = java.security.MessageDigest.getInstance("SHA-256");\n'
+                        'java.util.Random r = new java.util.Random();\njava.security.SecureRandom s = new java.security.SecureRandom();')
+    rs = {(r.cwe, r.api): r for r in generate_java_routes(d)}
+    cmd = rs[("CWE-78", "Runtime.getRuntime().exec")]
+    assert cmd.flow and cmd.tainted and cmd.source_lines == [2]
+    md5 = [r for r in generate_java_routes(d) if r.cwe == "CWE-328"]
+    assert sorted(r.weak for r in md5) == [False, True]
+    assert rs[("CWE-330", "new Random")].weak and not rs[("CWE-330", "new SecureRandom")].weak
+
+
+def test_java_algorithm_resolved_from_project_properties(tmp_path):
+    from aegis.trace.java_routes import generate_java_routes
+
+    d = _java(tmp_path, 'String alg = props.getProperty("hashAlg1", "SHA512");\n'
+                        'java.security.MessageDigest.getInstance(alg);', props="hashAlg1=MD5\n")
+    (route,) = [r for r in generate_java_routes(d) if r.cwe == "CWE-328"]
+    assert route.weak      # giá trị cấu hình MD5 thắng giá trị mặc định SHA512 trong mã

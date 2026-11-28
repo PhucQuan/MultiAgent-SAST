@@ -1,0 +1,638 @@
+[
+ {
+  "stt": 1,
+  "ts": "2026-11-15T12:54:07.944Z",
+  "model": null,
+  "prompt": "bạn đọc mã nguồn và dánh giá thử có oke ko mà tui kết hợp kiến trúc lỏ quá tui đang muốn rebuild lại phục vụ cho nghiên cứu khoa học và khóa luận tốt nghiệp ấyTóm lại: xu hướng 2026 là không để LLM thay SAST nữa, mà dùng SAST truyền thống (CodeQL/Semgrep) làm “xương sống”, còn các agent lo phần ngữ nghĩa, kiểm chứng và giảm nhiễu. Có 6 hướng chính, kèm gợi ý chọn đề tài cho khóa luận.\n\n6 hướng nghiên cứu nổi bật\n\n1. Multi-agent giảm false positive (dễ làm nhất, hợp khóa luận)\nSemgrep/CodeQL quét ra kết quả, sau đó agent đọc thêm context code để giữ hay loại từng finding. Ví dụ QASecClaw: Semgrep tạo finding ứng viên, SAST Filter Agent review từng finding kèm source code để quyết định giữ hay loại, kết quả giảm 88,6% false positive, recall chỉ giảm 3,1%.\n→ Điểm mới bạn có thể khai thác: lọc FP quá tay có thể vô tình loại luôn lỗ hổng thật, và chi phí tính toán giữa các agent framework chênh nhau rất lớn. Vì vậy đề tài “giảm FP mà không mất true positive” vẫn còn mở. \n[arxiv](https://arxiv.org/pdf/2605.01885)\n[emergentmind](https://www.emergentmind.com/papers/2601.22952)\n\n2. Agent tranh luận / đối kháng (debate, courtroom)\nVulTrial trong TitanCA dựng 4 agent chuyên biệt theo mô hình phiên tòa giả lập, buộc hệ thống cân nhắc cả hai phía trước khi kết luận. Bạn có thể so sánh debate với single-agent về độ chính xác và chi phí token. \n[alphaxiv](https://www.alphaxiv.org/abs/2604.17860.md)\n\n3. LLM sinh taint specification (source/sink) cho SAST\nSemTaint dùng static analysis để tính call graph, nhờ LLM resolve các call edge mà phân tích tĩnh không giải được, và phân loại source/sink theo từng CWE. Đây là hướng giàu tính học thuật, rất hợp với ngôn ngữ động như JS/Python. \n[arxiv](https://arxiv.org/abs/2601.10865v1)\n\n4. Agent tự viết query CodeQL\nQRS chia thành 3 agent chuyên biệt; Query agent tự sinh query CodeQL từ giả thuyết của chính nó, rồi kiểm chứng bằng suy luận ngữ nghĩa và tự sinh exploit. \n[arxiv](https://www.arxiv.org/pdf/2602.09774)\n\n5. LLM-centered SAST, phân tích toàn chuỗi (gồm supply chain)\nArgus chuyển workflow SAST từ “LLM hỗ trợ” sang “LLM làm trung tâm”, có 3 điểm mới: phân tích supply chain, workflow multi-agent cộng tác, và kết hợp RAG + ReAct để giảm hallucination. \n[arxiv](https://arxiv.org/abs/2604.06633)\n\n6. Hướng mở cho NCKH (khó hơn)\nChính nhóm Argus gợi ý: kết hợp với fuzzing, hoặc fine-tune hệ multi-agent bằng reinforcement learning với reward dựa trên độ chính xác tìm sink và độ đầy đủ của data flow. Thêm vào đó là hướng tự sinh PoC để xác minh lỗ hổng thật, và chạy JIT theo từng commit trong CI/CD như TitanCA. \n[arxiv](https://arxiv.org/pdf/2604.06633)\n\nGợi ý chọn đề tài\nMục tiêu\tĐề tài gợi ý\tĐộ khó\nKhóa luận an toàn\tPipeline Semgrep/CodeQL → Triage Agent → Verifier Agent → Fix Agent, đánh giá trên OWASP Benchmark\t★★\nKhóa luận có điểm mới\tThêm agent debate hoặc confidence/abstain để giảm FP nhưng giữ recall, so sánh với baseline single-LLM\t★★★\nBài NCKH / paper\tLLM sinh taint spec hoặc query CodeQL cho framework ít được hỗ trợ (vd: FastAPI, NestJS), hoặc kiểm chứng finding bằng PoC tự động\t★★★★\n\nBộ đánh giá chuẩn nên dùng:\n\nDataset: OWASP Benchmark (Java), Vul4J, CWE-Bench-Java (của IRIS), Juliet.\nMetric: Precision, Recall, F1, FP reduction rate, số token/chi phí trên mỗi finding.\nBaseline: CodeQL, Semgrep, IRIS, single-agent LLM.\n\nHướng 1 hoặc 2 khá khớp với mảng CNAPP bạn đang làm ở Viettel, nên có thể tái sử dụng hạ tầng Semgrep/CodeQL sẵn có. Nếu muốn, mình có thể phác luôn đề cương khóa luận (mục tiêu, kiến trúc agent, kế hoạch thực nghiệm).\n\nSources:\n\n[Argus – arXiv 2604.06633](https://arxiv.org/abs/2604.06633)\n[SemTaint – arXiv 2601.10865](https://arxiv.org/abs/2601.10865v1)\n[QASecClaw – arXiv 2605.01885](https://arxiv.org/pdf/2605.01885)\n[Sifting the Noise – arXiv 2601.22952](https://arxiv.org/pdf/2601.22952)\n[QRS – arXiv 2602.09774](https://www.arxiv.org/pdf/2602.09774)\n[TitanCA – arXiv 2604.17860](https://www.alphaxiv.org/abs/2604.17860.md)\n[SAST-Genius – arXiv 2509.15433](https://arxiv.org/pdf/2509.15433v2)"
+ },
+ {
+  "stt": 2,
+  "ts": "2026-11-15T13:10:25.203Z",
+  "model": "claude-opus-5-5",
+  "prompt": "tui thì thích các hướng 2 3 4 5 nữa làm xịn xò nâng cao lên"
+ },
+ {
+  "stt": 3,
+  "ts": "2026-11-15T13:13:19.892Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Làm đủ 4 hướng"
+ },
+ {
+  "stt": 4,
+  "ts": "2026-11-15T13:20:23.793Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "có agent gg với shannon ấy coi kết hợp được cái gì thì làm nhé mấy cái đó cx hay còn cần bộ skill gì thì tham khảo để viết luôn còn ko clone con nào về cx được nhé làm sản phẩm hoàn chỉnh r chấm bencmark xem"
+ },
+ {
+  "stt": 5,
+  "ts": "2026-11-15T13:42:47.874Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "xong r thì làm file docx tổng hợp kiến trúc và các ý tưởng từ bài báo khoa học để  triển khai và các huowngd sắp tới đang làm nhé vẽ ra các sơ đồ đàng hoàng ấy ko cần nhiều chữ đâu làm các sơ đồ ý tưởng triên rkhai kiến trúc chức năng đồ"
+ },
+ {
+  "stt": 6,
+  "ts": "2026-11-15T13:42:56.650Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "[Nội dung hướng dẫn kỹ năng do công cụ tự chèn, không phải prompt của nhóm; bỏ qua]"
+ },
+ {
+  "stt": 7,
+  "ts": "2026-11-15T13:53:12.859Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "okee nhưng mà viết từ với dùng từ dễ hiểu tí được ko"
+ },
+ {
+  "stt": 8,
+  "ts": "2026-11-15T14:19:17.599Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "@\"C:\\Users\\DELL\\Downloads\\AEGIS_v3_ban_viet_lai.docx\"\nbạn xem thử viết báo cáo sao cho hay với chứ cái này là tuần 8 rồi ko cần phải nói quá kĩ lại dự án đâu quan trọng ý tưởng triển khai tới đâu và kết quả cũng như khuất mắt thôi riooif triển khai như nào ấy viết bài báo cáo sơ đồ dễ hiểu nhưng cũng phải kĩ thuật 1 chút , dùng văn AI quá là thầy tôi chửi"
+ },
+ {
+  "stt": 9,
+  "ts": "2026-11-15T14:27:21.112Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "thế viết chấm benchmark như nào rồi cái nào chauw xịn thì cải thiện r viết báo cáo lại"
+ },
+ {
+  "stt": 10,
+  "ts": "2026-11-15T14:37:04.565Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "tiếp"
+ },
+ {
+  "stt": 11,
+  "ts": "2026-11-15T14:54:52.529Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "sao rồi"
+ },
+ {
+  "stt": 12,
+  "ts": "2026-11-15T15:19:39.236Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Thử S1 rồi hội đồng"
+ },
+ {
+  "stt": 13,
+  "ts": "2026-11-15T15:30:09.757Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "ít nhất báo cáo cũng phải có sơ đồ vẽ ý tưởng như này mưới đẹp và dễ hiểu được nè"
+ },
+ {
+  "stt": 14,
+  "ts": "2026-11-15T15:30:09.758Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "[Image: source: C:\\Users\\DELL\\AppData\\Local\\Temp\\claude\\b152b4c3791248b5\\792743da-f001-4542-9be5-b0ca5d5f1320\\images\\1.webp]"
+ },
+ {
+  "stt": 15,
+  "ts": "2026-11-15T15:32:31.574Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "[Image: original 1848x2156, displayed at 1714x2000. Multiply coordinates by 1.08 to map to original image.]"
+ },
+ {
+  "stt": 16,
+  "ts": "2026-11-15T15:33:04.895Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "[Image: original 1848x2156, displayed at 1714x2000. Multiply coordinates by 1.08 to map to original image.]"
+ },
+ {
+  "stt": 17,
+  "ts": "2026-11-16T07:12:15.133Z",
+  "model": "<synthetic>",
+  "prompt": "con deep autidt đó làm tốt quá hay clone nó về tham khảo làm theo như nó nhỉ"
+ },
+ {
+  "stt": 18,
+  "ts": "2026-11-17T14:53:28.588Z",
+  "model": "<synthetic>",
+  "prompt": "Try again"
+ },
+ {
+  "stt": 19,
+  "ts": "2026-11-17T14:54:41.160Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "S5 (S1 chạy trước, ca chưa chắc mới sang hội đồng):\n\n* Đã viết xong code và test (27 test qua), đã thêm vào dòng lệnh.\n* Mình chọn ngưỡng trên mẫu của tập luyện, không dùng tập thi để chỉnh. S1 trên tập luyện đã chạy xong, S3 còn khoảng 30 phút.\n* Xong thì mình chạy đánh giá S5 trên tập thi và dựng lại báo cáo. Phần S5 trong báo cáo đã lập trình sẵn để tự lấy số, nên không phải gõ tay.\n\nBackground command failed· Run S1 and S3 on the dev sample to choose theta: exit code 4 ý là cái cũ sao rồi chấm kết quả sao rồi mới triển khai tiếp đc"
+ },
+ {
+  "stt": 20,
+  "ts": "2026-11-17T14:55:34.638Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "quan trọng chấm ra kết quả benchmark rồi vẽ sơ đồ đồ thị kết quả đánh giá thuật toán haynys tưởng có oke ko còn làm tiếp chứ"
+ },
+ {
+  "stt": 21,
+  "ts": "2026-11-17T14:58:11.029Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Chạy cả tập thi"
+ },
+ {
+  "stt": 22,
+  "ts": "2026-11-17T15:00:23.490Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "ừm tham khảo audit đó cùng các bài báo khác mà làm thôi nhìu cách mà nhma core viết phải chắc cùng với ý tưởng sắp tới phải rõ ràng nhé"
+ },
+ {
+  "stt": 23,
+  "ts": "2026-11-17T15:07:34.275Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "okeee quan trọng code choc huẩn cái đã"
+ },
+ {
+  "stt": 24,
+  "ts": "2026-11-17T15:33:00.036Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "thế giờ sao đây semgrep với core chạy ổn tới phần AI hết chưa rồi làm tiếp chứ bạn loằng ngoanwf thế"
+ },
+ {
+  "stt": 25,
+  "ts": "2026-11-17T15:35:52.864Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "thì viết code sao để chạy script là chạy được chứ , ổ D còn nhfiu mà"
+ },
+ {
+  "stt": 26,
+  "ts": "2026-11-17T15:59:30.123Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "chạy để bạn tui còn chạy lại backend quét chấm benchmark chứ"
+ },
+ {
+  "stt": 27,
+  "ts": "2026-11-17T16:28:56.483Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "okeee"
+ },
+ {
+  "stt": 28,
+  "ts": "2026-11-19T01:19:29.385Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Đo S2 và bằng chứng AST"
+ },
+ {
+  "stt": 29,
+  "ts": "2026-11-19T01:30:07.712Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "cảm giác kiến trúc với giải pháp này vẫn chưa tối ưu nhỉ ko tham khảo được shannon hay agent gg hay deeepaudit làm theo dc à"
+ },
+ {
+  "stt": 30,
+  "ts": "2026-11-19T01:38:47.068Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Thiết kế agent tìm CVE"
+ },
+ {
+  "stt": 31,
+  "ts": "2026-11-19T03:14:31.923Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "nó thiết kế về mặt research được chứ nhỉ ??? chứ sao lại danh sách"
+ },
+ {
+  "stt": 32,
+  "ts": "2026-11-19T03:15:09.369Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "nó giống con deepaudit hay gì để kiểu giúp ích cho việc multi agent phát hiện ra bảo mật trong mã nguồn để hỗ trợ cho việc phát hieenj0day hay 1day hay rà soát audit mã nguồn đồ này đọc các paper mà làm cải htieenj"
+ },
+ {
+  "stt": 33,
+  "ts": "2026-11-19T03:24:50.558Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "1-day trước"
+ },
+ {
+  "stt": 34,
+  "ts": "2026-11-19T09:40:12.909Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Có, tải"
+ },
+ {
+  "stt": 35,
+  "ts": "2026-11-19T09:42:01.640Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Có, làm bước 1–2"
+ },
+ {
+  "stt": 36,
+  "ts": "2026-11-19T09:58:29.106Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Đo đầu-cuối bằng S1/S5"
+ },
+ {
+  "stt": 37,
+  "ts": "2026-11-19T13:35:10.511Z",
+  "model": "<synthetic>",
+  "prompt": "tiếp nhé"
+ },
+ {
+  "stt": 38,
+  "ts": "2026-11-19T13:38:04.274Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "okeee lại đi"
+ },
+ {
+  "stt": 39,
+  "ts": "2026-11-19T14:00:16.314Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Có, sửa trên tập luyện"
+ },
+ {
+  "stt": 40,
+  "ts": "2026-11-20T02:01:54.010Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Có, đo lại"
+ },
+ {
+  "stt": 41,
+  "ts": "2026-11-20T03:03:48.231Z",
+  "model": "<synthetic>",
+  "prompt": "tiếp đi"
+ },
+ {
+  "stt": 42,
+  "ts": "2026-11-20T03:08:43.985Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "làm giúp tôi đi cái nào hêt sdung lượng thì đổi qua ổ D"
+ },
+ {
+  "stt": 43,
+  "ts": "2026-11-20T03:26:41.214Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "okeee vậy cái nào ko cần thì xóa nhé giờ làm cái gì thì làm tiếp đi nhé ổ D còn nhfiu mà"
+ },
+ {
+  "stt": 44,
+  "ts": "2026-11-20T04:15:01.042Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "lafm tieeps ddi"
+ },
+ {
+  "stt": 45,
+  "ts": "2026-11-20T04:33:19.661Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "làm tiếp đi khi nào ra cho tui bảng báo cáo và cách hướng đề xuất cải thiện hiện tại xem nào"
+ },
+ {
+  "stt": 46,
+  "ts": "2026-11-20T06:45:42.490Z",
+  "model": "claude-opus-5-5",
+  "prompt": "Làm 3.1 luôn"
+ },
+ {
+  "stt": 47,
+  "ts": "2026-11-20T06:47:38.560Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "okeee làm tiếp đi nha"
+ },
+ {
+  "stt": 48,
+  "ts": "2026-11-20T12:13:48.896Z",
+  "model": "<synthetic>",
+  "prompt": "okee chạy lại giúp tôi với"
+ },
+ {
+  "stt": 49,
+  "ts": "2026-11-20T14:23:41.850Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "làm nốt đi đc ko"
+ },
+ {
+  "stt": 50,
+  "ts": "2026-11-20T14:36:28.643Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "tiếp đi"
+ },
+ {
+  "stt": 51,
+  "ts": "2026-11-20T15:00:47.403Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "https://stream-netmind.viettel.vn/aigw/ai/;\nAuthorization \"Bearer [ĐÃ CHE KHÓA API]\";  đổi qua gọi con này nhé"
+ },
+ {
+  "stt": 52,
+  "ts": "2026-11-20T15:03:11.999Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "okeee goijt hử được ko r chạy đi nhé"
+ },
+ {
+  "stt": 53,
+  "ts": "2026-11-20T15:31:08.821Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "thế cuối cùng hoàn thiện chưa để pussh code lên cho team tui chấm với"
+ },
+ {
+  "stt": 54,
+  "ts": "2026-11-20T15:33:20.144Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "coi đã oke thì push lên main luôn đi rồi cho tui xin promtp để tui làm tiếp với session sau để cần làm gì"
+ },
+ {
+  "stt": 55,
+  "ts": "2026-11-20T15:44:42.689Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "thế ý tưởng tiếp theo là gì"
+ },
+ {
+  "stt": 56,
+  "ts": "2026-11-20T15:45:45.611Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "xin toàn bộ promtp đi tui kêu chatgpt làm chho"
+ },
+ {
+  "stt": 57,
+  "ts": "2026-11-24T05:54:32.460Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "đọc commit mới nhất rồi hoàn thiện cho tui với"
+ },
+ {
+  "stt": 58,
+  "ts": "2026-11-24T05:58:20.993Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "thếlàm hoàn thiệ giúp tôi được ko sắp tới phải nghiệm thu nghiên cứu khoa học r\n[Phần còn lại là đoạn trả lời dán từ một trợ lý AI khác, đã lược bỏ]"
+ },
+ {
+  "stt": 59,
+  "ts": "2026-11-24T05:59:04.646Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "thế làm hoàn thiện sản phẩm đưcọ ko chứ sản phẩm tôi giờ chứ đống rác ớ"
+ },
+ {
+  "stt": 60,
+  "ts": "2026-11-24T06:14:25.102Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Push lên main"
+ },
+ {
+  "stt": 61,
+  "ts": "2026-11-24T06:23:16.525Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "pushs lên gì ý là làm hoàn thiện dự án cho tôi với sast multi agent có khả năng tìm ra lỗi và các giải pháp thuật toán nghiên cứu giảm bớt false postive hơn các sast truyền thống"
+ },
+ {
+  "stt": 62,
+  "ts": "2026-11-24T06:24:54.813Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "sao chia ra nhìu cái thế ko hpopwj nhất thành 1 cái  sản phẩm hoàn chỉnh cùng trang web hoàn chỉnh được à để tui sắp báo cáo rồi ấy"
+ },
+ {
+  "stt": 63,
+  "ts": "2026-11-24T06:31:05.685Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Nối web Next.js của bạn"
+ },
+ {
+  "stt": 64,
+  "ts": "2026-11-24T06:40:14.883Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "Push lên main"
+ },
+ {
+  "stt": 65,
+  "ts": "2026-11-24T06:41:45.636Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "cái core đã chuẩn chưa"
+ },
+ {
+  "stt": 66,
+  "ts": "2026-11-24T08:16:10.733Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "OKee đánh giá và làm hoàn thiện đi được không"
+ },
+ {
+  "stt": 67,
+  "ts": "2026-11-24T08:42:19.816Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "thế mỗi rằng tìm lỗi phải có tri thức à sao ko prompt lớp model tự sinh ra skills trức khi chạy nhỉ tham khảo các nghiên cứu khoa học mà làm xem"
+ },
+ {
+  "stt": 68,
+  "ts": "2026-11-24T08:44:14.582Z",
+  "model": "claude-opus-5-5",
+  "prompt": "okee làm đi"
+ },
+ {
+  "stt": 69,
+  "ts": "2026-11-24T09:03:34.311Z",
+  "model": "claude-opus-5-5",
+  "prompt": "okeeee làm 1 sản phẩm chueyen nghiệp và hoàn chỉnh đi còn push lên nhé giờ diuwj án nhìu hướng mà code rác để lại ấy nên sợ bạn halluciante"
+ },
+ {
+  "stt": 70,
+  "ts": "2026-11-24T14:53:34.614Z",
+  "model": "<synthetic>",
+  "prompt": "làm nốt toàn bộ đi"
+ },
+ {
+  "stt": 71,
+  "ts": "2026-11-24T15:33:19.727Z",
+  "model": "claude-opus-5-5",
+  "prompt": "xong chưa"
+ },
+ {
+  "stt": 72,
+  "ts": "2026-11-24T16:11:04.794Z",
+  "model": "claude-opus-5-5",
+  "prompt": "@\"C:\\Users\\DELL\\Downloads\\BM01. Thuyết minh đề tài NCKH SV năm 2027 (AutoRecovered) (1).pdf\"\n@Trần Hoàng Phúc Quân vô điền thông tin chủ nhiệm đề tài đi quân\n\n\nVới mấy cái ý tưởng nữa"
+ },
+ {
+  "stt": 73,
+  "ts": "2026-11-24T16:11:55.164Z",
+  "model": "claude-opus-5-5",
+  "prompt": "[Nội dung hướng dẫn kỹ năng do công cụ tự chèn, không phải prompt của nhóm; bỏ qua]"
+ },
+ {
+  "stt": 74,
+  "ts": "2026-11-24T16:24:01.652Z",
+  "model": "claude-opus-5-5",
+  "prompt": "Viết đầy đủ chi tiết và nội dun g rõ ràng dễ hiểu mang tính khoa học sắp tới mà mình định làm nhé nghiên cứu các bài báo hay về chủ đề này"
+ },
+ {
+  "stt": 75,
+  "ts": "2026-11-24T16:30:52.073Z",
+  "model": "claude-opus-5-5",
+  "prompt": "xin link tải về"
+ },
+ {
+  "stt": 76,
+  "ts": "2026-11-24T16:32:03.167Z",
+  "model": "claude-opus-5-5",
+  "prompt": "bản format như bản quân gửi chứ"
+ },
+ {
+  "stt": 77,
+  "ts": "2026-11-24T16:43:03.492Z",
+  "model": "claude-opus-5-5",
+  "prompt": "còn code chạy thử đã oke chưa hoàn hthieenj chưa kết quả so để push lên cho các thành viên team tôi chấm"
+ },
+ {
+  "stt": 78,
+  "ts": "2026-11-24T16:46:29.923Z",
+  "model": "claude-opus-5-5",
+  "prompt": "có cách nào nó vẫn chạy khi tôi tắt mấy ko , bạn vẽ được luồng đồ thi sơ đồ của hệ thống hiện tại đẹp và dễ hiểu kĩ thuạt 1 tí đc ko dùng bằng tiếng anh"
+ },
+ {
+  "stt": 79,
+  "ts": "2026-11-25T02:55:48.105Z",
+  "model": "claude-opus-5-5",
+  "prompt": "nhìn có cơ bản quá so với 1 bài nghiên cứu khoa học va fkhoas luận ko"
+ },
+ {
+  "stt": 80,
+  "ts": "2026-11-25T02:57:33.505Z",
+  "model": "claude-opus-5-5",
+  "prompt": "đấy cái đó chưa cso tính mới đâu lập kế hoạch nghĩ sao skills mà tự viết thì chưa có tính tùy biến nên hệ thoodsng chưa có khă năng đánh giá được mọi case và có độ phủ đâu"
+ },
+ {
+  "stt": 81,
+  "ts": "2026-11-25T03:00:26.552Z",
+  "model": "claude-opus-5-5",
+  "prompt": "ko chỉ giảm fp mà thiết kế sao cho tư duy research thử xem nó có thể đọc mã nguồn rồi audit tìm lxooi luôn mà lập kế hoạch và chuẩn bị làm nhé"
+ },
+ {
+  "stt": 82,
+  "ts": "2026-11-25T03:02:45.150Z",
+  "model": "claude-opus-5-5",
+  "prompt": "Cho tải"
+ },
+ {
+  "stt": 83,
+  "ts": "2026-11-25T03:18:38.408Z",
+  "model": "claude-opus-5-5",
+  "prompt": "[Request interrupted by user for tool use]"
+ },
+ {
+  "stt": 84,
+  "ts": "2026-11-25T13:56:59.627Z",
+  "model": "<synthetic>",
+  "prompt": "tiếp đi"
+ },
+ {
+  "stt": 85,
+  "ts": "2026-11-25T14:22:03.479Z",
+  "model": "claude-opus-5-5",
+  "prompt": "làm hết hoàn thiện đi nhé"
+ },
+ {
+  "stt": 86,
+  "ts": "2026-11-25T14:22:26.513Z",
+  "model": "claude-opus-5-5",
+  "prompt": "[Request interrupted by user]"
+ },
+ {
+  "stt": 87,
+  "ts": "2026-11-26T01:06:10.677Z",
+  "model": "<synthetic>",
+  "prompt": "làm tiếp"
+ },
+ {
+  "stt": 88,
+  "ts": "2026-11-26T01:41:01.135Z",
+  "model": "claude-opus-5-5",
+  "prompt": "xong chưa"
+ },
+ {
+  "stt": 89,
+  "ts": "2026-11-26T01:56:44.192Z",
+  "model": "claude-opus-5-5",
+  "prompt": "xong chưa"
+ },
+ {
+  "stt": 90,
+  "ts": "2026-11-26T02:06:14.032Z",
+  "model": "claude-opus-5-5",
+  "prompt": "okeee làm đi"
+ },
+ {
+  "stt": 91,
+  "ts": "2026-11-26T02:44:17.739Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "xong chưa"
+ },
+ {
+  "stt": 92,
+  "ts": "2026-11-26T07:52:13.473Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "xong hcuaw"
+ },
+ {
+  "stt": 93,
+  "ts": "2026-11-26T07:53:26.619Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "toàn bộ rồi push lại đi"
+ },
+ {
+  "stt": 94,
+  "ts": "2026-11-26T08:54:08.265Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "thôi ko cần làm hết đâu chấm vài cái rồi hoàn thiện backend hiện tại chấm benchmark owasp oke đã là dc"
+ },
+ {
+  "stt": 95,
+  "ts": "2026-11-26T08:59:09.275Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "tiếp di"
+ },
+ {
+  "stt": 96,
+  "ts": "2026-11-26T09:04:00.771Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "sao lại examples nhỉ tưởng chấm benchmark mà"
+ },
+ {
+  "stt": 97,
+  "ts": "2026-11-26T09:04:19.153Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "chấm chuẩn tập owasp đi"
+ },
+ {
+  "stt": 98,
+  "ts": "2026-11-26T09:04:45.072Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "coi chừng code đang viết skill để tunning dựa trên benchmark đaqyá nó ko có độ phủ hay chĩnh ác khi đo trên tập khác dua"
+ },
+ {
+  "stt": 99,
+  "ts": "2026-11-26T09:16:30.812Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "okeee nhé làm thử rồi cho tui bảng kết quả chuẩn theo output của benchmark nehs"
+ },
+ {
+  "stt": 100,
+  "ts": "2026-11-26T09:26:28.837Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "okeee làm cho hoàn thiện rồi push lên tui xem thử"
+ },
+ {
+  "stt": 101,
+  "ts": "2026-11-26T09:57:15.651Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "ketqua sao r"
+ },
+ {
+  "stt": 102,
+  "ts": "2026-11-26T14:53:04.070Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "@\"Phạm Vi + Mục Tiêu.docx\"\n[Phần còn lại là danh sách mục nộp bài copy từ website môn học, đã lược bỏ; xem tệp gốc]"
+ },
+ {
+  "stt": 103,
+  "ts": "2026-11-26T14:55:54.491Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "okeee làm đi chưa có thì hướng phát triển tham khảo các sản phẩm giải pháp hay các bài nghiên cứu mà viết"
+ },
+ {
+  "stt": 104,
+  "ts": "2026-11-26T15:28:31.423Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "@\"C:\\Users\\DELL\\Downloads\\Phạm Vi + Mục Tiêu.docx\"\nsao ko viết toàn bộ file docx như tui gửi đi nhỉ"
+ },
+ {
+  "stt": 105,
+  "ts": "2026-11-26T16:01:37.604Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "viết hết luôn đii dùng văn sao cho dễ hiểu nhé thầy đọc văn ai thầy chửi"
+ },
+ {
+  "stt": 106,
+  "ts": "2026-11-28T03:33:02.172Z",
+  "model": "claude-sonnet-5-5",
+  "prompt": "làm nốt đi được ko còn gì chưa làm ko"
+ }
+]

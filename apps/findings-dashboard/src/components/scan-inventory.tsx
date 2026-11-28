@@ -47,39 +47,14 @@ export function ScanInventory({
   onSelectPath,
   onOpenPath,
 }: ScanInventoryProps) {
-  // Built-in targets for the workbench view
-  const defaultTargets = [
-    {
-      id: "flask-backend",
-      name: "Flask-API-Backend",
-      findings: activeReport?.totalFindings ?? 30,
-      active: true,
-      tag: "Active",
-      icon: "flask",
-    },
-    {
-      id: "django-auth",
-      name: "Django-Auth-Service",
-      findings: 18,
-      active: false,
-      tag: "Ready",
-      icon: "django",
-    },
-    {
-      id: "node-gateway",
-      name: "Node-Gateway",
-      findings: 12,
-      active: false,
-      tag: "Ready",
-      icon: "node",
-    },
-  ];
+  // Không hiển thị repo mẫu cố định: danh sách chỉ gồm báo cáo và lượt quét thật.
+  const defaultTargets: Array<{ id: string; name: string; findings: number; active: boolean; tag: string; icon: string }> = [];
 
-  const totalCrit = activeReport?.severitySummary?.critical ?? 5;
-  const totalHigh = activeReport?.severitySummary?.high ?? 12;
-  const totalMed = activeReport?.severitySummary?.medium ?? 8;
-  const totalLow = activeReport?.severitySummary?.low ?? 5;
-  const totalCount = activeReport?.totalFindings ?? 30;
+  const totalCrit = activeReport?.severitySummary?.critical ?? 0;
+  const totalHigh = activeReport?.severitySummary?.high ?? 0;
+  const totalMed = activeReport?.severitySummary?.medium ?? 0;
+  const totalLow = activeReport?.severitySummary?.low ?? 0;
+  const totalCount = activeReport?.totalFindings ?? 0;
 
   return (
     <div className="flex h-full w-full min-w-0 flex-col gap-4 border-r border-border bg-slate-50/70 p-3.5 dark:bg-slate-900/50">
@@ -89,7 +64,7 @@ export function ScanInventory({
           Scan Inventory
         </h2>
         <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-          {reports.length + scannedTargets.length || 3}
+          {reports.length + scannedTargets.length}
         </span>
       </div>
 
@@ -98,11 +73,11 @@ export function ScanInventory({
         <div className="flex items-center gap-2">
           <FolderGit2 className="h-4 w-4 text-slate-700 dark:text-slate-300" />
           <span className="truncate text-[12.5px] font-bold text-slate-900 dark:text-slate-100">
-            {activeReport?.shortName || "vulnerable-python-suite"}
+            {activeReport?.shortName || "Chưa có lượt quét"}
           </span>
         </div>
         <p className="mt-1 text-[11px] text-slate-500">
-          Educational vulnerable app for testing
+          {activeReport?.target || "Bấm New scan để quét một thư mục"}
         </p>
       </div>
 
@@ -276,7 +251,7 @@ export function ScanInventory({
             <span className="text-slate-500">Commit</span>
             <div className="flex items-center gap-1 font-mono text-blue-600">
               <GitCommit className="h-3 w-3" />
-              <span>a1b2c3d</span>
+              <span>—</span>
             </div>
           </div>
 
@@ -309,14 +284,14 @@ export function ScanInventory({
           <div className="mt-1 border-t border-slate-100 pt-2 dark:border-slate-800">
             <div className="text-[11px] text-slate-500">Engine</div>
             <div className="truncate font-semibold text-slate-800 dark:text-slate-200">
-              Tree-sitter DFG + AI Triage (v0.1.0)
+              Aegis v3: đề cử tuyến + lọc có bằng chứng
             </div>
           </div>
 
           <div>
             <div className="text-[11px] text-slate-500">Ruleset</div>
             <div className="truncate font-semibold text-slate-800 dark:text-slate-200">
-              OWASP Top 10 + Custom
+              Semgrep OSS + danh mục điểm nguy hiểm Python/Java
             </div>
           </div>
         </div>

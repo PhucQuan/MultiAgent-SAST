@@ -1,97 +1,102 @@
-# Kien truc muc tieu cho Aegis-SAST
+# Kiến trúc Aegis-SAST: hiện trạng và hướng hoàn thiện
 
-## Dinh huong tong the
+## 1. Phạm vi kiến trúc
 
-Kien truc dich nen la kien truc 6 lop:
+Aegis-SAST có hai cấu hình vận hành liên quan nhưng không đồng nhất. Cấu hình sản phẩm kết hợp bộ phát hiện của Aegis với Semgrep, hợp nhất cảnh báo và xuất báo cáo. Cấu hình nghiên cứu Python bổ sung đề cử tuyến nguồn–điểm nguy hiểm, triage LLM và xác minh hồ sơ đường đi. Hội đồng nhiều vai là nhánh tùy chọn, chỉ nhận ca chưa chắc.
 
-1. `Repo Intake`
-2. `Detection Core`
-3. `Finding Normalization`
-4. `AI Triage`
-5. `Remediation and Reporting`
-6. `Evaluation and CI`
+Sơ đồ dưới đây mô tả các khối khái niệm và luồng dữ liệu ở mức hiện thực hiện tại. Các nhánh tùy chọn được thể hiện bằng nét đứt; chúng không được xem là một phần của điểm benchmark nếu chưa tham gia cùng phép đo.
 
-## Kien truc de xuat
+```mermaid
+flowchart LR
+    SRC[Python Source Repository] --> PARSE[Tree-sitter AST Parsing]
+    PARSE --> SYM[Symbol and Call Graph Index]
+    PARSE --> RULES[Aegis Static Rules]
+    PARSE --> SG[Semgrep Rules]
+    SYM --> CATALOG[Source and Sink Catalog]
+    CATALOG --> TAINT[Intraprocedural Taint Propagation]
+    SYM --> ROUTE[Bounded Interprocedural Route Generation]
+    TAINT --> ROUTE
+    RULES --> NORM[Finding Normalization and Deduplication]
+    SG --> NORM
+    ROUTE --> NORM
+    NORM --> EVIDENCE[Code Evidence Packaging]
+    EVIDENCE --> S1[Structured Single-LLM Triage]
+    S1 --> RETRY[Schema Validation and One Retry]
+    RETRY --> POLICY[Fail-Open Verdict Policy]
+    RETRY -. low confidence .-> PANEL[Selective Multi-Role Review]
+    PANEL --> POLICY
+    POLICY --> VERIFY[Static Path Consistency Check]
+    VERIFY --> REPORT[JSON, Markdown, SARIF Reports]
+    REPORT --> HUMAN[Security Analyst Review]
+    REPORT --> SCORE[OWASP Metric Evaluation]
+    DATA[Dependency and Dynamic Analysis] -. optional integrations .-> NORM
+```
 
-### Lop 1: Repo Intake
+## 2. Trách nhiệm từng khối
 
-- nhan thu muc hoac Git URL
-- detect ngon ngu va framework
-- chon scan profile
+| Khối | Đầu vào và phép xử lý | Đầu ra | Giới hạn hiện tại |
+|---|---|---|---|
+| Tiếp nhận | Thư mục mã, ngôn ngữ và hồ sơ quét | Tập tệp phù hợp để phân tích | Chưa phải dịch vụ quản lý nhiều dự án hay quét từ xa hoàn chỉnh |
+| Phân tích cú pháp | Cấu trúc AST và khai báo hàm | Chỉ mục ký hiệu, quan hệ lời gọi | Lời gọi động, phản chiếu và framework tùy biến có thể chưa giải được |
+| Phát hiện tĩnh | Luật, nguồn, điểm nguy hiểm và Semgrep | Cảnh báo thô | Phạm vi phụ thuộc bộ luật, cấu hình và từng ngôn ngữ |
+| Đề cử tuyến | Đồ thị lời gọi cùng nhãn nguồn/đích | Các tuyến ứng viên có xếp hạng | Hiện ưu tiên Python; giới hạn độ sâu và số tuyến có thể làm bỏ sót |
+| Đóng gói bằng chứng | Vị trí cảnh báo, đoạn mã và tri thức liên quan | Bó bằng chứng cho triage | Bằng chứng có thể thiếu ngữ cảnh liên tệp hoặc luồng điều khiển |
+| Triage LLM | Finding và bó bằng chứng | Nhãn có lỗi, báo nhầm hoặc cần xem xét | Phụ thuộc máy chủ, mô hình, lời nhắc; không thay thế detector |
+| Hội đồng chọn lọc | Các ca thấp tin cậy từ lượt đầu | Kết luận có phản biện và chi phí tăng | Các vai hiện dùng chung mô hình nền; hiệu quả tăng thêm chưa rõ |
+| Kiểm tra đường đi | Hồ sơ chặng do LLM đề xuất và đồ thị tĩnh | Đã xác minh, chưa xác minh hoặc cần xem xét | Xác minh vị trí/liên kết chưa đồng nghĩa chứng minh sanitizer an toàn |
+| Báo cáo và đánh giá | Cảnh báo cùng kết luận | JSON, Markdown, SARIF và chỉ số | Cần kiểm thử thêm với hệ tiêu thụ bên ngoài và các bộ dữ liệu thực |
 
-### Lop 2: Detection Core
+## 3. Ranh giới tin cậy
 
-- plugin registry
-- AST parser
-- rule engine
-- taint propagation
-- optional adapters cho Semgrep, secret scanner
+1. **Mã nguồn không tin cậy:** được đọc và phân tích, không thực thi trong luồng quét tĩnh.
+2. **Luật và cấu hình:** quyết định nguồn, điểm nguy hiểm và mức bao phủ; mọi thay đổi ảnh hưởng kết quả nên có kiểm thử hồi quy.
+3. **Máy chủ mô hình:** nhận đoạn mã và bằng chứng; thông tin gửi ra ngoài phụ thuộc nhà cung cấp. Khóa truy cập chỉ lấy từ môi trường cục bộ.
+4. **Đầu ra mô hình:** được xem là giả thuyết. Vị trí, định dạng và liên kết chặng cần kiểm tra; lỗi gọi dịch vụ phải được ghi riêng.
+5. **Báo cáo:** giữ lại bằng chứng và lý do phân loại để người dùng có thể rà soát, không chỉ lưu một nhãn cuối.
 
-### Lop 3: Finding Normalization
+## 4. Cách diễn giải kết quả
 
-- dua tat ca findings ve mot schema thong nhat
-- gan metadata cho finding:
-  - tool
-  - language
-  - source
-  - sink
-  - evidence
-  - severity
+- Scorecard 14,91/100 là phép đo lịch sử của Aegis cộng Semgrep không triage trên 1.230 ca; chỉ dùng làm đường cơ sở của bộ dò.
+- Các điểm F1 trước đây của cấu hình có triage đã bị rút khỏi kết luận do phát hiện bộ chọn tuyến dùng loại CWE trong nhãn chuẩn. Không chạy lại trên cùng tập thi để tuyên bố kết quả giữ kín.
+- Trên tập phát triển, cổng loại cảnh báo đạt Precision 0,804 nhưng Recall 0,346, không có lỗi dịch vụ; không dùng để loại cảnh báo.
+- Hội đồng nhiều vai chưa chứng minh cải thiện đủ để bật mặc định. Không diễn giải điểm của một cấu hình như điểm toàn dự án.
 
-### Lop 4: AI Triage
+## 5. Hướng hoàn thiện theo thứ tự
 
-- danh gia muc do thuyet phuc cua finding
-- phan loai `confirmed`, `likely`, `needs-review`, `suppressed`
-- viet explanation va remediation hint
+### Giai đoạn 1: độ tin cậy của phân tích Python
 
-### Lop 5: Remediation and Reporting
+- Phân nhóm các tuyến thật bị loại hoặc không được đề cử theo lỗi vị trí, phân giải lời gọi, ranh giới hàm và thiếu nhãn nguồn.
+- Giữ cảnh báo ở trạng thái cần xem xét khi bộ xác minh thiếu bằng chứng; chỉ loại khi có bằng chứng an toàn cụ thể.
+- Bổ sung kiểm thử hồi quy nhỏ cho các trường hợp liên tệp, làm sạch đường dẫn và ràng buộc XPath.
 
-- tao remediation plan
-- xuat JSON, Markdown, va SARIF
-- tao final report theo severity va confidence
-- co the co `local findings dashboard`/`review console` dung report da xuat ra lam product layer, nhung khong duoc goi truc tiep detector internals
+### Giai đoạn 2: giảm báo nhầm có kiểm soát
 
-### Lop 6: Evaluation and CI
+- Rà case phát triển của duyệt đường dẫn và XPath.
+- Mô tả trong triage các phép kiểm tra có ý nghĩa bảo mật: chuẩn hóa đường dẫn, đối chiếu với thư mục gốc, loại bỏ đường dẫn con, tham số hóa truy vấn, và danh sách giá trị cho phép.
+- Đo cùng một tập phát triển khi bật/tắt tri thức bổ sung; theo dõi cả Precision, Recall, F1 và tỷ lệ abstain.
 
-- benchmark scripts
-- baseline comparison
-- GitHub Actions
-- regression rerun
+### Giai đoạn 3: ổn định tương tác mô hình
 
-## Mapping tu architecture hien tai sang architecture dich
+- Yêu cầu đầu ra có cấu trúc, kiểm tra lược đồ và chỉ hỏi lại tối đa một lần.
+- Tách lỗi API, câu trả lời không hợp lệ và kết luận chưa đủ bằng chứng trong log và chỉ số.
+- Đặt giới hạn đồng thời, thời gian chờ, bộ nhớ đệm và ngân sách token có thể cấu hình.
 
-| Hien tai | Dich |
-|---|---|
-| `cli.py` | repo intake + orchestration entrypoint |
-| `vulnerability_detector.py` | detection core |
-| `models.py` | finding normalization foundation |
-| `gemini_client.py` | AI triage seed |
-| `reporting/*.py` | reporting layer |
-| `tests/` | regression base |
-| docs moi | evaluation and thesis layer |
+### Giai đoạn 4: kiểm chứng ngoài benchmark tổng hợp
 
-## Uu tien thuc thi
+- Dùng tập cảnh báo CVE có phiên bản trước và sau bản vá; khóa tiêu chí khớp vị trí trước khi chạy.
+- Có ít nhất hai người rà soát các báo cáo mới, ghi mức đồng thuận và các trường hợp chưa phân xử.
+- Báo riêng kết quả Python, CVE công bố trước/sau thời điểm kiến thức mô hình, chi phí và giới hạn mẫu.
 
-### Phase 1
+### Giai đoạn 5: đóng gói sản phẩm
 
-- hoan thien local skill pack
-- chuan hoa tai lieu do an
-- fix cac diem lech giua claim va implementation
+- Kiểm chứng cài đặt sạch trên máy Windows/Linux mới, quét dự án mẫu và xuất báo cáo.
+- Cung cấp một lệnh dễ dùng cho benchmark toàn bộ, nhưng mặc định hướng dẫn hiệu chỉnh chỉ dùng tập phát triển.
+- Kiểm thử định dạng SARIF, tài liệu cài đặt, và quy trình CI trước khi tuyên bố mức sẵn sàng vận hành.
 
-### Phase 2
+## 6. Phân biệt đóng góp và giá trị trình diễn
 
-- normalized finding schema
-- triage statuses
-- final report tu triage
+**Đóng góp nghiên cứu** là quy trình phân tích tĩnh đề cử tuyến, triage LLM trên bằng chứng và kiểm tra hồ sơ đường đi bằng mã; hiệu quả cần được lập luận từ phép đo có chia tập và đối chứng.
 
-### Phase 3
+**Giá trị kỹ thuật** là khả năng kết hợp nhiều bộ dò, chuẩn hóa finding, tạo các báo cáo có thể đọc bằng công cụ phổ biến và giữ lý do triage để kiểm tra lại.
 
-- benchmark
-- baseline compare
-- SARIF
-- CI
-
-### Phase 4
-
-- remediation workflow
-- autofix o muc co kiem soat
+**Giá trị trình diễn** là cho người xem theo dõi từ mã nguồn, tuyến dữ liệu và bằng chứng đến báo cáo; không đồng nghĩa với độ bao phủ đầy đủ mọi CWE hoặc mức sẵn sàng triển khai doanh nghiệp.

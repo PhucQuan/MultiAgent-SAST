@@ -7,9 +7,11 @@ import os
 import re
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Protocol
 
 _tls = threading.local()
 
@@ -69,6 +71,38 @@ def estimate_tokens(s: str) -> int:
     return max(1, len(s) // 4)
 
 
+def _safe_error_message(error: Exception, api_key: str | None) -> str:
+    message = str(error)
+    if api_key and api_key != "x":
+        message = message.replace(api_key, "[REDACTED]")
+    return re.sub(r"(?i)(api[_ -]?key\s*[:=]\s*)['\"]?[^,\s'\"}]+", r"\1[REDACTED]", message)
+
+
+def _retry_delay(error: Exception, attempt: int) -> float:
+    response = getattr(error, "response", None)
+    headers = getattr(response, "headers", {}) or {}
+    retry_after = headers.get("retry-after")
+    if retry_after:
+        try:
+            return min(120.0, max(0.0, float(retry_after)))
+        except (TypeError, ValueError):
+            pass
+    status = getattr(error, "status_code", None)
+    message = str(error)
+    reset = re.search(r"Limit resets at:\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) UTC", message)
+    if reset:
+        try:
+            reset_at = datetime.strptime(reset.group(1), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            return min(120.0, max(1.0, (reset_at - datetime.now(timezone.utc)).total_seconds() + 1.0))
+        except ValueError:
+            pass
+    if status == 429 or "rate limit" in message.lower() or "429" in message:
+        return min(30.0, 5.0 * (attempt + 1))
+    if status == 503 or "no_available_workers" in message:
+        return min(30.0, 3.0 * (2 ** attempt))
+    return min(15.0, float(2 ** attempt))
+
+
 def load_env(*files: str) -> dict[str, str]:
     """Đọc .env rồi .env.local (file sau ghi đè), cuối cùng biến môi trường thật ghi đè tất cả."""
     env: dict[str, str] = {}
@@ -88,13 +122,16 @@ class OpenAICompatLLM:
 
     def __init__(self, model: str, base_url: str | None = None, api_key: str = "x",
                  cache_dir: str | Path | None = "auto", max_tokens: int = 2048,
-                 timeout: float = 180, retries: int = 3):
+                 timeout: float = 180, retries: int = 5, min_request_interval: float = 0.75):
         from openai import OpenAI  # import trễ: không bắt buộc khi test
 
         self.model, self.max_tokens, self.retries = model, max_tokens, retries
         self.client = OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0)
         self.usage = Usage()
         self._lock = threading.Lock()
+        self._rate_limit_lock = threading.Lock()
+        self._next_request_at = 0.0
+        self._min_request_interval = max(0.0, min_request_interval)
         if cache_dir == "auto":
             from ..workdir import cache_dir as _auto_cache  # theo AEGIS_WORK nếu có
 
@@ -107,7 +144,7 @@ class OpenAICompatLLM:
                 self.cache_dir = None
 
     @classmethod
-    def from_env(cls, *env_files: str, **kw) -> "OpenAICompatLLM":
+    def from_env(cls, *env_files: str, **kw) -> OpenAICompatLLM:
         env = load_env(*(env_files or (".env", ".env.local")))
         return cls(model=kw.pop("model", None) or env["OPENAI_COMPATIBLE_MODEL"],
                    base_url=env["OPENAI_COMPATIBLE_BASE_URL"],
@@ -136,6 +173,12 @@ class OpenAICompatLLM:
         last: Exception | None = None
         for attempt in range(self.retries):
             try:
+                with self._rate_limit_lock:
+                    now = time.monotonic()
+                    delay = max(0.0, self._next_request_at - now)
+                    self._next_request_at = max(now, self._next_request_at) + self._min_request_interval
+                if delay:
+                    time.sleep(delay)
                 request = {
                     "model": self.model,
                     "temperature": temperature,
@@ -161,8 +204,12 @@ class OpenAICompatLLM:
                 return text
             except Exception as e:  # noqa: BLE001 - mọi lỗi mạng/rate-limit đều retry
                 last = e
-                time.sleep(2 ** attempt)
-        raise RuntimeError(f"LLM lỗi sau {self.retries} lần thử: {last}")
+                status = getattr(e, "status_code", None)
+                if isinstance(status, int) and 400 <= status < 500 and status != 429:
+                    raise RuntimeError(f"LLM từ chối yêu cầu: {_safe_error_message(e, getattr(self.client, 'api_key', None))}") from None
+                if attempt + 1 < self.retries:
+                    time.sleep(_retry_delay(e, attempt))
+        raise RuntimeError(f"LLM lỗi sau {self.retries} lần thử: {_safe_error_message(last or RuntimeError('lỗi không xác định'), getattr(self.client, 'api_key', None))}")
 
 
 @dataclass

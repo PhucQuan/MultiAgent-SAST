@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1320" viewBox="0 0 2000 1320" role="img" aria-labelledby="title desc">
+  <title id="title">Kiến trúc tích hợp Aegis-SAST</title>
+  <desc id="desc">Sơ đồ pipeline phân tích tĩnh, đề cử tuyến, S1, hội đồng nhiều vai có chọn lọc, kiểm chứng đường đi và đánh giá.</desc>
+  <defs>
+    <marker id="arrow-blue" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1,1 L11,6 L1,11 Z" fill="#2563eb"/></marker>
+    <marker id="arrow-teal" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1,1 L11,6 L1,11 Z" fill="#0f766e"/></marker>
+    <marker id="arrow-amber" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1,1 L11,6 L1,11 Z" fill="#d97706"/></marker>
+    <marker id="arrow-purple" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1,1 L11,6 L1,11 Z" fill="#7c3aed"/></marker>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#0f172a" flood-opacity=".10"/></filter>
+    <style>
+      .title{font:700 36px 'Segoe UI',Arial,sans-serif;fill:#10223b}
+      .subtitle{font:400 20px 'Segoe UI',Arial,sans-serif;fill:#53657d}
+      .section{font:700 17px 'Segoe UI',Arial,sans-serif;letter-spacing:1.1px;fill:#52647b}
+      .head{font:700 22px 'Segoe UI',Arial,sans-serif;fill:#152b49}
+      .body{font:400 17px 'Segoe UI',Arial,sans-serif;fill:#33465f}
+      .small{font:400 15px 'Segoe UI',Arial,sans-serif;fill:#52647b}
+      .micro{font:400 13px 'Segoe UI',Arial,sans-serif;fill:#64748b}
+      .pill{font:700 13px 'Segoe UI',Arial,sans-serif;fill:#fff;letter-spacing:.5px}
+      .card{fill:#fff;stroke:#d6e0ec;stroke-width:2;rx:18;filter:url(#shadow)}
+      .inner{fill:#f8fafc;stroke:#dbe4ef;stroke-width:1.5;rx:12}
+      .line{fill:none;stroke:#2563eb;stroke-width:4;marker-end:url(#arrow-blue);stroke-linecap:round;stroke-linejoin:round}
+      .control{fill:none;stroke:#0f766e;stroke-width:4;marker-end:url(#arrow-teal);stroke-linecap:round;stroke-linejoin:round}
+      .optional{fill:none;stroke:#d97706;stroke-width:3;stroke-dasharray:9 8;marker-end:url(#arrow-amber);stroke-linecap:round;stroke-linejoin:round}
+      .llm{fill:none;stroke:#7c3aed;stroke-width:3.5;marker-end:url(#arrow-purple);stroke-linecap:round;stroke-linejoin:round}
+    </style>
+  </defs>
+
+  <rect width="2000" height="1320" fill="#f4f7fb"/>
+  <rect x="30" y="28" width="1940" height="1264" rx="28" fill="#fff" stroke="#e3eaf2" stroke-width="2"/>
+  <text x="70" y="88" class="title">KIẾN TRÚC TÍCH HỢP AEGIS-SAST</text>
+  <text x="70" y="123" class="subtitle">Phân tích tĩnh • LLM triage dựa trên bằng chứng • kiểm chứng đường đi bằng mã</text>
+  <rect x="1605" y="58" width="305" height="42" rx="21" fill="#e8f1ff"/>
+  <text x="1757" y="85" text-anchor="middle" class="small" fill="#1d4ed8">PIPELINE NGHIÊN CỨU • PYTHON</text>
+
+  <text x="70" y="169" class="section">01  |  MÃ NGUỒN VÀ PHÂN TÍCH TĨNH</text>
+  <text x="70" y="555" class="section">02  |  TRIAGE LLM VÀ XÁC MINH ĐỘC LẬP</text>
+  <text x="70" y="918" class="section">03  |  ĐẦU RA, MỞ RỘNG VÀ ĐÁNH GIÁ</text>
+
+  <!-- Top row: source, static model, finding fusion and evidence -->
+  <rect x="70" y="205" width="230" height="250" class="card"/>
+  <rect x="70" y="205" width="230" height="12" rx="6" fill="#64748b"/>
+  <circle cx="185" cy="272" r="35" fill="#eef2f7"/>
+  <path d="M165 270h40M185 250v40M172 257l26 26M198 257l-26 26" stroke="#52647b" stroke-width="4" stroke-linecap="round"/>
+  <text x="185" y="337" text-anchor="middle" class="head">Kho mã Python</text>
+  <text x="185" y="370" text-anchor="middle" class="body">Mã nguồn cần quét</text>
+  <text x="185" y="400" text-anchor="middle" class="small">Không thực thi mã đích</text>
+
+  <rect x="345" y="205" width="500" height="250" class="card"/>
+  <rect x="345" y="205" width="500" height="12" rx="6" fill="#2563eb"/>
+  <text x="375" y="255" class="head">Mô hình mã tĩnh</text>
+  <rect x="375" y="280" width="195" height="63" class="inner"/>
+  <text x="472" y="307" text-anchor="middle" class="body">AST indexing</text>
+  <text x="472" y="330" text-anchor="middle" class="micro">hàm • decorator • import • API</text>
+  <rect x="595" y="280" width="220" height="63" class="inner"/>
+  <text x="705" y="307" text-anchor="middle" class="body">Call graph</text>
+  <text x="705" y="330" text-anchor="middle" class="micro">import-resolved • weak method match</text>
+  <rect x="375" y="362" width="195" height="63" class="inner"/>
+  <text x="472" y="389" text-anchor="middle" class="body">Source / Sink catalog</text>
+  <text x="472" y="412" text-anchor="middle" class="micro">entry point • CWE • API</text>
+  <rect x="595" y="362" width="220" height="63" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+  <text x="705" y="389" text-anchor="middle" class="body">Taint fixed-point</text>
+  <text x="705" y="412" text-anchor="middle" class="micro">propagate qua assignment / argument</text>
+
+  <rect x="890" y="205" width="310" height="250" class="card"/>
+  <rect x="890" y="205" width="310" height="12" rx="6" fill="#0f766e"/>
+  <text x="920" y="255" class="head">Tạo ứng viên</text>
+  <rect x="920" y="278" width="250" height="66" rx="12" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
+  <text x="1045" y="309" text-anchor="middle" class="body">Aegis + Semgrep</text>
+  <text x="1045" y="332" text-anchor="middle" class="micro">cảnh báo theo luật tĩnh</text>
+  <rect x="920" y="357" width="250" height="79" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+  <text x="1045" y="382" text-anchor="middle" class="body">Bounded route search</text>
+  <text x="1045" y="404" text-anchor="middle" class="micro">DFS ≤ 4 call edges • top-3 / sink</text>
+  <text x="1045" y="425" text-anchor="middle" class="micro">rank: taint • entry type • depth • match strength</text>
+
+  <rect x="1245" y="205" width="365" height="250" class="card"/>
+  <rect x="1245" y="205" width="365" height="12" rx="6" fill="#7c3aed"/>
+  <text x="1275" y="255" class="head">Chuẩn hóa và gói bằng chứng</text>
+  <text x="1280" y="292" class="body">• Code slice: ±12 lines</text>
+  <text x="1280" y="324" class="body">• Enclosing function + callers</text>
+  <text x="1280" y="356" class="body">• Sanitizer pattern hints</text>
+  <text x="1280" y="388" class="body">• CWE definition + playbook</text>
+  <text x="1280" y="424" class="micro">Deterministic evidence • refs kiểm chứng được</text>
+
+  <!-- Main arrows across the top -->
+  <path d="M300 330H345" class="line"/>
+  <path d="M845 330H890" class="line"/>
+  <path d="M1200 330H1245" class="line"/>
+
+  <!-- Triage lane -->
+  <rect x="70" y="595" width="230" height="190" rx="18" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="70" y="595" width="230" height="12" rx="6" fill="#7c3aed"/>
+  <circle cx="110" cy="648" r="18" fill="#7c3aed"/>
+  <path d="M102 648h16M110 640v16" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="140" y="655" class="head" font-size="19">Dịch vụ LLM</text>
+  <text x="95" y="696" class="small">API tương thích OpenAI</text>
+  <text x="95" y="727" class="small">Bộ đệm • thử lại • JSON</text>
+  <text x="95" y="758" class="micro">Dùng chung cho S1 và S5</text>
+
+  <rect x="345" y="595" width="300" height="190" class="card"/>
+  <rect x="345" y="595" width="300" height="12" rx="6" fill="#2563eb"/>
+  <rect x="375" y="630" width="62" height="30" rx="15" fill="#2563eb"/>
+  <text x="406" y="650" text-anchor="middle" class="pill">S1</text>
+  <text x="455" y="653" class="head">LLM triage đơn</text>
+  <text x="375" y="695" class="body">JSON: TP • FP • ABSTAIN</text>
+  <text x="375" y="730" class="small">Evidence-grounded classification</text>
+  <text x="375" y="754" class="small">Malformed output → retry một lần</text>
+
+  <polygon points="760,625 850,690 760,755 670,690" fill="#fff7ed" stroke="#fdba74" stroke-width="2.5" filter="url(#shadow)"/>
+  <text x="760" y="684" text-anchor="middle" class="body">Đủ tin cậy</text>
+  <text x="760" y="708" text-anchor="middle" class="body">chưa?</text>
+  <text x="760" y="783" text-anchor="middle" class="micro">Ngưỡng θ được khóa</text>
+
+  <rect x="885" y="565" width="365" height="250" rx="20" fill="#fffaf0" stroke="#f5d08a" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="885" y="565" width="365" height="12" rx="6" fill="#d97706"/>
+  <rect x="915" y="600" width="105" height="29" rx="14" fill="#d97706"/>
+  <text x="967" y="620" text-anchor="middle" class="pill">S5 • OPTIONAL</text>
+  <text x="915" y="659" class="micro">Escalate nếu ABSTAIN hoặc confidence &lt; θ</text>
+  <text x="915" y="686" class="head">Cascade → Court</text>
+  <rect x="915" y="698" width="145" height="43" rx="10" fill="#fff" stroke="#f2d9a6"/>
+  <text x="987" y="725" text-anchor="middle" class="small">Prosecutor</text>
+  <rect x="1075" y="698" width="145" height="43" rx="10" fill="#fff" stroke="#f2d9a6"/>
+  <text x="1147" y="725" text-anchor="middle" class="small">Defense</text>
+  <rect x="915" y="751" width="305" height="44" rx="10" fill="#fff" stroke="#f2d9a6"/>
+  <text x="1067" y="779" text-anchor="middle" class="small">Rebuttal ×2 → Judge • cùng một LLM</text>
+
+  <rect x="1310" y="565" width="330" height="250" class="card"/>
+  <rect x="1310" y="565" width="330" height="12" rx="6" fill="#0f766e"/>
+  <text x="1340" y="615" class="head">Kiểm chứng đường đi</text>
+  <text x="1340" y="653" class="body">• File / line tồn tại</text>
+  <text x="1340" y="685" class="body">• Hop đầu ∈ source_lines</text>
+  <text x="1340" y="717" class="body">• Hop cuối ∈ sink(CWE)</text>
+  <text x="1340" y="749" class="body">• Call edge hoặc biến dữ liệu nối hop</text>
+  <rect x="1340" y="770" width="280" height="27" rx="13" fill="#ccfbf1"/>
+  <text x="1480" y="789" text-anchor="middle" class="micro" fill="#115e59">Không LLM • không chứng minh sanitizer hiệu lực</text>
+
+  <rect x="1700" y="565" width="210" height="250" class="card"/>
+  <rect x="1700" y="565" width="210" height="12" rx="6" fill="#334155"/>
+  <text x="1730" y="615" class="head">Chính sách</text>
+  <text x="1730" y="655" class="small">Đã xác minh</text>
+  <text x="1730" y="680" class="body">Giữ phán quyết</text>
+  <line x1="1730" y1="700" x2="1880" y2="700" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="1730" y="731" class="small">Chưa đủ bằng chứng</text>
+  <text x="1730" y="756" class="body">Hạ mức, vẫn giữ</text>
+  <text x="1730" y="781" class="micro">Con người xem xét</text>
+
+  <!-- Evidence, model service, council and verification connections -->
+  <path d="M1425 455V520H495V595" class="line"/>
+  <path d="M300 690H345" class="llm"/>
+  <path d="M645 690H670" class="line"/>
+  <path d="M850 690V535H1290V690H1310" class="control"/>
+  <text x="858" y="674" class="micro" fill="#0f766e">có</text>
+  <path d="M760 755V850H1067V815" class="optional"/>
+  <text x="855" y="840" class="micro" fill="#b45309">chưa chắc</text>
+  <path d="M1250 690H1310" class="control"/>
+  <path d="M1640 690H1700" class="control"/>
+
+  <!-- Optional extensions and outputs -->
+  <rect x="70" y="955" width="1040" height="250" rx="20" fill="#fffbeb" stroke="#f3d18a" stroke-width="2" stroke-dasharray="10 8"/>
+  <text x="100" y="995" class="head">Nhánh mở rộng tùy chọn</text>
+  <text x="100" y="1022" class="micro">Có trong kiến trúc sản phẩm; chưa tính vào scorecard S1 / S5 ở trên</text>
+  <rect x="100" y="1050" width="220" height="112" rx="13" fill="#fff" stroke="#ead8ae" stroke-width="1.5"/>
+  <text x="210" y="1084" text-anchor="middle" class="body">Sinh luật theo CWE</text>
+  <text x="210" y="1113" text-anchor="middle" class="small">Spec validation</text>
+  <rect x="350" y="1050" width="220" height="112" rx="13" fill="#fff" stroke="#ead8ae" stroke-width="1.5"/>
+  <text x="460" y="1084" text-anchor="middle" class="body">CodeQL / Hunt</text>
+  <text x="460" y="1113" text-anchor="middle" class="small">truy vấn có hướng</text>
+  <rect x="600" y="1050" width="220" height="112" rx="13" fill="#fff" stroke="#ead8ae" stroke-width="1.5"/>
+  <text x="710" y="1084" text-anchor="middle" class="body">SCA reachability</text>
+  <text x="710" y="1113" text-anchor="middle" class="small">đường gọi phụ thuộc</text>
+  <rect x="850" y="1050" width="220" height="112" rx="13" fill="#fff" stroke="#ead8ae" stroke-width="1.5"/>
+  <text x="960" y="1084" text-anchor="middle" class="body">Kiểm chứng động</text>
+  <text x="960" y="1113" text-anchor="middle" class="small">PoC / Shannon report</text>
+
+  <rect x="1190" y="955" width="330" height="250" rx="20" fill="#eff6ff" stroke="#bfdbfe" stroke-width="2" filter="url(#shadow)"/>
+  <text x="1220" y="1000" class="head">Báo cáo quét</text>
+  <text x="1220" y="1040" class="body">Markdown • SARIF • JSON</text>
+  <text x="1220" y="1076" class="small">Finding, severity, CWE</text>
+  <text x="1220" y="1107" class="small">Bằng chứng và phán quyết</text>
+  <text x="1220" y="1150" class="micro">Đầu ra cho kỹ sư và CI</text>
+
+  <rect x="1600" y="955" width="310" height="250" rx="20" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="1630" y="1000" class="head">Đánh giá ngoại tuyến</text>
+  <text x="1630" y="1040" class="body">OWASP Benchmark Python</text>
+  <text x="1630" y="1076" class="small">Đối chiếu nhãn theo CWE</text>
+  <text x="1630" y="1110" class="small">TP • FP • FN • TN</text>
+  <text x="1630" y="1148" class="body">P • R • F1 • Youden</text>
+  <text x="1630" y="1180" class="micro">Tập dev và test tách biệt</text>
+
+  <path d="M1805 815V875H1355V955" class="line"/>
+  <path d="M1805 875H1755V955" class="control"/>
+
+  <!-- Legend -->
+  <line x1="100" y1="1246" x2="165" y2="1246" stroke="#2563eb" stroke-width="4" marker-end="url(#arrow-blue)"/>
+  <text x="180" y="1252" class="small">Luồng dữ liệu chính</text>
+  <line x1="410" y1="1246" x2="475" y2="1246" stroke="#0f766e" stroke-width="4" marker-end="url(#arrow-teal)"/>
+  <text x="490" y="1252" class="small">Luồng điều khiển / xác minh</text>
+  <line x1="790" y1="1246" x2="855" y2="1246" stroke="#d97706" stroke-width="3" stroke-dasharray="9 8" marker-end="url(#arrow-amber)"/>
+  <text x="870" y="1252" class="small">Nhánh tùy chọn</text>
+  <line x1="1080" y1="1246" x2="1145" y2="1246" stroke="#7c3aed" stroke-width="3.5" marker-end="url(#arrow-purple)"/>
+  <text x="1160" y="1252" class="small">Gọi dịch vụ LLM</text>
+  <text x="1900" y="1252" text-anchor="end" class="micro">Sơ đồ phương pháp • trạng thái và kết quả theo phép đo ngày 22/11/2026</text>
+</svg>

@@ -15,7 +15,7 @@ from aegis.spec import call_edges, emitter, taint_labeler, verifier
 from aegis.triage.policy import apply_policy
 from aegis.triage.strategies.agent_tools import AgentWithTools, ToolBox
 from aegis.triage.strategies.court import Court, WithAbstain
-from aegis.triage.strategies.simple import NoTriage, SingleLLM
+from aegis.triage.strategies.simple import NoTriage, SingleLLM, _single_system
 
 APP = '''import os
 import shlex
@@ -189,6 +189,19 @@ def test_s0_s1_and_policy_downgrades(tmp_path):
     assert abstain.label is Label.ABSTAIN and abstain.llm_calls == 1
 
 
+def test_targeted_triage_prompt_covers_control_flow_and_vulnerability_specific_checks():
+    path_prompt = _single_system(Finding(engine="trace", file="app.py", line=1, cwe="CWE-22"))
+    xpath_prompt = _single_system(Finding(engine="trace", file="app.py", line=1, cwe="CWE-643"))
+    sql_prompt = _single_system(Finding(engine="semgrep", file="app.py", line=1, cwe="CWE-89"))
+
+    assert "nhánh if/match" in path_prompt
+    assert "điều kiện từ chối có return" in path_prompt
+    assert "thư mục anh em" in path_prompt
+    assert "không được giải mã" in xpath_prompt
+    assert "không suy rộng kết luận này sang thư viện khác" in xpath_prompt.casefold()
+    assert "nhánh if/match" not in sql_prompt
+
+
 def test_court_transcript_and_abstain(tmp_path):
     root = make_project(tmp_path)
     f = Finding(engine="s", rule_id="r", file="app.py", line=5)
@@ -197,9 +210,9 @@ def test_court_transcript_and_abstain(tmp_path):
 
     def handler(system, user):
         if "Công tố viên" in system:
-            return '{"argument":"tainted","cited_refs":["%s"]}' % ref
+            return f'{{"argument":"tainted","cited_refs":["{ref}"]}}'
         if "Luật sư" in system:
-            return '{"argument":"guard","cited_refs":["%s"],"found_mitigation":true}' % ref
+            return f'{{"argument":"guard","cited_refs":["{ref}"],"found_mitigation":true}}'
         if "Phản biện" in system:
             return '{"argument":"rebut","cited_refs":[]}'
         return _verdict_json("false_positive", 0.6, [ref])
@@ -231,7 +244,7 @@ def test_agent_tools_collects_evidence_and_blocks_traversal(tmp_path):
 
 def test_metrics_and_split():
     truth = {"a": True, "b": True, "c": False, "d": False}
-    v = {i: Verdict(finding_id=i, label=l) for i, l in
+    v = {i: Verdict(finding_id=i, label=lab) for i, lab in
          [("a", Label.TP), ("b", Label.FP), ("c", Label.FP), ("d", Label.ABSTAIN)]}
     s = score(truth, v)
     assert (s.tp, s.fn, s.tn, s.fp) == (1, 1, 1, 1)
@@ -382,6 +395,41 @@ def test_llm_client_does_not_cache_truncated_answers(tmp_path):
     assert llm.chat("s", "u") == "đầy đủ" and llm.usage.cache_hits == 1 and llm.usage.calls == 2
 
 
+def test_llm_errors_redact_api_keys():
+    from types import SimpleNamespace as NS
+
+    from aegis.llm.client import _retry_delay, _safe_error_message
+
+    message = _safe_error_message(RuntimeError("throttled api_key: secret-token-123456789"), "secret-token-123456789")
+    assert "secret-token-123456789" not in message
+    assert "[REDACTED]" in message
+    rate_limit = NS(status_code=429, response=NS(headers={"retry-after": "2.5"}))
+    assert _retry_delay(rate_limit, 0) == 2.5
+
+
+def test_benchmark_route_selection_does_not_read_expected_cwe():
+    from types import SimpleNamespace as NS
+
+    from scripts.run_trace_e2e import select_best_routes
+
+    lower = NS(file="testcode/BenchmarkTest00001.py", cwe="CWE-79", score=1.0)
+    higher = NS(file="testcode/BenchmarkTest00001.py", cwe="CWE-22", score=3.0)
+    chosen = select_best_routes([lower, higher], {"BenchmarkTest00001"})
+    assert chosen["BenchmarkTest00001"] is higher
+
+
+def test_benchmark_route_selection_per_cwe_keeps_each_type():
+    from types import SimpleNamespace as NS
+
+    from scripts.run_trace_e2e import select_best_routes
+
+    a = NS(file="testcode/BenchmarkTest00001.py", cwe="CWE-79", score=1.0)
+    b = NS(file="testcode/BenchmarkTest00001.py", cwe="CWE-22", score=3.0)
+    c = NS(file="testcode/BenchmarkTest00001.py", cwe="CWE-22", score=2.0)
+    chosen = select_best_routes([a, b, c], {"BenchmarkTest00001"}, per_cwe=True)
+    assert sorted(map(id, chosen.values())) == sorted([id(a), id(b)])
+
+
 def test_package_entrypoint_imports():
     import importlib
 
@@ -426,3 +474,28 @@ def test_llm_answer_survives_cache_write_failure(tmp_path, monkeypatch):
     blocker = tmp_path / "file"
     blocker.write_text("x", encoding="utf-8")
     assert OpenAICompatLLM("m", base_url="http://127.0.0.1:9", api_key="k", cache_dir=blocker / "sub").cache_dir is None
+
+
+def test_pipeline_normalizes_finding_paths_relative_to_root(tmp_path):
+    from aegis.pipeline import _dedupe, _relative_to
+
+    (tmp_path / "pkg").mkdir()
+    absolute = str(tmp_path / "pkg" / "a.py")
+    assert _relative_to(tmp_path, absolute) == "pkg/a.py"
+    assert _relative_to(tmp_path, "pkg" + chr(92) + "a.py") == "pkg/a.py"
+    from aegis.ir.models import Finding
+
+    a = Finding(engine="semgrep", rule_id="r", cwe="CWE-78", file=_relative_to(tmp_path, absolute), line=5, message="m", origin="detector")
+    b = Finding(engine="trace", rule_id="t", cwe="CWE-78", file="pkg/a.py", line=5, message="m", origin="trace")
+    assert len(_dedupe([a, b])) == 1
+
+
+def test_dedupe_prefers_trace_finding_on_collision():
+    from aegis.ir.models import Finding
+    from aegis.pipeline import _dedupe
+
+    a = Finding(engine="semgrep", rule_id="r", cwe="CWE-78", file="a.py", line=5, message="m", origin="detector")
+    b = Finding(engine="trace", rule_id="t", cwe="CWE-78", file="a.py", line=5, message="m", origin="trace")
+    out = _dedupe([a, b])
+    assert len(out) == 1 and out[0].origin == "trace"
+    assert _dedupe([b, a])[0].origin == "trace"

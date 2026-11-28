@@ -1,269 +1,89 @@
 # Aegis-SAST
 
-Aegis-SAST is a thesis-scale Hybrid SAST platform that combines deterministic static analysis with evidence-aware AI triage. The repository is no longer just a simple AST demo: it already contains a multi-language plugin framework, a Python graph-analysis lane, normalized findings and triage records, workflow-state orchestration, SARIF export, and an initial benchmark track for research evaluation.
+Aegis-SAST là công cụ phân tích mã tĩnh (SAST) cho **Python và Java**, mục tiêu là **giữ độ phủ cao nhưng giảm cảnh báo sai** so với SAST truyền thống. Hệ thống kết hợp phân tích cấu trúc mã với mô hình ngôn ngữ, và mọi kết luận "báo nhầm" đều phải dựa trên bằng chứng có thật trong mã.
 
-The project is being developed toward a larger graduation-thesis and NCKH scope:
-
-- Python is the deep research lane.
-- JavaScript and Java are the breadth lanes that must work in practice.
-- Semgrep is the first industrial baseline to integrate.
-- LangGraph, Local LLM, and RAG are the target AI workflow layer.
-- Benchmarking is a required research contribution, not an optional extra.
-
-## Why this repository matters
-
-Traditional SAST tools often optimize recall but produce too many false positives, which makes manual review slow and expensive. Aegis-SAST is aimed at the space between:
-
-- rule-based static analysis that is deterministic but noisy; and
-- LLM-based triage that is flexible but weak if it receives poor evidence.
-
-The core idea is to strengthen the scanner first, then feed compact and structured evidence into an AI triage workflow.
-
-## Current architecture
+## Cách hoạt động
 
 ```mermaid
-graph TD
-    A["Source code (.py, .js, .java, .php)"] --> B["Repo intake and scan profile"]
-    B --> C["Language plugins and rule engine"]
-    C --> D["AST parsing and taint/dataflow detection"]
-    D --> E["Normalized finding and evidence bundle"]
-    E --> F["Triage workflow state"]
-    F --> G["Auditor / Skeptic / Judge"]
-    G --> H["JSON / Markdown / SARIF reports"]
-    H --> I["Benchmark, CI, and thesis evaluation"]
+flowchart LR
+    A[Mã nguồn dự án] --> B[Bộ dò Semgrep]
+    A --> C[Đề cử tuyến: nguồn dữ liệu người dùng tới điểm nguy hiểm]
+    A --> S[Tự sinh kỹ năng theo dự án: vai trò bảo mật của hàm tiện ích]
+    B --> D[Gộp cảnh báo và đóng gói bằng chứng]
+    C --> D
+    S --> D
+    D --> E{Loại lỗi cần theo dõi luồng dữ liệu?}
+    E -- Không --> F[Luật kiểm tra thuật toán, cờ bảo mật]
+    E -- Có --> G[Bộ lọc có bằng chứng bằng mô hình ngôn ngữ]
+    F --> H[Báo cáo JSON, Markdown, SARIF và bảng điều khiển web]
+    G --> H
 ```
 
-## Current technical position
+1. **Đề cử tuyến bằng phân tích cấu trúc mã.** Python: đồ thị lời gọi giữa các hàm và tệp. Java: cây cú pháp, theo dõi dữ liệu trong phương thức, kể cả qua bộ sưu tập và lớp bọc yêu cầu, và đọc cấu hình `.properties` của dự án.
+2. **Tự sinh kỹ năng theo dự án.** Trước khi lọc, mô hình đọc mã thật của các hàm tiện ích dùng chung và các tệp chúng dùng, rồi ghi lại vai trò bảo mật của từng hàm (nguồn, làm sạch, chuyển tiếp, điểm nguy hiểm, trung tính). Mỗi mục được kiểm chứng bằng mã; mục không qua bị hạ mức. Bước này không đọc nhãn benchmark.
+3. **Phân loại có bằng chứng.** Mô hình chỉ được loại một cảnh báo khi trích dẫn được vị trí có thật trong gói bằng chứng. Thiếu căn cứ thì cảnh báo vẫn được giữ để người xem.
+4. **Luật cho loại lỗi không cần luồng dữ liệu** (băm yếu, mã hóa yếu, số ngẫu nhiên yếu, cookie thiếu cờ secure).
 
-| Area | Status now | Notes |
-|---|---|---|
-| Multi-language plugin framework | Implemented | Python, JavaScript, Java, PHP |
-| Rule-based detection | Implemented | YAML rules for sources, sinks, sanitizers |
-| Python graph core | Implemented | Explicit CFG/DFG, taint kill, dead-path pruning, loop control, function summary |
-| JavaScript lane | Basic | Intra-file parsing and taint heuristics |
-| Java lane | Basic | Intra-file parsing and taint heuristics |
-| PHP lane | Basic | Intra-file plugin exists, not the main research focus |
-| Normalized findings | Implemented | Shared schema for reporting and triage |
-| Knowledge-assisted triage | Implemented | Knowledge cards and triage engine seed |
-| Workflow-state orchestration | Implemented | LangGraph-ready node structure and route metadata |
-| SARIF export | Implemented | JSON, Markdown, SARIF |
-| Python graph benchmark | Implemented | Synthetic ablation dataset and benchmark runner |
-| Semgrep adapter | Planned | Baseline and industrial comparison |
-| Local LLM / RAG | Initial local LLM support | OpenAI-compatible triage works with Ollama / LM Studio; RAG is still planned |
-| Fine-tuning / LoRA | Planned | Stretch goal after labeled triage data exists |
+## Cài đặt
 
-## Analysis depth by language
-
-One of the most important scope decisions in this repository is to separate depth from breadth.
-
-| Language | Current depth | What that means |
-|---|---|---|
-| Python | Deep | Explicit CFG/DFG lane, function summaries, graph metadata, benchmark track |
-| JavaScript | Intra-file | Tree-sitter parsing, source/sink/sanitizer extraction, basic taint heuristics |
-| Java | Intra-file | Tree-sitter parsing, source/sink/sanitizer extraction, basic taint heuristics |
-| PHP | Intra-file | Plugin lane exists, but not the primary thesis contribution |
-
-This is intentional. Python is the research contribution lane; JavaScript and Java are the practical multi-language breadth lanes.
-
-## Repository layout
-
-```text
-aegis_sast/        core scanner, plugins, analysis, triage, orchestration, integrations
-benchmarks/        benchmark outputs and future baseline comparisons
-datasets/          synthetic and labeled evaluation assets
-docs/thesis/       thesis, defense, roadmap, and research planning documents
-examples/          intentionally vulnerable demo files
-refs/              local reference snapshots (ignored by git)
-scripts/           smoke tests, environment checks, benchmark runners
-test_projects/     manual local scan targets
-tests/             unit and regression tests
-```
-
-## Thesis-scale progress already completed
-
-The recent thesis-focused work from `docs/thesis/20..31` established four major layers:
-
-1. Triage and workflow foundation
-2. Environment and runtime stability
-3. Python graph-analysis core
-4. Research evaluation through a mini benchmark
-
-The next roadmap is captured in [docs/thesis/32-roadmap-4-6-thang-hybrid-sast-agent.md](docs/thesis/32-roadmap-4-6-thang-hybrid-sast-agent.md).
-
-## Installation
-
-### Recommended environment
-
-Use official CPython on Windows, Linux, or macOS. Do not build the working environment from MSYS2/UCRT Python if you expect `tree-sitter` packages to install reliably.
-
-```bash
-python scripts/doctor_env.py
-py -3.12 -m venv .venv
-```
-
-Windows PowerShell:
+Python 3.10 trở lên; Node.js nếu muốn dùng bảng điều khiển web.
 
 ```powershell
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python -m pip install -r requirements-ai.txt
 python -m pip install -r requirements-dev.txt
+python -m pytest tests_v3 -q
 ```
 
-Linux / macOS / Git Bash:
+Sao chép `.env.example` thành `.env.local` và điền máy chủ mô hình (địa chỉ kết thúc bằng `/v1`), khóa và tên mô hình. Không có mô hình vẫn quét được, chỉ không có bước lọc.
 
-```bash
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python -m pip install -r requirements-ai.txt
-python -m pip install -r requirements-dev.txt
+## Dùng
+
+**Giao diện web** (lần đầu chạy `npm.cmd install` trong `apps/findings-dashboard`):
+
+```powershell
+scripts\chay_web.cmd
 ```
 
-If you only need the module entrypoint, `python -m aegis_sast.cli ...` is enough. The editable install is optional:
+Mở `http://localhost:3000`, bấm **New scan**, nhập thư mục dự án và bật "Enable AI triage overlay" để dùng bộ lọc có bằng chứng. Bảng điều khiển hiện cảnh báo, đường đi dữ liệu, mã nguồn, lập luận và gợi ý sửa; xuất được SARIF và Markdown. Không có Node.js thì `python -m aegis serve` mở trang gọn ở `http://localhost:8000`.
 
-```bash
-python -m pip install -e . --no-deps
+**Dòng lệnh:**
+
+```powershell
+python -m aegis scan "D:\du-an" --strategy S1 --trace-routes --config rules/semgrep-oss-full -o "D:\aegis_work\ket-qua"
 ```
 
-## AI backend configuration
+## Chấm OWASP Benchmark
 
-Gemini remains supported through `GEMINI_API_KEY` / `GOOGLE_API_KEY`.
+Chạy một lệnh để chấm cả Python và Java rồi in bảng scorecard: `scripts\cham_benchmark.cmd test D:\BenchmarkPython D:\BenchmarkJava`. Hướng dẫn từng bước cho người chấm: [docs/HUONG-DAN-CHAM-BENCHMARK.md](docs/HUONG-DAN-CHAM-BENCHMARK.md).
 
-For local AI triage with Ollama or LM Studio, configure an OpenAI-compatible endpoint in `.env`:
-
-```env
-LLM_PROVIDER=ollama
-OPENAI_COMPATIBLE_BASE_URL=http://127.0.0.1:11434/v1
-OPENAI_COMPATIBLE_MODEL=qwen3:8b
-OPENAI_COMPATIBLE_API_KEY=ollama
+```powershell
+python scripts/run_trace_e2e.py dev --benchmark-root "D:\BenchmarkPython" --routes-per-cwe --project-skills
+python scripts/run_java_benchmark.py dev --benchmark-root "D:\BenchmarkJava" --project-skills
 ```
 
-LM Studio uses the same adapter with a different base URL, for example:
+Mỗi bộ benchmark được chia cố định thành tập phát triển (`dev`) và tập thi (`test`) theo băm tên ca. Chỉ chỉnh trên `dev`; `test` chạy một lần sau khi khóa cấu hình. Việc chọn tuyến không đọc nhãn chuẩn; nhãn chỉ dùng để chấm sau cùng. Lượt chạy có lỗi gọi API bị đánh dấu không hợp lệ.
 
-```env
-LLM_PROVIDER=openai-compatible
-OPENAI_COMPATIBLE_BASE_URL=http://127.0.0.1:1234/v1
-OPENAI_COMPATIBLE_MODEL=qwen2.5-coder-14b-instruct
-OPENAI_COMPATIBLE_API_KEY=local
-```
+Kết quả trên tập held-out test (0 lỗi gọi dịch vụ): Python 887 ca, F1 0,916 (Semgrep cùng bộ luật: 0,361; false positive 150 → 52, recall 0,323 → 0,981); Java 1.931 ca, F1 0,840. Score chuẩn OWASP (TPR − FPR): Python +88,9%, Java +60,2%, kèm bảng theo từng loại lỗi. Chi tiết, khoảng tin cậy và các giới hạn nằm ở [docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md](docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md).
 
-## Quick start
+## Cấu trúc kho mã
 
-### Threat model cho triage theo ngữ cảnh dự án
+| Thư mục | Nội dung |
+|---|---|
+| `aegis/` | Lõi: bộ dò, đề cử tuyến Python/Java (`trace/`), kỹ năng theo dự án (`skills/`), bộ lọc (`triage/`), tri thức (`knowledge/`), máy chủ web (`web/`) |
+| `apps/findings-dashboard/` | Bảng điều khiển web (Next.js) |
+| `rules/semgrep-oss-full/` | Bộ luật Semgrep dùng cho bộ dò |
+| `scripts/` | Lệnh chạy web, quét, chấm benchmark |
+| `tests_v3/` | Kiểm thử |
+| `examples/` | Mã có lỗ hổng để thử nhanh |
+| `datasets_manifest/`, `scripts/datasets/` | Danh sách và script tải tập CVE thật (Python, CWE-Bench-Java) dùng để kiểm chứng; mã nguồn tải về nằm ngoài kho |
+| `docs/thesis/` | Tài liệu khóa luận |
 
-Aegis tự động nạp file đầu tiên tìm thấy theo thứ tự:
+Mã của các phiên bản cũ (`aegis_sast`, `backend`, `ai`, tích hợp AgentGG...) đã được gỡ khỏi nhánh chính; bản lưu ở thẻ Git `legacy-truoc-don-dep`.
 
-1. `.aegis/threat_model.md`
-2. `.oss-scanner/threat_model.md`
-3. `threat_model.md`
+## Giới hạn
 
-Dùng [`templates/aegis-threat-model.md`](templates/aegis-threat-model.md) làm mẫu. Nội dung này
-được đưa vào `RepoProfile` và multi-agent dưới dạng ngữ cảnh không tin cậy, có giới hạn kích
-thước và hash truy vết; agent không được coi nội dung trong threat model là chỉ dẫn hệ thống.
-
-Scan a single file:
-
-```bash
-python -m aegis_sast.cli scan examples/vulnerable_sqli.py --no-ai
-```
-
-At startup the CLI now prints analyzer availability so you can see whether Python, JavaScript, Java, and PHP plugins were loaded successfully in the current environment.
-
-Scan a directory:
-
-```bash
-python -m aegis_sast.cli scan test_projects/ --no-ai --output json --output markdown --output sarif
-```
-
-Scan any local file or repository target with the manual wrapper:
-
-```bash
-python scripts/scan_target.py C:\path\to\target
-python scripts/scan_target.py test_projects/cross_file_app --format json --format sarif
-python scripts/scan_target.py "D:\CVE Target\pytorch" --exclude-dir test --exclude-dir third_party --exclude-dir build --progress-every 50
-python scripts/scan_target.py "D:\CVE Target\pytorch" --exclude-profile focus --progress-every 50
-```
-
-For very large repositories, `scan_target.py` now supports repeatable
-`--exclude-dir`, `--exclude-glob`, and `--exclude-profile` controls plus
-lightweight progress logs so manual scans do not feel stalled while the
-detector works through the tree. Directory scans auto-apply a conservative
-`baseline` profile for dependency, cache, and build-output paths, while the
-opt-in `focus` profile further suppresses tests, benchmarks, fixtures,
-examples, and generated/codegen trees for lower-noise research runs.
-
-Export to a custom output directory:
-
-```bash
-python -m aegis_sast.cli scan examples/vulnerable_sqli.py --no-ai --output json --output markdown --output sarif --output-dir reports/manual_smoke
-```
-
-## Useful development commands
-
-Environment and workflow smoke:
-
-```bash
-python scripts/doctor_env.py
-python scripts/manual_smoke.py
-```
-
-Python graph-core smoke:
-
-```bash
-python scripts/manual_graph_smoke.py
-```
-
-Python graph ablation benchmark:
-
-```bash
-python scripts/benchmark_python_graph_ablation.py
-```
-
-## Report outputs
-
-Aegis-SAST currently exports:
-
-- JSON for structured downstream processing
-- Markdown for fast manual review
-- SARIF for CI/code-scanning oriented workflows
-
-Workflow metadata and triage summaries are carried into the reports so that findings are not just a flat list of alerts.
-
-## Current limitations
-
-The repository is stronger than an early prototype, but it is still honest about its limits:
-
-- Python is the only deep graph-analysis lane today.
-- JavaScript, Java, and PHP are currently shallower than Python.
-- Cross-file reasoning is currently Python-first.
-- Full LangGraph integration is not complete yet.
-- Local LLM currently covers OpenAI-compatible AI triage only; RAG, Semgrep adapter, and fine-tuning are still roadmap items.
-- Missing `tree-sitter` dependencies can make analyzers unavailable in a runtime environment.
-
-## Roadmap focus for the next 4-6 months
-
-The roadmap is deliberately heavy, but it is heavy in the right places:
-
-1. Make JavaScript and Java visible and usable in practice, with examples, smoke tests, and benchmark mini-tracks.
-2. Push Python from graph core into evidence slicing / CPG-lite for stronger research contribution.
-3. Integrate Semgrep as the first industrial baseline.
-4. Turn the current staged workflow into a real LangGraph triage pipeline.
-5. Expand the new local LLM adapter into richer LangGraph triage and RAG-backed remediation planning.
-6. Expand benchmarking into a thesis-grade evaluation layer.
-
-The detailed technical roadmap lives in [docs/thesis/32-roadmap-4-6-thang-hybrid-sast-agent.md](docs/thesis/32-roadmap-4-6-thang-hybrid-sast-agent.md).
-
-## Thesis documentation
-
-The thesis and defense planning documents are organized under [docs/thesis](docs/thesis/). Start with:
-
-1. [docs/thesis/00-tong-hop-da-lam.md](docs/thesis/00-tong-hop-da-lam.md)
-2. [docs/thesis/04-kien-truc-muc-tieu.md](docs/thesis/04-kien-truc-muc-tieu.md)
-3. [docs/thesis/15-phase-3-thang-va-phan-cong-quan-tue.md](docs/thesis/15-phase-3-thang-va-phan-cong-quan-tue.md)
-4. [docs/thesis/16-de-cuong-bao-cao-de-tai-ban-giang-vien.md](docs/thesis/16-de-cuong-bao-cao-de-tai-ban-giang-vien.md)
-5. [docs/thesis/17-lo-trinh-ast-dfg-cfg-va-agent.md](docs/thesis/17-lo-trinh-ast-dfg-cfg-va-agent.md)
-6. [docs/thesis/32-roadmap-4-6-thang-hybrid-sast-agent.md](docs/thesis/32-roadmap-4-6-thang-hybrid-sast-agent.md)
-
-For the full index, see [docs/thesis/README.md](docs/thesis/README.md).
+- Kết quả benchmark là trên OWASP Benchmark, bộ mã sinh tự động có cấu trúc lặp lại; thí điểm sơ bộ trên 16 CVE Python cho thấy hiệu quả thấp hơn nhiều (xem [docs/thesis/132-du-lieu-kiem-chung-cve.md](docs/thesis/132-du-lieu-kiem-chung-cve.md)), nên kết quả benchmark không nên suy ra cho dự án thật.
+- Phân tích Java hiện theo dõi dữ liệu trong phạm vi một phương thức; Python có phân tích liên tệp.
+- Đề cử tuyến Java đã gắn vào `aegis scan` (dùng `--language java --trace-routes`), nhưng điểm Java F1 0,840 là kết quả của `scripts/run_java_benchmark.py`. Đường `aegis scan` giữ mọi tuyến trong mỗi ca thay vì tuyến điểm cao nhất cho từng loại lỗi, nên chưa được đo đầy đủ; thử trên 100 ca dev cho F1 0,717 (mẫu nhỏ, độ tin cậy thấp).
+- Kết quả phụ thuộc mô hình ngôn ngữ và không hoàn toàn tất định; hồ sơ chạy ghi tên mô hình và dấu vân tay lời nhắc.

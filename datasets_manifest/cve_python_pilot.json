@@ -1,0 +1,667 @@
+{
+ "picked": [
+  {
+   "ghsa": "GHSA-rj98-crf4-g69w",
+   "cve": "CVE-2024-2044",
+   "cwe": [
+    "CWE-22",
+    "CWE-502"
+   ],
+   "package": "pgadmin4",
+   "repo": "https://github.com/pgadmin-org/pgadmin4",
+   "fix_commit": "4e49d752fba72953acceeb7f4aa2e6e32d25853d",
+   "published": "2024-03-07",
+   "summary": "pgAdmin 4 vulnerable to Unsafe Deserialization and Remote Code Execution by an Authenticated user",
+   "severity": "CRITICAL",
+   "era": "old",
+   "target_cwe": "CWE-22",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-r25m-cr6v-p9hq",
+   "cve": "CVE-2023-36827",
+   "cwe": [
+    "CWE-22"
+   ],
+   "package": "ethyca-fides",
+   "repo": "https://github.com/ethyca/fides",
+   "fix_commit": "f526d9ffb176006d701493c9d0eff6b4884e811f",
+   "published": "2023-07-06",
+   "summary": "ethyca-fides Webserver API Path Traversal vulnerability",
+   "severity": "HIGH",
+   "era": "old",
+   "target_cwe": "CWE-22",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-m2mj-pr4f-h9jp",
+   "cve": "CVE-2023-48299",
+   "cwe": [
+    "CWE-22"
+   ],
+   "package": "torchserve",
+   "repo": "https://github.com/pytorch/serve",
+   "fix_commit": "bfb3d42396727614aef625143b4381e64142f9bb",
+   "published": "2023-11-21",
+   "summary": "TorchServe ZipSlip",
+   "severity": "MODERATE",
+   "era": "old",
+   "target_cwe": "CWE-22",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-r4rv-85jg-w4mf",
+   "cve": "CVE-2026-59924",
+   "cwe": [
+    "CWE-22"
+   ],
+   "package": "mistune",
+   "repo": "https://github.com/lepture/mistune",
+   "fix_commit": "1bef343ade163fc3bb95572b15be720084cdb993",
+   "published": "2026-07-20",
+   "summary": "Mistune: Arbitrary File Read via Include directive path traversal",
+   "severity": "MODERATE",
+   "era": "new",
+   "target_cwe": "CWE-22",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-8359-h9fx-j6v9",
+   "cve": "CVE-2026-55389",
+   "cwe": [
+    "CWE-22"
+   ],
+   "package": "datamodel-code-generator",
+   "repo": "https://github.com/koxudaxi/datamodel-code-generator",
+   "fix_commit": "2ff4a72b4550a2b2069754c5b075b1655067e5fb",
+   "published": "2026-07-28",
+   "summary": "datamodel-code-generator vulnerable to arbitrary local file read via JSON-Schema `$ref` (`file://` and `../` traversal), bypassing `--no-allow-remote-refs`",
+   "severity": "HIGH",
+   "era": "new",
+   "target_cwe": "CWE-22",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-59cr-6r3x-644w",
+   "cve": "CVE-2026-100689",
+   "cwe": [
+    "CWE-22",
+    "CWE-73"
+   ],
+   "package": "gitpython",
+   "repo": "https://github.com/gitpython-developers/GitPython",
+   "fix_commit": "1ed0ebc2f2e74d979cdc367a4864a7731fdcc093",
+   "published": "2026-09-30",
+   "summary": "GitPython submodule update path traversal can write outside the repository",
+   "severity": "MODERATE",
+   "era": "new",
+   "target_cwe": "CWE-22",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-8f6m-gfq9-g33v",
+   "cve": "CVE-2016-9910",
+   "cwe": [
+    "CWE-79"
+   ],
+   "package": "html5lib",
+   "repo": "https://github.com/html5lib/html5lib-python",
+   "fix_commit": "9b8d8eb5afbc066b7fac9390f5ec75e5e8a7cab7",
+   "published": "2022-05-17",
+   "summary": "Cross-site Scripting in html5lib",
+   "severity": "MODERATE",
+   "era": "old",
+   "target_cwe": "CWE-79",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-hf94-8mx5-2vvj",
+   "cve": "CVE-2022-4105",
+   "cwe": [
+    "CWE-79"
+   ],
+   "package": "kiwitcms",
+   "repo": "https://github.com/kiwitcms/kiwi",
+   "fix_commit": "a2b169ffdef1d7c1755bade8138578423b35011b",
+   "published": "2022-11-21",
+   "summary": "Cross-site Scripting in kiwitcms",
+   "severity": "MODERATE",
+   "era": "old",
+   "target_cwe": "CWE-79",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-vf8g-m3vq-6p4p",
+   "cve": "CVE-2015-7316",
+   "cwe": [
+    "CWE-79"
+   ],
+   "package": "plone",
+   "repo": "https://github.com/plone/Products.CMFPlone",
+   "fix_commit": "3da710a2cd68587f0bf34f2e7ea1167d6eeee087",
+   "published": "2022-05-17",
+   "summary": "Plone Cross-site Scripting Vulnerability",
+   "severity": "MODERATE",
+   "era": "old",
+   "target_cwe": "CWE-79",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-hj66-6f7g-4r5v",
+   "cve": "CVE-2026-49264",
+   "cwe": [
+    "CWE-79"
+   ],
+   "package": "oauthlib",
+   "repo": "https://github.com/oauthlib/oauthlib",
+   "fix_commit": "c888359f3c42bec235b2c5caab2069c9ed62457c",
+   "published": "2026-09-29",
+   "summary": "Oauthlib : Unsafe JSONP callback injection in RevocationEndpoint allows arbitrary JavaScript response generation",
+   "severity": "MODERATE",
+   "era": "new",
+   "target_cwe": "CWE-79",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-r5pr-887v-m2w9",
+   "cve": "CVE-2026-32722",
+   "cwe": [
+    "CWE-79"
+   ],
+   "package": "memray",
+   "repo": "https://github.com/bloomberg/memray",
+   "fix_commit": "ba6e4e2e9930f9641bed7adfdf43c8e2545ce249",
+   "published": "2026-03-16",
+   "summary": "Stored XSS in Memray-generated HTML reports via unescaped command-line metadata",
+   "severity": "LOW",
+   "era": "new",
+   "target_cwe": "CWE-79",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-5cmv-3rc4-7279",
+   "cve": "CVE-2026-44264",
+   "cwe": [
+    "CWE-79",
+    "CWE-80"
+   ],
+   "package": "weblate",
+   "repo": "https://github.com/WeblateOrg/weblate",
+   "fix_commit": "85abc9df88b7464f4c0e794aef752e45f4230f75",
+   "published": "2026-05-07",
+   "summary": "Weblate vulnerable to XSS via crafted Markdown",
+   "severity": "MODERATE",
+   "era": "new",
+   "target_cwe": "CWE-79",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-j5h9-9r39-43q5",
+   "cve": "CVE-2023-52310",
+   "cwe": [
+    "CWE-78"
+   ],
+   "package": "paddlepaddle",
+   "repo": "https://github.com/PaddlePaddle/Paddle",
+   "fix_commit": "49bec176053595975c1941cff9749c55f7203ea9",
+   "published": "2024-01-03",
+   "summary": "PaddlePaddle command injection in get_online_pass_interval",
+   "severity": "CRITICAL",
+   "era": "old",
+   "target_cwe": "CWE-78",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-j28r-j54m-gpc4",
+   "cve": "CVE-2021-22557",
+   "cwe": [
+    "CWE-78",
+    "CWE-94"
+   ],
+   "package": "slo-generator",
+   "repo": "https://github.com/google/slo-generator",
+   "fix_commit": "36318beab1b85d14bb860e45bea186b184690d5d",
+   "published": "2021-10-05",
+   "summary": "Code Injection in SLO Generator",
+   "severity": "MODERATE",
+   "era": "old",
+   "target_cwe": "CWE-78",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-cx6f-vjhg-g3cc",
+   "cve": "CVE-2026-115586",
+   "cwe": [
+    "CWE-78"
+   ],
+   "package": "virtualenv",
+   "repo": "https://github.com/pypa/virtualenv",
+   "fix_commit": "3598e201f6f044e389136b2347a8a919ac03c5f4",
+   "published": "2026-10-23",
+   "summary": "virtualenv: Bash activator leaves the --prompt value unescaped in PS1 when promptvars is off, so prompt expansion later executes it (regression in 21.14.9)",
+   "severity": "HIGH",
+   "era": "new",
+   "target_cwe": "CWE-78",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-73wf-9vmv-5pv9",
+   "cve": "CVE-2026-62982",
+   "cwe": [
+    "CWE-78"
+   ],
+   "package": "glances",
+   "repo": "https://github.com/nicolargo/glances",
+   "fix_commit": "ea4cf2f54f0d961e24aa0b24fff9584bab39db93",
+   "published": "2026-08-17",
+   "summary": "Glances: Incomplete fix of CVE-2026-32608: action-template sanitizer is bypassed by nested stat values (process 'cmdline') → OS command injection",
+   "severity": "HIGH",
+   "era": "new",
+   "target_cwe": "CWE-78",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-3qr5-h7w4-3gx3",
+   "cve": "CVE-2019-7537",
+   "cwe": [
+    "CWE-77"
+   ],
+   "package": "donfig",
+   "repo": "https://github.com/pytroll/donfig",
+   "fix_commit": "1f9dbf83b17419a06d63c14ef3fbd29dbc1b8ce5",
+   "published": "2022-05-14",
+   "summary": "Donfig Command Injection in collect_yaml method",
+   "severity": "CRITICAL",
+   "era": "old",
+   "target_cwe": "CWE-77",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-x8q7-6c7m-52gw",
+   "cve": "CVE-2026-128138",
+   "cwe": [
+    "CWE-77"
+   ],
+   "package": "nltk",
+   "repo": "https://github.com/nltk/nltk",
+   "fix_commit": "b36212795a522d2b7b176cf0e0d9d8da489ba6e6",
+   "published": "2026-11-19",
+   "summary": "NLTK incomplete fix: additional JVM/JAR sandbox bypass through unvalidated launcher tokens in java() command arguments",
+   "severity": "CRITICAL",
+   "era": "new",
+   "target_cwe": "CWE-77",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-r3jc-3qmm-w3pw",
+   "cve": "CVE-2024-24811",
+   "cwe": [
+    "CWE-89"
+   ],
+   "package": "products-sqlalchemyda",
+   "repo": "https://github.com/zopefoundation/Products.SQLAlchemyDA",
+   "fix_commit": "e682b99f8406f20bc3f0f2c77153ed7345fd215a",
+   "published": "2024-02-07",
+   "summary": "SQLAlchemyDA unauthenticated arbitrary SQL query execution",
+   "severity": "CRITICAL",
+   "era": "old",
+   "target_cwe": "CWE-89",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-3gh2-xw74-jmcw",
+   "cve": "CVE-2020-9402",
+   "cwe": [
+    "CWE-89"
+   ],
+   "package": "django",
+   "repo": "https://github.com/django/django",
+   "fix_commit": "6695d29b1c1ce979725816295a26ecc64ae0e927",
+   "published": "2020-06-05",
+   "summary": "SQL injection in Django",
+   "severity": "HIGH",
+   "era": "old",
+   "target_cwe": "CWE-89",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-h6m6-jj8v-94jj",
+   "cve": "CVE-2024-5225",
+   "cwe": [
+    "CWE-89"
+   ],
+   "package": "litellm",
+   "repo": "https://github.com/BerriAI/litellm",
+   "fix_commit": "f75c15d6cd535aa78014378ad532de1df6be2f56",
+   "published": "2024-06-06",
+   "summary": "SQL injection in litellm",
+   "severity": "MODERATE",
+   "era": "old",
+   "target_cwe": "CWE-89",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-59g6-v3vg-f7wc",
+   "cve": "CVE-2026-28438",
+   "cwe": [
+    "CWE-89"
+   ],
+   "package": "cocoindex",
+   "repo": "https://github.com/cocoindex-io/cocoindex",
+   "fix_commit": "ba2fc4a89e22d35572c64bd2990737c7913b0729",
+   "published": "2026-03-02",
+   "summary": "CocoIndex Doris target connector didn't verify table name when constructing ALTER TABLE statements",
+   "severity": "HIGH",
+   "era": "new",
+   "target_cwe": "CWE-89",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-wf65-4jjx-q444",
+   "cve": "CVE-2026-60090",
+   "cwe": [
+    "CWE-89"
+   ],
+   "package": "praisonai",
+   "repo": "https://github.com/MervinPraison/PraisonAI",
+   "fix_commit": "3aa9cbc2bd49c23a32be0a89a5e620d13d843eab",
+   "published": "2026-10-08",
+   "summary": "PraisonAI: PGVector and Cassandra knowledge stores interpolate vector dimensions into DDL",
+   "severity": "MODERATE",
+   "era": "new",
+   "target_cwe": "CWE-89",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-q5h6-49gg-2wfg",
+   "cve": "CVE-2020-36245",
+   "cwe": [
+    "CWE-94"
+   ],
+   "package": "gramaddict",
+   "repo": "https://github.com/GramAddict/bot",
+   "fix_commit": "b9d11691b2fb13749c3cd0f75c70ee31242053ce",
+   "published": "2022-05-24",
+   "summary": "GramAddict bot uses dependency with reverse tcp backdoor",
+   "severity": "HIGH",
+   "era": "old",
+   "target_cwe": "CWE-94",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-8mfq-f5wj-vw5m",
+   "cve": "CVE-2023-25657",
+   "cwe": [
+    "CWE-94"
+   ],
+   "package": "nautobot",
+   "repo": "https://github.com/nautobot/nautobot",
+   "fix_commit": "d47f157e83b0c353bb2b697f911882c71cf90ca0",
+   "published": "2023-02-22",
+   "summary": "Nautobot vulnerable to remote code execution via Jinja2 template rendering",
+   "severity": "HIGH",
+   "era": "old",
+   "target_cwe": "CWE-94",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-xch3-2f9x-wh9f",
+   "cve": "CVE-2025-14287",
+   "cwe": [
+    "CWE-94"
+   ],
+   "package": "mlflow",
+   "repo": "https://github.com/mlflow/mlflow",
+   "fix_commit": "8b8792a7034fb33a14b0b31cabcaa9b912d3485f",
+   "published": "2026-03-16",
+   "summary": "MLflow has a command injection in mlflow/sagemaker/__init__.py",
+   "severity": "HIGH",
+   "era": "new",
+   "target_cwe": "CWE-94",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-jrrm-9hc7-2v3h",
+   "cve": "CVE-2026-62674",
+   "cwe": [
+    "CWE-94"
+   ],
+   "package": "omnigent",
+   "repo": "https://github.com/omnigent-ai/omnigent",
+   "fix_commit": "25a22dc9e6da4648d23749f0a589e47e6aed991b",
+   "published": "2026-09-02",
+   "summary": "Omnigent: Shared Agent Bundle Overwrite Leads to Authenticated Runner RCE",
+   "severity": "CRITICAL",
+   "era": "new",
+   "target_cwe": "CWE-94",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-w392-75q8-vr67",
+   "cve": "CVE-2024-45858",
+   "cwe": [
+    "CWE-95"
+   ],
+   "package": "guardrails-ai",
+   "repo": "https://github.com/guardrails-ai/guardrails",
+   "fix_commit": "ab12701e8c3ef41273ff9b3912f2e4e28ae8306f",
+   "published": "2024-09-18",
+   "summary": "Guardrails has an arbitrary code execution vulnerability",
+   "severity": "HIGH",
+   "era": "old",
+   "target_cwe": "CWE-95",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-r38r-qp28-2m63",
+   "cve": "CVE-2014-3539",
+   "cwe": [
+    "CWE-502"
+   ],
+   "package": "rope",
+   "repo": "https://github.com/python-rope/rope",
+   "fix_commit": "b01da7aab5cd02129941d2a900e6e5e3b5f7d4fb",
+   "published": "2018-07-26",
+   "summary": "Code injection in rope",
+   "severity": "CRITICAL",
+   "era": "old",
+   "target_cwe": "CWE-502",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-hjq4-87xh-g4fv",
+   "cve": "CVE-2025-47277",
+   "cwe": [
+    "CWE-502"
+   ],
+   "package": "vllm",
+   "repo": "https://github.com/vllm-project/vllm",
+   "fix_commit": "0d6e187e88874c39cda7409cf673f9e6546893e7",
+   "published": "2025-05-20",
+   "summary": "vLLM Allows Remote Code Execution via PyNcclPipe Communication Service",
+   "severity": "CRITICAL",
+   "era": "old",
+   "target_cwe": "CWE-502",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-gh9r-c94j-cmp5",
+   "cve": "CVE-2026-115878",
+   "cwe": [
+    "CWE-502",
+    "CWE-94"
+   ],
+   "package": "stanza",
+   "repo": "https://github.com/stanfordnlp/stanza",
+   "fix_commit": "b21e1c9b47b4fccff21d3b0a6c0687a19410c2f0",
+   "published": "2026-11-03",
+   "summary": "Stanza: RCE via pickle deserialization in the lemmatizer",
+   "severity": "HIGH",
+   "era": "new",
+   "target_cwe": "CWE-502",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-2vh9-42vm-xmv2",
+   "cve": "CVE-2025-66455",
+   "cwe": [
+    "CWE-502"
+   ],
+   "package": "lmdeploy",
+   "repo": "https://github.com/InternLM/lmdeploy",
+   "fix_commit": "f05b4ad8bf2e2d84101a1d63b3c44fadd99223b2",
+   "published": "2026-09-18",
+   "summary": "LMDeploy has Remote Code Execution by Pickle Deserialization via handle_zmq_recv in lmdeploy/lmdeploy/pytorch/disagg/conn/engine_conn.py",
+   "severity": "CRITICAL",
+   "era": "new",
+   "target_cwe": "CWE-502",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-mcmc-c59m-pqq8",
+   "cve": "CVE-2023-26043",
+   "cwe": [
+    "CWE-611"
+   ],
+   "package": "geonode",
+   "repo": "https://github.com/GeoNode/geonode",
+   "fix_commit": "2fdfe919f299b21f1609bf898f9dcfde58770ac0",
+   "published": "2024-08-30",
+   "summary": "GeoServer style upload functionality vulnerable to XML External Entity (XXE) injection",
+   "severity": "HIGH",
+   "era": "old",
+   "target_cwe": "CWE-611",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-5vvx-3h34-f3gj",
+   "cve": "CVE-2026-61570",
+   "cwe": [
+    "CWE-611"
+   ],
+   "package": "net.sf.mpxj:mpxj",
+   "repo": "https://github.com/joniles/mpxj",
+   "fix_commit": "6e8288bc4d1cd62842af298004dc74fe66fb0805",
+   "published": "2026-09-22",
+   "summary": "MPXJ: XXE Vulnerability in MerlinReader",
+   "severity": "HIGH",
+   "era": "new",
+   "target_cwe": "CWE-611",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-g26j-5385-hhw3",
+   "cve": "CVE-2024-6587",
+   "cwe": [
+    "CWE-918"
+   ],
+   "package": "litellm",
+   "repo": "https://github.com/berriai/litellm",
+   "fix_commit": "ba1912afd1b19e38d3704bb156adf887f91ae1e0",
+   "published": "2024-09-13",
+   "summary": "LiteLLM Server-Side Request Forgery (SSRF) vulnerability",
+   "severity": "HIGH",
+   "era": "old",
+   "target_cwe": "CWE-918",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-34mr-6q8x-g9r6",
+   "cve": "CVE-2023-49795",
+   "cwe": [
+    "CWE-918"
+   ],
+   "package": "mindsdb",
+   "repo": "https://github.com/mindsdb/mindsdb",
+   "fix_commit": "8d13c9c28ebcf3b36509eb679378004d4648d8fe",
+   "published": "2023-12-12",
+   "summary": "Server-Side Request Forgery in mindsdb",
+   "severity": "MODERATE",
+   "era": "old",
+   "target_cwe": "CWE-918",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-f3qq-49m6-rw8f",
+   "cve": "CVE-2026-70667",
+   "cwe": [
+    "CWE-918"
+   ],
+   "package": "lemur",
+   "repo": "https://github.com/Netflix/lemur",
+   "fix_commit": "ed504a830f38a83825b1570302e9f38d6553938a",
+   "published": "2026-08-18",
+   "summary": "Lemur: SSRF protection in certificate revocation checking bypassable via HTTP redirects and DNS rebinding (incomplete fix for GHSA-54vg-pfh7-jq95)",
+   "severity": "MODERATE",
+   "era": "new",
+   "target_cwe": "CWE-918",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-7r34-79r5-rcc9",
+   "cve": "CVE-2026-27826",
+   "cwe": [
+    "CWE-918"
+   ],
+   "package": "mcp-atlassian",
+   "repo": "https://github.com/sooperset/mcp-atlassian",
+   "fix_commit": "5cd697dfce9116ef330b8dc7a91291640e0528d9",
+   "published": "2026-03-10",
+   "summary": "MCP Atlassian has SSRF via unvalidated X-Atlassian-Jira-Url / X-Atlassian-Confluence-Url headers",
+   "severity": "HIGH",
+   "era": "new",
+   "target_cwe": "CWE-918",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-6rmf-cv6p-4h27",
+   "cve": "CVE-2022-4589",
+   "cwe": [
+    "CWE-601"
+   ],
+   "package": "django-termsandconditions",
+   "repo": "https://github.com/cyface/django-termsandconditions",
+   "fix_commit": "03396a1c2e0af95e12a45c5faef7e47a4b513e1a",
+   "published": "2022-12-17",
+   "summary": "Terms and Conditions Module vulnerable to Open Redirect",
+   "severity": "MODERATE",
+   "era": "old",
+   "target_cwe": "CWE-601",
+   "status": "ok"
+  },
+  {
+   "ghsa": "GHSA-jj7h-c3hg-m23x",
+   "cve": "CVE-2026-114614",
+   "cwe": [
+    "CWE-601"
+   ],
+   "package": "authlib",
+   "repo": "https://github.com/authlib/authlib",
+   "fix_commit": "95ad1f90acf0c7b9cf2a8f25e6eb3f1135b8dc70",
+   "published": "2026-10-27",
+   "summary": "Authlib: is_secure_transport() loopback exemption can be bypassed with a userinfo component, allowing cleartext-HTTP URLs to non-loopback hosts",
+   "severity": "LOW",
+   "era": "new",
+   "target_cwe": "CWE-601",
+   "status": "ok"
+  }
+ ],
+ "rejected": [
+  {
+   "ghsa": "GHSA-wp29-qmvj-frvp",
+   "reason": "fetch_failed: fatal: Unable to create 'D:/aegis_work/datasets/cve_python_pilot/GHSA-wp29-qmvj-frvp/repo/.git/shallow.lock': File exists.\n\nAnother git process seems to be running in this repository, e.g.\nan editor o"
+  },
+  {
+   "ghsa": "GHSA-9qhq-v63v-fv3j",
+   "reason": "fetch_failed: error: RPC failed; curl 56 schannel: server closed abruptly (missing close_notify)\nerror: 19 bytes of body are still expected\nfetch-pack: unexpected disconnect while reading sideband packet\nfatal: ear"
+  },
+  {
+   "ghsa": "GHSA-jqmf-mx4f-hfr6",
+   "reason": "fetch_failed: error: RPC failed; curl 18 transfer closed with outstanding read data remaining\nerror: 8496 bytes of body are still expected\nfetch-pack: unexpected disconnect while reading sideband packet\nfatal: earl"
+  },
+  {
+   "ghsa": "GHSA-hpj3-5p46-g87w",
+   "reason": "fixed_failed: error: invalid path 'aux/anamon'\nfatal: Could not reset index file to revision 'HEAD'."
+  }
+ ]
+}

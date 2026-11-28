@@ -1,7 +1,0 @@
-interface:
-  display_name: "Aegis Witness (Shannon/PoC)"
-  short_description: "Dynamic exploit confirmation lane"
-  default_prompt: "Use $aegis-v3-witness to promote findings confirmed by a real exploit."
-
-policy:
-  allow_implicit_invocation: true

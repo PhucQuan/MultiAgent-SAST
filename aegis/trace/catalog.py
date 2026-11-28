@@ -8,8 +8,8 @@ Mỗi điểm nguy hiểm thuộc một loại lỗi (CWE). Có hai nhóm:
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 # ---- Điểm vào -----------------------------------------------------------------------------------
 ROUTE_DECORATORS = {"route", "get", "post", "put", "delete", "patch", "head", "options", "websocket", "api_route",

@@ -21,7 +21,7 @@ CWE: dict[str, tuple[str, str]] = {
                "khóa hoặc giá trị trong session), nên phần mã sau đó có thể tin nhầm nó. Không liên quan đến việc dữ liệu có nhạy cảm hay không"),
     "CWE-502": ("Deserialization of Untrusted Data", "dữ liệu không tin cậy được giải tuần tự hóa bằng cơ chế có thể tạo đối tượng hoặc chạy mã tùy ý"),
     "CWE-601": ("URL Redirection to Untrusted Site (Open Redirect)", "địa chỉ chuyển hướng do người dùng điều khiển được mà không kiểm tra"),
-    "CWE-611": ("Improper Restriction of XML External Entity Reference (XXE)", "trình phân tích XML xử lý thực thể ngoài, cho phép đọc tệp hoặc gọi mạng"),
+    "CWE-611": ("Improper Restriction of XML External Entity Reference (XXE)", "trình phân tích XML xử lý thực thể ngoài, cho phép đọc tệp hoặc gọi mạng. Lưu ý: thư viện chuẩn của Python (xml.sax, xml.dom.minidom, xml.etree) mặc định không xử lý thực thể ngoài từ phiên bản 3.7.1; chỉ nguy hiểm khi bật rõ feature_external_ges, dùng lxml với resolve_entities, hoặc xử lý DTD không an toàn"),
     "CWE-614": ("Sensitive Cookie Without 'Secure' Attribute", "cookie được đặt mà không có cờ secure nên có thể bị gửi qua kênh không mã hóa"),
     "CWE-643": ("XPath Injection", "dữ liệu người dùng được ghép vào truy vấn XPath mà không vô hiệu hóa ký tự đặc biệt"),
     "CWE-918": ("Server-Side Request Forgery (SSRF)", "máy chủ gửi yêu cầu tới địa chỉ do người dùng điều khiển được"),

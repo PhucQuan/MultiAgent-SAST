@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "layout": { "mode": "auto" },
+  "meta": {
+    "title": "Aegis-SAST: kiến trúc hiện tại",
+    "locale": "en",
+    "output": "docs/thesis/so-do/aegis-architecture.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    { "id": "user", "type": "external", "label": "Người duyệt cảnh báo", "sublabel": "trình duyệt hoặc dòng lệnh" },
+    { "id": "dash", "type": "frontend", "label": "Bảng điều khiển", "sublabel": "Next.js :3000" },
+    { "id": "api", "type": "backend", "label": "Máy chủ web", "sublabel": "FastAPI :8000" },
+    { "id": "pipe", "type": "backend", "label": "Pipeline quét", "sublabel": "điều phối các bước", "emphasis": true },
+    { "id": "semgrep", "type": "external", "label": "Semgrep", "sublabel": "bộ luật rules/" },
+    { "id": "trace", "type": "backend", "label": "Đề cử tuyến dữ liệu", "sublabel": "Python liên tệp, Java trong phương thức" },
+    { "id": "skills", "type": "backend", "label": "Kỹ năng theo dự án", "sublabel": "vai trò bảo mật của hàm tiện ích" },
+    { "id": "evidence", "type": "backend", "label": "Gói bằng chứng", "sublabel": "đoạn mã, đường gọi, hàm làm sạch" },
+    { "id": "triage", "type": "backend", "label": "Lọc bằng LLM", "sublabel": "S1, tranh luận, tầng bậc" },
+    { "id": "policy", "type": "security", "label": "Chính sách quyết định", "sublabel": "trích dẫn phải có thật" },
+    { "id": "llm", "type": "external", "label": "Máy chủ LLM", "sublabel": "tương thích OpenAI" },
+    { "id": "report", "type": "database", "label": "Báo cáo", "sublabel": "JSON, Markdown, SARIF" },
+    { "id": "bench", "type": "backend", "label": "Chấm benchmark", "sublabel": "OWASP Python và Java, dev/test" }
+  ],
+  "connections": [
+    { "id": "user-dash", "from": "user", "to": "dash", "label": "duyệt", "variant": "emphasis" },
+    { "id": "dash-api", "from": "dash", "to": "api", "label": "HTTP", "variant": "emphasis" },
+    { "id": "api-pipe", "from": "api", "to": "pipe", "label": "chạy quét", "variant": "emphasis" },
+    { "id": "pipe-semgrep", "from": "pipe", "to": "semgrep", "label": "tìm cảnh báo" },
+    { "id": "pipe-trace", "from": "pipe", "to": "trace", "label": "tuyến" },
+    { "id": "pipe-skills", "from": "pipe", "to": "skills", "label": "vai trò hàm" },
+    { "id": "pipe-evidence", "from": "pipe", "to": "evidence", "label": "bằng chứng" },
+    { "id": "evidence-triage", "from": "evidence", "to": "triage", "label": "ca cần lọc" },
+    { "id": "skills-llm", "from": "skills", "to": "llm", "label": "đọc hàm", "variant": "dashed" },
+    { "id": "triage-llm", "from": "triage", "to": "llm", "label": "hỏi nhãn", "variant": "dashed" },
+    { "id": "triage-policy", "from": "triage", "to": "policy", "label": "nhãn và trích dẫn", "variant": "security" },
+    { "id": "policy-report", "from": "policy", "to": "report", "label": "kết quả" },
+    { "id": "bench-pipe", "from": "bench", "to": "pipe", "label": "chạy hàng loạt", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "Đã hoàn thành", "items": ["Quét Python (liên tệp) và Java (trong phương thức)", "Lọc có bằng chứng; thiếu căn cứ thì giữ cảnh báo", "Web, bảng điều khiển, SARIF, chấm benchmark"] },
+    { "dot": "amber", "title": "Giới hạn hiện tại", "items": ["Web chỉ quét Python", "Java chỉ theo dõi trong một phương thức", "Máy chủ web chưa kiểm tra người gọi", "CVE thật mới phát hiện 2/16"] },
+    { "dot": "cyan", "title": "Số liệu OWASP (tập test)", "items": ["Python F1 0,916, Score +88,9%", "Java F1 0,840, Score +60,2%", "71 test, độ phủ 86%"] }
+  ]
+}

@@ -1,7 +1,0 @@
-interface:
-  display_name: "Aegis Spec Agent"
-  short_description: "LLM-inferred taint specs verified by tests"
-  default_prompt: "Use $aegis-v3-spec-agent to infer and verify source/sink/sanitizer specs for a framework."
-
-policy:
-  allow_implicit_invocation: true

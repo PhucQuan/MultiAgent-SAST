@@ -8,11 +8,11 @@ Bản thiết kế khởi tạo ngày 19/11/2026; trạng thái được cập n
 
 Đây **chưa phải agent tự chủ đi tìm CVE** theo vòng lặp đọc mã, chọn công cụ và tự mở rộng điều tra như đề xuất ở các mục sau. Hiện LLM đánh giá những tuyến do phân tích tĩnh đề cử; nó không tự quyết định file tiếp theo cần đọc. Vì vậy, đóng góp có thể kiểm chứng ở thời điểm này là **đề cử tuyến có định hướng bằng đồ thị, triage có bằng chứng và kiểm tra đường đi bằng mã**. Cơ chế điều tra tự chủ vẫn là hướng phát triển.
 
-Trên tập thi OWASP Python gồm 887 ca, cấu hình có S1 và cổng hạ kết luận, giữ cảnh báo khi không xác minh được đường đi, đạt Precision 0,790, Recall 0,972 và F1 0,872; không có lỗi gọi API trong lượt đo. Đây là kết quả của làn nghiên cứu riêng, không phải kết quả của lệnh quét sản phẩm mặc định Aegis + Semgrep. Tập phát triển, cổng loại cảnh báo, các phép đo CVE và các biến thể khác phải được đọc riêng theo tài liệu kết quả.
+Các điểm triage trước đây trên tập thi OWASP Python 887 ca đã bị rút khỏi kết luận. Rà soát sau phép đo cho thấy bộ chọn tuyến dùng loại CWE trong nhãn chuẩn trước khi đưa tuyến vào triage, tạo rò rỉ nhãn. Không xem các điểm Precision, Recall và F1 cũ là bằng chứng hiệu quả; cũng không chạy lại cùng tập thi để tạo một tuyên bố giữ kín mới. Cần đánh giá pipeline đã sửa trên một tập độc lập, khóa trước khi chạy. Phép đo cổng trên tập phát triển đạt Precision 0,804 và Recall 0,346 với 0 lỗi dịch vụ, nên cổng chưa được dùng để loại cảnh báo.
 
 Các giả thuyết về agent tự chủ, khả năng tìm CVE chưa biết, khả năng chống ghi nhớ CVE và hiệu quả trên nhiều dự án **chưa được kiểm chứng**. Thí điểm ba CVE chỉ là kiểm tra quy trình với mẫu rất nhỏ; không đủ để trả lời các câu hỏi đó.
 
-Ngày 22/11/2026, nguyên mẫu được nối thêm nhánh hội đồng nhiều vai sau S1 và trước bước xác minh đường đi. Trên tập phát triển, cấu hình S1 → hội đồng cho ca chưa chắc → kiểm tra đường đi đạt Precision 0,827, Recall 0,992 và F1 0,902, với 0/244 lỗi gọi mô hình ở cổng. So với S1 đơn, F1 chỉ tăng 0,002, Recall giảm một ca thật, còn token trung bình tăng khoảng 105%; do đó hội đồng vẫn là nhánh tùy chọn, chưa phải đóng góp đã chứng minh. Chi tiết phép đo được trình bày trong tài liệu kết quả benchmark.
+Một phép đo thăm dò trước đây của nhánh hội đồng trên tập phát triển đạt F1 0,902 với 0/244 lỗi gọi mô hình ở cổng. Kết quả này thuộc phiên bản lời nhắc cũ, chưa được đo lại theo cấu hình đã sửa và không được dùng để khẳng định hội đồng tốt hơn. Hội đồng vẫn là nhánh tùy chọn, chưa phải đóng góp đã chứng minh.
 
 ## 1. Vì sao đổi hướng
 

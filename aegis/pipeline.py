@@ -15,7 +15,7 @@ from .detect.codeql import QueryBackend
 from .detect.semgrep import BackendUnavailable, SemgrepDetector
 from .evidence.builder import build_evidence
 from .hunt.agent import HuntAgent
-from .ir.models import EvidencePack, Finding, Label, Verdict
+from .ir.models import Evidence, EvidencePack, Finding, Label, Verdict
 from .knowledge.agentgg import AgentGGKnowledge
 from .llm.client import LLM
 from .spec import emitter, taint_labeler, verifier
@@ -41,6 +41,8 @@ class Config:
     language: str = "python"
     trace_routes: bool = False
     verify_paths: bool = False
+    project_skills: bool = False          # tự sinh kỹ năng theo dự án trước khi lọc
+    skills_root: str | None = None        # thư mục để đọc hàm tiện ích (mặc định: thư mục quét)
 
 
 @dataclass
@@ -49,11 +51,23 @@ class ScanResult:
     stats: dict
 
 
+def _relative_to(root: Path, file: str) -> str:
+    """Đưa đường dẫn về dạng tương đối so với thư mục quét (dấu gạch chéo xuôi) để gộp trùng giữa các bộ dò và không lộ đường dẫn máy."""
+    try:
+        return Path(file).resolve().relative_to(Path(root).resolve()).as_posix()
+    except (ValueError, OSError):
+        return file.replace("\\", "/")
+
+
 def _dedupe(fs: list[Finding]) -> list[Finding]:
+    """Gộp cảnh báo trùng vị trí và loại lỗi. Khi trùng, ưu tiên bản từ tuyến dữ liệu vì nó mang kèm nguồn và đường đi."""
     seen, out = {}, []
     for f in fs:
         k = (f.file, f.line, f.cwe or f.rule_id)
         if k in seen:
+            if f.origin == "trace" and seen[k].origin != "trace":
+                out[out.index(seen[k])] = f
+                seen[k] = f
             continue
         seen[k] = f
         out.append(f)
@@ -69,6 +83,7 @@ class Pipeline:
         self.detectors = detectors if detectors is not None else [SemgrepDetector(self.cfg.semgrep_config, self.cfg.extra_rules)]
         self.stats: dict = {"skipped": {}}
         self._trace_surface = None
+        self._java_routes: dict = {}
 
     # ---- Spec (hướng 3) ---------------------------------------------------
     def _spec_rules(self, root: Path) -> list[str]:
@@ -116,8 +131,11 @@ class Pipeline:
             findings += reach
             self.stats["sca"] = {"reachable": len(reach), "dropped_unreachable": len(dropped)}
         if self.cfg.trace_routes:
-            if self.cfg.language.lower() != "python":
-                self.stats["skipped"]["trace_routes"] = "đề cử tuyến hiện chỉ hỗ trợ Python"
+            lang = self.cfg.language.lower()
+            if lang == "java":
+                findings += self._java_route_findings(root)
+            elif lang != "python":
+                self.stats["skipped"]["trace_routes"] = "đề cử tuyến hiện chỉ hỗ trợ Python và Java"
             else:
                 from .trace import Surface, generate_routes
                 self._trace_surface = Surface(root)
@@ -126,6 +144,10 @@ class Pipeline:
                 for route in routes:
                     key = (route.file, route.line, route.cwe, route.api)
                     best.setdefault(key, route)  # generate_routes đã xếp theo điểm giảm dần
+                # Semgrep thường báo ở dòng nguồn, tuyến báo ở dòng điểm nguy hiểm: cùng một lỗi thì giữ bản của tuyến.
+                covered = {(r.file.replace("\\", "/"), r.cwe, ln) for r in best.values() for ln in [r.line, *r.source_lines]}
+                findings = [f for f in findings
+                            if (_relative_to(root, f.file), f.cwe, f.line) not in covered or f.origin == "trace"]
                 for route in best.values():
                     findings.append(Finding(
                         engine="trace", rule_id=f"trace.{route.cwe}", cwe=route.cwe,
@@ -139,7 +161,37 @@ class Pipeline:
                     "resolved_calls": self._trace_surface.stats["resolved_calls"],
                     "unresolved_calls": self._trace_surface.stats["unresolved_calls"],
                 }
+        for f in findings:
+            f.file = _relative_to(root, f.file)
         return _dedupe(findings)
+
+    def _java_route_findings(self, root: Path) -> list[Finding]:
+        """Đề cử tuyến Java bằng cây cú pháp; ghi lại tuyến để quyết định bằng luật hoặc đưa cho mô hình."""
+        from .trace.java_routes import generate_java_routes
+        best: dict = {}
+        for r in generate_java_routes(root, props_root=root):
+            best.setdefault((r.file, r.cwe, r.api, r.line), r)   # tuyến điểm cao nhất cho mỗi vị trí và loại lỗi
+        out = []
+        for r in best.values():
+            f = Finding(engine="trace", rule_id=f"trace.{r.cwe}", cwe=r.cwe, file=r.file, line=r.line,
+                        severity="medium", message=f"{r.label}: {r.api}", origin="trace")
+            self._java_routes[f.id] = r
+            out.append(f)
+        self.stats["trace_routes"] = {"language": "java", "candidates": len(out)}
+        return out
+
+    def _java_rule_verdict(self, f: Finding) -> Verdict | None:
+        """Luật quyết định cho tuyến Java không cần mô hình: kiểm tra thuật toán, cờ cookie, hoặc không có nguồn dữ liệu."""
+        r = self._java_routes.get(f.id)
+        if r is None:
+            return None
+        if not r.flow:
+            return Verdict(finding_id=f.id, label=Label.TP if r.weak else Label.FP, confidence=1.0, strategy="rule_nonflow_sink",
+                           reasoning="Luật kiểm tra thuật toán hoặc cờ bảo mật: " + ("yếu" if r.weak else "an toàn"))
+        if not r.tainted:
+            return Verdict(finding_id=f.id, label=Label.FP, confidence=0.9, strategy="rule_no_source",
+                           reasoning="Phương thức không đọc dữ liệu từ người dùng.")
+        return None
 
     @staticmethod
     def _summary(root: Path, limit: int = 4000) -> str:
@@ -150,6 +202,24 @@ class Pipeline:
 
     def evidence(self, root: Path, findings: list[Finding]) -> dict[str, EvidencePack]:
         packs = {f.id: build_evidence(f, root) for f in findings}
+        if self._java_routes:
+            from .trace.java_routes import method_span
+            for f in findings:
+                if f.id in self._java_routes and packs[f.id].items:
+                    a, b, lines = method_span(Path(root) / f.file, f.line)   # cả phương thức để thấy nguồn, hàm làm sạch, điểm nguy hiểm
+                    body = "\n".join(f"{a + i}: {t}" for i, t in enumerate(lines))
+                    packs[f.id].items[0] = Evidence(kind="code_slice", ref=f"{f.file}:{a}-{b}", content=body)
+        if self.cfg.project_skills and self.llm is not None and findings:
+            if getattr(self, "_skills", None) is None:
+                from .skills import synthesize
+                self._skills = synthesize(self.llm, Path(self.cfg.skills_root or root), self.cfg.language)
+                self.stats["project_skills"] = self._skills.stats
+            for f in findings:
+                try:
+                    text = (Path(root) / f.file).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                packs[f.id].items[1:1] = self._skills.for_file(text)   # ngay sau đoạn mã, trước tri thức chung (tránh bị cắt)
         if self.cfg.agentgg_playbooks:
             if self.knowledge is None:
                 self.knowledge = AgentGGKnowledge()
@@ -161,6 +231,9 @@ class Pipeline:
                    strategy: Strategy | None = None) -> list[tuple[Finding, Verdict]]:
         strategy = strategy or self.strategy
         def one(f: Finding) -> tuple[Finding, Verdict]:
+            rule = self._java_rule_verdict(f)
+            if rule is not None:
+                return f, rule
             try:
                 v = strategy.triage(f, packs[f.id])
             except Exception as e:  # noqa: BLE001 - fail-open: lỗi => giữ finding

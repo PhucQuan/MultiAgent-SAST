@@ -47,7 +47,7 @@ class ToolBox:
         hits = find_callers(self.root, str(name))
         if not hits:
             return None
-        return Evidence(kind="call_path", ref=f"{hits[0][0]}:{hits[0][1]}-{hits[0][1]}", content="\n".join(f"{f}:{l}" for f, l in hits))
+        return Evidence(kind="call_path", ref=f"{hits[0][0]}:{hits[0][1]}-{hits[0][1]}", content="\n".join(f"{f}:{text}" for f, text in hits))
 
     def function(self, rel: str, name: str) -> Evidence | None:
         import ast
@@ -76,9 +76,9 @@ class ToolBox:
             if p.suffix not in {".py", ".java", ".js", ".ts", ".php"}:
                 continue
             try:
-                for i, l in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-                    if rx.search(l):
-                        hits.append(f"{p.relative_to(self.root)}:{i}: {l.strip()[:160]}")
+                for i, text in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                    if rx.search(text):
+                        hits.append(f"{p.relative_to(self.root)}:{i}: {text.strip()[:160]}")
                         if len(hits) >= limit:
                             break
             except OSError:

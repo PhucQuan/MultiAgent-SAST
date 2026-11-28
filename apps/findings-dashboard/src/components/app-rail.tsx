@@ -147,7 +147,7 @@ export function AppRail({
               <HelpCircle className="h-4 w-4" />
             </button>
             <div
-              title="Aegis-SAST v0.1.0-beta"
+              title="Aegis-SAST v3.0"
               className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-50 text-[9.5px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300"
             >
               v0.1

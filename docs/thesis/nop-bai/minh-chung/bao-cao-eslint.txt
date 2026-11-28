@@ -1,0 +1,146 @@
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\app-rail.tsx
+  14:3  warning  'MessageSquare' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\dashboard-shell.tsx
+   53:3   warning  'getExportPatchUrl' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       @typescript-eslint/no-unused-vars
+  400:10  warning  'SelectedReportPanel' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-unused-vars
+  533:9   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\dashboard-shell.tsx:533:9
+  531 |       const parsed = stored ? JSON.parse(stored) : [];
+  532 |       if (Array.isArray(parsed)) {
+> 533 |         setScannedTargets(parsed as ScannedTarget[]);
+      |         ^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  534 |       }
+  535 |     } catch {
+  536 |       // Ignore malformed persisted inventory and keep the empty initial state  react-hooks/set-state-in-effect
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\finding-detail.tsx
+   5:3  warning  'AlertOctagon' is defined but never used    @typescript-eslint/no-unused-vars
+   6:3  warning  'AlertTriangle' is defined but never used   @typescript-eslint/no-unused-vars
+  17:3  warning  'GitPullRequest' is defined but never used  @typescript-eslint/no-unused-vars
+  21:3  warning  'ShieldCheck' is defined but never used     @typescript-eslint/no-unused-vars
+  49:3  warning  'feedback' is defined but never used        @typescript-eslint/no-unused-vars
+  50:3  warning  'loading' is defined but never used         @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\finding-queue.tsx
+   8:3  warning  'Filter' is defined but never used        @typescript-eslint/no-unused-vars
+  17:3  warning  'Severity' is defined but never used      @typescript-eslint/no-unused-vars
+  18:3  warning  'TriageStatus' is defined but never used  @typescript-eslint/no-unused-vars
+  57:3  warning  'error' is defined but never used         @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\ai-triage-page.tsx
+   5:3  warning  'AlertTriangle' is defined but never used  @typescript-eslint/no-unused-vars
+   6:3  warning  'Bot' is defined but never used            @typescript-eslint/no-unused-vars
+   8:3  warning  'Filter' is defined but never used         @typescript-eslint/no-unused-vars
+   9:3  warning  'RefreshCw' is defined but never used      @typescript-eslint/no-unused-vars
+  10:3  warning  'Search' is defined but never used         @typescript-eslint/no-unused-vars
+  11:3  warning  'Shield' is defined but never used         @typescript-eslint/no-unused-vars
+  14:3  warning  'XCircle' is defined but never used        @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\code-browser-page.tsx
+   5:3  warning  'AlertTriangle' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  @typescript-eslint/no-unused-vars
+   6:3  warning  'ChevronRight' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   @typescript-eslint/no-unused-vars
+   9:3  warning  'ExternalLink' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   @typescript-eslint/no-unused-vars
+  11:3  warning  'Folder' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         @typescript-eslint/no-unused-vars
+  31:3  warning  'onSelectFinding' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                @typescript-eslint/no-unused-vars
+  42:7  error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\code-browser-page.tsx:42:7
+  40 |   useEffect(() => {
+  41 |     if (selectedFilePath && uniqueFiles.includes(selectedFilePath)) {
+> 42 |       setSelectedFile(selectedFilePath);
+     |       ^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  43 |     }
+  44 |   }, [selectedFilePath, uniqueFiles]);
+  45 |  react-hooks/set-state-in-effect
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\dashboard-overview-page.tsx
+   4:3  warning  'Activity' is defined but never used       @typescript-eslint/no-unused-vars
+   6:3  warning  'AlertTriangle' is defined but never used  @typescript-eslint/no-unused-vars
+   9:3  warning  'Clock' is defined but never used          @typescript-eslint/no-unused-vars
+  10:3  warning  'ExternalLink' is defined but never used   @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\reports-page.tsx
+  7:3  warning  'FileCode' is defined but never used  @typescript-eslint/no-unused-vars
+  9:3  warning  'FileText' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\settings-page.tsx
+   4:26  warning  'Settings' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-unused-vars
+  22:30  error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\settings-page.tsx:22:30
+  20 |       if (stored) {
+  21 |         const parsed = JSON.parse(stored);
+> 22 |         if (parsed.maxDepth) setMaxDepth(parsed.maxDepth);
+     |                              ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  23 |         if (typeof parsed.enableAi === "boolean") setEnableAi(parsed.enableAi);
+  24 |         if (parsed.aiModel) setAiModel(parsed.aiModel);
+  25 |         if (parsed.confidenceThreshold) setConfidenceThreshold(parsed.confidenceThreshold);  react-hooks/set-state-in-effect
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\vulnerability-deepdive-page.tsx
+   13:3   warning  'ExternalLink' is defined but never used      @typescript-eslint/no-unused-vars
+   14:3   warning  'GitBranch' is defined but never used         @typescript-eslint/no-unused-vars
+   16:3   warning  'Globe' is defined but never used             @typescript-eslint/no-unused-vars
+   21:3   warning  'Shield' is defined but never used            @typescript-eslint/no-unused-vars
+  323:21  warning  'isFirst' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\scan-inventory.tsx
+   4:3   warning  'CheckCircle2' is defined but never used  @typescript-eslint/no-unused-vars
+   5:3   warning  'Clock' is defined but never used         @typescript-eslint/no-unused-vars
+   6:3   warning  'Code2' is defined but never used         @typescript-eslint/no-unused-vars
+  11:3   warning  'Layers' is defined but never used        @typescript-eslint/no-unused-vars
+  12:3   warning  'Server' is defined but never used        @typescript-eslint/no-unused-vars
+  13:3   warning  'ShieldAlert' is defined but never used   @typescript-eslint/no-unused-vars
+  16:26  warning  'shortenPath' is defined but never used   @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\top-bar.tsx
+  40:3  warning  'selectedFamily' is defined but never used        @typescript-eslint/no-unused-vars
+  41:3  warning  'onSelectFamily' is defined but never used        @typescript-eslint/no-unused-vars
+  42:3  warning  'onImport' is defined but never used              @typescript-eslint/no-unused-vars
+  43:3  warning  'onRefresh' is defined but never used             @typescript-eslint/no-unused-vars
+  57:9  warning  'familyPills' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  68:9  warning  'owaspScore' is assigned a value but never used   @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\lib\report-adapter.ts
+  15:3  warning  'DiffLine' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\lib\theme.ts
+  13:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\lib\theme.ts:13:7
+  11 |     const saved = localStorage.getItem("aegis_theme") as Theme | null;
+  12 |     if (saved === "light" || saved === "dark") {
+> 13 |       setTheme(saved);
+     |       ^^^^^^^^ Avoid calling setState() directly within an effect
+  14 |       document.documentElement.classList.toggle("dark", saved === "dark");
+  15 |     } else {
+  16 |       // Default to dark mode for security workbench  react-hooks/set-state-in-effect
+
+✖ 55 problems (4 errors, 51 warnings)
+

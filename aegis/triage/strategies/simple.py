@@ -20,27 +20,41 @@ SINGLE_SYSTEM = (
     'cited_refs phải trỏ tới bằng chứng có thật. Chỉ trả một đối tượng JSON theo đúng cấu trúc đã yêu cầu.'
 )
 
+CONTROL_FLOW_GUIDANCE = (
+    '\nTrước khi kết luận dữ liệu không tin cậy tới điểm nguy hiểm, hãy dựng lại giá trị thực tế tại dòng sử dụng. Tính các '
+    'điều kiện và biểu thức chỉ gồm hằng số; theo dõi nhánh if/match, phép gán lại, thao tác append/pop, chỉ số danh sách hoặc '
+    'từ điển, phép cắt chuỗi và các nhánh return sớm. Nếu nhánh được chọn gán hằng số hoặc dừng trước điểm nguy hiểm, không '
+    'được coi biến nguồn ban đầu vẫn chảy tới điểm nguy hiểm. Chỉ kết luận khi đoạn bằng chứng chứng minh được nhánh chạy; '
+    'nếu thiếu thân hàm hỗ trợ hoặc không xác định được nhánh, chọn abstain thay vì suy đoán.'
+)
+
 PATH_GUIDANCE = (
     '\nQuy tắc cho CWE-22/CWE-23 (duyệt đường dẫn): lần giá trị thực tế tới thao tác mở tệp theo nhánh chạy; xét việc ghi đè, '
-    'giá trị cố định, chỉ số danh sách, cấu hình và điều kiện nhánh. Chuẩn hóa chỉ an toàn khi đường dẫn đã chuẩn hóa được so '
-    'với thư mục gốc đúng cách trước khi truy cập; phép so tiền tố chuỗi đơn thuần không đủ. Chỉ lấy tên tệp chỉ có giá trị '
-    'nếu đã loại dấu phân cách của hệ điều hành liên quan và không còn đường nào đưa đường dẫn ngoài vào.'
+    'giá trị cố định, chỉ số danh sách, cấu hình và điều kiện nhánh. Kiểm tra cả điều kiện từ chối có return trước thao tác tệp; '
+    'không bỏ qua guard chỉ vì giá trị nguồn xuất hiện trước đó. Một denylist chỉ chặn đúng mẫu được kiểm tra, nên không gọi '
+    'nó là làm sạch tổng quát. Chuẩn hóa chỉ an toàn khi đường dẫn sau chuẩn hóa được so với thư mục gốc theo ranh giới thành '
+    'phần tử đường dẫn; phép so tiền tố chuỗi đơn thuần có thể nhận nhầm thư mục anh em. Chỉ lấy tên tệp chỉ có giá trị khi '
+    'đã loại dấu phân cách của hệ điều hành liên quan và không còn đường nào đưa đường dẫn ngoài vào.'
 )
 
 XPATH_GUIDANCE = (
     '\nQuy tắc cho CWE-643 (chèn XPath): chỉ kết luận có lỗi nếu dữ liệu không tin cậy làm thay đổi cấu trúc biểu thức XPath. '
-    'Truy vấn cố định dùng biến liên kết riêng thường an toàn. Khi xét lọc dấu nháy, đối chiếu ký tự bị chặn với dấu nháy '
-    'bao quanh giá trị; không mặc định mã hóa HTML/XML là thoát XPath. Nếu chưa xác định được ngữ cảnh hoặc hiệu lực làm sạch, '
-    'chọn abstain.'
+    'Truy vấn cố định dùng biến liên kết riêng thường an toàn. Theo dõi giá trị sau mọi nhánh, phép lấy phần tử danh sách/từ '
+    'điển và phép gán lại; một tham số HTTP không còn ảnh hưởng truy vấn nếu nhánh chạy đã thay nó bằng hằng số. Khi xét thay '
+    'thế dấu nháy, đối chiếu dấu nháy bị chặn với dấu phân cách của literal và xác định đúng thư viện phân tích. Với biểu thức '
+    'XPath của lxml, chuỗi &apos; được chèn vào nội dung biểu thức không được giải mã thành dấu nháy; nếu mọi dấu nháy đơn '
+    'trong giá trị đều được thay thế trước khi chèn vào literal dùng dấu nháy đơn, dữ liệu đó không thể tự đóng literal theo '
+    'cách này. Không suy rộng kết luận này sang thư viện khác, và không mặc định mã hóa HTML/XML là thoát XPath. Nếu chưa '
+    'xác định được ngữ cảnh hoặc hiệu lực làm sạch, chọn abstain.'
 )
 
 
 def _single_system(finding: Finding, retry: bool = False) -> str:
     system = SINGLE_SYSTEM
     if finding.cwe in {"CWE-22", "CWE-23"}:
-        system += PATH_GUIDANCE
+        system += CONTROL_FLOW_GUIDANCE + PATH_GUIDANCE
     elif finding.cwe == "CWE-643":
-        system += XPATH_GUIDANCE
+        system += CONTROL_FLOW_GUIDANCE + XPATH_GUIDANCE
     system += (
         '\nChỉ xuất JSON hợp lệ, không Markdown hay văn bản ngoài JSON, theo mẫu '
         '{"label":"true_positive|false_positive|abstain","confidence":0-1,"reasoning":"...","cited_refs":[]}. '

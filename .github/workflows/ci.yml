@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Cài thư viện
+        run: python -m pip install -r requirements-dev.txt
+      - name: Chạy kiểm thử kèm độ phủ
+        run: python -m pytest tests_v3 -q --cov=aegis --cov-report=xml --cov-report=term
+      - name: Lưu báo cáo độ phủ
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Quét secret (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  self-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Quét tĩnh chính mã nguồn Aegis bằng Semgrep
+        run: |
+          python -m pip install semgrep
+          semgrep scan --config rules/semgrep-oss-full --sarif --output self-scan.sarif aegis scripts || true
+      - name: Lưu báo cáo quét tĩnh
+        uses: actions/upload-artifact@v4
+        with:
+          name: self-scan-sarif
+          path: self-scan.sarif

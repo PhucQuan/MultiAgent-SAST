@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "diagram_type": "tree",
+  "layout": { "direction": "right" },
+  "meta": {
+    "title": "Aegis-SAST: tính năng và tiến độ",
+    "locale": "en",
+    "subtitle": "Tình trạng ngày 28/11/2026. Mỗi dòng ghi trạng thái: Hoàn thành, Một phần, Chưa làm.",
+    "output": "docs/thesis/so-do/aegis-features.html",
+    "quality_profile": "showcase"
+  },
+  "nodes": [
+    { "id": "root", "label": "Aegis-SAST", "sublabel": "quét Python và Java, lọc cảnh báo sai bằng LLM", "emphasis": true },
+
+    { "id": "detect", "label": "Phát hiện", "parent": "root", "sublabel": "tìm ứng viên lỗ hổng" },
+    { "id": "d1", "label": "Bộ dò Semgrep", "parent": "detect", "sublabel": "Hoàn thành" },
+    { "id": "d2", "label": "Tuyến dữ liệu Python liên tệp", "parent": "detect", "sublabel": "Hoàn thành" },
+    { "id": "d3", "label": "Tuyến Java trong một phương thức", "parent": "detect", "sublabel": "Một phần: vào Pipeline 28/11, chưa đo đầy đủ" },
+    { "id": "d4", "label": "Luật băm, mã hóa, số ngẫu nhiên, cookie", "parent": "detect", "sublabel": "Hoàn thành, 100% trên benchmark (nghi khớp mẫu)" },
+
+    { "id": "fp", "label": "Giảm cảnh báo sai", "parent": "root", "sublabel": "LLM lọc, phải có bằng chứng" },
+    { "id": "f1", "label": "Kỹ năng theo dự án", "parent": "fp", "sublabel": "Hoàn thành: LLM gán vai trò hàm tiện ích" },
+    { "id": "f2", "label": "Lọc có bằng chứng, fail-open", "parent": "fp", "sublabel": "Hoàn thành" },
+    { "id": "f3", "label": "Tranh luận prosecutor, defender, judge", "parent": "fp", "sublabel": "Một phần: tùy chọn, chưa chứng minh lợi ích" },
+    { "id": "f4", "label": "Kiểm tra đường đi làm bộ lọc cứng", "parent": "fp", "sublabel": "Không dùng: recall rơi còn 0,346" },
+
+    { "id": "prod", "label": "Sản phẩm", "parent": "root", "sublabel": "cách người dùng dùng" },
+    { "id": "p1", "label": "Dòng lệnh, báo cáo JSON, Markdown, SARIF", "parent": "prod", "sublabel": "Hoàn thành" },
+    { "id": "p2", "label": "Máy chủ web FastAPI", "parent": "prod", "sublabel": "Một phần: chỉ quét Python, chưa kiểm tra người gọi" },
+    { "id": "p3", "label": "Bảng điều khiển Next.js", "parent": "prod", "sublabel": "Một phần: trang Tích hợp còn lệnh cũ, ESLint 55 vấn đề" },
+    { "id": "p4", "label": "Docker", "parent": "prod", "sublabel": "Một phần: có Dockerfile, chưa dựng thử" },
+
+    { "id": "eval", "label": "Đánh giá", "parent": "root", "sublabel": "đo hiệu quả" },
+    { "id": "e1", "label": "OWASP Python (887 ca test)", "parent": "eval", "sublabel": "Hoàn thành: F1 0,916, Score +88,9%" },
+    { "id": "e2", "label": "OWASP Java (1.931 ca test)", "parent": "eval", "sublabel": "Hoàn thành: F1 0,840, Score +60,2%" },
+    { "id": "e3", "label": "Lệnh chấm một dòng và scorecard", "parent": "eval", "sublabel": "Hoàn thành" },
+    { "id": "e4", "label": "CVE thật", "parent": "eval", "sublabel": "Một phần: 16 CVE Python (2/16), Java chưa chạy" },
+
+    { "id": "qa", "label": "Chất lượng và vận hành", "parent": "root", "sublabel": "kiểm thử, CI, triển khai" },
+    { "id": "q1", "label": "71 test tự động, độ phủ 86%", "parent": "qa", "sublabel": "Hoàn thành" },
+    { "id": "q2", "label": "Phân tích tĩnh ruff", "parent": "qa", "sublabel": "Hoàn thành: 0 cảnh báo" },
+    { "id": "q3", "label": "CI trên GitHub Actions", "parent": "qa", "sublabel": "Một phần: có tệp, chưa có lịch sử chạy" },
+    { "id": "q4", "label": "Môi trường demo trực tuyến", "parent": "qa", "sublabel": "Chưa làm" },
+
+    { "id": "lab", "label": "Hướng nghiên cứu", "parent": "root", "sublabel": "thử nghiệm" },
+    { "id": "l1", "label": "Agent tìm lỗi, đặc tả taint tự sinh, SCA tới được", "parent": "lab", "sublabel": "Một phần: có mã và test, chưa đánh giá" },
+    { "id": "l2", "label": "Đặc tả tự tiến hóa kiểm chứng bằng thực thi", "parent": "lab", "sublabel": "Chưa làm: kế hoạch ở tài liệu 130" },
+    { "id": "l3", "label": "Agent kiểm toán mã tự chủ", "parent": "lab", "sublabel": "Chưa làm: kế hoạch ở tài liệu 131" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "Đã chắc", "items": ["OWASP Python F1 0,916, Java F1 0,840", "71 test, độ phủ 86%, ruff sạch", "Chạy lại tập test cho kết quả gần như trùng"] },
+    { "dot": "amber", "title": "Cần lưu ý", "items": ["CVE thật chỉ 2/16: điểm OWASP không suy ra được cho dự án thật", "Java còn nhiều false positive (FPR 37%)", "Web chưa kiểm tra người gọi"] }
+  ]
+}

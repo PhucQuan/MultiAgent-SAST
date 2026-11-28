@@ -1,0 +1,170 @@
+{
+ "profile": "aegis-java-trace-s1-v1",
+ "project_skills": true,
+ "split": "test",
+ "score": {
+  "tp": 975,
+  "fp": 340,
+  "fn": 30,
+  "tn": 586,
+  "cases": 1931,
+  "precision": 0.7414448669201521,
+  "recall": 0.9701492537313433,
+  "f1": 0.8405172413793104,
+  "owasp_score": 60.29786273814513,
+  "ci": {
+   "precision": [
+    0.717425431711146,
+    0.7645722937168812
+   ],
+   "recall": [
+    0.9592668024439919,
+    0.9802566633761106
+   ],
+   "f1": [
+    0.8241516086381665,
+    0.8559322033898306
+   ]
+  }
+ },
+ "by_category": {
+  "COMMAND_INJECTION": {
+   "tp": 58,
+   "fp": 28,
+   "fn": 21,
+   "tn": 54,
+   "cases": 161,
+   "precision": 0.6744186046511628,
+   "recall": 0.7341772151898734,
+   "f1": 0.703030303030303,
+   "owasp_score": 39.271380055572706,
+   "name": "COMMAND_INJECTION"
+  },
+  "CRYPTO": {
+   "tp": 95,
+   "fp": 0,
+   "fn": 0,
+   "tn": 81,
+   "cases": 176,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "owasp_score": 100.0,
+   "name": "CRYPTO"
+  },
+  "WEAK_CRYPTO": {
+   "tp": 95,
+   "fp": 0,
+   "fn": 0,
+   "tn": 76,
+   "cases": 171,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "owasp_score": 100.0,
+   "name": "WEAK_CRYPTO"
+  },
+  "LDAP_INJECTION": {
+   "tp": 22,
+   "fp": 17,
+   "fn": 0,
+   "tn": 6,
+   "cases": 45,
+   "precision": 0.5641025641025641,
+   "recall": 1.0,
+   "f1": 0.7213114754098361,
+   "owasp_score": 26.086956521739136,
+   "name": "LDAP_INJECTION"
+  },
+  "PATH_TRAVERSAL": {
+   "tp": 99,
+   "fp": 73,
+   "fn": 5,
+   "tn": 25,
+   "cases": 202,
+   "precision": 0.5755813953488372,
+   "recall": 0.9519230769230769,
+   "f1": 0.7173913043478262,
+   "owasp_score": 20.702511773940337,
+   "name": "PATH_TRAVERSAL"
+  },
+  "SECURE_COOKIE": {
+   "tp": 22,
+   "fp": 0,
+   "fn": 0,
+   "tn": 23,
+   "cases": 45,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "owasp_score": 100.0,
+   "name": "SECURE_COOKIE"
+  },
+  "SQL_INJECTION": {
+   "tp": 197,
+   "fp": 116,
+   "fn": 0,
+   "tn": 51,
+   "cases": 364,
+   "precision": 0.6293929712460063,
+   "recall": 1.0,
+   "f1": 0.7725490196078431,
+   "owasp_score": 30.53892215568862,
+   "name": "SQL_INJECTION"
+  },
+  "TRUST_BOUNDARY": {
+   "tp": 56,
+   "fp": 15,
+   "fn": 0,
+   "tn": 10,
+   "cases": 81,
+   "precision": 0.7887323943661971,
+   "recall": 1.0,
+   "f1": 0.8818897637795275,
+   "owasp_score": 40.0,
+   "name": "TRUST_BOUNDARY"
+  },
+  "WEAK_RANDOM": {
+   "tp": 148,
+   "fp": 0,
+   "fn": 0,
+   "tn": 192,
+   "cases": 340,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "owasp_score": 100.0,
+   "name": "WEAK_RANDOM"
+  },
+  "XPATH_INJECTION": {
+   "tp": 10,
+   "fp": 9,
+   "fn": 0,
+   "tn": 5,
+   "cases": 24,
+   "precision": 0.5263157894736842,
+   "recall": 1.0,
+   "f1": 0.6896551724137931,
+   "owasp_score": 35.71428571428571,
+   "name": "XPATH_INJECTION"
+  },
+  "XSS": {
+   "tp": 173,
+   "fp": 82,
+   "fn": 4,
+   "tn": 63,
+   "cases": 322,
+   "precision": 0.6784313725490196,
+   "recall": 0.9774011299435028,
+   "f1": 0.800925925925926,
+   "owasp_score": 41.188388856419245,
+   "name": "XSS"
+  }
+ },
+ "owasp_score": 57.591131370695074,
+ "api_errors": 0,
+ "unparsable": 0,
+ "model": "Qwen/Qwen3.8-27B-FP8",
+ "prompt_sha256": "3831b42f788a0c30090a8a936b2d2f82e26c71e0876cacd33a458f8e2cfd7844",
+ "generated": "2026-11-26 16:48:45"
+}
