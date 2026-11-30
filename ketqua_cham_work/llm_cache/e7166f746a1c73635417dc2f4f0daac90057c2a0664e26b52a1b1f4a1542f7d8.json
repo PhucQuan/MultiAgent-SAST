@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Function `BenchmarkTest01182_post` is defined inside another function but never used, which matches the rule's description.\",\"cited_refs\":[]}", "p": 1445, "c": 43}

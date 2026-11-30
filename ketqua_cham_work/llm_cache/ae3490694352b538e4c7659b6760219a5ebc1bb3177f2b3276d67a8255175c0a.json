@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code redirects the user to a URL specified by the 'param' variable without validating it, which can lead to an open redirect vulnerability.\",\"cited_refs\":[\"https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Open_Redirect_Vulnerability_Cheat_Sheet.md\"]}", "p": 1253, "c": 75}

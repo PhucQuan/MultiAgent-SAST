@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"abstain\",\"confidence\":0.5,\"reasoning\":\"The finding is related to a potential issue with async functions not being awaited, but it's not clear if this is actually a bug or just a coding style choice without more context.\",\"cited_refs\":[\"https://agentgg.com/docs/missing-await\"]}", "p": 1553, "c": 67}

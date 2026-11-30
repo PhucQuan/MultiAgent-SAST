@@ -7,6 +7,7 @@ Mọi lượt quét đi qua cùng một dịch vụ (scan_service) nên kết qu
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
@@ -59,17 +60,26 @@ def _write(sid: str, job: dict) -> None:
     d = _dir(sid)
     d.mkdir(parents=True, exist_ok=True)
     with _LOCK:
-        (d / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
+        temp_path = d / f".job.{threading.get_ident()}.tmp"
+        temp_path.write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
+        temp_path.replace(d / "job.json")
 
 
 def _now() -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
+def _project_id(target: str | Path) -> str:
+    canonical = os.path.normcase(str(Path(target).expanduser().resolve()))
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
+    return f"project_{digest}"
+
+
 def _start(target: Path, enable_ai: bool) -> dict:
     sid = f"{''.join(c if c.isalnum() else '_' for c in target.name)}_{int(time.time())}_{uuid.uuid4().hex[:6]}"
     job = {"scan_id": sid, "status": "queued", "started_at": _now(), "finished_at": None, "target": str(target),
-           "enable_ai": enable_ai, "progress": [{"stage": "queued", "message": "Đã xếp hàng lượt quét.", "timestamp": _now()}],
+           "project_id": _project_id(target), "enable_ai": enable_ai,
+           "progress": [{"stage": "queued", "message": "Đã xếp hàng lượt quét.", "timestamp": _now()}],
            "result": None, "error": None}
     _write(sid, job)
     threading.Thread(target=_run, args=(sid, target, enable_ai), daemon=True).start()
@@ -91,6 +101,7 @@ def _run(sid: str, target: Path, enable_ai: bool) -> None:
     try:
         res = run_scan(target, enable_ai, progress)
         report, items = res["report"], res["items"]
+        _attach_source_contexts(report, target)
         d = _dir(sid)
         summary = dict(report["summary"])
         (d / "aegis.sarif").write_text(json.dumps(to_sarif(items), ensure_ascii=False, indent=1), encoding="utf-8")
@@ -135,7 +146,71 @@ def _target(req: ScanRequest) -> Path:
 
 
 def _job_view(job: dict) -> dict:
-    return {k: job[k] for k in ("scan_id", "status", "started_at", "finished_at", "progress", "result", "error")}
+    view = {k: job[k] for k in ("scan_id", "status", "started_at", "finished_at", "progress", "result", "error")}
+    view["project_id"] = job.get("project_id") or _project_id(job["target"])
+    return view
+
+
+def _saved_jobs() -> list[dict]:
+    jobs = []
+    for path in _store().glob("*/job.json"):
+        job = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(job, dict) and isinstance(job.get("target"), str):
+            job.setdefault("scan_id", path.parent.name)
+            jobs.append(job)
+    return jobs
+
+
+def _scan_history_item(job: dict) -> dict:
+    result = job.get("result") or {}
+    summary = result.get("summary") or {}
+    counts = result.get("counts") or {}
+    return {
+        "scan_id": job["scan_id"],
+        "project_id": job.get("project_id") or _project_id(job["target"]),
+        "started_at": job.get("started_at"),
+        "finished_at": job.get("finished_at"),
+        "status": job.get("status", "failed"),
+        "files_scanned": summary.get("files_scanned"),
+        "total_findings": summary.get("total_vulnerabilities", counts.get("kept")),
+        "by_severity": summary.get("by_severity", {}),
+        "error": job.get("error"),
+    }
+
+
+def _project_history() -> list[dict]:
+    projects: dict[str, dict] = {}
+    for job in _saved_jobs():
+        project_id = job.get("project_id") or _project_id(job["target"])
+        target = Path(job["target"])
+        project = projects.setdefault(project_id, {
+            "id": project_id,
+            "name": target.name or str(target),
+            "path": str(target),
+            "created_at": job.get("started_at"),
+            "last_scanned_at": job.get("started_at"),
+            "languages": [],
+            "scans": [],
+        })
+        started_at = job.get("started_at")
+        if started_at and (not project["created_at"] or started_at < project["created_at"]):
+            project["created_at"] = started_at
+        if started_at and (not project["last_scanned_at"] or started_at > project["last_scanned_at"]):
+            project["last_scanned_at"] = started_at
+        project["scans"].append(_scan_history_item(job))
+
+        report_path = _dir(job["scan_id"]) / "report.json"
+        if report_path.is_file():
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            for finding in report.get("findings", []):
+                language = finding.get("language")
+                if isinstance(language, str) and language and language not in project["languages"]:
+                    project["languages"].append(language)
+
+    for project in projects.values():
+        project["scans"].sort(key=lambda scan: scan.get("started_at") or "", reverse=True)
+        project["languages"].sort()
+    return sorted(projects.values(), key=lambda project: project.get("last_scanned_at") or "", reverse=True)
 
 
 @app.get("/api/v1/status")
@@ -151,6 +226,29 @@ def start_scan(req: ScanRequest):
     return JSONResponse(_job_view(_start(_target(req), enable_ai)))
 
 
+@app.get("/api/v1/projects")
+def list_projects():
+    return {"projects": _project_history()}
+
+
+@app.get("/api/v1/projects/{project_id}")
+def get_project(project_id: str):
+    if not project_id.startswith("project_") or len(project_id) != 32 or any(
+        char not in "0123456789abcdef" for char in project_id[8:]
+    ):
+        raise HTTPException(404, "không có dự án này")
+    project = next((item for item in _project_history() if item["id"] == project_id), None)
+    if project is None:
+        raise HTTPException(404, "không có dự án này")
+    return project
+
+
+@app.get("/api/v1/projects/{project_id}/scans")
+def list_project_scans(project_id: str):
+    project = get_project(project_id)
+    return {"project_id": project_id, "scans": project["scans"]}
+
+
 @app.get("/api/v1/scan/{sid}/status")
 def scan_status(sid: str):
     return JSONResponse(_job_view(_read(sid)))
@@ -162,7 +260,9 @@ def scan_results(sid: str):
     if job["status"] != "completed":
         raise HTTPException(409, "Lượt quét chưa xong")
     report = json.loads((_dir(sid) / "report.json").read_text(encoding="utf-8"))
-    return {"scan_id": sid, "summary": report["summary"], "findings": report["findings"], "evidence_bundles": [],
+    return {"scan_id": sid, "project_id": job.get("project_id") or _project_id(job["target"]),
+            "started_at": job.get("started_at"), "finished_at": job.get("finished_at"),
+            "summary": report["summary"], "findings": report["findings"], "evidence_bundles": [],
             "triage_records": [], "repo_profile": {"target": job["target"], "timestamp": job["finished_at"]},
             "workflow_metadata": report["workflow_summary"],
             "ai": {"requested": job["enable_ai"], "enabled": job["enable_ai"], "error": None}}
@@ -237,14 +337,56 @@ def list_scans():
 
 
 def _snippet(root: Path, rel: str, line: int, radius: int = 6) -> dict | None:
-    try:
-        p = (root / rel).resolve()
-        p.relative_to(root.resolve())  # chặn đường dẫn thoát khỏi thư mục đã quét
-        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
-    except (ValueError, OSError):
+    if line < 1:
+        return None
+    lines = _source_lines(root, rel)
+    if lines is None or line > len(lines):
         return None
     a, b = max(1, line - radius), min(len(lines), line + radius)
     return {"start": a, "line": line, "code": lines[a - 1:b]}
+
+
+def _source_lines(root: Path, rel: str) -> list[str] | None:
+    try:
+        resolved_root = root.resolve()
+        path = (resolved_root / rel).resolve()
+        path.relative_to(resolved_root)  # chặn đường dẫn thoát khỏi thư mục đã quét
+        return path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except (ValueError, OSError, RuntimeError):
+        return None
+
+
+def _attach_source_contexts(report: dict, root: Path) -> None:
+    nodes_by_file: dict[str, list[dict]] = {}
+    for finding in report.get("findings", []):
+        evidence = finding.get("evidence") if isinstance(finding, dict) else None
+        if not isinstance(evidence, dict):
+            continue
+        nodes = [evidence.get("source"), *evidence.get("intermediate_steps", []), evidence.get("sink")]
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            file_path, line = node.get("file"), node.get("line")
+            if isinstance(file_path, str) and isinstance(line, int) and not isinstance(line, bool) and line > 0:
+                nodes_by_file.setdefault(file_path, []).append(node)
+
+    for file_path, nodes in nodes_by_file.items():
+        lines = _source_lines(root, file_path)
+        if lines is None:
+            continue
+        for node in nodes:
+            focus_line = node["line"]
+            if focus_line > len(lines):
+                continue
+            start_line = max(1, focus_line - 8)
+            end_line = min(len(lines), focus_line + 8)
+            node["context"] = {
+                "file": file_path,
+                "focus_line": focus_line,
+                "start_line": start_line,
+                "end_line": end_line,
+                "lines": lines[start_line - 1:end_line],
+            }
 
 
 @app.get("/api/scans/{sid}")

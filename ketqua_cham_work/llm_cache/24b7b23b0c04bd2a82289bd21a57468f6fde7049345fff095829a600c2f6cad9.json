@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"CWE-78 OS Command Injection detected in line 58 of BenchmarkTest01791.java, where user input 'bar' is concatenated with a system command without proper sanitization.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/78.html\"]}", "p": 1268, "c": 68}

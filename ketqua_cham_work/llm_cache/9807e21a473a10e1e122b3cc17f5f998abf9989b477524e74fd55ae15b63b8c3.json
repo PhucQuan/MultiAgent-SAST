@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"CWE-78 OS Command Injection detected in r.exec call with user-controlled input\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/78.html\"]}", "p": 1490, "c": 49}

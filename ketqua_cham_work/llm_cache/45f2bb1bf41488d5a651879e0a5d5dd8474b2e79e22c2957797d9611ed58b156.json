@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The code sets the 'secure' flag for the cookie, which is a secure practice to prevent cookies from being sent over an unencrypted channel.\",\"cited_refs\":[\"https://flask.palletsprojects.com/en/2.0.x/api/#flask.Response.set_cookie\"]}", "p": 1310, "c": 72}

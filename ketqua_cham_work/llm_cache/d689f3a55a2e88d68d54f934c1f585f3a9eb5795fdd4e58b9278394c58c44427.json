@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses yaml.load() without specifying a Loader, which can construct arbitrary Python objects. This is a high-risk vulnerability according to the provided documentation.\",\"cited_refs\":[\"https://agentgg.com/injection/python-unsafe-deserialization#yaml-load-without-loader\"]}", "p": 1361, "c": 67}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code reads a request header 'password' which is used to construct an SQL query without proper sanitization, allowing for potential SQL injection attacks.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/79.html\"]}", "p": 1497, "c": 60}

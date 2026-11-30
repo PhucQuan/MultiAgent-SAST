@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"CWE-78 OS Command Injection detected in the code, specifically in the line `Process p = r.exec(args, argsEnv);` where user-controlled input is being passed to a system command without proper sanitization.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/78.html\"]}", "p": 1251, "c": 76}

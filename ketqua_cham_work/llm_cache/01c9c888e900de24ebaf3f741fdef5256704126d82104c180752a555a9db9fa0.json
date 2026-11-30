@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The function `BenchmarkTest00809_get` is defined inside another function but it's not useless because it calls another function `BenchmarkTest00809_post` which has side effects and returns a value.\",\"cited_refs\":[\"https://github.com/flask/Flask/issues/3815\"]}", "p": 1477, "c": 74}

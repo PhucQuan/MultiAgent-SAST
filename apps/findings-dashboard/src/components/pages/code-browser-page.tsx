@@ -2,13 +2,9 @@
 
 import { useState } from "react";
 import {
-  AlertTriangle,
-  ChevronRight,
   Code2,
   Copy,
-  ExternalLink,
   FileCode,
-  Folder,
   FolderOpen,
   Search,
   ShieldAlert,
@@ -20,15 +16,13 @@ import type { NormalizedFinding } from "@/lib/report-types";
 interface CodeBrowserPageProps {
   findings: NormalizedFinding[];
   activeProjectName?: string;
-  onSelectFinding?: (key: string) => void;
   onOpenFindingDeepDive?: (finding: NormalizedFinding) => void;
   selectedFilePath?: string | null;
 }
 
 export function CodeBrowserPage({
   findings,
-  activeProjectName = "vulnerable-python-suite",
-  onSelectFinding,
+  activeProjectName = "Project",
   onOpenFindingDeepDive,
   selectedFilePath,
 }: CodeBrowserPageProps) {
@@ -143,7 +137,7 @@ export function CodeBrowserPage({
                   <span>Vulnerability Annotations on this file ({fileFindings.length})</span>
                 </div>
                 <span className="text-[11px] text-slate-500">
-                  Click to inspect exploit flow and AI patch
+                  Click to inspect finding evidence
                 </span>
               </div>
 
@@ -163,7 +157,7 @@ export function CodeBrowserPage({
                       </span>
                     </div>
                     <div className="mt-2 font-semibold text-[13px] text-slate-900 dark:text-slate-100">
-                      {finding.cweId}: {finding.sinkFunction || "sink"}
+                      {finding.cweId || "CWE not reported"}: {finding.sinkFunction || "unknown sink"}
                     </div>
                     <p className="mt-1 line-clamp-2 text-[11.5px] text-slate-600 dark:text-slate-400">
                       {finding.message}
@@ -180,7 +174,7 @@ export function CodeBrowserPage({
           {/* Code Viewer Block */}
           <div className="rounded-lg border border-slate-800 bg-[#0F172A] p-4 font-mono text-[12px] leading-relaxed text-slate-200 shadow-xs overflow-x-auto">
             <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-800 text-slate-400 text-[11px]">
-              <span># AST buffer</span>
+              <span># Reported code evidence</span>
               <span>{activeFinding?.language || "plain"}</span>
             </div>
 

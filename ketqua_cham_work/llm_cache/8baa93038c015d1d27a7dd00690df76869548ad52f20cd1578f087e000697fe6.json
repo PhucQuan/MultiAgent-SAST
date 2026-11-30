@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest00990_post` is defined inside another function `init` but never used directly. This matches the description of a useless inner function, which is a known code smell and can lead to maintainability issues.\",\"cited_refs\":[]}", "p": 1883, "c": 65}

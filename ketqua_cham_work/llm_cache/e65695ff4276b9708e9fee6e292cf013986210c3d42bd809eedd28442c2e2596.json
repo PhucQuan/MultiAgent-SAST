@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The code uses yaml.load() with a Loader argument, which is safer than using it without a Loader.\", \"cited_refs\":[\"https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Deserialization_Validation_Cheat_Sheet.md#yaml-load-with-loader\"] }", "p": 1307, "c": 76}

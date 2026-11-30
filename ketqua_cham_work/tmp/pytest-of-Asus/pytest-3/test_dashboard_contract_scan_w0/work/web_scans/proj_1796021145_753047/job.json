@@ -1,0 +1,86 @@
+{
+ "scan_id": "proj_1796021145_753047",
+ "status": "completed",
+ "started_at": "2026-11-30 13:45:45",
+ "finished_at": "2026-11-30 13:46:25",
+ "target": "C:\\2026-2027\\NCKH\\SAST_tool4pentester\\ketqua_cham_work\\tmp\\pytest-of-Asus\\pytest-3\\test_dashboard_contract_scan_w0\\proj",
+ "project_id": "project_3bb6ee58c11dd6296f52d794",
+ "enable_ai": false,
+ "progress": [
+  {
+   "stage": "queued",
+   "message": "Đã xếp hàng lượt quét.",
+   "timestamp": "2026-11-30 13:45:45"
+  },
+  {
+   "stage": "request",
+   "message": "Khởi động Aegis v3.",
+   "timestamp": "2026-11-30 13:45:46"
+  },
+  {
+   "stage": "detect",
+   "message": "Chạy bộ dò (Semgrep) và đề cử tuyến dữ liệu bằng phân tích cấu trúc mã.",
+   "timestamp": "2026-11-30 13:45:46"
+  },
+  {
+   "stage": "evidence",
+   "message": "Đóng gói bằng chứng cho 2 cảnh báo.",
+   "timestamp": "2026-11-30 13:46:23"
+  },
+  {
+   "stage": "triage",
+   "message": "Bỏ qua bước lọc bằng mô hình.",
+   "timestamp": "2026-11-30 13:46:25"
+  },
+  {
+   "stage": "complete",
+   "message": "Xong: 2 cảnh báo, giữ 2.",
+   "timestamp": "2026-11-30 13:46:25"
+  }
+ ],
+ "result": {
+  "summary": {
+   "target": "C:\\2026-2027\\NCKH\\SAST_tool4pentester\\ketqua_cham_work\\tmp\\pytest-of-Asus\\pytest-3\\test_dashboard_contract_scan_w0\\proj",
+   "duration_seconds": 39.19,
+   "files_scanned": 1,
+   "total_vulnerabilities": 2,
+   "by_severity": {
+    "critical": 1,
+    "high": 1,
+    "medium": 0,
+    "low": 0
+   },
+   "errors": []
+  },
+  "ai": {
+   "requested": false,
+   "enabled": false,
+   "error": null
+  },
+  "workflow_metadata": {
+   "scan_profile": "aegis-v3",
+   "framework_hints": [],
+   "triage_summary": {
+    "confirmed": 2,
+    "needs-review": 0,
+    "likely": 0,
+    "suppressed": 0
+   },
+   "route_summary": {
+    "evidence-grounded-triage": 2
+   },
+   "scan_engine_requested": "semgrep",
+   "scan_engine_used": "semgrep+trace-routes",
+   "scan_fallback": false,
+   "rule_profile": "semgrep-oss-full",
+   "skipped": {}
+  },
+  "counts": {
+   "total": 2,
+   "kept": 2,
+   "dropped": 0,
+   "traditional_alerts": 1
+  }
+ },
+ "error": null
+}

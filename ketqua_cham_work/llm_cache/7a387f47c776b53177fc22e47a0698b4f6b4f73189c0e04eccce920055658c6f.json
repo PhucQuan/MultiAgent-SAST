@@ -1,0 +1,1 @@
+{"text": "{\"label\": \"True Positive\", \"description\": \"The code builds an XPath query string by concatenating user-controlled input (`param`) into the query without proper parameterization or input validation.\"}", "p": 2047, "c": 40}

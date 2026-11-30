@@ -1,0 +1,1 @@
+{"text": "{\n  \"cwe_id\": \"CWE-22\",\n  \"severity\": \"MEDIUM\",\n  \"description\": \"Path Traversal: a controlled path is used to access a file outside of the intended directory.\",\n  \"location\": {\n    \"file\": \"BenchmarkTest00745.py\",\n    \"line\": 53\n  },\n  \"message\": \"Opening or operating on a file by path: p.read_text; 0 calls\"\n}", "p": 1679, "c": 94}

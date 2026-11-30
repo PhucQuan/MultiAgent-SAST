@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false positive\", \"reason\": \"The code is using a relative path to open an XML file, which is not a typical example of path traversal vulnerability. The path '{helpers.utils.RES_DIR}/employees.xml' is likely a hardcoded value and does not contain any user-controlled input.\"}", "p": 2045, "c": 61}

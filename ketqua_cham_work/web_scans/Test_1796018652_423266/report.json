@@ -1,0 +1,3024 @@
+{
+ "scan_metadata": {
+  "tool": "aegis-sast",
+  "version": "3.0.0",
+  "timestamp": "2026-11-30T13:05:07.345255",
+  "target": "C:\\2026-2027\\NCKH\\Test",
+  "duration_seconds": 54.53,
+  "files_scanned": 4
+ },
+ "findings": [
+  {
+   "id": "0c27315f-408b-4898-9824-b757b59fd2f7",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.lang.security.aegis-python-codeinj-eval",
+   "type": "CODE_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Code.py",
+   "line": 26,
+   "message": "Code injection: eval() with user-controlled input can execute arbitrary Python. Use ast.literal_eval() for safe literal parsing.",
+   "evidence": {
+    "source": {
+     "file": "Code.py",
+     "line": 26,
+     "column": 0,
+     "snippet": "result = eval(expression)"
+    },
+    "sink": {
+     "file": "Code.py",
+     "line": 26,
+     "column": 0,
+     "snippet": "result = eval(expression)"
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Code.py"
+    ],
+    "cwe": [
+     "CWE-94: Code Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.325056",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "c35eea11-6948-4037-9dac-e45785fd0c70",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.lang.security.audit.eval-detected",
+   "type": "CODE_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Code.py",
+   "line": 26,
+   "message": "Detected the use of eval(). eval() can be dangerous if used to evaluate dynamic content. If this content can be input from outside the program, this may be a code injection vulnerability. Ensure evaluated content is not definable by external sources.",
+   "evidence": {
+    "source": {
+     "file": "Code.py",
+     "line": 26,
+     "column": 0,
+     "snippet": "result = eval(expression)"
+    },
+    "sink": {
+     "file": "Code.py",
+     "line": 26,
+     "column": 0,
+     "snippet": "result = eval(expression)"
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Code.py"
+    ],
+    "cwe": [
+     "CWE-95"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.325056",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "8c2e27ce-a7e9-4bfd-879e-9755d11b36e4",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.lang.security.aegis-python-cmdi-subprocess-shell-true",
+   "type": "COMMAND_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Code.py",
+   "line": 81,
+   "message": "Dangerous subprocess call with shell=True. If input is user-controlled this is a command injection risk.",
+   "evidence": {
+    "source": {
+     "file": "Code.py",
+     "line": 81,
+     "column": 0,
+     "snippet": "output = subprocess.check_output(command, shell=True, text=True)"
+    },
+    "sink": {
+     "file": "Code.py",
+     "line": 81,
+     "column": 0,
+     "snippet": "output = subprocess.check_output(command, shell=True, text=True)"
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Code.py"
+    ],
+    "cwe": [
+     "CWE-78: OS Command Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.326054",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "82aea94a-b2ca-4b50-9369-a251e1ee005e",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.audit.render-template-string",
+   "type": "CWE-96",
+   "severity": "MEDIUM",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 43,
+   "message": "Found a template created with string formatting. This is susceptible to server-side template injection and cross-site scripting attacks.",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)"
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-96"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.326054",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "e33245f9-cc12-44a4-a348-b43a5a16d600",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.django.security.injection.tainted-sql-string",
+   "type": "CWE-915",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 57,
+   "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using the Django object-relational mappers (ORM) instead of raw SQL queries.",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 57,
+     "column": 0,
+     "snippet": "query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\""
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 57,
+     "column": 0,
+     "snippet": "query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\""
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-915"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.326054",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "80f4b0cd-8c87-45fa-ba5c-dec6ab486005",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.injection.tainted-sql-string",
+   "type": "CWE-704",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 57,
+   "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 57,
+     "column": 0,
+     "snippet": "query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\""
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 57,
+     "column": 0,
+     "snippet": "query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\""
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-704"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.326054",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "9b0f3d2b-8a07-4a12-8632-1200063fb6fb",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.audit.render-template-string",
+   "type": "CWE-96",
+   "severity": "MEDIUM",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 72,
+   "message": "Found a template created with string formatting. This is susceptible to server-side template injection and cross-site scripting attacks.",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML, message=message)"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML, message=message)"
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-96"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.327053",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "0723943b-cd35-4286-8bec-c3854f321e9c",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.audit.debug-enabled",
+   "type": "CWE-489",
+   "severity": "MEDIUM",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 86,
+   "message": "Detected Flask app with debug=True. Do not deploy to production with this flag enabled as it will leak sensitive information. Instead, consider using Flask configuration variables or setting 'debug' using system environment variables.",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 86,
+     "column": 0,
+     "snippet": "app.run(debug=True)"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 86,
+     "column": 0,
+     "snippet": "app.run(debug=True)"
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-489"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.327053",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "3a22187a-376c-4229-aa55-6a41f2e44e69",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.django.security.injection.tainted-sql-string",
+   "type": "CWE-915",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 22,
+   "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using the Django object-relational mappers (ORM) instead of raw SQL queries.",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 22,
+     "column": 0,
+     "snippet": "query = \"SELECT * FROM users WHERE username = '\" + username + \"'\""
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 22,
+     "column": 0,
+     "snippet": "query = \"SELECT * FROM users WHERE username = '\" + username + \"'\""
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-915"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.327053",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "0b48084a-35cc-453c-a927-cc9a0fb9f847",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.injection.tainted-sql-string",
+   "type": "CWE-704",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 22,
+   "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 22,
+     "column": 0,
+     "snippet": "query = \"SELECT * FROM users WHERE username = '\" + username + \"'\""
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 22,
+     "column": 0,
+     "snippet": "query = \"SELECT * FROM users WHERE username = '\" + username + \"'\""
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-704"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.327053",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "9ff7b2d4-63f2-469c-81cd-838d481e57d4",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.lang.best-practice.unspecified-open-encoding",
+   "type": "UNKNOWN",
+   "severity": "MEDIUM",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 33,
+   "message": "Missing 'encoding' parameter. 'open()' uses device locale encodings by default, corrupting files with special characters. Specify the encoding to ensure cross-platform support when opening files in text mode (e.g. encoding=\"utf-8\").",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 33,
+     "column": 0,
+     "snippet": "with open(\"uploads/\" + filename, \"r\") as f:"
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 33,
+     "column": 0,
+     "snippet": "with open(\"uploads/\" + filename, \"r\") as f:"
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.328054",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "4b425f21-68ce-4205-9582-276ffd32c098",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.audit.debug-enabled",
+   "type": "CWE-489",
+   "severity": "MEDIUM",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 38,
+   "message": "Detected Flask app with debug=True. Do not deploy to production with this flag enabled as it will leak sensitive information. Instead, consider using Flask configuration variables or setting 'debug' using system environment variables.",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 38,
+     "column": 0,
+     "snippet": "app.run(debug=True)"
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 38,
+     "column": 0,
+     "snippet": "app.run(debug=True)"
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-489"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.328054",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "04cfeab2-7255-41e0-81a6-337afca30374",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-78",
+   "type": "COMMAND_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "CM.py",
+   "line": 12,
+   "message": "chạy lệnh hệ thống: subprocess.check_output; 0 lời gọi; điểm tuyến 4.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "CM.py",
+     "line": 12,
+     "column": 0,
+     "snippet": "output = subprocess.check_output(command, shell=True, text=True)"
+    },
+    "sink": {
+     "file": "CM.py",
+     "line": 12,
+     "column": 0,
+     "snippet": "output = subprocess.check_output(command, shell=True, text=True)"
+    },
+    "intermediate_steps": [
+     {
+      "file": "CM.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm ping_host"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "CM.py"
+    ],
+    "cwe": [
+     "CWE-78: OS Command Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.328054",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "0fea8f06-70c4-4aff-ba7b-b89b741372a7",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 72,
+   "message": "chèn dữ liệu vào HTML: flask.render_template_string; 0 lời gọi; điểm tuyến 4.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 47,
+     "column": 0,
+     "snippet": "username = request.form.get(\"username\")"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML, message=message)"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 46,
+      "column": 0,
+      "snippet": "Gọi hàm login"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.329054",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "fc04fc64-ede9-4da3-a0f6-d2ab14f03d9f",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-94",
+   "type": "CODE_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 72,
+   "message": "thực thi mã tùy ý: flask.render_template_string; 0 lời gọi; điểm tuyến 4.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 47,
+     "column": 0,
+     "snippet": "username = request.form.get(\"username\")"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML, message=message)"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 46,
+      "column": 0,
+      "snippet": "Gọi hàm login"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-94: Code Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.331054",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "cccb3a01-987d-4c20-bf77-ed077686a979",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-78",
+   "type": "COMMAND_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 12,
+   "message": "chạy lệnh hệ thống: os.system; 0 lời gọi; điểm tuyến 4.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 10,
+     "column": 0,
+     "snippet": "ip = request.args.get(\"ip\")"
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 12,
+     "column": 0,
+     "snippet": "os.system(\"ping -c 1 \" + ip)"
+    },
+    "intermediate_steps": [
+     {
+      "file": "Test.py",
+      "line": 9,
+      "column": 0,
+      "snippet": "Gọi hàm ping"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-78: OS Command Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.332054",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "e19ee578-768f-4ec7-a751-04f11e2355bc",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-22",
+   "type": "PATH_TRAVERSAL",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 33,
+   "message": "mở hoặc thao tác tệp theo đường dẫn: open; 0 lời gọi; điểm tuyến 4.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 31,
+     "column": 0,
+     "snippet": "filename = request.args.get(\"filename\")"
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 33,
+     "column": 0,
+     "snippet": "with open(\"uploads/\" + filename, \"r\") as f:"
+    },
+    "intermediate_steps": [
+     {
+      "file": "Test.py",
+      "line": 30,
+      "column": 0,
+      "snippet": "Gọi hàm read_file"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Chuẩn hóa đường dẫn rồi kiểm tra còn nằm trong thư mục cho phép; chỉ lấy tên tệp từ dữ liệu người dùng.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-22: Path Traversal"
+    ],
+    "owasp": [
+     "A01:2021 - Broken Access Control"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.333054",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Chuẩn hóa đường dẫn rồi kiểm tra còn nằm trong thư mục cho phép; chỉ lấy tên tệp từ dữ liệu người dùng.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "3219257e-6b01-42cc-a962-9de786f9d050",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "CM.py",
+   "line": 13,
+   "message": "giá trị trả về của hàm xử lý yêu cầu: return; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "CM.py",
+     "line": 13,
+     "column": 0,
+     "snippet": "return {\"output\": output}"
+    },
+    "sink": {
+     "file": "CM.py",
+     "line": 13,
+     "column": 0,
+     "snippet": "return {\"output\": output}"
+    },
+    "intermediate_steps": [
+     {
+      "file": "CM.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm ping_host"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "CM.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.334055",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "c6d1c7ed-adc3-4d28-b842-90f250f2f5fe",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 61,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 61,
+     "column": 0,
+     "snippet": "cursor.execute(query)"
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 61,
+     "column": 0,
+     "snippet": "cursor.execute(query)"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 53,
+      "column": 0,
+      "snippet": "Gọi hàm login_vulnerable"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.334055",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "05514bf0-c5f2-4dee-851c-7c631209c694",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 72,
+   "message": "giá trị trả về của hàm xử lý yêu cầu: return; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return {"
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return {"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 53,
+      "column": 0,
+      "snippet": "Gọi hàm login_vulnerable"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.335056",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "515e8419-7058-4a37-a5f9-f5292f96d729",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 92,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 92,
+     "column": 0,
+     "snippet": "cursor.execute(query)"
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 92,
+     "column": 0,
+     "snippet": "cursor.execute(query)"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 85,
+      "column": 0,
+      "snippet": "Gọi hàm search_user_vulnerable"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.335056",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "70da7a05-adcc-4f1e-81a9-c0211cb184ae",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 99,
+   "message": "giá trị trả về của hàm xử lý yêu cầu: return; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 99,
+     "column": 0,
+     "snippet": "return {"
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 99,
+     "column": 0,
+     "snippet": "return {"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 85,
+      "column": 0,
+      "snippet": "Gọi hàm search_user_vulnerable"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.335056",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "cd4aa136-5fd6-4595-b237-fa13f4ec335c",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 61,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 47,
+     "column": 0,
+     "snippet": "username = request.form.get(\"username\")"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 61,
+     "column": 0,
+     "snippet": "cursor.execute(query)"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 46,
+      "column": 0,
+      "snippet": "Gọi hàm login"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.337058",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "7f5bb1fe-f248-4fde-953b-f4739f16960c",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 23,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 18,
+     "column": 0,
+     "snippet": "username = request.args.get(\"username\")"
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 23,
+     "column": 0,
+     "snippet": "cursor.execute(query)"
+    },
+    "intermediate_steps": [
+     {
+      "file": "Test.py",
+      "line": 17,
+      "column": 0,
+      "snippet": "Gọi hàm get_user"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.339346",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "10f34444-3716-425d-88ca-40534f818988",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 26,
+   "message": "giá trị trả về của hàm xử lý yêu cầu: return; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 18,
+     "column": 0,
+     "snippet": "username = request.args.get(\"username\")"
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 26,
+     "column": 0,
+     "snippet": "return str(user)"
+    },
+    "intermediate_steps": [
+     {
+      "file": "Test.py",
+      "line": 17,
+      "column": 0,
+      "snippet": "Gọi hàm get_user"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.341421",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "eee2ea3f-3bb9-4042-9213-d3e5de4653df",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 35,
+   "message": "giá trị trả về của hàm xử lý yêu cầu: return; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 31,
+     "column": 0,
+     "snippet": "filename = request.args.get(\"filename\")"
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 35,
+     "column": 0,
+     "snippet": "return content"
+    },
+    "intermediate_steps": [
+     {
+      "file": "Test.py",
+      "line": 30,
+      "column": 0,
+      "snippet": "Gọi hàm read_file"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.342496",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "a0074c53-45b2-49dc-bdf8-2219b8a2f48a",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 43,
+   "message": "chèn dữ liệu vào HTML: flask.render_template_string; 0 lời gọi; điểm tuyến 1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 42,
+      "column": 0,
+      "snippet": "Gọi hàm index"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.342496",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "dd714904-6da5-4908-949d-ce038523d1a8",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-94",
+   "type": "CODE_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 43,
+   "message": "thực thi mã tùy ý: flask.render_template_string; 0 lời gọi; điểm tuyến 1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 42,
+      "column": 0,
+      "snippet": "Gọi hàm index"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-94: Code Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.342496",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "b4f86dbc-7826-4543-a029-94639be68af3",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 20,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 20,
+     "column": 0,
+     "snippet": "cursor.execute(\"\"\""
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 20,
+     "column": 0,
+     "snippet": "cursor.execute(\"\"\""
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 17,
+      "column": 0,
+      "snippet": "Gọi hàm init_db"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.343822",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "a62c379d-2f66-4fde-9864-c2144afe73c5",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 29,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 29,
+     "column": 0,
+     "snippet": "cursor.execute(\"SELECT COUNT(*) FROM users\")"
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 29,
+     "column": 0,
+     "snippet": "cursor.execute(\"SELECT COUNT(*) FROM users\")"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 17,
+      "column": 0,
+      "snippet": "Gọi hàm init_db"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.343822",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "7101cc45-c235-4846-8de3-c0d61c663a7a",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 31,
+   "message": "truy vấn SQL: cursor.executemany; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 31,
+     "column": 0,
+     "snippet": "cursor.executemany(\"\"\""
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 31,
+     "column": 0,
+     "snippet": "cursor.executemany(\"\"\""
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 17,
+      "column": 0,
+      "snippet": "Gọi hàm init_db"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.343822",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "eebb33c2-2a23-482e-b1bd-3983720e3979",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 10,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 10,
+     "column": 0,
+     "snippet": "cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 10,
+     "column": 0,
+     "snippet": "cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm init_db"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.343822",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "d6622fba-5db7-41db-8536-fa9d2913504d",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 13,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 13,
+     "column": 0,
+     "snippet": "cursor.execute(\"SELECT COUNT(*) FROM users\")"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 13,
+     "column": 0,
+     "snippet": "cursor.execute(\"SELECT COUNT(*) FROM users\")"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm init_db"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.343822",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "2c3d173c-bff0-48fb-99bc-24be796b8b5b",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 15,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 15,
+     "column": 0,
+     "snippet": "cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 15,
+     "column": 0,
+     "snippet": "cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm init_db"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.345255",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "01d103ad-7530-4265-8a42-91b273cbc6e3",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 16,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 16,
+     "column": 0,
+     "snippet": "cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")"
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 16,
+     "column": 0,
+     "snippet": "cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")"
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm init_db"
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:05:07.345255",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  }
+ ],
+ "summary": {
+  "target": "C:\\2026-2027\\NCKH\\Test",
+  "duration_seconds": 54.53,
+  "files_scanned": 4,
+  "total_vulnerabilities": 35,
+  "by_severity": {
+   "critical": 18,
+   "high": 12,
+   "medium": 5,
+   "low": 0
+  },
+  "errors": []
+ },
+ "errors": [],
+ "triage_summary": {
+  "confirmed": 35,
+  "needs-review": 0,
+  "likely": 0,
+  "suppressed": 0
+ },
+ "workflow_summary": {
+  "scan_profile": "aegis-v3",
+  "framework_hints": [],
+  "triage_summary": {
+   "confirmed": 35,
+   "needs-review": 0,
+   "likely": 0,
+   "suppressed": 0
+  },
+  "route_summary": {
+   "evidence-grounded-triage": 35
+  },
+  "scan_engine_requested": "semgrep",
+  "scan_engine_used": "semgrep+trace-routes",
+  "scan_fallback": false,
+  "rule_profile": "semgrep-oss-full",
+  "skipped": {}
+ }
+}

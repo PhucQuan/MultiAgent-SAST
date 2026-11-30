@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"CWE-78 OS Command Injection detected in line 76: Process p = r.exec(args, argsEnv); with user-controlled input from variable 'bar' being passed to the command.\", \"cited_refs\":[\"https://cwe.mitre.org/data/definitions/78.html\"]}", "p": 1392, "c": 71}

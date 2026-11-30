@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"The code uses escape_for_html function from helpers/utils.py which is a sanitizer (CWE-80) to prevent XSS attacks. The function returns the string with special characters escaped for use in HTML.\",\"cited_refs\":[\"https://github.com/agentgg/injection/blob/master/py-jinja-xss.md\"]}", "p": 1445, "c": 76}

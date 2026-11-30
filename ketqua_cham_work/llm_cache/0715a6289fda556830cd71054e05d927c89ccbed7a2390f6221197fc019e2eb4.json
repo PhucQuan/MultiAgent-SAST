@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses the exec() function with user-controlled input, which can execute arbitrary Python code. This matches the CWE-94 criteria for Code Injection.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/94.html\"]}", "p": 1405, "c": 62}

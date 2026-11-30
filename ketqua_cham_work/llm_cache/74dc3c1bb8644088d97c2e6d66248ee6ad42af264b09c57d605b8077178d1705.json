@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code injection vulnerability detected using eval function on user input, matching CWE-94 criteria.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/94.html\"]}", "p": 1670, "c": 49}

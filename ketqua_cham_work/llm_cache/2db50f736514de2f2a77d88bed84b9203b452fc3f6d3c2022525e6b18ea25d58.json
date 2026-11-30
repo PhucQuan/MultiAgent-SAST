@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"User input flows into subprocess.run() without shell=False, allowing potential OS command injection.\",\"cited_refs\":[\"https://agentgg.com/injection/python-command-injection\"]}", "p": 1449, "c": 47}

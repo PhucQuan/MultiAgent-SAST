@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code redirects to a URL taken from user-supplied input without validating that it points to an allowed origin, which is a classic symptom of an open redirect vulnerability.\",\"cited_refs\":[\"https://github.com/OWASP/SecureCodingGuidelines/blob/master/docs/OpenRedirect.md\"]}", "p": 1206, "c": 70}

@@ -1,0 +1,1 @@
+{"text": "{\"code\": \"CWE-22\", \"message\": \"Potential path traversal: open() called with possibly user-controlled path. Validate with os.path.basename() or abspath().\", \"severity\": \"medium\"}\n\n \n  \n\n\n\n\n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n", "p": 1742, "c": 67}

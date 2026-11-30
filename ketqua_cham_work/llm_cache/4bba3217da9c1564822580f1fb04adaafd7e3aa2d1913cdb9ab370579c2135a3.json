@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"M\u00e3 ngu\u1ed3n ch\u1ee9a h\u00e0m `response.getWriter().println()` m\u00e0 kh\u00f4ng th\u1ef1c hi\u1ec7n m\u00e3 h\u00f3a d\u1eef li\u1ec7u ng\u01b0\u1eddi d\u00f9ng, t\u1ea1o \u0111i\u1ec1u ki\u1ec7n cho l\u1ed7 h\u1ed5ng XSS.\",\"cited_refs\":[]}", "p": 1529, "c": 50}

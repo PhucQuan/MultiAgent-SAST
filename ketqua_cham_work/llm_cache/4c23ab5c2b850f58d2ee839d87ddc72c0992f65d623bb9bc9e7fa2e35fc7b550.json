@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"User-controlled data is concatenated into shell commands, allowing arbitrary command execution on the server.\",\"cited_refs\":[\"https://agentgg.com/injection/python-command-injection\"]}", "p": 1646, "c": 47}

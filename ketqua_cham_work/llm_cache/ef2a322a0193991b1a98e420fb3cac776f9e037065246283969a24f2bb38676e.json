@@ -1,0 +1,1 @@
+{"text": "{\"code\": \"Vulnerability\", \"message\": \"Potential path traversal: open() called with possibly user-controlled path.\"}", "p": 1643, "c": 27}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Missing 'encoding' parameter in open() function, which can lead to file corruption with special characters.\",\"cited_refs\":[\"https://docs.python.org/3/library/functions.html#open\"]}", "p": 1611, "c": 51}

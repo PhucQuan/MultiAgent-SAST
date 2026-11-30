@@ -84,7 +84,17 @@ export interface TaintFlowStep {
   line: number | null;
   column?: number | null;
   codeSnippet: string;
+  codeContext?: EvidenceContext | null;
   description: string;
+}
+
+export interface SanitizerEvidence {
+  type: string | null;
+  function: string | null;
+  file: string | null;
+  line: number | null;
+  snippet: string | null;
+  mitigates: string[];
 }
 
 export interface DiffLine {
@@ -109,7 +119,7 @@ export interface MultiAgentLedger {
   skepticChecks: string[];
   finalVerdictTitle: string;
   finalVerdictStatus: string;
-  confidence: number;
+  confidence: number | null;
   confidenceText: string;
   summary: string;
   recommendations: string[];
@@ -124,9 +134,9 @@ export interface NormalizedFinding {
   ruleId: string;
   title: string;
   family: string;
-  cweId: string;
-  cvssScore: number;
-  owaspCategory: string;
+  cweId: string | null;
+  cvssScore: number | null;
+  owaspCategory: string | null;
   severity: Severity;
   status: TriageStatus;
   confidence: number | null;
@@ -152,9 +162,11 @@ export interface NormalizedFinding {
   workflowRoute: WorkflowRoute | null;
   agentReviews: AgentReview[];
   reasoningNotes: string[];
+  exploitabilityEvidence?: string[];
   manualReviewRequired: boolean;
   traceCompleteness?: "complete" | "partial" | "unavailable";
   taintFlowSteps: TaintFlowStep[];
+  sanitizerEvidence?: SanitizerEvidence[];
   remediationPatch: RemediationPatch | null;
   multiAgentLedger: MultiAgentLedger | null;
 }
@@ -227,6 +239,7 @@ export interface BackendEvidenceBundle {
 
 export interface NormalizedReport {
   scanCompleteness?: "COMPLETE" | "PARTIAL" | "FAILED" | "UNKNOWN";
+  projectId?: string | null;
   scanId?: string | null;
   sourceKind?: "api" | "filesystem" | "imported";
   id: string;
@@ -254,6 +267,7 @@ export interface ReportMetrics {
 
 export interface ReportSummaryCard {
   scanCompleteness?: "COMPLETE" | "PARTIAL" | "FAILED" | "UNKNOWN";
+  projectId?: string | null;
   scanId?: string | null;
   sourceKind?: "api" | "filesystem" | "imported";
   id: string;

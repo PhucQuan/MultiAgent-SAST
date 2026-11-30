@@ -1,0 +1,1 @@
+{"text": "{\"_type\":\"CodeSmell\",\"name\":\"Path Traversal\",\"description\":\"The code is vulnerable to path traversal attacks, which allow an attacker to access files outside the intended directory.\",\"severity\":\"medium\",\"code\":{\"repository\":\"BenchmarkTest00327.py\",\"filePath\":\"BenchmarkTest00327.py\",\"lines\":[66]},\"howToFix\":null}", "p": 1598, "c": 71}

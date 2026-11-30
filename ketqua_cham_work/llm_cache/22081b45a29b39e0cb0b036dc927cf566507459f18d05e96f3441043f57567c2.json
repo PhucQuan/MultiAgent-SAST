@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code reads a request header 'param' which is not sanitized, and uses it to construct an XPath query. This can lead to Cross-site Scripting (XSS) vulnerability.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/79.html\"]}", "p": 1531, "c": 68}

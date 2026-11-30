@@ -1,0 +1,5251 @@
+{
+ "scan_metadata": {
+  "tool": "aegis-sast",
+  "version": "3.0.0",
+  "timestamp": "2026-11-30T14:18:59.041948",
+  "target": "C:\\2026-2027\\NCKH\\Test",
+  "duration_seconds": 30.78,
+  "files_scanned": 4
+ },
+ "findings": [
+  {
+   "id": "33b4ce70-e690-43c0-9e5d-96d5b4086bdb",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.lang.security.aegis-python-codeinj-eval",
+   "type": "CODE_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Code.py",
+   "line": 26,
+   "message": "Code injection: eval() with user-controlled input can execute arbitrary Python. Use ast.literal_eval() for safe literal parsing.",
+   "evidence": {
+    "source": {
+     "file": "Code.py",
+     "line": 26,
+     "column": 0,
+     "snippet": "result = eval(expression)",
+     "context": {
+      "file": "Code.py",
+      "focus_line": 26,
+      "start_line": 18,
+      "end_line": 34,
+      "lines": [
+       "",
+       "# ❌ VULNERABLE: Dùng eval() trực tiếp trên input chưa qua xử lý",
+       "@app.get(\"/rce/vulnerable\")",
+       "def rce_vulnerable(expression: str = Query(..., example=\"__import__('os').system('whoami')\")):",
+       "    \"\"\"",
+       "    Khai thác: /rce/vulnerable?expression=__import__('os').system('whoami')",
+       "    Lỗi: Thực thi bất kỳ mã Python nào truyền vào.",
+       "    \"\"\"",
+       "    result = eval(expression)",
+       "    return {\"status\": \"vulnerable\", \"result\": result}",
+       "",
+       "",
+       "# ✅ SECURE: Sử dụng Safe AST Parsing để chỉ cho phép phép tính toán học",
+       "ALLOWED_OPERATORS = {",
+       "    ast.Add: operator.add,",
+       "    ast.Sub: operator.sub,",
+       "    ast.Mult: operator.mul,"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Code.py",
+     "line": 26,
+     "column": 0,
+     "snippet": "result = eval(expression)",
+     "context": {
+      "file": "Code.py",
+      "focus_line": 26,
+      "start_line": 18,
+      "end_line": 34,
+      "lines": [
+       "",
+       "# ❌ VULNERABLE: Dùng eval() trực tiếp trên input chưa qua xử lý",
+       "@app.get(\"/rce/vulnerable\")",
+       "def rce_vulnerable(expression: str = Query(..., example=\"__import__('os').system('whoami')\")):",
+       "    \"\"\"",
+       "    Khai thác: /rce/vulnerable?expression=__import__('os').system('whoami')",
+       "    Lỗi: Thực thi bất kỳ mã Python nào truyền vào.",
+       "    \"\"\"",
+       "    result = eval(expression)",
+       "    return {\"status\": \"vulnerable\", \"result\": result}",
+       "",
+       "",
+       "# ✅ SECURE: Sử dụng Safe AST Parsing để chỉ cho phép phép tính toán học",
+       "ALLOWED_OPERATORS = {",
+       "    ast.Add: operator.add,",
+       "    ast.Sub: operator.sub,",
+       "    ast.Mult: operator.mul,"
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Code.py"
+    ],
+    "cwe": [
+     "CWE-94: Code Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.021305",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "1082823d-58bb-43a7-ac37-c3a769b9a5bb",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.lang.security.audit.eval-detected",
+   "type": "CODE_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Code.py",
+   "line": 26,
+   "message": "Detected the use of eval(). eval() can be dangerous if used to evaluate dynamic content. If this content can be input from outside the program, this may be a code injection vulnerability. Ensure evaluated content is not definable by external sources.",
+   "evidence": {
+    "source": {
+     "file": "Code.py",
+     "line": 26,
+     "column": 0,
+     "snippet": "result = eval(expression)",
+     "context": {
+      "file": "Code.py",
+      "focus_line": 26,
+      "start_line": 18,
+      "end_line": 34,
+      "lines": [
+       "",
+       "# ❌ VULNERABLE: Dùng eval() trực tiếp trên input chưa qua xử lý",
+       "@app.get(\"/rce/vulnerable\")",
+       "def rce_vulnerable(expression: str = Query(..., example=\"__import__('os').system('whoami')\")):",
+       "    \"\"\"",
+       "    Khai thác: /rce/vulnerable?expression=__import__('os').system('whoami')",
+       "    Lỗi: Thực thi bất kỳ mã Python nào truyền vào.",
+       "    \"\"\"",
+       "    result = eval(expression)",
+       "    return {\"status\": \"vulnerable\", \"result\": result}",
+       "",
+       "",
+       "# ✅ SECURE: Sử dụng Safe AST Parsing để chỉ cho phép phép tính toán học",
+       "ALLOWED_OPERATORS = {",
+       "    ast.Add: operator.add,",
+       "    ast.Sub: operator.sub,",
+       "    ast.Mult: operator.mul,"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Code.py",
+     "line": 26,
+     "column": 0,
+     "snippet": "result = eval(expression)",
+     "context": {
+      "file": "Code.py",
+      "focus_line": 26,
+      "start_line": 18,
+      "end_line": 34,
+      "lines": [
+       "",
+       "# ❌ VULNERABLE: Dùng eval() trực tiếp trên input chưa qua xử lý",
+       "@app.get(\"/rce/vulnerable\")",
+       "def rce_vulnerable(expression: str = Query(..., example=\"__import__('os').system('whoami')\")):",
+       "    \"\"\"",
+       "    Khai thác: /rce/vulnerable?expression=__import__('os').system('whoami')",
+       "    Lỗi: Thực thi bất kỳ mã Python nào truyền vào.",
+       "    \"\"\"",
+       "    result = eval(expression)",
+       "    return {\"status\": \"vulnerable\", \"result\": result}",
+       "",
+       "",
+       "# ✅ SECURE: Sử dụng Safe AST Parsing để chỉ cho phép phép tính toán học",
+       "ALLOWED_OPERATORS = {",
+       "    ast.Add: operator.add,",
+       "    ast.Sub: operator.sub,",
+       "    ast.Mult: operator.mul,"
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Code.py"
+    ],
+    "cwe": [
+     "CWE-95"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.021305",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "d671127d-a825-48f5-b24d-7f2b2d6ae217",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.lang.security.aegis-python-cmdi-subprocess-shell-true",
+   "type": "COMMAND_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Code.py",
+   "line": 81,
+   "message": "Dangerous subprocess call with shell=True. If input is user-controlled this is a command injection risk.",
+   "evidence": {
+    "source": {
+     "file": "Code.py",
+     "line": 81,
+     "column": 0,
+     "snippet": "output = subprocess.check_output(command, shell=True, text=True)",
+     "context": {
+      "file": "Code.py",
+      "focus_line": 81,
+      "start_line": 73,
+      "end_line": 89,
+      "lines": [
+       "# ❌ VULNERABLE: Nối chuỗi trực tiếp vào lệnh shell với shell=True",
+       "@app.get(\"/cmd-injection/vulnerable\")",
+       "def cmd_vulnerable(ip: str = Query(..., example=\"127.0.0.1; whoami\")):",
+       "    \"\"\"",
+       "    Khai thác: /cmd-injection/vulnerable?ip=127.0.0.1; whoami",
+       "    Lỗi: Ký tự ';' cho phép chèn thêm lệnh hệ thống khác.",
+       "    \"\"\"",
+       "    command = f\"ping -c 1 {ip}\"",
+       "    output = subprocess.check_output(command, shell=True, text=True)",
+       "    return {\"status\": \"vulnerable\", \"output\": output}",
+       "",
+       "",
+       "# ✅ SECURE: Truyền danh sách tham số (tắt shell=True) + validate định dạng IP",
+       "IP_REGEX = r\"^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$\"",
+       "",
+       "@app.get(\"/cmd-injection/secure\")",
+       "def cmd_secure(ip: str = Query(..., example=\"127.0.0.1\")):"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Code.py",
+     "line": 81,
+     "column": 0,
+     "snippet": "output = subprocess.check_output(command, shell=True, text=True)",
+     "context": {
+      "file": "Code.py",
+      "focus_line": 81,
+      "start_line": 73,
+      "end_line": 89,
+      "lines": [
+       "# ❌ VULNERABLE: Nối chuỗi trực tiếp vào lệnh shell với shell=True",
+       "@app.get(\"/cmd-injection/vulnerable\")",
+       "def cmd_vulnerable(ip: str = Query(..., example=\"127.0.0.1; whoami\")):",
+       "    \"\"\"",
+       "    Khai thác: /cmd-injection/vulnerable?ip=127.0.0.1; whoami",
+       "    Lỗi: Ký tự ';' cho phép chèn thêm lệnh hệ thống khác.",
+       "    \"\"\"",
+       "    command = f\"ping -c 1 {ip}\"",
+       "    output = subprocess.check_output(command, shell=True, text=True)",
+       "    return {\"status\": \"vulnerable\", \"output\": output}",
+       "",
+       "",
+       "# ✅ SECURE: Truyền danh sách tham số (tắt shell=True) + validate định dạng IP",
+       "IP_REGEX = r\"^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$\"",
+       "",
+       "@app.get(\"/cmd-injection/secure\")",
+       "def cmd_secure(ip: str = Query(..., example=\"127.0.0.1\")):"
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Code.py"
+    ],
+    "cwe": [
+     "CWE-78: OS Command Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.021305",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "8b658132-463d-4c2b-92ea-3ba63f200874",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.audit.render-template-string",
+   "type": "CWE-96",
+   "severity": "MEDIUM",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 43,
+   "message": "Found a template created with string formatting. This is susceptible to server-side template injection and cross-site scripting attacks.",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 43,
+      "start_line": 35,
+      "end_line": 51,
+      "lines": [
+       "        <h3>{{ message }}</h3>",
+       "    {% endif %}",
+       "</body>",
+       "</html>",
+       "\"\"\"",
+       "",
+       "@app.route(\"/\", methods=[\"GET\"])",
+       "def index():",
+       "    return render_template_string(LOGIN_HTML)",
+       "",
+       "@app.route(\"/login\", methods=[\"POST\"])",
+       "def login():",
+       "    username = request.form.get(\"username\")",
+       "    password = request.form.get(\"password\")",
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 43,
+      "start_line": 35,
+      "end_line": 51,
+      "lines": [
+       "        <h3>{{ message }}</h3>",
+       "    {% endif %}",
+       "</body>",
+       "</html>",
+       "\"\"\"",
+       "",
+       "@app.route(\"/\", methods=[\"GET\"])",
+       "def index():",
+       "    return render_template_string(LOGIN_HTML)",
+       "",
+       "@app.route(\"/login\", methods=[\"POST\"])",
+       "def login():",
+       "    username = request.form.get(\"username\")",
+       "    password = request.form.get(\"password\")",
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()"
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-96"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.022307",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "c5633738-ecdb-4a13-9d9f-2339d3dedab4",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.django.security.injection.tainted-sql-string",
+   "type": "CWE-915",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 57,
+   "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using the Django object-relational mappers (ORM) instead of raw SQL queries.",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 57,
+     "column": 0,
+     "snippet": "query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\"",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 57,
+      "start_line": 49,
+      "end_line": 65,
+      "lines": [
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "",
+       "    # =========================================================================",
+       "    # LỖI SQL INJECTION Ở ĐÂY:",
+       "    # Nối chuỗi trực tiếp từ dữ liệu người dùng nhập vào câu truy vấn SQL",
+       "    # =========================================================================",
+       "    query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\"",
+       "    print(f\"[DEBUG] Executing Query: {query}\")",
+       "",
+       "    try:",
+       "        cursor.execute(query)",
+       "        user = cursor.fetchone()",
+       "",
+       "        if user:",
+       "            message = f\"Đăng nhập thành công! Xin chào, {user[1]}.\""
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 57,
+     "column": 0,
+     "snippet": "query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\"",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 57,
+      "start_line": 49,
+      "end_line": 65,
+      "lines": [
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "",
+       "    # =========================================================================",
+       "    # LỖI SQL INJECTION Ở ĐÂY:",
+       "    # Nối chuỗi trực tiếp từ dữ liệu người dùng nhập vào câu truy vấn SQL",
+       "    # =========================================================================",
+       "    query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\"",
+       "    print(f\"[DEBUG] Executing Query: {query}\")",
+       "",
+       "    try:",
+       "        cursor.execute(query)",
+       "        user = cursor.fetchone()",
+       "",
+       "        if user:",
+       "            message = f\"Đăng nhập thành công! Xin chào, {user[1]}.\""
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-915"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.022307",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "ed394b0f-ea99-4607-bd51-b1a155483b8f",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.injection.tainted-sql-string",
+   "type": "CWE-704",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 57,
+   "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 57,
+     "column": 0,
+     "snippet": "query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\"",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 57,
+      "start_line": 49,
+      "end_line": 65,
+      "lines": [
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "",
+       "    # =========================================================================",
+       "    # LỖI SQL INJECTION Ở ĐÂY:",
+       "    # Nối chuỗi trực tiếp từ dữ liệu người dùng nhập vào câu truy vấn SQL",
+       "    # =========================================================================",
+       "    query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\"",
+       "    print(f\"[DEBUG] Executing Query: {query}\")",
+       "",
+       "    try:",
+       "        cursor.execute(query)",
+       "        user = cursor.fetchone()",
+       "",
+       "        if user:",
+       "            message = f\"Đăng nhập thành công! Xin chào, {user[1]}.\""
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 57,
+     "column": 0,
+     "snippet": "query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\"",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 57,
+      "start_line": 49,
+      "end_line": 65,
+      "lines": [
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "",
+       "    # =========================================================================",
+       "    # LỖI SQL INJECTION Ở ĐÂY:",
+       "    # Nối chuỗi trực tiếp từ dữ liệu người dùng nhập vào câu truy vấn SQL",
+       "    # =========================================================================",
+       "    query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\"",
+       "    print(f\"[DEBUG] Executing Query: {query}\")",
+       "",
+       "    try:",
+       "        cursor.execute(query)",
+       "        user = cursor.fetchone()",
+       "",
+       "        if user:",
+       "            message = f\"Đăng nhập thành công! Xin chào, {user[1]}.\""
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-704"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.022307",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "a95bacb5-2256-445c-98a9-0527b05360ca",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.audit.render-template-string",
+   "type": "CWE-96",
+   "severity": "MEDIUM",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 72,
+   "message": "Found a template created with string formatting. This is susceptible to server-side template injection and cross-site scripting attacks.",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML, message=message)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 72,
+      "start_line": 64,
+      "end_line": 80,
+      "lines": [
+       "        if user:",
+       "            message = f\"Đăng nhập thành công! Xin chào, {user[1]}.\"",
+       "        else:",
+       "            message = \"Đăng nhập thất bại! Sai tài khoản hoặc mật khẩu.\"",
+       "    except sqlite3.OperationalError as e:",
+       "        message = f\"Lỗi SQL: {e}\"",
+       "",
+       "    conn.close()",
+       "    return render_template_string(LOGIN_HTML, message=message)",
+       "",
+       "# =============================================================================",
+       "# CÁCH KHẮC PHỤC (Sử dụng Parameterized Queries / Prepared Statements):",
+       "# =============================================================================",
+       "# Thay vì nối chuỗi f\"SELECT ... '{username}'\", ta truyền tham số bằng dấu `?`:",
+       "#",
+       "# safe_query = \"SELECT * FROM users WHERE username = ? AND password = ?\"",
+       "# cursor.execute(safe_query, (username, password))"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML, message=message)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 72,
+      "start_line": 64,
+      "end_line": 80,
+      "lines": [
+       "        if user:",
+       "            message = f\"Đăng nhập thành công! Xin chào, {user[1]}.\"",
+       "        else:",
+       "            message = \"Đăng nhập thất bại! Sai tài khoản hoặc mật khẩu.\"",
+       "    except sqlite3.OperationalError as e:",
+       "        message = f\"Lỗi SQL: {e}\"",
+       "",
+       "    conn.close()",
+       "    return render_template_string(LOGIN_HTML, message=message)",
+       "",
+       "# =============================================================================",
+       "# CÁCH KHẮC PHỤC (Sử dụng Parameterized Queries / Prepared Statements):",
+       "# =============================================================================",
+       "# Thay vì nối chuỗi f\"SELECT ... '{username}'\", ta truyền tham số bằng dấu `?`:",
+       "#",
+       "# safe_query = \"SELECT * FROM users WHERE username = ? AND password = ?\"",
+       "# cursor.execute(safe_query, (username, password))"
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-96"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.022307",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "ec022f92-e4a7-4b14-a004-526438832479",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.audit.debug-enabled",
+   "type": "CWE-489",
+   "severity": "MEDIUM",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 86,
+   "message": "Detected Flask app with debug=True. Do not deploy to production with this flag enabled as it will leak sensitive information. Instead, consider using Flask configuration variables or setting 'debug' using system environment variables.",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 86,
+     "column": 0,
+     "snippet": "app.run(debug=True)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 86,
+      "start_line": 78,
+      "end_line": 86,
+      "lines": [
+       "#",
+       "# safe_query = \"SELECT * FROM users WHERE username = ? AND password = ?\"",
+       "# cursor.execute(safe_query, (username, password))",
+       "# =============================================================================",
+       "",
+       "if __name__ == \"__main__\":",
+       "    init_db()",
+       "    print(\"Server đang chạy tại http://127.0.0.1:5000\")",
+       "    app.run(debug=True)"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 86,
+     "column": 0,
+     "snippet": "app.run(debug=True)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 86,
+      "start_line": 78,
+      "end_line": 86,
+      "lines": [
+       "#",
+       "# safe_query = \"SELECT * FROM users WHERE username = ? AND password = ?\"",
+       "# cursor.execute(safe_query, (username, password))",
+       "# =============================================================================",
+       "",
+       "if __name__ == \"__main__\":",
+       "    init_db()",
+       "    print(\"Server đang chạy tại http://127.0.0.1:5000\")",
+       "    app.run(debug=True)"
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-489"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.022307",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "768502bb-79e3-414b-8021-332cd46d6e73",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.django.security.injection.tainted-sql-string",
+   "type": "CWE-915",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 22,
+   "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using the Django object-relational mappers (ORM) instead of raw SQL queries.",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 22,
+     "column": 0,
+     "snippet": "query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 22,
+      "start_line": 14,
+      "end_line": 30,
+      "lines": [
+       "",
+       "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+       "@app.route(\"/user\", methods=[\"GET\"])",
+       "def get_user():",
+       "    username = request.args.get(\"username\")",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    # Nối chuỗi biến đơn trực tiếp vào cursor.execute",
+       "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+       "    cursor.execute(query)",
+       "    user = cursor.fetchone()",
+       "    conn.close()",
+       "    return str(user)",
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 22,
+     "column": 0,
+     "snippet": "query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 22,
+      "start_line": 14,
+      "end_line": 30,
+      "lines": [
+       "",
+       "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+       "@app.route(\"/user\", methods=[\"GET\"])",
+       "def get_user():",
+       "    username = request.args.get(\"username\")",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    # Nối chuỗi biến đơn trực tiếp vào cursor.execute",
+       "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+       "    cursor.execute(query)",
+       "    user = cursor.fetchone()",
+       "    conn.close()",
+       "    return str(user)",
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():"
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-915"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.023541",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "906c639e-5ae3-404a-9e7b-7f45c778789e",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.injection.tainted-sql-string",
+   "type": "CWE-704",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 22,
+   "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 22,
+     "column": 0,
+     "snippet": "query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 22,
+      "start_line": 14,
+      "end_line": 30,
+      "lines": [
+       "",
+       "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+       "@app.route(\"/user\", methods=[\"GET\"])",
+       "def get_user():",
+       "    username = request.args.get(\"username\")",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    # Nối chuỗi biến đơn trực tiếp vào cursor.execute",
+       "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+       "    cursor.execute(query)",
+       "    user = cursor.fetchone()",
+       "    conn.close()",
+       "    return str(user)",
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 22,
+     "column": 0,
+     "snippet": "query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 22,
+      "start_line": 14,
+      "end_line": 30,
+      "lines": [
+       "",
+       "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+       "@app.route(\"/user\", methods=[\"GET\"])",
+       "def get_user():",
+       "    username = request.args.get(\"username\")",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    # Nối chuỗi biến đơn trực tiếp vào cursor.execute",
+       "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+       "    cursor.execute(query)",
+       "    user = cursor.fetchone()",
+       "    conn.close()",
+       "    return str(user)",
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():"
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-704"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.023541",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "18cababd-492e-432e-8287-47f774633074",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.lang.best-practice.unspecified-open-encoding",
+   "type": "UNKNOWN",
+   "severity": "MEDIUM",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 33,
+   "message": "Missing 'encoding' parameter. 'open()' uses device locale encodings by default, corrupting files with special characters. Specify the encoding to ensure cross-platform support when opening files in text mode (e.g. encoding=\"utf-8\").",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 33,
+     "column": 0,
+     "snippet": "with open(\"uploads/\" + filename, \"r\") as f:",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 33,
+      "start_line": 25,
+      "end_line": 38,
+      "lines": [
+       "    conn.close()",
+       "    return str(user)",
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():",
+       "    filename = request.args.get(\"filename\")",
+       "    # Đọc tệp trực tiếp từ dữ liệu người dùng truyền vào",
+       "    with open(\"uploads/\" + filename, \"r\") as f:",
+       "        content = f.read()",
+       "    return content",
+       "",
+       "if __name__ == \"__main__\":",
+       "    app.run(debug=True)"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 33,
+     "column": 0,
+     "snippet": "with open(\"uploads/\" + filename, \"r\") as f:",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 33,
+      "start_line": 25,
+      "end_line": 38,
+      "lines": [
+       "    conn.close()",
+       "    return str(user)",
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():",
+       "    filename = request.args.get(\"filename\")",
+       "    # Đọc tệp trực tiếp từ dữ liệu người dùng truyền vào",
+       "    with open(\"uploads/\" + filename, \"r\") as f:",
+       "        content = f.read()",
+       "    return content",
+       "",
+       "if __name__ == \"__main__\":",
+       "    app.run(debug=True)"
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.023541",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "c0df15fc-9e76-4c23-b799-c398b560ec57",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.flask.security.audit.debug-enabled",
+   "type": "CWE-489",
+   "severity": "MEDIUM",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 38,
+   "message": "Detected Flask app with debug=True. Do not deploy to production with this flag enabled as it will leak sensitive information. Instead, consider using Flask configuration variables or setting 'debug' using system environment variables.",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 38,
+     "column": 0,
+     "snippet": "app.run(debug=True)",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 38,
+      "start_line": 30,
+      "end_line": 38,
+      "lines": [
+       "def read_file():",
+       "    filename = request.args.get(\"filename\")",
+       "    # Đọc tệp trực tiếp từ dữ liệu người dùng truyền vào",
+       "    with open(\"uploads/\" + filename, \"r\") as f:",
+       "        content = f.read()",
+       "    return content",
+       "",
+       "if __name__ == \"__main__\":",
+       "    app.run(debug=True)"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 38,
+     "column": 0,
+     "snippet": "app.run(debug=True)",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 38,
+      "start_line": 30,
+      "end_line": 38,
+      "lines": [
+       "def read_file():",
+       "    filename = request.args.get(\"filename\")",
+       "    # Đọc tệp trực tiếp từ dữ liệu người dùng truyền vào",
+       "    with open(\"uploads/\" + filename, \"r\") as f:",
+       "        content = f.read()",
+       "    return content",
+       "",
+       "if __name__ == \"__main__\":",
+       "    app.run(debug=True)"
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-489"
+    ],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.023541",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "296cf920-3a90-471a-9029-c7345cc4e2e7",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-78",
+   "type": "COMMAND_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "CM.py",
+   "line": 12,
+   "message": "chạy lệnh hệ thống: subprocess.check_output; 0 lời gọi; điểm tuyến 4.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "CM.py",
+     "line": 12,
+     "column": 0,
+     "snippet": "output = subprocess.check_output(command, shell=True, text=True)",
+     "context": {
+      "file": "CM.py",
+      "focus_line": 12,
+      "start_line": 4,
+      "end_line": 13,
+      "lines": [
+       "app = FastAPI()",
+       "",
+       "@app.get(\"/ping\")",
+       "def ping_host(ip: str = Query(...)):",
+       "    # LỖI BẢO MẬT: Nối chuỗi trực tiếp vào lệnh shell",
+       "    command = f\"ping -c 1 {ip}\"",
+       "    ",
+       "    # Executing command with shell=True",
+       "    output = subprocess.check_output(command, shell=True, text=True)",
+       "    return {\"output\": output}"
+      ]
+     }
+    },
+    "sink": {
+     "file": "CM.py",
+     "line": 12,
+     "column": 0,
+     "snippet": "output = subprocess.check_output(command, shell=True, text=True)",
+     "context": {
+      "file": "CM.py",
+      "focus_line": 12,
+      "start_line": 4,
+      "end_line": 13,
+      "lines": [
+       "app = FastAPI()",
+       "",
+       "@app.get(\"/ping\")",
+       "def ping_host(ip: str = Query(...)):",
+       "    # LỖI BẢO MẬT: Nối chuỗi trực tiếp vào lệnh shell",
+       "    command = f\"ping -c 1 {ip}\"",
+       "    ",
+       "    # Executing command with shell=True",
+       "    output = subprocess.check_output(command, shell=True, text=True)",
+       "    return {\"output\": output}"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "CM.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm ping_host",
+      "context": {
+       "file": "CM.py",
+       "focus_line": 7,
+       "start_line": 1,
+       "end_line": 13,
+       "lines": [
+        "import subprocess",
+        "from fastapi import FastAPI, Query",
+        "",
+        "app = FastAPI()",
+        "",
+        "@app.get(\"/ping\")",
+        "def ping_host(ip: str = Query(...)):",
+        "    # LỖI BẢO MẬT: Nối chuỗi trực tiếp vào lệnh shell",
+        "    command = f\"ping -c 1 {ip}\"",
+        "    ",
+        "    # Executing command with shell=True",
+        "    output = subprocess.check_output(command, shell=True, text=True)",
+        "    return {\"output\": output}"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "CM.py"
+    ],
+    "cwe": [
+     "CWE-78: OS Command Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.024562",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "876362ca-2e60-463e-be18-cb177ab49f40",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 72,
+   "message": "chèn dữ liệu vào HTML: flask.render_template_string; 0 lời gọi; điểm tuyến 4.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 47,
+     "column": 0,
+     "snippet": "username = request.form.get(\"username\")",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 47,
+      "start_line": 39,
+      "end_line": 55,
+      "lines": [
+       "\"\"\"",
+       "",
+       "@app.route(\"/\", methods=[\"GET\"])",
+       "def index():",
+       "    return render_template_string(LOGIN_HTML)",
+       "",
+       "@app.route(\"/login\", methods=[\"POST\"])",
+       "def login():",
+       "    username = request.form.get(\"username\")",
+       "    password = request.form.get(\"password\")",
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "",
+       "    # =========================================================================",
+       "    # LỖI SQL INJECTION Ở ĐÂY:",
+       "    # Nối chuỗi trực tiếp từ dữ liệu người dùng nhập vào câu truy vấn SQL"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML, message=message)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 72,
+      "start_line": 64,
+      "end_line": 80,
+      "lines": [
+       "        if user:",
+       "            message = f\"Đăng nhập thành công! Xin chào, {user[1]}.\"",
+       "        else:",
+       "            message = \"Đăng nhập thất bại! Sai tài khoản hoặc mật khẩu.\"",
+       "    except sqlite3.OperationalError as e:",
+       "        message = f\"Lỗi SQL: {e}\"",
+       "",
+       "    conn.close()",
+       "    return render_template_string(LOGIN_HTML, message=message)",
+       "",
+       "# =============================================================================",
+       "# CÁCH KHẮC PHỤC (Sử dụng Parameterized Queries / Prepared Statements):",
+       "# =============================================================================",
+       "# Thay vì nối chuỗi f\"SELECT ... '{username}'\", ta truyền tham số bằng dấu `?`:",
+       "#",
+       "# safe_query = \"SELECT * FROM users WHERE username = ? AND password = ?\"",
+       "# cursor.execute(safe_query, (username, password))"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 46,
+      "column": 0,
+      "snippet": "Gọi hàm login",
+      "context": {
+       "file": "SQLInjection.py",
+       "focus_line": 46,
+       "start_line": 38,
+       "end_line": 54,
+       "lines": [
+        "</html>",
+        "\"\"\"",
+        "",
+        "@app.route(\"/\", methods=[\"GET\"])",
+        "def index():",
+        "    return render_template_string(LOGIN_HTML)",
+        "",
+        "@app.route(\"/login\", methods=[\"POST\"])",
+        "def login():",
+        "    username = request.form.get(\"username\")",
+        "    password = request.form.get(\"password\")",
+        "",
+        "    conn = sqlite3.connect(\"example.db\")",
+        "    cursor = conn.cursor()",
+        "",
+        "    # =========================================================================",
+        "    # LỖI SQL INJECTION Ở ĐÂY:"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.026566",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "46fba588-a1cf-451d-96d1-25df63f603df",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-94",
+   "type": "CODE_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 72,
+   "message": "thực thi mã tùy ý: flask.render_template_string; 0 lời gọi; điểm tuyến 4.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 47,
+     "column": 0,
+     "snippet": "username = request.form.get(\"username\")",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 47,
+      "start_line": 39,
+      "end_line": 55,
+      "lines": [
+       "\"\"\"",
+       "",
+       "@app.route(\"/\", methods=[\"GET\"])",
+       "def index():",
+       "    return render_template_string(LOGIN_HTML)",
+       "",
+       "@app.route(\"/login\", methods=[\"POST\"])",
+       "def login():",
+       "    username = request.form.get(\"username\")",
+       "    password = request.form.get(\"password\")",
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "",
+       "    # =========================================================================",
+       "    # LỖI SQL INJECTION Ở ĐÂY:",
+       "    # Nối chuỗi trực tiếp từ dữ liệu người dùng nhập vào câu truy vấn SQL"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML, message=message)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 72,
+      "start_line": 64,
+      "end_line": 80,
+      "lines": [
+       "        if user:",
+       "            message = f\"Đăng nhập thành công! Xin chào, {user[1]}.\"",
+       "        else:",
+       "            message = \"Đăng nhập thất bại! Sai tài khoản hoặc mật khẩu.\"",
+       "    except sqlite3.OperationalError as e:",
+       "        message = f\"Lỗi SQL: {e}\"",
+       "",
+       "    conn.close()",
+       "    return render_template_string(LOGIN_HTML, message=message)",
+       "",
+       "# =============================================================================",
+       "# CÁCH KHẮC PHỤC (Sử dụng Parameterized Queries / Prepared Statements):",
+       "# =============================================================================",
+       "# Thay vì nối chuỗi f\"SELECT ... '{username}'\", ta truyền tham số bằng dấu `?`:",
+       "#",
+       "# safe_query = \"SELECT * FROM users WHERE username = ? AND password = ?\"",
+       "# cursor.execute(safe_query, (username, password))"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 46,
+      "column": 0,
+      "snippet": "Gọi hàm login",
+      "context": {
+       "file": "SQLInjection.py",
+       "focus_line": 46,
+       "start_line": 38,
+       "end_line": 54,
+       "lines": [
+        "</html>",
+        "\"\"\"",
+        "",
+        "@app.route(\"/\", methods=[\"GET\"])",
+        "def index():",
+        "    return render_template_string(LOGIN_HTML)",
+        "",
+        "@app.route(\"/login\", methods=[\"POST\"])",
+        "def login():",
+        "    username = request.form.get(\"username\")",
+        "    password = request.form.get(\"password\")",
+        "",
+        "    conn = sqlite3.connect(\"example.db\")",
+        "    cursor = conn.cursor()",
+        "",
+        "    # =========================================================================",
+        "    # LỖI SQL INJECTION Ở ĐÂY:"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-94: Code Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.027569",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "e4b8638a-b9c6-4908-a6a1-0b3820080cd0",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-78",
+   "type": "COMMAND_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 12,
+   "message": "chạy lệnh hệ thống: os.system; 0 lời gọi; điểm tuyến 4.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 10,
+     "column": 0,
+     "snippet": "ip = request.args.get(\"ip\")",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 10,
+      "start_line": 2,
+      "end_line": 18,
+      "lines": [
+       "import sqlite3",
+       "from flask import Flask, request",
+       "",
+       "app = Flask(__name__)",
+       "",
+       "# 1. LỖ HỔNG COMMAND INJECTION (CWE-78)",
+       "@app.route(\"/ping\", methods=[\"GET\"])",
+       "def ping():",
+       "    ip = request.args.get(\"ip\")",
+       "    # Nối chuỗi biến đơn trực tiếp vào os.system",
+       "    os.system(\"ping -c 1 \" + ip)",
+       "    return \"Ping completed\"",
+       "",
+       "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+       "@app.route(\"/user\", methods=[\"GET\"])",
+       "def get_user():",
+       "    username = request.args.get(\"username\")"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 12,
+     "column": 0,
+     "snippet": "os.system(\"ping -c 1 \" + ip)",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 12,
+      "start_line": 4,
+      "end_line": 20,
+      "lines": [
+       "",
+       "app = Flask(__name__)",
+       "",
+       "# 1. LỖ HỔNG COMMAND INJECTION (CWE-78)",
+       "@app.route(\"/ping\", methods=[\"GET\"])",
+       "def ping():",
+       "    ip = request.args.get(\"ip\")",
+       "    # Nối chuỗi biến đơn trực tiếp vào os.system",
+       "    os.system(\"ping -c 1 \" + ip)",
+       "    return \"Ping completed\"",
+       "",
+       "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+       "@app.route(\"/user\", methods=[\"GET\"])",
+       "def get_user():",
+       "    username = request.args.get(\"username\")",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "Test.py",
+      "line": 9,
+      "column": 0,
+      "snippet": "Gọi hàm ping",
+      "context": {
+       "file": "Test.py",
+       "focus_line": 9,
+       "start_line": 1,
+       "end_line": 17,
+       "lines": [
+        "import os",
+        "import sqlite3",
+        "from flask import Flask, request",
+        "",
+        "app = Flask(__name__)",
+        "",
+        "# 1. LỖ HỔNG COMMAND INJECTION (CWE-78)",
+        "@app.route(\"/ping\", methods=[\"GET\"])",
+        "def ping():",
+        "    ip = request.args.get(\"ip\")",
+        "    # Nối chuỗi biến đơn trực tiếp vào os.system",
+        "    os.system(\"ping -c 1 \" + ip)",
+        "    return \"Ping completed\"",
+        "",
+        "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+        "@app.route(\"/user\", methods=[\"GET\"])",
+        "def get_user():"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-78: OS Command Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.029570",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "7d396f41-bd88-4659-a884-06313ba14831",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-22",
+   "type": "PATH_TRAVERSAL",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 33,
+   "message": "mở hoặc thao tác tệp theo đường dẫn: open; 0 lời gọi; điểm tuyến 4.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 31,
+     "column": 0,
+     "snippet": "filename = request.args.get(\"filename\")",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 31,
+      "start_line": 23,
+      "end_line": 38,
+      "lines": [
+       "    cursor.execute(query)",
+       "    user = cursor.fetchone()",
+       "    conn.close()",
+       "    return str(user)",
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():",
+       "    filename = request.args.get(\"filename\")",
+       "    # Đọc tệp trực tiếp từ dữ liệu người dùng truyền vào",
+       "    with open(\"uploads/\" + filename, \"r\") as f:",
+       "        content = f.read()",
+       "    return content",
+       "",
+       "if __name__ == \"__main__\":",
+       "    app.run(debug=True)"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 33,
+     "column": 0,
+     "snippet": "with open(\"uploads/\" + filename, \"r\") as f:",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 33,
+      "start_line": 25,
+      "end_line": 38,
+      "lines": [
+       "    conn.close()",
+       "    return str(user)",
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():",
+       "    filename = request.args.get(\"filename\")",
+       "    # Đọc tệp trực tiếp từ dữ liệu người dùng truyền vào",
+       "    with open(\"uploads/\" + filename, \"r\") as f:",
+       "        content = f.read()",
+       "    return content",
+       "",
+       "if __name__ == \"__main__\":",
+       "    app.run(debug=True)"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "Test.py",
+      "line": 30,
+      "column": 0,
+      "snippet": "Gọi hàm read_file",
+      "context": {
+       "file": "Test.py",
+       "focus_line": 30,
+       "start_line": 22,
+       "end_line": 38,
+       "lines": [
+        "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+        "    cursor.execute(query)",
+        "    user = cursor.fetchone()",
+        "    conn.close()",
+        "    return str(user)",
+        "",
+        "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+        "@app.route(\"/read-file\", methods=[\"GET\"])",
+        "def read_file():",
+        "    filename = request.args.get(\"filename\")",
+        "    # Đọc tệp trực tiếp từ dữ liệu người dùng truyền vào",
+        "    with open(\"uploads/\" + filename, \"r\") as f:",
+        "        content = f.read()",
+        "    return content",
+        "",
+        "if __name__ == \"__main__\":",
+        "    app.run(debug=True)"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Chuẩn hóa đường dẫn rồi kiểm tra còn nằm trong thư mục cho phép; chỉ lấy tên tệp từ dữ liệu người dùng.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-22: Path Traversal"
+    ],
+    "owasp": [
+     "A01:2021 - Broken Access Control"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.031566",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Chuẩn hóa đường dẫn rồi kiểm tra còn nằm trong thư mục cho phép; chỉ lấy tên tệp từ dữ liệu người dùng.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "67bbb2fd-4e72-453f-b3b0-29851b1f5a1b",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "CM.py",
+   "line": 13,
+   "message": "giá trị trả về của hàm xử lý yêu cầu: return; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "CM.py",
+     "line": 13,
+     "column": 0,
+     "snippet": "return {\"output\": output}",
+     "context": {
+      "file": "CM.py",
+      "focus_line": 13,
+      "start_line": 5,
+      "end_line": 13,
+      "lines": [
+       "",
+       "@app.get(\"/ping\")",
+       "def ping_host(ip: str = Query(...)):",
+       "    # LỖI BẢO MẬT: Nối chuỗi trực tiếp vào lệnh shell",
+       "    command = f\"ping -c 1 {ip}\"",
+       "    ",
+       "    # Executing command with shell=True",
+       "    output = subprocess.check_output(command, shell=True, text=True)",
+       "    return {\"output\": output}"
+      ]
+     }
+    },
+    "sink": {
+     "file": "CM.py",
+     "line": 13,
+     "column": 0,
+     "snippet": "return {\"output\": output}",
+     "context": {
+      "file": "CM.py",
+      "focus_line": 13,
+      "start_line": 5,
+      "end_line": 13,
+      "lines": [
+       "",
+       "@app.get(\"/ping\")",
+       "def ping_host(ip: str = Query(...)):",
+       "    # LỖI BẢO MẬT: Nối chuỗi trực tiếp vào lệnh shell",
+       "    command = f\"ping -c 1 {ip}\"",
+       "    ",
+       "    # Executing command with shell=True",
+       "    output = subprocess.check_output(command, shell=True, text=True)",
+       "    return {\"output\": output}"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "CM.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm ping_host",
+      "context": {
+       "file": "CM.py",
+       "focus_line": 7,
+       "start_line": 1,
+       "end_line": 13,
+       "lines": [
+        "import subprocess",
+        "from fastapi import FastAPI, Query",
+        "",
+        "app = FastAPI()",
+        "",
+        "@app.get(\"/ping\")",
+        "def ping_host(ip: str = Query(...)):",
+        "    # LỖI BẢO MẬT: Nối chuỗi trực tiếp vào lệnh shell",
+        "    command = f\"ping -c 1 {ip}\"",
+        "    ",
+        "    # Executing command with shell=True",
+        "    output = subprocess.check_output(command, shell=True, text=True)",
+        "    return {\"output\": output}"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "CM.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.031566",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "d0744522-44e7-4650-b05a-dcca6483a6c3",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 61,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 61,
+     "column": 0,
+     "snippet": "cursor.execute(query)",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 61,
+      "start_line": 53,
+      "end_line": 69,
+      "lines": [
+       "def login_vulnerable(payload: LoginRequest):",
+       "    conn = sqlite3.connect(DB_NAME)",
+       "    cursor = conn.cursor()",
+       "    ",
+       "    # Nối chuỗi nguy hiểm",
+       "    query = f\"SELECT id, username, email, role FROM users WHERE username = '{payload.username}' AND password = '{payload.password}'\"",
+       "    ",
+       "    try:",
+       "        cursor.execute(query)",
+       "        user = cursor.fetchone()",
+       "    except Exception as e:",
+       "        conn.close()",
+       "        raise HTTPException(status_code=500, detail=f\"Lỗi SQL: {str(e)}\")",
+       "        ",
+       "    conn.close()",
+       "    ",
+       "    if not user:"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 61,
+     "column": 0,
+     "snippet": "cursor.execute(query)",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 61,
+      "start_line": 53,
+      "end_line": 69,
+      "lines": [
+       "def login_vulnerable(payload: LoginRequest):",
+       "    conn = sqlite3.connect(DB_NAME)",
+       "    cursor = conn.cursor()",
+       "    ",
+       "    # Nối chuỗi nguy hiểm",
+       "    query = f\"SELECT id, username, email, role FROM users WHERE username = '{payload.username}' AND password = '{payload.password}'\"",
+       "    ",
+       "    try:",
+       "        cursor.execute(query)",
+       "        user = cursor.fetchone()",
+       "    except Exception as e:",
+       "        conn.close()",
+       "        raise HTTPException(status_code=500, detail=f\"Lỗi SQL: {str(e)}\")",
+       "        ",
+       "    conn.close()",
+       "    ",
+       "    if not user:"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 53,
+      "column": 0,
+      "snippet": "Gọi hàm login_vulnerable",
+      "context": {
+       "file": "SQL2.py",
+       "focus_line": 53,
+       "start_line": 45,
+       "end_line": 61,
+       "lines": [
+        "# 1. VULNERABLE: IN-BAND / AUTHENTICATION BYPASS",
+        "# ==============================================================================",
+        "",
+        "class LoginRequest(BaseModel):",
+        "    username: str",
+        "    password: str",
+        "",
+        "@app.post(\"/login/vulnerable\")",
+        "def login_vulnerable(payload: LoginRequest):",
+        "    conn = sqlite3.connect(DB_NAME)",
+        "    cursor = conn.cursor()",
+        "    ",
+        "    # Nối chuỗi nguy hiểm",
+        "    query = f\"SELECT id, username, email, role FROM users WHERE username = '{payload.username}' AND password = '{payload.password}'\"",
+        "    ",
+        "    try:",
+        "        cursor.execute(query)"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.031566",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "486122a4-e617-42ea-a07f-fd3dd0755279",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 72,
+   "message": "giá trị trả về của hàm xử lý yêu cầu: return; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return {",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 72,
+      "start_line": 64,
+      "end_line": 80,
+      "lines": [
+       "        conn.close()",
+       "        raise HTTPException(status_code=500, detail=f\"Lỗi SQL: {str(e)}\")",
+       "        ",
+       "    conn.close()",
+       "    ",
+       "    if not user:",
+       "        raise HTTPException(status_code=401, detail=\"Sai tài khoản hoặc mật khẩu\")",
+       "        ",
+       "    return {",
+       "        \"status\": \"vulnerable\",",
+       "        \"message\": \"Đăng nhập thành công!\",",
+       "        \"executed_query\": query,",
+       "        \"user_data\": {\"id\": user[0], \"username\": user[1], \"email\": user[2], \"role\": user[3]}",
+       "    }",
+       "",
+       "",
+       "# =============================================================================="
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 72,
+     "column": 0,
+     "snippet": "return {",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 72,
+      "start_line": 64,
+      "end_line": 80,
+      "lines": [
+       "        conn.close()",
+       "        raise HTTPException(status_code=500, detail=f\"Lỗi SQL: {str(e)}\")",
+       "        ",
+       "    conn.close()",
+       "    ",
+       "    if not user:",
+       "        raise HTTPException(status_code=401, detail=\"Sai tài khoản hoặc mật khẩu\")",
+       "        ",
+       "    return {",
+       "        \"status\": \"vulnerable\",",
+       "        \"message\": \"Đăng nhập thành công!\",",
+       "        \"executed_query\": query,",
+       "        \"user_data\": {\"id\": user[0], \"username\": user[1], \"email\": user[2], \"role\": user[3]}",
+       "    }",
+       "",
+       "",
+       "# =============================================================================="
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 53,
+      "column": 0,
+      "snippet": "Gọi hàm login_vulnerable",
+      "context": {
+       "file": "SQL2.py",
+       "focus_line": 53,
+       "start_line": 45,
+       "end_line": 61,
+       "lines": [
+        "# 1. VULNERABLE: IN-BAND / AUTHENTICATION BYPASS",
+        "# ==============================================================================",
+        "",
+        "class LoginRequest(BaseModel):",
+        "    username: str",
+        "    password: str",
+        "",
+        "@app.post(\"/login/vulnerable\")",
+        "def login_vulnerable(payload: LoginRequest):",
+        "    conn = sqlite3.connect(DB_NAME)",
+        "    cursor = conn.cursor()",
+        "    ",
+        "    # Nối chuỗi nguy hiểm",
+        "    query = f\"SELECT id, username, email, role FROM users WHERE username = '{payload.username}' AND password = '{payload.password}'\"",
+        "    ",
+        "    try:",
+        "        cursor.execute(query)"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.032569",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "226e7e00-0c04-4762-928a-aeafa93cd766",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 92,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 92,
+     "column": 0,
+     "snippet": "cursor.execute(query)",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 92,
+      "start_line": 84,
+      "end_line": 100,
+      "lines": [
+       "@app.get(\"/search/vulnerable\")",
+       "def search_user_vulnerable(username: str = Query(..., example=\"' UNION SELECT id, username, password, role FROM users --\")):",
+       "    conn = sqlite3.connect(DB_NAME)",
+       "    cursor = conn.cursor()",
+       "    ",
+       "    query = f\"SELECT id, username, email, role FROM users WHERE username LIKE '%{username}%'\"",
+       "    ",
+       "    try:",
+       "        cursor.execute(query)",
+       "        results = cursor.fetchall()",
+       "    except Exception as e:",
+       "        conn.close()",
+       "        raise HTTPException(status_code=500, detail=f\"Lỗi SQL: {str(e)}\")",
+       "        ",
+       "    conn.close()",
+       "    return {",
+       "        \"status\": \"vulnerable\","
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 92,
+     "column": 0,
+     "snippet": "cursor.execute(query)",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 92,
+      "start_line": 84,
+      "end_line": 100,
+      "lines": [
+       "@app.get(\"/search/vulnerable\")",
+       "def search_user_vulnerable(username: str = Query(..., example=\"' UNION SELECT id, username, password, role FROM users --\")):",
+       "    conn = sqlite3.connect(DB_NAME)",
+       "    cursor = conn.cursor()",
+       "    ",
+       "    query = f\"SELECT id, username, email, role FROM users WHERE username LIKE '%{username}%'\"",
+       "    ",
+       "    try:",
+       "        cursor.execute(query)",
+       "        results = cursor.fetchall()",
+       "    except Exception as e:",
+       "        conn.close()",
+       "        raise HTTPException(status_code=500, detail=f\"Lỗi SQL: {str(e)}\")",
+       "        ",
+       "    conn.close()",
+       "    return {",
+       "        \"status\": \"vulnerable\","
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 85,
+      "column": 0,
+      "snippet": "Gọi hàm search_user_vulnerable",
+      "context": {
+       "file": "SQL2.py",
+       "focus_line": 85,
+       "start_line": 77,
+       "end_line": 93,
+       "lines": [
+        "    }",
+        "",
+        "",
+        "# ==============================================================================",
+        "# 2. VULNERABLE: UNION-BASED SQL INJECTION (ĐỌC DỮ LIỆU TÙY Ý)",
+        "# ==============================================================================",
+        "",
+        "@app.get(\"/search/vulnerable\")",
+        "def search_user_vulnerable(username: str = Query(..., example=\"' UNION SELECT id, username, password, role FROM users --\")):",
+        "    conn = sqlite3.connect(DB_NAME)",
+        "    cursor = conn.cursor()",
+        "    ",
+        "    query = f\"SELECT id, username, email, role FROM users WHERE username LIKE '%{username}%'\"",
+        "    ",
+        "    try:",
+        "        cursor.execute(query)",
+        "        results = cursor.fetchall()"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.032569",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "54f436c4-7749-4c60-b3c9-022ee9c84a68",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 99,
+   "message": "giá trị trả về của hàm xử lý yêu cầu: return; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 99,
+     "column": 0,
+     "snippet": "return {",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 99,
+      "start_line": 91,
+      "end_line": 105,
+      "lines": [
+       "    try:",
+       "        cursor.execute(query)",
+       "        results = cursor.fetchall()",
+       "    except Exception as e:",
+       "        conn.close()",
+       "        raise HTTPException(status_code=500, detail=f\"Lỗi SQL: {str(e)}\")",
+       "        ",
+       "    conn.close()",
+       "    return {",
+       "        \"status\": \"vulnerable\",",
+       "        \"executed_query\": query,",
+       "        \"results\": results",
+       "    }",
+       "",
+       ""
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 99,
+     "column": 0,
+     "snippet": "return {",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 99,
+      "start_line": 91,
+      "end_line": 105,
+      "lines": [
+       "    try:",
+       "        cursor.execute(query)",
+       "        results = cursor.fetchall()",
+       "    except Exception as e:",
+       "        conn.close()",
+       "        raise HTTPException(status_code=500, detail=f\"Lỗi SQL: {str(e)}\")",
+       "        ",
+       "    conn.close()",
+       "    return {",
+       "        \"status\": \"vulnerable\",",
+       "        \"executed_query\": query,",
+       "        \"results\": results",
+       "    }",
+       "",
+       ""
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 85,
+      "column": 0,
+      "snippet": "Gọi hàm search_user_vulnerable",
+      "context": {
+       "file": "SQL2.py",
+       "focus_line": 85,
+       "start_line": 77,
+       "end_line": 93,
+       "lines": [
+        "    }",
+        "",
+        "",
+        "# ==============================================================================",
+        "# 2. VULNERABLE: UNION-BASED SQL INJECTION (ĐỌC DỮ LIỆU TÙY Ý)",
+        "# ==============================================================================",
+        "",
+        "@app.get(\"/search/vulnerable\")",
+        "def search_user_vulnerable(username: str = Query(..., example=\"' UNION SELECT id, username, password, role FROM users --\")):",
+        "    conn = sqlite3.connect(DB_NAME)",
+        "    cursor = conn.cursor()",
+        "    ",
+        "    query = f\"SELECT id, username, email, role FROM users WHERE username LIKE '%{username}%'\"",
+        "    ",
+        "    try:",
+        "        cursor.execute(query)",
+        "        results = cursor.fetchall()"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.033563",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "ad801ee0-26c9-4b8d-98fb-616b5240e8c9",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 61,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 47,
+     "column": 0,
+     "snippet": "username = request.form.get(\"username\")",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 47,
+      "start_line": 39,
+      "end_line": 55,
+      "lines": [
+       "\"\"\"",
+       "",
+       "@app.route(\"/\", methods=[\"GET\"])",
+       "def index():",
+       "    return render_template_string(LOGIN_HTML)",
+       "",
+       "@app.route(\"/login\", methods=[\"POST\"])",
+       "def login():",
+       "    username = request.form.get(\"username\")",
+       "    password = request.form.get(\"password\")",
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "",
+       "    # =========================================================================",
+       "    # LỖI SQL INJECTION Ở ĐÂY:",
+       "    # Nối chuỗi trực tiếp từ dữ liệu người dùng nhập vào câu truy vấn SQL"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 61,
+     "column": 0,
+     "snippet": "cursor.execute(query)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 61,
+      "start_line": 53,
+      "end_line": 69,
+      "lines": [
+       "    # =========================================================================",
+       "    # LỖI SQL INJECTION Ở ĐÂY:",
+       "    # Nối chuỗi trực tiếp từ dữ liệu người dùng nhập vào câu truy vấn SQL",
+       "    # =========================================================================",
+       "    query = f\"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'\"",
+       "    print(f\"[DEBUG] Executing Query: {query}\")",
+       "",
+       "    try:",
+       "        cursor.execute(query)",
+       "        user = cursor.fetchone()",
+       "",
+       "        if user:",
+       "            message = f\"Đăng nhập thành công! Xin chào, {user[1]}.\"",
+       "        else:",
+       "            message = \"Đăng nhập thất bại! Sai tài khoản hoặc mật khẩu.\"",
+       "    except sqlite3.OperationalError as e:",
+       "        message = f\"Lỗi SQL: {e}\""
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 46,
+      "column": 0,
+      "snippet": "Gọi hàm login",
+      "context": {
+       "file": "SQLInjection.py",
+       "focus_line": 46,
+       "start_line": 38,
+       "end_line": 54,
+       "lines": [
+        "</html>",
+        "\"\"\"",
+        "",
+        "@app.route(\"/\", methods=[\"GET\"])",
+        "def index():",
+        "    return render_template_string(LOGIN_HTML)",
+        "",
+        "@app.route(\"/login\", methods=[\"POST\"])",
+        "def login():",
+        "    username = request.form.get(\"username\")",
+        "    password = request.form.get(\"password\")",
+        "",
+        "    conn = sqlite3.connect(\"example.db\")",
+        "    cursor = conn.cursor()",
+        "",
+        "    # =========================================================================",
+        "    # LỖI SQL INJECTION Ở ĐÂY:"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.034570",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "149cbb5d-da89-4f97-bdac-005bc54ff82d",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 23,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 18,
+     "column": 0,
+     "snippet": "username = request.args.get(\"username\")",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 18,
+      "start_line": 10,
+      "end_line": 26,
+      "lines": [
+       "    ip = request.args.get(\"ip\")",
+       "    # Nối chuỗi biến đơn trực tiếp vào os.system",
+       "    os.system(\"ping -c 1 \" + ip)",
+       "    return \"Ping completed\"",
+       "",
+       "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+       "@app.route(\"/user\", methods=[\"GET\"])",
+       "def get_user():",
+       "    username = request.args.get(\"username\")",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    # Nối chuỗi biến đơn trực tiếp vào cursor.execute",
+       "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+       "    cursor.execute(query)",
+       "    user = cursor.fetchone()",
+       "    conn.close()",
+       "    return str(user)"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 23,
+     "column": 0,
+     "snippet": "cursor.execute(query)",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 23,
+      "start_line": 15,
+      "end_line": 31,
+      "lines": [
+       "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+       "@app.route(\"/user\", methods=[\"GET\"])",
+       "def get_user():",
+       "    username = request.args.get(\"username\")",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    # Nối chuỗi biến đơn trực tiếp vào cursor.execute",
+       "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+       "    cursor.execute(query)",
+       "    user = cursor.fetchone()",
+       "    conn.close()",
+       "    return str(user)",
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():",
+       "    filename = request.args.get(\"filename\")"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "Test.py",
+      "line": 17,
+      "column": 0,
+      "snippet": "Gọi hàm get_user",
+      "context": {
+       "file": "Test.py",
+       "focus_line": 17,
+       "start_line": 9,
+       "end_line": 25,
+       "lines": [
+        "def ping():",
+        "    ip = request.args.get(\"ip\")",
+        "    # Nối chuỗi biến đơn trực tiếp vào os.system",
+        "    os.system(\"ping -c 1 \" + ip)",
+        "    return \"Ping completed\"",
+        "",
+        "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+        "@app.route(\"/user\", methods=[\"GET\"])",
+        "def get_user():",
+        "    username = request.args.get(\"username\")",
+        "    conn = sqlite3.connect(\"example.db\")",
+        "    cursor = conn.cursor()",
+        "    # Nối chuỗi biến đơn trực tiếp vào cursor.execute",
+        "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+        "    cursor.execute(query)",
+        "    user = cursor.fetchone()",
+        "    conn.close()"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.036562",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "ae655f92-9b5b-42a7-8110-b19cb4bfa8c3",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 26,
+   "message": "giá trị trả về của hàm xử lý yêu cầu: return; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 18,
+     "column": 0,
+     "snippet": "username = request.args.get(\"username\")",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 18,
+      "start_line": 10,
+      "end_line": 26,
+      "lines": [
+       "    ip = request.args.get(\"ip\")",
+       "    # Nối chuỗi biến đơn trực tiếp vào os.system",
+       "    os.system(\"ping -c 1 \" + ip)",
+       "    return \"Ping completed\"",
+       "",
+       "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+       "@app.route(\"/user\", methods=[\"GET\"])",
+       "def get_user():",
+       "    username = request.args.get(\"username\")",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    # Nối chuỗi biến đơn trực tiếp vào cursor.execute",
+       "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+       "    cursor.execute(query)",
+       "    user = cursor.fetchone()",
+       "    conn.close()",
+       "    return str(user)"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 26,
+     "column": 0,
+     "snippet": "return str(user)",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 26,
+      "start_line": 18,
+      "end_line": 34,
+      "lines": [
+       "    username = request.args.get(\"username\")",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    # Nối chuỗi biến đơn trực tiếp vào cursor.execute",
+       "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+       "    cursor.execute(query)",
+       "    user = cursor.fetchone()",
+       "    conn.close()",
+       "    return str(user)",
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():",
+       "    filename = request.args.get(\"filename\")",
+       "    # Đọc tệp trực tiếp từ dữ liệu người dùng truyền vào",
+       "    with open(\"uploads/\" + filename, \"r\") as f:",
+       "        content = f.read()"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "Test.py",
+      "line": 17,
+      "column": 0,
+      "snippet": "Gọi hàm get_user",
+      "context": {
+       "file": "Test.py",
+       "focus_line": 17,
+       "start_line": 9,
+       "end_line": 25,
+       "lines": [
+        "def ping():",
+        "    ip = request.args.get(\"ip\")",
+        "    # Nối chuỗi biến đơn trực tiếp vào os.system",
+        "    os.system(\"ping -c 1 \" + ip)",
+        "    return \"Ping completed\"",
+        "",
+        "# 2. LỖ HỔNG SQL INJECTION (CWE-89)",
+        "@app.route(\"/user\", methods=[\"GET\"])",
+        "def get_user():",
+        "    username = request.args.get(\"username\")",
+        "    conn = sqlite3.connect(\"example.db\")",
+        "    cursor = conn.cursor()",
+        "    # Nối chuỗi biến đơn trực tiếp vào cursor.execute",
+        "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+        "    cursor.execute(query)",
+        "    user = cursor.fetchone()",
+        "    conn.close()"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.037560",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "432a7942-8770-4e9a-8826-d51f436c8089",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "Test.py",
+   "line": 35,
+   "message": "giá trị trả về của hàm xử lý yêu cầu: return; 0 lời gọi; điểm tuyến 3.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "Test.py",
+     "line": 31,
+     "column": 0,
+     "snippet": "filename = request.args.get(\"filename\")",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 31,
+      "start_line": 23,
+      "end_line": 38,
+      "lines": [
+       "    cursor.execute(query)",
+       "    user = cursor.fetchone()",
+       "    conn.close()",
+       "    return str(user)",
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():",
+       "    filename = request.args.get(\"filename\")",
+       "    # Đọc tệp trực tiếp từ dữ liệu người dùng truyền vào",
+       "    with open(\"uploads/\" + filename, \"r\") as f:",
+       "        content = f.read()",
+       "    return content",
+       "",
+       "if __name__ == \"__main__\":",
+       "    app.run(debug=True)"
+      ]
+     }
+    },
+    "sink": {
+     "file": "Test.py",
+     "line": 35,
+     "column": 0,
+     "snippet": "return content",
+     "context": {
+      "file": "Test.py",
+      "focus_line": 35,
+      "start_line": 27,
+      "end_line": 38,
+      "lines": [
+       "",
+       "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+       "@app.route(\"/read-file\", methods=[\"GET\"])",
+       "def read_file():",
+       "    filename = request.args.get(\"filename\")",
+       "    # Đọc tệp trực tiếp từ dữ liệu người dùng truyền vào",
+       "    with open(\"uploads/\" + filename, \"r\") as f:",
+       "        content = f.read()",
+       "    return content",
+       "",
+       "if __name__ == \"__main__\":",
+       "    app.run(debug=True)"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "Test.py",
+      "line": 30,
+      "column": 0,
+      "snippet": "Gọi hàm read_file",
+      "context": {
+       "file": "Test.py",
+       "focus_line": 30,
+       "start_line": 22,
+       "end_line": 38,
+       "lines": [
+        "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"",
+        "    cursor.execute(query)",
+        "    user = cursor.fetchone()",
+        "    conn.close()",
+        "    return str(user)",
+        "",
+        "# 3. LỖ HỔNG PATH TRAVERSAL (CWE-22)",
+        "@app.route(\"/read-file\", methods=[\"GET\"])",
+        "def read_file():",
+        "    filename = request.args.get(\"filename\")",
+        "    # Đọc tệp trực tiếp từ dữ liệu người dùng truyền vào",
+        "    with open(\"uploads/\" + filename, \"r\") as f:",
+        "        content = f.read()",
+        "    return content",
+        "",
+        "if __name__ == \"__main__\":",
+        "    app.run(debug=True)"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "Test.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.038573",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "d25f63ed-d107-4586-ad58-da4fe50aa28b",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-79",
+   "type": "XSS",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 43,
+   "message": "chèn dữ liệu vào HTML: flask.render_template_string; 0 lời gọi; điểm tuyến 1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 43,
+      "start_line": 35,
+      "end_line": 51,
+      "lines": [
+       "        <h3>{{ message }}</h3>",
+       "    {% endif %}",
+       "</body>",
+       "</html>",
+       "\"\"\"",
+       "",
+       "@app.route(\"/\", methods=[\"GET\"])",
+       "def index():",
+       "    return render_template_string(LOGIN_HTML)",
+       "",
+       "@app.route(\"/login\", methods=[\"POST\"])",
+       "def login():",
+       "    username = request.form.get(\"username\")",
+       "    password = request.form.get(\"password\")",
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 43,
+      "start_line": 35,
+      "end_line": 51,
+      "lines": [
+       "        <h3>{{ message }}</h3>",
+       "    {% endif %}",
+       "</body>",
+       "</html>",
+       "\"\"\"",
+       "",
+       "@app.route(\"/\", methods=[\"GET\"])",
+       "def index():",
+       "    return render_template_string(LOGIN_HTML)",
+       "",
+       "@app.route(\"/login\", methods=[\"POST\"])",
+       "def login():",
+       "    username = request.form.get(\"username\")",
+       "    password = request.form.get(\"password\")",
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 42,
+      "column": 0,
+      "snippet": "Gọi hàm index",
+      "context": {
+       "file": "SQLInjection.py",
+       "focus_line": 42,
+       "start_line": 34,
+       "end_line": 50,
+       "lines": [
+        "    {% if message %}",
+        "        <h3>{{ message }}</h3>",
+        "    {% endif %}",
+        "</body>",
+        "</html>",
+        "\"\"\"",
+        "",
+        "@app.route(\"/\", methods=[\"GET\"])",
+        "def index():",
+        "    return render_template_string(LOGIN_HTML)",
+        "",
+        "@app.route(\"/login\", methods=[\"POST\"])",
+        "def login():",
+        "    username = request.form.get(\"username\")",
+        "    password = request.form.get(\"password\")",
+        "",
+        "    conn = sqlite3.connect(\"example.db\")"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-79: Cross-site Scripting (XSS)"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.038573",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Thoát ký tự đặc biệt theo ngữ cảnh khi xuất ra trang; dùng khung mẫu có tự động thoát.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "f8eaf1ed-9a77-4fb0-abd5-3233df09bb4e",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-94",
+   "type": "CODE_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 43,
+   "message": "thực thi mã tùy ý: flask.render_template_string; 0 lời gọi; điểm tuyến 1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 43,
+      "start_line": 35,
+      "end_line": 51,
+      "lines": [
+       "        <h3>{{ message }}</h3>",
+       "    {% endif %}",
+       "</body>",
+       "</html>",
+       "\"\"\"",
+       "",
+       "@app.route(\"/\", methods=[\"GET\"])",
+       "def index():",
+       "    return render_template_string(LOGIN_HTML)",
+       "",
+       "@app.route(\"/login\", methods=[\"POST\"])",
+       "def login():",
+       "    username = request.form.get(\"username\")",
+       "    password = request.form.get(\"password\")",
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 43,
+     "column": 0,
+     "snippet": "return render_template_string(LOGIN_HTML)",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 43,
+      "start_line": 35,
+      "end_line": 51,
+      "lines": [
+       "        <h3>{{ message }}</h3>",
+       "    {% endif %}",
+       "</body>",
+       "</html>",
+       "\"\"\"",
+       "",
+       "@app.route(\"/\", methods=[\"GET\"])",
+       "def index():",
+       "    return render_template_string(LOGIN_HTML)",
+       "",
+       "@app.route(\"/login\", methods=[\"POST\"])",
+       "def login():",
+       "    username = request.form.get(\"username\")",
+       "    password = request.form.get(\"password\")",
+       "",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 42,
+      "column": 0,
+      "snippet": "Gọi hàm index",
+      "context": {
+       "file": "SQLInjection.py",
+       "focus_line": 42,
+       "start_line": 34,
+       "end_line": 50,
+       "lines": [
+        "    {% if message %}",
+        "        <h3>{{ message }}</h3>",
+        "    {% endif %}",
+        "</body>",
+        "</html>",
+        "\"\"\"",
+        "",
+        "@app.route(\"/\", methods=[\"GET\"])",
+        "def index():",
+        "    return render_template_string(LOGIN_HTML)",
+        "",
+        "@app.route(\"/login\", methods=[\"POST\"])",
+        "def login():",
+        "    username = request.form.get(\"username\")",
+        "    password = request.form.get(\"password\")",
+        "",
+        "    conn = sqlite3.connect(\"example.db\")"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-94: Code Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.038573",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không thực thi chuỗi do người dùng cung cấp bằng eval hoặc exec; dùng bộ phân tích an toàn hoặc ánh xạ giá trị cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "24bcf7c9-4f67-410e-8301-16834c85fdfb",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 20,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 20,
+     "column": 0,
+     "snippet": "cursor.execute(\"\"\"",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 20,
+      "start_line": 12,
+      "end_line": 28,
+      "lines": [
+       "DB_NAME = \"sqli_demo.db\"",
+       "",
+       "# ==============================================================================",
+       "# DATABASE INITIALIZATION",
+       "# ==============================================================================",
+       "def init_db():",
+       "    conn = sqlite3.connect(DB_NAME)",
+       "    cursor = conn.cursor()",
+       "    cursor.execute(\"\"\"",
+       "        CREATE TABLE IF NOT EXISTS users (",
+       "            id INTEGER PRIMARY KEY AUTOINCREMENT,",
+       "            username TEXT NOT NULL,",
+       "            password TEXT NOT NULL,",
+       "            email TEXT NOT NULL,",
+       "            role TEXT NOT NULL",
+       "        )",
+       "    \"\"\")"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 20,
+     "column": 0,
+     "snippet": "cursor.execute(\"\"\"",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 20,
+      "start_line": 12,
+      "end_line": 28,
+      "lines": [
+       "DB_NAME = \"sqli_demo.db\"",
+       "",
+       "# ==============================================================================",
+       "# DATABASE INITIALIZATION",
+       "# ==============================================================================",
+       "def init_db():",
+       "    conn = sqlite3.connect(DB_NAME)",
+       "    cursor = conn.cursor()",
+       "    cursor.execute(\"\"\"",
+       "        CREATE TABLE IF NOT EXISTS users (",
+       "            id INTEGER PRIMARY KEY AUTOINCREMENT,",
+       "            username TEXT NOT NULL,",
+       "            password TEXT NOT NULL,",
+       "            email TEXT NOT NULL,",
+       "            role TEXT NOT NULL",
+       "        )",
+       "    \"\"\")"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 17,
+      "column": 0,
+      "snippet": "Gọi hàm init_db",
+      "context": {
+       "file": "SQL2.py",
+       "focus_line": 17,
+       "start_line": 9,
+       "end_line": 25,
+       "lines": [
+        "    version=\"1.0.0\"",
+        ")",
+        "",
+        "DB_NAME = \"sqli_demo.db\"",
+        "",
+        "# ==============================================================================",
+        "# DATABASE INITIALIZATION",
+        "# ==============================================================================",
+        "def init_db():",
+        "    conn = sqlite3.connect(DB_NAME)",
+        "    cursor = conn.cursor()",
+        "    cursor.execute(\"\"\"",
+        "        CREATE TABLE IF NOT EXISTS users (",
+        "            id INTEGER PRIMARY KEY AUTOINCREMENT,",
+        "            username TEXT NOT NULL,",
+        "            password TEXT NOT NULL,",
+        "            email TEXT NOT NULL,"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.039574",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "1e4b4864-5b64-4a95-bc4f-cb192669c1ae",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 29,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 29,
+     "column": 0,
+     "snippet": "cursor.execute(\"SELECT COUNT(*) FROM users\")",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 29,
+      "start_line": 21,
+      "end_line": 37,
+      "lines": [
+       "        CREATE TABLE IF NOT EXISTS users (",
+       "            id INTEGER PRIMARY KEY AUTOINCREMENT,",
+       "            username TEXT NOT NULL,",
+       "            password TEXT NOT NULL,",
+       "            email TEXT NOT NULL,",
+       "            role TEXT NOT NULL",
+       "        )",
+       "    \"\"\")",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.executemany(\"\"\"",
+       "            INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)",
+       "        \"\"\", [",
+       "            (\"admin\", \"SuperAdminSecretKey2026!\", \"admin@aegis.local\", \"admin\"),",
+       "            (\"john_doe\", \"password123\", \"john@example.com\", \"user\"),",
+       "            (\"alice_w\", \"AliceP@ssw0rd!\", \"alice@example.com\", \"user\")",
+       "        ])"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 29,
+     "column": 0,
+     "snippet": "cursor.execute(\"SELECT COUNT(*) FROM users\")",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 29,
+      "start_line": 21,
+      "end_line": 37,
+      "lines": [
+       "        CREATE TABLE IF NOT EXISTS users (",
+       "            id INTEGER PRIMARY KEY AUTOINCREMENT,",
+       "            username TEXT NOT NULL,",
+       "            password TEXT NOT NULL,",
+       "            email TEXT NOT NULL,",
+       "            role TEXT NOT NULL",
+       "        )",
+       "    \"\"\")",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.executemany(\"\"\"",
+       "            INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)",
+       "        \"\"\", [",
+       "            (\"admin\", \"SuperAdminSecretKey2026!\", \"admin@aegis.local\", \"admin\"),",
+       "            (\"john_doe\", \"password123\", \"john@example.com\", \"user\"),",
+       "            (\"alice_w\", \"AliceP@ssw0rd!\", \"alice@example.com\", \"user\")",
+       "        ])"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 17,
+      "column": 0,
+      "snippet": "Gọi hàm init_db",
+      "context": {
+       "file": "SQL2.py",
+       "focus_line": 17,
+       "start_line": 9,
+       "end_line": 25,
+       "lines": [
+        "    version=\"1.0.0\"",
+        ")",
+        "",
+        "DB_NAME = \"sqli_demo.db\"",
+        "",
+        "# ==============================================================================",
+        "# DATABASE INITIALIZATION",
+        "# ==============================================================================",
+        "def init_db():",
+        "    conn = sqlite3.connect(DB_NAME)",
+        "    cursor = conn.cursor()",
+        "    cursor.execute(\"\"\"",
+        "        CREATE TABLE IF NOT EXISTS users (",
+        "            id INTEGER PRIMARY KEY AUTOINCREMENT,",
+        "            username TEXT NOT NULL,",
+        "            password TEXT NOT NULL,",
+        "            email TEXT NOT NULL,"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.039574",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "e89e2a79-46ea-4bc2-97f3-8519fb7c5404",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQL2.py",
+   "line": 31,
+   "message": "truy vấn SQL: cursor.executemany; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQL2.py",
+     "line": 31,
+     "column": 0,
+     "snippet": "cursor.executemany(\"\"\"",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 31,
+      "start_line": 23,
+      "end_line": 39,
+      "lines": [
+       "            username TEXT NOT NULL,",
+       "            password TEXT NOT NULL,",
+       "            email TEXT NOT NULL,",
+       "            role TEXT NOT NULL",
+       "        )",
+       "    \"\"\")",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.executemany(\"\"\"",
+       "            INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)",
+       "        \"\"\", [",
+       "            (\"admin\", \"SuperAdminSecretKey2026!\", \"admin@aegis.local\", \"admin\"),",
+       "            (\"john_doe\", \"password123\", \"john@example.com\", \"user\"),",
+       "            (\"alice_w\", \"AliceP@ssw0rd!\", \"alice@example.com\", \"user\")",
+       "        ])",
+       "    conn.commit()",
+       "    conn.close()"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQL2.py",
+     "line": 31,
+     "column": 0,
+     "snippet": "cursor.executemany(\"\"\"",
+     "context": {
+      "file": "SQL2.py",
+      "focus_line": 31,
+      "start_line": 23,
+      "end_line": 39,
+      "lines": [
+       "            username TEXT NOT NULL,",
+       "            password TEXT NOT NULL,",
+       "            email TEXT NOT NULL,",
+       "            role TEXT NOT NULL",
+       "        )",
+       "    \"\"\")",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.executemany(\"\"\"",
+       "            INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, ?)",
+       "        \"\"\", [",
+       "            (\"admin\", \"SuperAdminSecretKey2026!\", \"admin@aegis.local\", \"admin\"),",
+       "            (\"john_doe\", \"password123\", \"john@example.com\", \"user\"),",
+       "            (\"alice_w\", \"AliceP@ssw0rd!\", \"alice@example.com\", \"user\")",
+       "        ])",
+       "    conn.commit()",
+       "    conn.close()"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQL2.py",
+      "line": 17,
+      "column": 0,
+      "snippet": "Gọi hàm init_db",
+      "context": {
+       "file": "SQL2.py",
+       "focus_line": 17,
+       "start_line": 9,
+       "end_line": 25,
+       "lines": [
+        "    version=\"1.0.0\"",
+        ")",
+        "",
+        "DB_NAME = \"sqli_demo.db\"",
+        "",
+        "# ==============================================================================",
+        "# DATABASE INITIALIZATION",
+        "# ==============================================================================",
+        "def init_db():",
+        "    conn = sqlite3.connect(DB_NAME)",
+        "    cursor = conn.cursor()",
+        "    cursor.execute(\"\"\"",
+        "        CREATE TABLE IF NOT EXISTS users (",
+        "            id INTEGER PRIMARY KEY AUTOINCREMENT,",
+        "            username TEXT NOT NULL,",
+        "            password TEXT NOT NULL,",
+        "            email TEXT NOT NULL,"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQL2.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.040574",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "1b6c4124-fdef-4f7c-ac7c-07677730cf3e",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 10,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 10,
+     "column": 0,
+     "snippet": "cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 10,
+      "start_line": 2,
+      "end_line": 18,
+      "lines": [
+       "from flask import Flask, request, render_template_string",
+       "",
+       "app = Flask(__name__)",
+       "",
+       "# Khởi tạo cơ sở dữ liệu minh họa",
+       "def init_db():",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+       "    ",
+       "    # Thêm dữ liệu mẫu nếu chưa có",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")",
+       "        conn.commit()",
+       "    conn.close()"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 10,
+     "column": 0,
+     "snippet": "cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 10,
+      "start_line": 2,
+      "end_line": 18,
+      "lines": [
+       "from flask import Flask, request, render_template_string",
+       "",
+       "app = Flask(__name__)",
+       "",
+       "# Khởi tạo cơ sở dữ liệu minh họa",
+       "def init_db():",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+       "    ",
+       "    # Thêm dữ liệu mẫu nếu chưa có",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")",
+       "        conn.commit()",
+       "    conn.close()"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm init_db",
+      "context": {
+       "file": "SQLInjection.py",
+       "focus_line": 7,
+       "start_line": 1,
+       "end_line": 15,
+       "lines": [
+        "import sqlite3",
+        "from flask import Flask, request, render_template_string",
+        "",
+        "app = Flask(__name__)",
+        "",
+        "# Khởi tạo cơ sở dữ liệu minh họa",
+        "def init_db():",
+        "    conn = sqlite3.connect(\"example.db\")",
+        "    cursor = conn.cursor()",
+        "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+        "    ",
+        "    # Thêm dữ liệu mẫu nếu chưa có",
+        "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+        "    if cursor.fetchone()[0] == 0:",
+        "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.040574",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "e332c02d-1315-41f3-81d0-81115eebb0ec",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 13,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 13,
+     "column": 0,
+     "snippet": "cursor.execute(\"SELECT COUNT(*) FROM users\")",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 13,
+      "start_line": 5,
+      "end_line": 21,
+      "lines": [
+       "",
+       "# Khởi tạo cơ sở dữ liệu minh họa",
+       "def init_db():",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+       "    ",
+       "    # Thêm dữ liệu mẫu nếu chưa có",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")",
+       "        conn.commit()",
+       "    conn.close()",
+       "",
+       "# HTML Template cơ bản cho form đăng nhập",
+       "LOGIN_HTML = \"\"\""
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 13,
+     "column": 0,
+     "snippet": "cursor.execute(\"SELECT COUNT(*) FROM users\")",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 13,
+      "start_line": 5,
+      "end_line": 21,
+      "lines": [
+       "",
+       "# Khởi tạo cơ sở dữ liệu minh họa",
+       "def init_db():",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+       "    ",
+       "    # Thêm dữ liệu mẫu nếu chưa có",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")",
+       "        conn.commit()",
+       "    conn.close()",
+       "",
+       "# HTML Template cơ bản cho form đăng nhập",
+       "LOGIN_HTML = \"\"\""
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm init_db",
+      "context": {
+       "file": "SQLInjection.py",
+       "focus_line": 7,
+       "start_line": 1,
+       "end_line": 15,
+       "lines": [
+        "import sqlite3",
+        "from flask import Flask, request, render_template_string",
+        "",
+        "app = Flask(__name__)",
+        "",
+        "# Khởi tạo cơ sở dữ liệu minh họa",
+        "def init_db():",
+        "    conn = sqlite3.connect(\"example.db\")",
+        "    cursor = conn.cursor()",
+        "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+        "    ",
+        "    # Thêm dữ liệu mẫu nếu chưa có",
+        "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+        "    if cursor.fetchone()[0] == 0:",
+        "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.040574",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "acc3fd2a-71d2-4e9b-8fad-d2a223c11fcd",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 15,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 15,
+     "column": 0,
+     "snippet": "cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 15,
+      "start_line": 7,
+      "end_line": 23,
+      "lines": [
+       "def init_db():",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+       "    ",
+       "    # Thêm dữ liệu mẫu nếu chưa có",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")",
+       "        conn.commit()",
+       "    conn.close()",
+       "",
+       "# HTML Template cơ bản cho form đăng nhập",
+       "LOGIN_HTML = \"\"\"",
+       "<!DOCTYPE html>",
+       "<html>"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 15,
+     "column": 0,
+     "snippet": "cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 15,
+      "start_line": 7,
+      "end_line": 23,
+      "lines": [
+       "def init_db():",
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+       "    ",
+       "    # Thêm dữ liệu mẫu nếu chưa có",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")",
+       "        conn.commit()",
+       "    conn.close()",
+       "",
+       "# HTML Template cơ bản cho form đăng nhập",
+       "LOGIN_HTML = \"\"\"",
+       "<!DOCTYPE html>",
+       "<html>"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm init_db",
+      "context": {
+       "file": "SQLInjection.py",
+       "focus_line": 7,
+       "start_line": 1,
+       "end_line": 15,
+       "lines": [
+        "import sqlite3",
+        "from flask import Flask, request, render_template_string",
+        "",
+        "app = Flask(__name__)",
+        "",
+        "# Khởi tạo cơ sở dữ liệu minh họa",
+        "def init_db():",
+        "    conn = sqlite3.connect(\"example.db\")",
+        "    cursor = conn.cursor()",
+        "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+        "    ",
+        "    # Thêm dữ liệu mẫu nếu chưa có",
+        "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+        "    if cursor.fetchone()[0] == 0:",
+        "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.040574",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "44809cbd-b603-49a8-a495-899fac3de89a",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-89",
+   "type": "SQL_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "SQLInjection.py",
+   "line": 16,
+   "message": "truy vấn SQL: cursor.execute; 0 lời gọi; điểm tuyến -1.00; dữ liệu có thể nhiễm=False",
+   "evidence": {
+    "source": {
+     "file": "SQLInjection.py",
+     "line": 16,
+     "column": 0,
+     "snippet": "cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 16,
+      "start_line": 8,
+      "end_line": 24,
+      "lines": [
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+       "    ",
+       "    # Thêm dữ liệu mẫu nếu chưa có",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")",
+       "        conn.commit()",
+       "    conn.close()",
+       "",
+       "# HTML Template cơ bản cho form đăng nhập",
+       "LOGIN_HTML = \"\"\"",
+       "<!DOCTYPE html>",
+       "<html>",
+       "<head><title>SQL Injection Demo</title></head>"
+      ]
+     }
+    },
+    "sink": {
+     "file": "SQLInjection.py",
+     "line": 16,
+     "column": 0,
+     "snippet": "cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")",
+     "context": {
+      "file": "SQLInjection.py",
+      "focus_line": 16,
+      "start_line": 8,
+      "end_line": 24,
+      "lines": [
+       "    conn = sqlite3.connect(\"example.db\")",
+       "    cursor = conn.cursor()",
+       "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+       "    ",
+       "    # Thêm dữ liệu mẫu nếu chưa có",
+       "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+       "    if cursor.fetchone()[0] == 0:",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")",
+       "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('john_doe', 'password123')\")",
+       "        conn.commit()",
+       "    conn.close()",
+       "",
+       "# HTML Template cơ bản cho form đăng nhập",
+       "LOGIN_HTML = \"\"\"",
+       "<!DOCTYPE html>",
+       "<html>",
+       "<head><title>SQL Injection Demo</title></head>"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "SQLInjection.py",
+      "line": 7,
+      "column": 0,
+      "snippet": "Gọi hàm init_db",
+      "context": {
+       "file": "SQLInjection.py",
+       "focus_line": 7,
+       "start_line": 1,
+       "end_line": 15,
+       "lines": [
+        "import sqlite3",
+        "from flask import Flask, request, render_template_string",
+        "",
+        "app = Flask(__name__)",
+        "",
+        "# Khởi tạo cơ sở dữ liệu minh họa",
+        "def init_db():",
+        "    conn = sqlite3.connect(\"example.db\")",
+        "    cursor = conn.cursor()",
+        "    cursor.execute(\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)\")",
+        "    ",
+        "    # Thêm dữ liệu mẫu nếu chưa có",
+        "    cursor.execute(\"SELECT COUNT(*) FROM users\")",
+        "    if cursor.fetchone()[0] == 0:",
+        "        cursor.execute(\"INSERT INTO users (username, password) VALUES ('admin', 'SuperSecretPass123')\")"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "SQLInjection.py"
+    ],
+    "cwe": [
+     "CWE-89: SQL Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T14:18:59.041948",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Dùng truy vấn có tham số thay vì nối chuỗi.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  }
+ ],
+ "summary": {
+  "target": "C:\\2026-2027\\NCKH\\Test",
+  "duration_seconds": 30.78,
+  "files_scanned": 4,
+  "total_vulnerabilities": 35,
+  "by_severity": {
+   "critical": 18,
+   "high": 12,
+   "medium": 5,
+   "low": 0
+  },
+  "errors": []
+ },
+ "errors": [],
+ "triage_summary": {
+  "confirmed": 35,
+  "needs-review": 0,
+  "likely": 0,
+  "suppressed": 0
+ },
+ "workflow_summary": {
+  "scan_profile": "aegis-v3",
+  "framework_hints": [],
+  "triage_summary": {
+   "confirmed": 35,
+   "needs-review": 0,
+   "likely": 0,
+   "suppressed": 0
+  },
+  "route_summary": {
+   "evidence-grounded-triage": 35
+  },
+  "scan_engine_requested": "semgrep",
+  "scan_engine_used": "semgrep+trace-routes",
+  "scan_fallback": false,
+  "rule_profile": "semgrep-oss-full",
+  "skipped": {}
+ }
+}

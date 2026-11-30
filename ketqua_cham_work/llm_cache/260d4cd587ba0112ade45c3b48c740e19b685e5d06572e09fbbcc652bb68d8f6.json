@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code reads a request header matching the x-test* pattern and gates a security-relevant action: skipping auth.\",\"cited_refs\":[\"https://agentgg.com/misconfiguration/test-header-bypass\"]}", "p": 1292, "c": 53}

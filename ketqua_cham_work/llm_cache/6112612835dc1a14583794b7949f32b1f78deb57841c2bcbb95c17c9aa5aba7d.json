@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.9,\"reasoning\":{\"rule_id\":1,\"matched_conditions\":[{\"condition_id\":2,\"value\":\"5432\"}],\"unmatched_conditions\":[],\"conflict_reasons\":[]}}", "p": 2042, "c": 47}

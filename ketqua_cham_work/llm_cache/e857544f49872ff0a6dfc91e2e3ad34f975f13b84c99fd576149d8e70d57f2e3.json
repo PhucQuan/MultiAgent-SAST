@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"MD5 is a weak hash function and its use in security contexts is not recommended.\",\"cited_refs\":[\"https://en.wikipedia.org/wiki/MD5#Security\"] }", "p": 1673, "c": 48}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest00125_post` is defined inside another function `init` but never used outside of it.\",\"cited_refs\":[\"https://github.com/OWASP/SafeToby/blob/master/helpers/utils.py#L40\"]}", "p": 1416, "c": 62}

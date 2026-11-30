@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"Cookie \u0111\u01b0\u1ee3c \u0111\u1eb7t v\u1edbi c\u1edd secure=True\", \"cited_refs\":[\"https://flask.palletsprojects.com/en/2.0.x/api/#flask.Response.set_cookie\"]}", "p": 1322, "c": 51}

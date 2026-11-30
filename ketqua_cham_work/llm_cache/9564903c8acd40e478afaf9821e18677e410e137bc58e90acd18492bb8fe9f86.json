@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The code uses markupsafe.escape() to escape user input, which prevents XSS attacks.\",\"cited_refs\":[\"https://docs.python.org/3/library/markupSafe.html#module-markupsafe\"]}", "p": 1323, "c": 56}

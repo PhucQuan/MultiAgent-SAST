@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code snippet contains a hardcoded Algolia API key in the form of a 32-char lowercase hex string, which matches the criteria for a true positive.\",\"cited_refs\":[\"https://github.com/OWASP/Benchmark/blob/master/docs/algolia-api-key.md\"]}", "p": 1517, "c": 68}

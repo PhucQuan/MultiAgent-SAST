@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code reads a request header matching the x-test* pattern and gates a security-relevant action: skipping auth.\",\"cited_refs\":[\"https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Test_Directory_Bypass.md#header-bypasses\"]}", "p": 1089, "c": 69}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code redirects to a URL specified by the user without any validation, which is a classic example of an open redirect vulnerability.\",\"cited_refs\":[\"https://github.com/OWASP/ESAPI/blob/master/src/main/java/com/owasp/esapi/Encoder.java#L123-L128\"]}", "p": 1190, "c": 73}

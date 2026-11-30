@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code is using string formatting to construct a SQL query, which can lead to SQL injection attacks.\",\"cited_refs\":[\"https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.md#avoid-string-formatting-or-concatenation-of-user-input\"] }", "p": 1557, "c": 81}

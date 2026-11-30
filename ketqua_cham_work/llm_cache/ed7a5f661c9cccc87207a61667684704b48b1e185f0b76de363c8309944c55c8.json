@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"message\":\"The path is constructed using a relative path and the RES_DIR constant, which suggests that it's not user-controlled.\"}", "p": 2039, "c": 37}

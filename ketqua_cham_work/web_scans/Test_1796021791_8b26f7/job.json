@@ -1,0 +1,85 @@
+{
+ "scan_id": "Test_1796021791_8b26f7",
+ "status": "completed",
+ "started_at": "2026-11-30 13:56:31",
+ "finished_at": "2026-11-30 13:57:00",
+ "target": "C:\\2026-2027\\NCKH\\Test",
+ "enable_ai": false,
+ "progress": [
+  {
+   "stage": "queued",
+   "message": "Đã xếp hàng lượt quét.",
+   "timestamp": "2026-11-30 13:56:31"
+  },
+  {
+   "stage": "request",
+   "message": "Khởi động Aegis v3.",
+   "timestamp": "2026-11-30 13:56:31"
+  },
+  {
+   "stage": "detect",
+   "message": "Chạy bộ dò (Semgrep) và đề cử tuyến dữ liệu bằng phân tích cấu trúc mã.",
+   "timestamp": "2026-11-30 13:56:31"
+  },
+  {
+   "stage": "evidence",
+   "message": "Đóng gói bằng chứng cho 35 cảnh báo.",
+   "timestamp": "2026-11-30 13:56:57"
+  },
+  {
+   "stage": "triage",
+   "message": "Bỏ qua bước lọc bằng mô hình.",
+   "timestamp": "2026-11-30 13:57:00"
+  },
+  {
+   "stage": "complete",
+   "message": "Xong: 35 cảnh báo, giữ 35.",
+   "timestamp": "2026-11-30 13:57:00"
+  }
+ ],
+ "result": {
+  "summary": {
+   "target": "C:\\2026-2027\\NCKH\\Test",
+   "duration_seconds": 29.34,
+   "files_scanned": 4,
+   "total_vulnerabilities": 35,
+   "by_severity": {
+    "critical": 18,
+    "high": 12,
+    "medium": 5,
+    "low": 0
+   },
+   "errors": []
+  },
+  "ai": {
+   "requested": false,
+   "enabled": false,
+   "error": null
+  },
+  "workflow_metadata": {
+   "scan_profile": "aegis-v3",
+   "framework_hints": [],
+   "triage_summary": {
+    "confirmed": 35,
+    "needs-review": 0,
+    "likely": 0,
+    "suppressed": 0
+   },
+   "route_summary": {
+    "evidence-grounded-triage": 35
+   },
+   "scan_engine_requested": "semgrep",
+   "scan_engine_used": "semgrep+trace-routes",
+   "scan_fallback": false,
+   "rule_profile": "semgrep-oss-full",
+   "skipped": {}
+  },
+  "counts": {
+   "total": 35,
+   "kept": 35,
+   "dropped": 0,
+   "traditional_alerts": 12
+  }
+ },
+ "error": null
+}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"The code uses helpers.utils.escape_for_html() function to escape special characters for HTML usage, which prevents XSS attacks.\",\"cited_refs\":[\"https://github.com/agentgg/injection/blob/master/py-jinja-xss.md#autoescape-is-not-a-free-pass\"]}", "p": 1444, "c": 67}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"MD5 hash function is considered insecure and deprecated due to its known vulnerabilities.\",\"cited_refs\":[\"https://agentgg.com/cryptography/insecure-crypto\"]}", "p": 1671, "c": 45}

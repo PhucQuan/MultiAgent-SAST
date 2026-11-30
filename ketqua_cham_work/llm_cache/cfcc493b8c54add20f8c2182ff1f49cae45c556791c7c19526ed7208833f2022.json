@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The write key is hardcoded in server-side code, which matches the true positive criteria for a leaked server-side key.\",\"cited_refs\":[{\"title\":\"Segment Write Key Exposure\",\"url\":\"https://agentgg.github.io/secrets/segment-api-key.html\"}]}", "p": 781, "c": 65}

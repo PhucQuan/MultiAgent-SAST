@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"User input is concatenated into the shell command string using f-string, which matches the true positive criteria.\",\"cited_refs\":[\"https://agentgg.com/injection/python-command-injection\"]}", "p": 1550, "c": 50}

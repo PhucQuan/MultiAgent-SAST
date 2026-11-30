@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses Flask's make_response function without autoescaping HTML, which can lead to a cross-site scripting (XSS) vulnerability.\",\"cited_refs\":[\"https://docs.python.org/3/library/markup.html#jinja2.autoescape\"] }", "p": 1509, "c": 64}

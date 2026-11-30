@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Loader2 } from "lucide-react";
-
-import { FindingDetail } from "@/components/finding-detail";
+import { LoaderCircle } from "lucide-react";
+import { toast } from "sonner";
+import { ScanRouteShell } from "@/components/scan-route-shell";
+import { VulnerabilityDetailsPage } from "@/components/vulnerability-details-page";
 import { Button } from "@/components/ui/button";
-import { getBackendScanResults } from "@/lib/aegis-api";
+import { getBackendScanResults, syncReviewerDisposition } from "@/lib/aegis-api";
 import { normalizeBackendScanResult } from "@/lib/report-adapter";
-import type { NormalizedFinding } from "@/lib/report-types";
+import type { NormalizedFinding, NormalizedReport } from "@/lib/report-types";
 
-function asRouteValue(value: string | string[] | undefined): string {
+function routeValue(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
 
@@ -18,42 +19,31 @@ export default function VulnerabilityInvestigationRoute() {
   const params = useParams<{ scanId: string; findingId: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const scanId = asRouteValue(params.scanId);
-  const findingId = decodeURIComponent(asRouteValue(params.findingId));
+  const scanId = routeValue(params.scanId);
+  const findingId = decodeURIComponent(routeValue(params.findingId));
+  const requestedReturn = searchParams.get("return");
   const returnHref =
-    searchParams.get("return") ||
-    `/scans/${encodeURIComponent(scanId)}/findings`;
+    requestedReturn?.startsWith("/") && !requestedReturn.startsWith("//")
+      ? requestedReturn
+      : `/scans/${encodeURIComponent(scanId)}/findings`;
+  const [report, setReport] = useState<NormalizedReport | null>(null);
   const [finding, setFinding] = useState<NormalizedFinding | null>(null);
-  const [totalFindings, setTotalFindings] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const routeError =
-    !scanId || !findingId
-      ? "The scan or finding identifier is missing."
-      : null;
+  const routeError = !scanId || !findingId ? "The scan or finding identifier is missing." : null;
 
   useEffect(() => {
     let cancelled = false;
+    if (routeError) return () => { cancelled = true; };
 
-    if (routeError) {
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    void getBackendScanResults(scanId)
+    void Promise.resolve()
+      .then(() => getBackendScanResults(scanId))
       .then((result) => {
-        if (cancelled) {
-          return;
-        }
-
-        const report = normalizeBackendScanResult(result);
-        const selected =
-          report.findings.find(
-            (candidate) =>
-              candidate.key === findingId ||
-              candidate.id === findingId,
-          ) ?? null;
-        setTotalFindings(report.findings.length);
+        if (cancelled) return;
+        const normalized = normalizeBackendScanResult(result);
+        const selected = normalized.findings.find(
+          (item) => item.key === findingId || item.id === findingId,
+        ) ?? null;
+        setReport(normalized);
         if (!selected) {
           setError(`Finding "${findingId}" was not found in scan ${scanId}.`);
           return;
@@ -61,64 +51,71 @@ export default function VulnerabilityInvestigationRoute() {
         setFinding(selected);
       })
       .catch((cause: unknown) => {
-        if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : "Unable to load finding evidence.");
-        }
+        if (!cancelled) setError(cause instanceof Error ? cause.message : "Unable to load finding evidence.");
       });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [findingId, routeError, scanId]);
 
-  const heading = useMemo(
-    () => finding ? `${finding.cweId} - ${finding.family}` : "Vulnerability Investigation",
-    [finding],
-  );
+  function navigate(tab: string) {
+    if (tab === "scan-results") {
+      router.push(returnHref);
+      return;
+    }
+    if (tab === "new-scan") {
+      router.push(`/?view=new-scan&target=${encodeURIComponent(report?.target ?? "")}`);
+      return;
+    }
+    router.push(tab === "dashboard" ? "/" : `/?view=${encodeURIComponent(tab)}`);
+  }
+
+  function selectFinding(next: NormalizedFinding) {
+    router.push(
+      `/scans/${encodeURIComponent(scanId)}/findings/${encodeURIComponent(next.id)}?return=${encodeURIComponent(returnHref)}`,
+    );
+  }
+
+  function markFalsePositive() {
+    if (!finding?.fingerprint) return;
+    void syncReviewerDisposition(finding.fingerprint, "false-positive")
+      .then(() => toast.success("Finding marked as false positive"))
+      .catch((cause: unknown) => {
+        toast.error("Unable to update finding", {
+          description: cause instanceof Error ? cause.message : "Reviewer disposition sync failed.",
+        });
+      });
+  }
 
   return (
-    <main className="flex min-h-screen flex-col bg-background">
-      <header className="flex flex-wrap items-center gap-3 border-b border-border bg-surface px-5 py-3">
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-2"
-          onClick={() => router.push(returnHref)}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Findings
-        </Button>
-        <span className="text-sm text-muted-foreground">AEGIS-SAST /</span>
-        <h1 className="font-semibold">{heading}</h1>
-        <span className="ml-auto max-w-full truncate font-mono text-xs text-muted-foreground">
-          Scan {scanId}
-        </span>
-      </header>
-
+    <ScanRouteShell
+      activeTab="scan-results"
+      projectName={report?.shortName}
+      scanId={scanId}
+      variant="details"
+      onNavigate={navigate}
+    >
       {routeError || error ? (
-        <section className="m-auto max-w-xl rounded-lg border border-destructive/40 bg-surface p-6 text-center">
-          <h2 className="font-semibold">Unable to load vulnerability evidence</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{routeError || error}</p>
-          <Button className="mt-4" onClick={() => router.push(returnHref)}>
-            Return to Findings
-          </Button>
+        <section className="m-auto max-w-xl rounded-lg border border-rose-200 bg-white p-6 text-center dark:border-rose-900/70 dark:bg-[#151a20]">
+          <h1 className="text-sm font-semibold text-[#343a45] dark:text-[#f1f4f8]">Unable to load vulnerability evidence</h1>
+          <p role="alert" className="mt-2 text-xs leading-5 text-rose-700 dark:text-rose-300">{routeError || error}</p>
+          <Button className="mt-4" onClick={() => router.push(returnHref)}>Return to results</Button>
         </section>
       ) : finding ? (
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <FindingDetail
-            finding={finding}
-            initialTab="taint"
-            currentIndex={1}
-            totalCount={totalFindings}
-            onExpand={() => undefined}
-          />
-        </div>
+        <VulnerabilityDetailsPage
+          finding={finding}
+          projectName={report?.shortName}
+          scanId={scanId}
+          allFindings={report?.findings}
+          onBack={() => router.push(returnHref)}
+          onSelectFinding={selectFinding}
+          onFalsePositive={finding.fingerprint ? markFalsePositive : undefined}
+        />
       ) : (
-        <div className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Loading verified source-to-sink evidence...
+        <div className="m-auto flex items-center gap-2 text-xs text-[#737984] dark:text-[#9aa6b5]">
+          <LoaderCircle className="h-4 w-4 animate-spin" />
+          Loading scan evidence...
         </div>
       )}
-    </main>
+    </ScanRouteShell>
   );
 }

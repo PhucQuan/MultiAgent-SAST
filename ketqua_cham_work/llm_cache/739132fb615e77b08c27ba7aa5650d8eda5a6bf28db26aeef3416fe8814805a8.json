@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses flask.redirect() with user-controlled input from request.query_string, which may allow unvalidated redirects.\",\"cited_refs\":[\"https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Open_Redirect_Vulnerability_Cheat_Sheet.md\"]}", "p": 1278, "c": 69}

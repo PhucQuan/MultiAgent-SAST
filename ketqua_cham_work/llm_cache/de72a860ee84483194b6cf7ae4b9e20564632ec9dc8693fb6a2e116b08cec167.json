@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"\",\"cited_refs\":[\"https://www.owasp.org/index.php/Cross-site_Scripting_(XSS)_Prevention_Cheat_Sheet#RULE_.231_--_Store_data_with_no_special_characters_in_hidden_fields_and_use_their_values_to_redisplay_the_form_input_in_the_error_case\"]}", "p": 1277, "c": 75}

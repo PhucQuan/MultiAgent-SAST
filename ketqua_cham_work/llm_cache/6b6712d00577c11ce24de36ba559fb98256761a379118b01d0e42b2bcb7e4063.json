@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"\",\"cited_refs\":[\"https://www.owasp.org/index.php/Cross-site_Scripting_(XSS)_Prevention_Cheat_Sheet#RULE_.231_--_Use_an_Encoder_to_Encode_User-Supplied_Data_(e.g._HTML_Encoding)\"]}", "p": 1421, "c": 71}

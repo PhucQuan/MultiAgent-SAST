@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"The code uses the ldap3 library, which has built-in protection against LDAP injection attacks. The filter is also escaped using the escape_for_html function, which further reduces the risk of injection attacks.\",\"source\":\"BenchmarkTest00428.py\"}", "p": 2015, "c": 61}

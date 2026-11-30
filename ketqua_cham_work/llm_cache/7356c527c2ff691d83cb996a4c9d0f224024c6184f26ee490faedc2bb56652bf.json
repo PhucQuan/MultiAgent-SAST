@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"CWE-78 OS Command Injection detected in the code, specifically in line 58 where user input is passed to the exec method without proper sanitization.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/78.html\"]}", "p": 1269, "c": 63}

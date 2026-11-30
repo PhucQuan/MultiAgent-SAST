@@ -1,0 +1,1 @@
+{"text": "{\"label\": \"True Positive\", \"message\": \"The code is vulnerable to XXE (XML eXternal Entity) attacks due to the use of `lxml.etree.parse()` with user-controlled input.\"}", "p": 2047, "c": 45}

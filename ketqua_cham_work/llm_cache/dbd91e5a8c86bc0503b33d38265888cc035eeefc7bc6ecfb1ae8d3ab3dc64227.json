@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The write key 'AbCdEfGhIjKlMnOpQrStUvWx' is hardcoded in server-side code, which matches the true positive criteria for a leaked server-side key.\",\"cited_refs\":[\"https://segment.com/docs/credentials/write-keys/#server-side-write-key\"]}", "p": 958, "c": 77}

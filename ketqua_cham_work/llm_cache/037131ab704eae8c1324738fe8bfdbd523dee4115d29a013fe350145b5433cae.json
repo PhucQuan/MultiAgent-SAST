@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"\",\"cited_refs\":[\"https://github.com/OWASP/SafeCode/blob/master/docs/CWE-22.md#path-traversal-via-path-separation\"]}", "p": 1961, "c": 46}

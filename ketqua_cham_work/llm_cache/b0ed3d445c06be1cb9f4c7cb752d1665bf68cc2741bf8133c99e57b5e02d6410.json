@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The code after the return statement will not be executed due to the unconditional return in line 32. However, this is a deliberate design choice and not a security vulnerability.\", \"cited_refs\":[\"https://docs.python.org/3/library/flask.html#flask.appcontext_pushed\"]}", "p": 1184, "c": 74}

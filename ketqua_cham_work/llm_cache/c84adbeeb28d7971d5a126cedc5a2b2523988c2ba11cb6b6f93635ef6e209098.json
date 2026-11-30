@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Path Traversal vulnerability detected in line 64: fileName = org.owasp.benchmark.helpers.Utils.TESTFILES_DIR + bar; and line 65: fis = new java.io.FileInputStream(new java.io.File(fileName));\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/22.html\"]}", "p": 1846, "c": 76}

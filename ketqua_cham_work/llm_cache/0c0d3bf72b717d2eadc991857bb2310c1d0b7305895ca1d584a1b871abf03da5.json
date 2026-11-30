@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":0.9,\"reasoning\":\"M\u00e3 s\u1eed d\u1ee5ng printf \u0111\u1ec3 in d\u1eef li\u1ec7u ng\u01b0\u1eddi d\u00f9ng v\u00e0o trang web m\u00e0 kh\u00f4ng m\u00e3 h\u00f3a, t\u1ea1o \u0111i\u1ec1u ki\u1ec7n cho XSS.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/79.html\"]}", "p": 508, "c": 59}

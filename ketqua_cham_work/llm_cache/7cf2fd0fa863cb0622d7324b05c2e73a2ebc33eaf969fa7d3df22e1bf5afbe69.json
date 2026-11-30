@@ -1,0 +1,1 @@
+{"text": "{\"name\":\"Path Traversal\",\"cwe_id\":\"CWE-22\",\"description\":\"The code is vulnerable to path traversal attacks because it uses the `new File` constructor with a user-controlled input as the file path.\",\"severity\":\"medium\"}", "p": 1611, "c": 50}

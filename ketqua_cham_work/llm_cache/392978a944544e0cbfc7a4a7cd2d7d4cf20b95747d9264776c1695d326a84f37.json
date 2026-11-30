@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code reads a request header 'param' which is used to construct the response without proper sanitization, allowing potential XSS attacks.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/79.html\"]}", "p": 1345, "c": 57}

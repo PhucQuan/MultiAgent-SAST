@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The code is opening a file object without corresponding close, but the file is being used in a try-except block and the file object is not being reused after the exception is caught.\",\"cited_refs\":[\"https://docs.python.org/3/tutorial/inputoutput.html#reading-and-writing-files\"]}", "p": 1636, "c": 74}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest01224_post` is defined inside another function `init` but never used outside of it.\",\"cited_refs\":[\"https://github.com/OWASP/SafeSec/blob/master/01-javascript/rules/semgrep-oss-full.lang.maintainability.useless-inner-function.md\"]}", "p": 1196, "c": 76}

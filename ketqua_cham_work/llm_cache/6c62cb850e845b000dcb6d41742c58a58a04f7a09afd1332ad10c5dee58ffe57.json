@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The code uses xml.dom.minidom.parseString() which is safe against XXE attacks since it does not allow external entities by default, and the feature_external_ges option is disabled.\",\"cited_refs\":[\"https://docs.python.org/3/library/xml.dom.html#xml-dom-minidom-parsesring\"]}", "p": 1612, "c": 80}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"message\":\"The code uses user-controlled input to construct a file path, which can lead to path traversal attacks.\"}", "p": 2040, "c": 34}

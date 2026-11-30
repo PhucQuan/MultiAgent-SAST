@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses `make_response()` without autoescaping HTML, which can lead to a cross-site scripting (XSS) vulnerability.\",\"cited_refs\":[\"https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Web_Security_Cheat_Sheet.md#cross-site-scripting-xss\"]}", "p": 1408, "c": 77}

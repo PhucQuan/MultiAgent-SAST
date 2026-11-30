@@ -1,0 +1,1 @@
+{"text": "{\"code\": \"Path Traversal\", \"severity\": \"medium\", \"description\": \"The code is vulnerable to Path Traversal attack, where an attacker can access files outside the intended directory by manipulating the path.\"}", "p": 1720, "c": 45}

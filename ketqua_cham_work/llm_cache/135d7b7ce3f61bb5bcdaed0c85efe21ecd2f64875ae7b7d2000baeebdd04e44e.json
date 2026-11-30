@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The write key is hardcoded in a JavaScript file, but it's used in analytics.load() which is expected and intentional for browser-side usage.\",\"cited_refs\":[\"https://segment.com/docs/credentials/write-keys/#server-side-write-key\"]}", "p": 945, "c": 63}

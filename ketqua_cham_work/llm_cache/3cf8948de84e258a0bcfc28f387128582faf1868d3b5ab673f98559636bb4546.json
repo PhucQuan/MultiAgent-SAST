@@ -1,0 +1,1 @@
+{"text": "{\n  \"cwe\": {\n    \"description\": \"Path Traversal: a directory path specified by an input parameter is used to access files outside of the intended directory\",\n    \"name\": \"CWE-22\"\n  },\n  \"severity\": \"medium\",\n  \"location\": {\n    \"file\": \"BenchmarkTest01110.java\",\n    \"line\": 80\n  }\n}", "p": 1611, "c": 81}

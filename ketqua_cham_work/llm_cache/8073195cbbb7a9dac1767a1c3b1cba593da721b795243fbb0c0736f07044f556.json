@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"\",\"cited_refs\":[\"https://docs.djangoproject.com/en/4.0/ref/middleware/#django.middleware.security.SecurityMiddleware\"]}", "p": 1326, "c": 38}

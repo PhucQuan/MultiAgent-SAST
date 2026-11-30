@@ -44,13 +44,58 @@ def test_dashboard_contract_scan_without_llm(tmp_path, monkeypatch):
     done = _wait(c, job["scan_id"])
     assert done["status"] == "completed", done
     res = c.get(f"/api/v1/scan/{job['scan_id']}/results").json()
+    assert res["project_id"] == job["project_id"]
     (f,) = [x for x in res["findings"] if x["type"] == "COMMAND_INJECTION"]
     assert f["file"] == "app.py" and f["line"] == 8 and f["evidence"]["source"]["line"] == 7
+    context = f["evidence"]["sink"]["context"]
+    assert context["focus_line"] == 8 and context["start_line"] == 1
+    assert "os.system('ls ' + q)" in context["lines"][7]
     assert c.get(f"/api/v1/scan/{job['scan_id']}/export/sarif").json()["version"] == "2.1.0"
     assert c.get(f"/api/v1/scan/{job['scan_id']}/export/markdown").status_code == 200
     assert c.post("/api/v1/findings/abc/disposition", json={"disposition": "confirmed"}).json()["ok"]
     view = c.get(f"/api/scans/{job['scan_id']}").json()
     assert view["meta"]["status"] == "done" and view["findings"][0]["snippet"]["code"]
+    history = c.get("/api/v1/projects").json()["projects"]
+    assert len(history) == 1 and history[0]["id"] == job["project_id"]
+    assert history[0]["scans"][0]["scan_id"] == job["scan_id"]
+    assert c.get(f"/api/v1/projects/{job['project_id']}/scans").json()["scans"][0]["total_findings"] == res["summary"]["total_vulnerabilities"]
+
+
+def test_project_history_keeps_each_scan_after_reloading_api(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    target = _project(tmp_path)
+    for sid, started_at in (
+        ("proj_1796052000_a1b2c3", "2026-11-30 10:00:00"),
+        ("proj_1796052060_d4e5f6", "2026-11-30 10:01:00"),
+    ):
+        server._write(sid, {
+            "scan_id": sid,
+            "status": "completed",
+            "started_at": started_at,
+            "finished_at": started_at,
+            "target": str(target),
+            "enable_ai": False,
+            "result": {"summary": {
+                "files_scanned": 3,
+                "total_vulnerabilities": 2,
+                "by_severity": {"high": 2},
+            }},
+            "error": None,
+        })
+
+    projects = c.get("/api/v1/projects").json()["projects"]
+    assert len(projects) == 1
+    project = projects[0]
+    assert project["id"] == server._project_id(target)
+    assert [scan["scan_id"] for scan in project["scans"]] == [
+        "proj_1796052060_d4e5f6",
+        "proj_1796052000_a1b2c3",
+    ]
+
+    reloaded = _client(tmp_path, monkeypatch)
+    persisted = reloaded.get(f"/api/v1/projects/{project['id']}/scans").json()["scans"]
+    assert len(persisted) == 2
+    assert all(scan["total_findings"] == 2 for scan in persisted)
 
 
 def test_rejects_bad_input(tmp_path, monkeypatch):

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"User-controlled data is rendered directly into the HTTP response without HTML escaping, leading to Reflected Cross-Site Scripting (XSS).\",\"cited_refs\":[\"https://github.com/OWASP/dependency-check/wiki/CVE-2019-12058\"]}", "p": 1338, "c": 66}

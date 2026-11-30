@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code injection vulnerability detected in the exec() function with user-controlled input, allowing arbitrary Python code execution.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/94.html\"]}", "p": 1364, "c": 52}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses Jinja2 templates without autoescaping, allowing user-controlled data to be rendered directly into the HTTP response without HTML escaping.\",\"cited_refs\":[\"https://agentgg.com/injection/py-jinja-xss\"]}", "p": 1427, "c": 58}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"User-controlled data flows into codecs.open() or open() file path, allowing arbitrary file read/write.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/22.html\"]}", "p": 1796, "c": 52}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code reads a request header 'BenchmarkTest00477' which matches the pattern and gates a security-relevant action by calling BenchmarkTest00477_post() directly from BenchmarkTest00477_get().\",\"cited_refs\":[\"https://github.com/OWASP/SANS-Top-25/blob/master/data/2021/en/cwe/CWE-79.md\"]}", "p": 1095, "c": 85}

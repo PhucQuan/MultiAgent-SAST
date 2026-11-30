@@ -1,0 +1,1 @@
+{"text": "{\n  \"cwe_id\": \"CWE-22\",\n  \"code_slice\": {\n    \"start_line\": 45,\n    \"end_line\": 57\n  },\n  \"severity\": \"medium\"\n}", "p": 1808, "c": 46}

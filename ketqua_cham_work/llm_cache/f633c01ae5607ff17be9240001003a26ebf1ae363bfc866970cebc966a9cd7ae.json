@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":0.9,\"reasoning\":\"M\u00e3 \u0111ang ghi d\u1eef li\u1ec7u t\u1eeb ng\u01b0\u1eddi d\u00f9ng v\u00e0o c\u1ea5u tr\u00fac \u0111\u00e1ng tin (request.getSession().setAttribute) m\u00e0 ch\u01b0a ki\u1ec3m tra d\u1eef li\u1ec7u \u0111\u00f3 tr\u01b0\u1edbc khi ghi.\",\"cited_refs\":[\"CWE-501\"]}", "p": 1369, "c": 56}

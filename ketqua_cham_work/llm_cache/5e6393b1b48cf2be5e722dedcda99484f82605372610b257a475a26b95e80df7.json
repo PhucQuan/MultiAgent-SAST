@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"\",\"evidence\":\"The code uses user-controlled input (`param`) as part of the file path in the line `fileName = f'{helpers.utils.TESTFILES_DIR}/{bar}'`. This allows an attacker to escape the intended directory with `../` sequences and read or write arbitrary files on the server.\"}", "p": 2037, "c": 74}

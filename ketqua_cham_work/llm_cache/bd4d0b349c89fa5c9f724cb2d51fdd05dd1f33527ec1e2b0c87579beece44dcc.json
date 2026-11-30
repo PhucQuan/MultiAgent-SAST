@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The function BenchmarkTest01184_get is defined inside a function init but it's not useless because it returns the result of another function BenchmarkTest01184_post, which suggests that it's being used intentionally.\",\"cited_refs\":[\"https://github.com/flask/Flask/issues/3735\"]}", "p": 1439, "c": 75}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"The `escape_for_html` function is used to sanitize the query before it's executed. This function escapes special characters, preventing any potential XPath injection attacks.\",\"context\":{\"function_name\":\"escape_for_html\"}}", "p": 2009, "c": 54}

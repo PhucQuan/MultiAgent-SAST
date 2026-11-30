@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The code uses xml.dom.minidom.parseString which is safe by default in Python 3.7.1 and later versions, as it does not enable external entity resolution by default.\",\"cited_refs\":[\"https://docs.python.org/3/library/xml.dom.html#xml-dom-minidom-parsesring\"]}", "p": 1822, "c": 80}

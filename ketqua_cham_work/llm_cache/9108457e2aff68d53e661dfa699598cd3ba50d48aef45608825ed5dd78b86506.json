@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code injection via eval() with user-controlled input can execute arbitrary Python code, which matches the criteria for CWE-94: Code Injection.\",\"cited_refs\":[\"https://agentgg.com/injection/python-unsafe-deserialization\"]}", "p": 1496, "c": 58}

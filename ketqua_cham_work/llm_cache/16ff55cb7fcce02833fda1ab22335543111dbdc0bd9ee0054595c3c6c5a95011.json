@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Path Traversal vulnerability detected in codecs.open() file path, allowing arbitrary file read/write.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/22.html\"]}", "p": 1822, "c": 50}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"LDAP Injection vulnerability detected in the code, where user input is directly concatenated into an LDAP filter without proper sanitization.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/95.html\"]}", "p": 2000, "c": 55}

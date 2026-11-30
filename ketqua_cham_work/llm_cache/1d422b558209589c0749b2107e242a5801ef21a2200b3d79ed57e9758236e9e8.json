@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"User-controlled data is rendered directly into the HTTP response without HTML escaping, leading to Reflected Cross-Site Scripting (XSS).\",\"cited_refs\":[\"https://github.com/OWASP/pyjinja-xss/blob/master/docs.md#python-jinja2-server-side-xss-autoescape-off-unsafe-markup-js-context\"]}", "p": 1192, "c": 81}

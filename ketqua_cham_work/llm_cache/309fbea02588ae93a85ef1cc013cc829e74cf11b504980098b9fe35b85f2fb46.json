@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"The `escape_for_html` function is used to sanitize the user-controlled input before it's concatenated into the XPath query. This prevents any potential injection attacks.\",\"citation\":\"https://github.com/agentgg/injection/blob/master/xpath-injection.md#cross-file-analysis\"}", "p": 2022, "c": 68}

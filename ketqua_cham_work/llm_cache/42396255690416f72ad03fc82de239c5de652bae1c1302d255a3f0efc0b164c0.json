@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"CWE-78 OS Command Injection detected in line 71 of BenchmarkTest02151.java, where user input is concatenated with a shell command without proper sanitization.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/78.html\"]}", "p": 1397, "c": 65}

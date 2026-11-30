@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The write key is hardcoded in server-side code, which matches the true positive criteria.\",\"cited_refs\":[\"https://segment.com/docs/credentials/write-keys/#server-side-write-key\"]}", "p": 1013, "c": 50}

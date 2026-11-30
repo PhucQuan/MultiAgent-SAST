@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":0.9,\"reasoning\":\"The code is using string interpolation to build a SQL query, which can be vulnerable to SQL injection attacks.\",\"cited_refs\":[\"https://www owasp.org/www-project-top-ten/2017/A6_2017-Security_Misconfiguration.html\"]}", "p": 1607, "c": 67}

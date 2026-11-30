@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"CWE-89 SQL Injection vulnerability detected in the code, where user input is directly concatenated into a SQL query without proper parameterization.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/89.html\"]}", "p": 1576, "c": 59}

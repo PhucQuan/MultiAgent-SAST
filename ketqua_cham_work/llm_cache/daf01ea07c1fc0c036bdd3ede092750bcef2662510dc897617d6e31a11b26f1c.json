@@ -1,0 +1,1 @@
+{"text": "{\"name\":\"Path Traversal\",\"cwe_id\":\"CWE-22\",\"description\":\"The application uses a user-controlled input to construct a file path, which can lead to accessing files outside the intended directory.\",\"severity\":\"medium\"}", "p": 1656, "c": 47}

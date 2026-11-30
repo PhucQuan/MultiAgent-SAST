@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses the `open` function with a user-controlled value as part of the file path, allowing an attacker to escape the intended directory and read or write arbitrary files on the server.\",\"path\":[\"BenchmarkTest00856.py\", \"51\"]}", "p": 2036, "c": 63}

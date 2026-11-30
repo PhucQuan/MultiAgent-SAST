@@ -22,6 +22,7 @@ function load(file) {
     jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
   }}).outputText;
   new Function('require', 'module', 'exports', code)(name => {
+    if (name.endsWith('.css')) return {};
     if (name.startsWith('@/')) return load(path.join(root, name.slice(2)));
     if (name.startsWith('.')) return load(path.resolve(path.dirname(file), name));
     return localRequire(name);
@@ -59,8 +60,142 @@ test('scan identity, timestamp, location, CWE and fingerprint survive normalizat
   assert.equal(reloaded.findings.find(f => f.key === finding.key).id, finding.id);
   assert.equal(identity.reportScanId({sourcePath: `api:${uuid}`}), uuid);
   assert.equal(identity.reportScanId({sourcePath: 'dashboard_runs/report.json'}), null);
-  assert.throws(() => api.getExportSarifUrl(`api:${uuid}`), /UUID/);
+  assert.throws(() => api.getExportSarifUrl(`api:${uuid}`), /valid scan ID/);
   assert.match(api.getExportSarifUrl(uuid), new RegExp(`/scan/${uuid}/export/sarif$`));
+});
+
+test('backend-generated scan IDs are accepted for polling and exports, but report paths are rejected', async t => {
+  const scanId = 'my_project_1796052000_a1b2c3';
+  const seen = [];
+  t.mock.method(global, 'fetch', async url => {
+    seen.push(url);
+    return new Response(JSON.stringify({scan_id: scanId, status: 'running', progress: []}));
+  });
+  await api.getBackendScanStatus(scanId);
+  assert.match(new URL(seen[0]).pathname, new RegExp(`/scan/${scanId}/status$`));
+  assert.match(api.getExportSarifUrl(scanId), new RegExp(`/scan/${scanId}/export/sarif$`));
+  assert.throws(() => api.getExportSarifUrl('C:\\repo\\report.json'), /valid scan ID/);
+});
+
+test('sanitizer metadata is preserved without implying it lies on the taint path', () => {
+  const scan = result();
+  scan.findings[0].evidence = {
+    source: {file: '/repo/app.py', line: 2, snippet: 'raw = request.args["value"]'},
+    intermediate_steps: [{file: '/repo/app.py', line: 4, snippet: 'value = raw'}],
+    sink: {file: '/repo/app.py', line: 7, snippet: 'execute(value)'},
+    sanitizers: [{
+      type: 'Safe deserialization',
+      function: 'safe_load',
+      location: {file: '/repo/app.py', line: 10, snippet: 'safe_load(config)'},
+      mitigates: ['INSECURE_DESERIALIZATION'],
+    }],
+  };
+  const finding = adapter.normalizeBackendScanResult(scan).findings[0];
+  assert.deepEqual(finding.sanitizerEvidence, [{
+    type: 'Safe deserialization',
+    function: 'safe_load',
+    file: '/repo/app.py',
+    line: 10,
+    snippet: 'safe_load(config)',
+    mitigates: ['INSECURE_DESERIALIZATION'],
+  }]);
+  assert.equal(finding.taintFlowSteps.some(step => step.role === 'sanitizer'), false);
+});
+
+test('persisted source context keeps absolute line numbers and follows reported flow steps', () => {
+  const scan = result();
+  scan.project_id = 'project_0123456789abcdef01234567';
+  scan.findings[0].evidence = {
+    source: {
+      file: 'app.py', line: 2, snippet: 'raw = request.args["value"]',
+      context: {
+        file: 'app.py', focus_line: 2, start_line: 1, end_line: 3,
+        lines: ['def handler():', '    raw = request.args["value"]', '    run(raw)'],
+      },
+    },
+    intermediate_steps: [],
+    sink: {file: 'app.py', line: 3, snippet: 'run(raw)'},
+  };
+  const report = adapter.normalizeBackendScanResult(scan);
+  const sourceStep = report.findings[0].taintFlowSteps[0];
+  assert.equal(report.projectId, scan.project_id);
+  assert.equal(sourceStep.codeContext.startLine, 1);
+  assert.equal(sourceStep.codeContext.focusLine, 2);
+  assert.deepEqual(sourceStep.codeContext.lines, [
+    'def handler():', '    raw = request.args["value"]', '    run(raw)',
+  ]);
+  const {CodeViewer} = load(path.join(root, 'components/code-viewer.tsx'));
+  const html = renderToStaticMarkup(React.createElement(CodeViewer, {
+    code: sourceStep.codeContext.lines.join('\n'),
+    file: sourceStep.file,
+    line: sourceStep.line,
+    startLine: sourceStep.codeContext.startLine,
+    language: 'python',
+  }));
+  assert.ok(html.includes(">1</span>"));
+  assert.ok(html.includes(">2</span>"));
+  assert.ok(html.includes("bg-[#29364a]"));
+});
+
+test('snippet-only code context does not duplicate its line number inside the source text', () => {
+  const scan = result();
+  scan.findings[0].evidence = {
+    source: {file: 'app.py', line: 2, snippet: 'raw = request.args["value"]'},
+    intermediate_steps: [],
+    sink: {file: 'app.py', line: 7, snippet: 'execute(raw)'},
+  };
+  const finding = adapter.normalizeBackendScanResult(scan).findings[0];
+  const sourceStep = finding.taintFlowSteps[0];
+  assert.deepEqual(sourceStep.codeContext.lines, ['raw = request.args["value"]']);
+  const {CodeViewer} = load(path.join(root, 'components/code-viewer.tsx'));
+  const html = renderToStaticMarkup(React.createElement(CodeViewer, {
+    code: sourceStep.codeContext.lines.join('\n'),
+    file: sourceStep.file,
+    line: sourceStep.line,
+    startLine: sourceStep.codeContext.startLine,
+    language: 'python',
+  }));
+  assert.ok(html.includes('>2</span>'));
+  assert.ok(!html.includes('2: raw = request.args'));
+});
+
+test('vulnerability details shows a horizontal five-step flow with file tabs and selected code context', () => {
+  const finding = adapter.normalizeBackendScanResult(result()).findings[0];
+  finding.taintFlowSteps = [
+    {stepNumber: 1, role: 'source', label: 'request.args.get("id")', subLabel: 'HTTP request', file: 'routes/user.py', line: 18, codeSnippet: 'user_id = request.args.get("id")', codeContext: {filePath: 'routes/user.py', focusLine: 18, startLine: 17, endLine: 19, lines: ['def find_user():', '    user_id = request.args.get("id")', '    return get_user(user_id)']}, description: 'Untrusted input'},
+    {stepNumber: 2, role: 'propagation', label: 'get_user(user_id)', subLabel: 'Function call', file: 'services/user_service.py', line: 21, codeSnippet: 'return user_repo.find_user(user_id)', codeContext: {filePath: 'services/user_service.py', focusLine: 21, startLine: 20, endLine: 22, lines: ['def get_user(user_id):', '    return user_repo.find_user(user_id)', '']}, description: 'Argument passed to service'},
+    {stepNumber: 3, role: 'sanitizer', label: 'validate_id(user_id)', subLabel: 'Validation', file: 'utils/validators.py', line: 12, codeSnippet: 'validate_id(user_id)', codeContext: null, description: 'Validation call reported'},
+    {stepNumber: 4, role: 'propagation', label: 'query = f"SELECT ... {uid}"', subLabel: 'Query construction', file: 'services/user_service.py', line: 34, codeSnippet: 'query = f"SELECT * FROM users WHERE id = {uid}"', codeContext: {filePath: 'services/user_service.py', focusLine: 34, startLine: 33, endLine: 35, lines: ['cur = conn.cursor()', 'query = f"SELECT * FROM users WHERE id = {uid}"', 'return user_repo.run(cur, query)']}, description: 'Untrusted value reaches query'},
+    {stepNumber: 5, role: 'sink', label: 'cursor.execute(query)', subLabel: 'SQL execution', file: 'repositories/user_repo.py', line: 57, codeSnippet: 'cursor.execute(query)', codeContext: null, description: 'Database sink'},
+  ];
+  const {VulnerabilityDetailsPage} = load(path.join(root, 'components/vulnerability-details-page.tsx'));
+  const html = renderToStaticMarkup(React.createElement(VulnerabilityDetailsPage, {
+    finding,
+    scanId: 'scan-248',
+    onBack: () => {},
+  }));
+  assert.match(html, /Taint Flow/);
+  assert.match(html, /5 steps/);
+  assert.match(html, /request\.args\.get/);
+  assert.match(html, /validate_id/);
+  assert.match(html, /cursor\.execute/);
+  assert.match(html, /Step 1 of 5/);
+  assert.match(html, /user\.py/);
+  assert.match(html, /services\/user_service\.py/);
+  assert.match(html, /Previous step/);
+  assert.match(html, /Next step/);
+  assert.match(html, /Toggle Light\/Dark Theme/);
+  assert.ok(html.includes('bg-[#f5f6f8]'));
+  assert.ok(html.includes('dark:bg-[#0b0f13]'));
+});
+
+test('missing taxonomy and benchmark values stay unreported', () => {
+  const report = adapter.normalizeReport({
+    findings: [{type: 'CUSTOM_RULE', severity: 'LOW', message: 'Finding without taxonomy'}],
+  }, 'imported/no-metrics.json');
+  assert.equal(report.findings[0].cweId, null);
+  assert.equal(report.metrics.precision, null);
+  assert.equal(report.metrics.owaspScore, null);
 });
 
 test('API JSON and SARIF use scan endpoints, not filesystem report paths', async t => {
@@ -100,15 +235,59 @@ test('filesystem and imported reports keep their real sources', async t => {
 });
 
 test('a high-confidence confirmed triage status alone is not exploit validation', () => {
-  const finding = adapter.normalizeBackendScanResult(result()).findings[0];
+  const scan = result();
+  scan.findings[0].triage_decision = {evidence_notes: ['review note only']};
+  const finding = adapter.normalizeBackendScanResult(scan).findings[0];
   assert.match(evidenceAssessment(finding), /unavailable/);
   assert.match(evidenceAssessment({...finding, agentReviews: [{key: 'auditor_review'}]}), /Inferred hypothesis/);
   assert.match(evidenceAssessment({...finding, taintFlowSteps: [{file: 'app.py', line: 7, codeSnippet: 'sink(user)'}]}), /Observed static evidence/);
   const {VulnerabilityDeepDivePage} = load(path.join(root, 'components/pages/vulnerability-deepdive-page.tsx'));
-  const html = renderToStaticMarkup(React.createElement(VulnerabilityDeepDivePage, {finding}));
-  assert.ok(html.includes('insufficient evidence'));
-  assert.ok(html.includes('Skeptic evidence unavailable'));
-  assert.ok(!html.includes('Confirmed Vulnerability'));
-  assert.ok(!html.includes('Exploit demonstrated against mock'));
-  assert.ok(!html.includes('Reproducible across local executions'));
+  const deepDiveHtml = renderToStaticMarkup(React.createElement(VulnerabilityDeepDivePage, {finding}));
+  assert.ok(deepDiveHtml.includes('insufficient evidence'));
+  assert.ok(deepDiveHtml.includes('Skeptic evidence unavailable'));
+  assert.ok(!deepDiveHtml.includes('Confirmed Vulnerability'));
+  assert.ok(!deepDiveHtml.includes('Exploit demonstrated against mock'));
+  assert.ok(!deepDiveHtml.includes('Reproducible across local executions'));
+
+  const {VulnerabilityDetailsPage} = load(path.join(root, 'components/vulnerability-details-page.tsx'));
+  const detailsHtml = renderToStaticMarkup(React.createElement(VulnerabilityDetailsPage, {
+    finding: {...finding, reasoningNotes: ['review note only']},
+    onBack: () => {},
+  }));
+  assert.ok(detailsHtml.includes('No exploitability evidence was returned by the backend.'));
+  assert.ok(!detailsHtml.includes('review note only'));
+
+  const explicitExploit = result();
+  explicitExploit.findings[0].exploitability_evidence = ['Observed exploitability detail'];
+  assert.deepEqual(
+    adapter.normalizeBackendScanResult(explicitExploit).findings[0].exploitabilityEvidence,
+    ['Observed exploitability detail'],
+  );
+});
+
+test('new scans request a backend repository folder path instead of browser uploads', () => {
+  const {NewScanPage} = load(path.join(root, 'components/pages/new-scan-page.tsx'));
+  const html = renderToStaticMarkup(React.createElement(NewScanPage, {
+    targetPath: '',
+    onTargetPathChange: () => {},
+    maxDepth: '5',
+    onMaxDepthChange: () => {},
+    enableAi: false,
+    onEnableAiChange: () => {},
+    status: null,
+    progress: {
+      stage: null, message: null, totalFiles: null, filesScanned: null,
+      filesProcessed: null, findings: null, errors: null, currentFile: null,
+      indexedFunctions: null, durationSeconds: null,
+    },
+    logs: [],
+    error: null,
+    scanPending: false,
+    activeReport: null,
+    onStart: () => {},
+    onOpenResults: () => {},
+  }));
+  assert.match(html, /Enter the repository folder path/);
+  assert.match(html, /Enter a folder, not a file/);
+  assert.doesNotMatch(html, /Browse files|Browse folder/);
 });

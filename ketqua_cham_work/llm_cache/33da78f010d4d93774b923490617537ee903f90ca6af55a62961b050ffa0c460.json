@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"The `escape_for_html` function is used to sanitize the query before it's executed. This function escapes special characters, preventing any potential XPath injection attacks.\",\"cited_refs\":[\"https://github.com/agentgg/injection/blob/master/xpath-injection.md#cross-file-analysis\"]}", "p": 1992, "c": 70}

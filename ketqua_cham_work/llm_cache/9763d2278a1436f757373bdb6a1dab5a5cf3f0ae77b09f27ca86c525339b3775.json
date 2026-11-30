@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"LDAP query filter contains user input without proper sanitization, which can lead to LDAP Injection (CWE-90).\",\"cited_refs\":[\"https://www.owasp.org/index.php/LDAP_Injection\"] }", "p": 1525, "c": 58}

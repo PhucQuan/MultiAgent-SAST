@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest00707_get` is defined inside another function `init` but never used. This matches the description of a useless inner function, which is a known security vulnerability.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/480.html\"]}", "p": 1589, "c": 70}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"\",\"cited_refs\":[\"https://github.com/OWASP/SafeSec/blob/master/docs/headers.md#header-read-directly-inside-a-security-path\"]}", "p": 1604, "c": 45}

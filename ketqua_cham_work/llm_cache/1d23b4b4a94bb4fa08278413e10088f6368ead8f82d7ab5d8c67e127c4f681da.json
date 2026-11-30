@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code reads a request header 'BenchmarkTest00286' which is used to gate a security-relevant action: executing SQL query with user input as parameter.\",\"cited_refs\":[\"https://github.com/OWASP/SANS-Top-25/blob/master/data/scanners/python/sqli.py#L44-L45\"]}", "p": 1588, "c": 77}

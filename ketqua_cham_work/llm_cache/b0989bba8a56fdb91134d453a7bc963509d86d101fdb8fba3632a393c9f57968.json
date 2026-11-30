@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false positive\", \"reason\": \"The code is using a relative path to open an XML file, which is not a typical example of path traversal vulnerability. The path is constructed by concatenating the RES_DIR constant with a string literal, and there is no user input involved in constructing the path.\"}", "p": 2045, "c": 64}

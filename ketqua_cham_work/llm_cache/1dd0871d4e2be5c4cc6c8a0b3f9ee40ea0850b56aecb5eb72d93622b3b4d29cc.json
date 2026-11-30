@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"\",\"cited_refs\":[\"https://github.com/OWASP/Benchmark/blob/master/benchmark/infrastructure/tf-public-ingress.md#sensitive-ports-almost-never-public\"]}", "p": 1961, "c": 51}

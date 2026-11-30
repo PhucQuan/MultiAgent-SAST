@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The code snippet provided does not contain any obvious security vulnerabilities or maintainability issues related to useless inner functions.\",\"cited_refs\":[\"https://github.com/OWASP/SafeSec/blob/master/01-safe-coding-practices.md#avoid-unnecessary-inner-functions\"]}", "p": 1535, "c": 69}

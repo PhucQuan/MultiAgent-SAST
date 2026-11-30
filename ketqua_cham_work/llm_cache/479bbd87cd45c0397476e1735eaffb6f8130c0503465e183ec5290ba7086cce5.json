@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses `make_response()` which does not autoescape HTML, making it vulnerable to XSS attacks.\",\"cited_refs\":[\"https://docs.python.org/3/library/markupSafe.html#module-markupsafe\"]}", "p": 1353, "c": 57}

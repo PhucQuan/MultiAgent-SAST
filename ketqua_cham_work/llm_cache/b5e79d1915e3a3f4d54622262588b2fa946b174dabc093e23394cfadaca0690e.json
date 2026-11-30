@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"\",\"cited_refs\":[\"https://github.com/OWASP/ESAPI/blob/master/src/main/java/org/owasp/esapi/Encoder.java#L123-L128\"]}", "p": 1904, "c": 48}

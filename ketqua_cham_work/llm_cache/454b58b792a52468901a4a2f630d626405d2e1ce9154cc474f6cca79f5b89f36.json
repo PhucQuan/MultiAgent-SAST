@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest00989_post` is defined inside a function but never used, which indicates a potential security vulnerability.\",\"cited_refs\":[\"https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Anti-CSRF_Cheat_Sheet.md#avoid-unnecessary-function-definition\"]}", "p": 1681, "c": 78}

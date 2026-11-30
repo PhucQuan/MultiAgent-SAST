@@ -1,0 +1,300 @@
+{
+ "scan_metadata": {
+  "tool": "aegis-sast",
+  "version": "3.0.0",
+  "timestamp": "2026-11-30T13:43:36.982172",
+  "target": "C:\\2026-2027\\NCKH\\SAST_tool4pentester\\ketqua_cham_work\\tmp\\pytest-of-Asus\\pytest-2\\test_dashboard_contract_scan_w0\\proj",
+  "duration_seconds": 38.67,
+  "files_scanned": 1
+ },
+ "findings": [
+  {
+   "id": "3c539400-7b2a-44f6-aa61-c53966714a7d",
+   "tool": "aegis-v3-semgrep",
+   "language": "python",
+   "rule_id": "rules.semgrep-oss-full.lang.maintainability.useless-inner-function",
+   "type": "UNKNOWN",
+   "severity": "HIGH",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "app.py",
+   "line": 5,
+   "message": "function `h` is defined inside a function but never used",
+   "evidence": {
+    "source": {
+     "file": "app.py",
+     "line": 5,
+     "column": 0,
+     "snippet": "@app.route('/')",
+     "context": {
+      "file": "app.py",
+      "focus_line": 5,
+      "start_line": 1,
+      "end_line": 9,
+      "lines": [
+       "import os",
+       "from flask import request",
+       "",
+       "def init(app):",
+       "    @app.route('/')",
+       "    def h():",
+       "        q = request.args.get('q')",
+       "        os.system('ls ' + q)",
+       "        return ''"
+      ]
+     }
+    },
+    "sink": {
+     "file": "app.py",
+     "line": 5,
+     "column": 0,
+     "snippet": "@app.route('/')",
+     "context": {
+      "file": "app.py",
+      "focus_line": 5,
+      "start_line": 1,
+      "end_line": 9,
+      "lines": [
+       "import os",
+       "from flask import request",
+       "",
+       "def init(app):",
+       "    @app.route('/')",
+       "    def h():",
+       "        q = request.args.get('q')",
+       "        os.system('ls ' + q)",
+       "        return ''"
+      ]
+     }
+    },
+    "intermediate_steps": [],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "app.py"
+    ],
+    "cwe": [],
+    "owasp": [],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:semgrep"
+     ],
+     "evidence_summary": {
+      "path_length": 2,
+      "intermediate_step_count": 0,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:43:36.980664",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:semgrep"
+    ],
+    "evidence_summary": {
+     "path_length": 2,
+     "intermediate_step_count": 0,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  },
+  {
+   "id": "ca328e87-44a8-4851-b224-5878b06e198f",
+   "tool": "aegis-v3-trace",
+   "language": "python",
+   "rule_id": "trace.CWE-78",
+   "type": "COMMAND_INJECTION",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed",
+   "confidence": 1.0,
+   "file": "app.py",
+   "line": 8,
+   "message": "chạy lệnh hệ thống: os.system; 0 lời gọi; điểm tuyến 4.00; dữ liệu có thể nhiễm=True",
+   "evidence": {
+    "source": {
+     "file": "app.py",
+     "line": 7,
+     "column": 0,
+     "snippet": "q = request.args.get('q')",
+     "context": {
+      "file": "app.py",
+      "focus_line": 7,
+      "start_line": 1,
+      "end_line": 9,
+      "lines": [
+       "import os",
+       "from flask import request",
+       "",
+       "def init(app):",
+       "    @app.route('/')",
+       "    def h():",
+       "        q = request.args.get('q')",
+       "        os.system('ls ' + q)",
+       "        return ''"
+      ]
+     }
+    },
+    "sink": {
+     "file": "app.py",
+     "line": 8,
+     "column": 0,
+     "snippet": "os.system('ls ' + q)",
+     "context": {
+      "file": "app.py",
+      "focus_line": 8,
+      "start_line": 1,
+      "end_line": 9,
+      "lines": [
+       "import os",
+       "from flask import request",
+       "",
+       "def init(app):",
+       "    @app.route('/')",
+       "    def h():",
+       "        q = request.args.get('q')",
+       "        os.system('ls ' + q)",
+       "        return ''"
+      ]
+     }
+    },
+    "intermediate_steps": [
+     {
+      "file": "app.py",
+      "line": 6,
+      "column": 0,
+      "snippet": "Gọi hàm init.h",
+      "context": {
+       "file": "app.py",
+       "focus_line": 6,
+       "start_line": 1,
+       "end_line": 9,
+       "lines": [
+        "import os",
+        "from flask import request",
+        "",
+        "def init(app):",
+        "    @app.route('/')",
+        "    def h():",
+        "        q = request.args.get('q')",
+        "        os.system('ls ' + q)",
+        "        return ''"
+       ]
+      }
+     }
+    ],
+    "sanitizers": [],
+    "metadata": {}
+   },
+   "triage_input": {
+    "schema_version": "aegis-triage-input-v1"
+   },
+   "explanation": "raw SAST, không lọc",
+   "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+   "metadata": {
+    "cross_file": false,
+    "files_involved": [
+     "app.py"
+    ],
+    "cwe": [
+     "CWE-78: OS Command Injection"
+    ],
+    "owasp": [
+     "A03:2021 - Injection"
+    ],
+    "triage": {
+     "reviewer": "S0_none",
+     "reason_codes": [
+      "strategy:S0_none",
+      "engine:trace"
+     ],
+     "evidence_summary": {
+      "path_length": 3,
+      "intermediate_step_count": 1,
+      "sanitizer_count": 0,
+      "has_sanitizers": false,
+      "path_summary": []
+     }
+    }
+   },
+   "detected_at": "2026-11-30T13:43:36.982172",
+   "triage_decision": {
+    "status": "confirmed",
+    "confidence": 1.0,
+    "explanation": "raw SAST, không lọc",
+    "recommendation": "Không ghép dữ liệu người dùng vào lệnh hệ thống; dùng danh sách tham số, không bật shell, và kiểm tra theo danh sách cho phép.",
+    "reviewer": "S0_none",
+    "reason_codes": [
+     "strategy:S0_none",
+     "engine:trace"
+    ],
+    "evidence_summary": {
+     "path_length": 3,
+     "intermediate_step_count": 1,
+     "sanitizer_count": 0,
+     "has_sanitizers": false,
+     "path_summary": []
+    }
+   },
+   "agent_reviews": {}
+  }
+ ],
+ "summary": {
+  "target": "C:\\2026-2027\\NCKH\\SAST_tool4pentester\\ketqua_cham_work\\tmp\\pytest-of-Asus\\pytest-2\\test_dashboard_contract_scan_w0\\proj",
+  "duration_seconds": 38.67,
+  "files_scanned": 1,
+  "total_vulnerabilities": 2,
+  "by_severity": {
+   "critical": 1,
+   "high": 1,
+   "medium": 0,
+   "low": 0
+  },
+  "errors": []
+ },
+ "errors": [],
+ "triage_summary": {
+  "confirmed": 2,
+  "needs-review": 0,
+  "likely": 0,
+  "suppressed": 0
+ },
+ "workflow_summary": {
+  "scan_profile": "aegis-v3",
+  "framework_hints": [],
+  "triage_summary": {
+   "confirmed": 2,
+   "needs-review": 0,
+   "likely": 0,
+   "suppressed": 0
+  },
+  "route_summary": {
+   "evidence-grounded-triage": 2
+  },
+  "scan_engine_requested": "semgrep",
+  "scan_engine_used": "semgrep+trace-routes",
+  "scan_fallback": false,
+  "rule_profile": "semgrep-oss-full",
+  "skipped": {}
+ }
+}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Path Traversal vulnerability detected in the code. The variable 'bar' is constructed from user-controlled input and used as a file path, allowing an attacker to access files outside of the intended directory.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/22.html\"]}", "p": 1822, "c": 71}

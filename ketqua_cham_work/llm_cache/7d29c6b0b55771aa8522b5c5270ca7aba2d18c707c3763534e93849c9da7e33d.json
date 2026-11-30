@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code injection vulnerability detected using eval function, which allows arbitrary code execution.\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/94.html\"]}", "p": 1756, "c": 46}

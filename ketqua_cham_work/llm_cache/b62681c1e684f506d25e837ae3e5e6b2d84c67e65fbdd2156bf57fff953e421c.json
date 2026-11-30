@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"The code uses lxml.etree.parse with a file object, which is not vulnerable to XXE attacks by default. The issue only occurs when the feature_external_ges option is enabled or when using the fromstring method.\", \"cwe_id\": 611}", "p": 1998, "c": 66}

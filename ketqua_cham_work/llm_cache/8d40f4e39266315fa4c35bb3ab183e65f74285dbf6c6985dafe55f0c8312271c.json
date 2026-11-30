@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"MD5 hash function is considered insecure and deprecated due to its known vulnerabilities.\",\"cited_refs\":[\"https://en.wikipedia.org/wiki/MD5#Security\"] }", "p": 1758, "c": 46}

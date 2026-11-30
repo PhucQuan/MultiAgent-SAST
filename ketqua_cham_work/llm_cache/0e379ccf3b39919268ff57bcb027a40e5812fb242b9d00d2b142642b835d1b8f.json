@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"M\u1edf t\u1ec7p theo \u0111\u01b0\u1eddng d\u1eabn \u0111\u01b0\u1ee3c \u0111i\u1ec1u khi\u1ec3n b\u1edfi ng\u01b0\u1eddi d\u00f9ng qua bi\u1ebfn `bar` trong d\u00f2ng 64, c\u00f3 th\u1ec3 g\u00e2y ra l\u1ed7 h\u1ed5ng Path Traversal (CWE-22).\", \"cited_refs\":[\n\n]}", "p": 1738, "c": 61}

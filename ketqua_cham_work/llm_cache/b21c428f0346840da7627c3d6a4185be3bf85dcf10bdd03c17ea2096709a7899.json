@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"LDAP query filter contains user input without proper sanitization, allowing for LDAP injection attacks.\",\"cited_refs\":[\"CWE-90\"]}", "p": 1475, "c": 40}

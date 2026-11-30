@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Aegis Review Console",
-  description:
-    "Local review console for exported Aegis-SAST reports and reviewer triage memory.",
+  title: "MultiAgentSAST",
+  description: "Multi-agent static application security testing review console.",
 };
 
 const htmlClassName = "h-full antialiased";

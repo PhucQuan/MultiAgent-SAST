@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"\",\"cited_refs\":[\"https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Test_Directory_Browsing_and_File_Inclusion.md#header-read-directly-inside-a-security-path\"]}", "p": 1137, "c": 56}

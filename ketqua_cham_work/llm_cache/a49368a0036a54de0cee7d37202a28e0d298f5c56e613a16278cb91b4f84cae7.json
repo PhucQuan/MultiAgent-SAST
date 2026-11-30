@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"\",\"cited_refs\":[\"https://github.com/OWASP/benchmark/blob/master/src/main/java/org/owasp/benchmark/helpers/Utils.java#L347\"]}", "p": 1806, "c": 46}

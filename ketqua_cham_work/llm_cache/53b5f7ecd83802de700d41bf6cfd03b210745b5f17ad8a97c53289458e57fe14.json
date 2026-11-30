@@ -1,0 +1,1 @@
+{"text": "{\n  \"cwe\": {\n    \"description\": \"Path Traversal: a controlled path is used to access a file outside of the intended directory\",\n    \"name\": \"CWE-22\"\n  },\n  \"severity\": \"medium\",\n  \"type\": \"path-traversal\"\n}", "p": 1612, "c": 61}

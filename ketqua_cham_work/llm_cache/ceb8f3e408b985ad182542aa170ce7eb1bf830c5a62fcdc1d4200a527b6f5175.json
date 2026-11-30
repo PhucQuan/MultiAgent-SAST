@@ -1,0 +1,1 @@
+{"text": "{\n  \"Vulnerability\": {\n    \"ID\": \"CWE-90\",\n    \"Severity\": \"Medium\"\n  },\n  \"Location\": {\n    \"File\": \"BenchmarkTest01170.py\",\n    \"Line\": 55\n  },\n  \"Message\": \"LDAP Injection: user data is concatenated into the filter or query without escaping special characters\"\n}", "p": 1930, "c": 76}

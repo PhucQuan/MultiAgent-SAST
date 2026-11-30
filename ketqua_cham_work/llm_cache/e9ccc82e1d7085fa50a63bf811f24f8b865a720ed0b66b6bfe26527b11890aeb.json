@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false positive\",\"confidence\":0.8,\"message\":\"The code checks if the path starts with the test files directory, which prevents path traversal attacks.\"}", "p": 2046, "c": 35}

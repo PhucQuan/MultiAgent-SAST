@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code redirects to a URL that is controlled by the user without proper validation, which can lead to an open redirect vulnerability.\",\"cited_refs\":[\"https://agentgg.com/injection/open-redirect\"]}", "p": 1408, "c": 54}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"User-controlled input flows into a redirect function without validation, allowing unvalidated redirects.\",\"cited_refs\":[\"https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Open_Redirect_Vulnerability_Cheat_Sheet.md\"]}", "p": 1149, "c": 63}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest00194_post` is defined inside another function but never used, which matches the rule for useless inner functions.\",\"cited_refs\":[]}", "p": 1498, "c": 46}

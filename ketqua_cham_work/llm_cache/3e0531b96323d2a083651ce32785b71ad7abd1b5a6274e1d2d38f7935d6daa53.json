@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Path Traversal vulnerability detected in the line where the file is opened: codecs.open(f'{helpers.utils.TESTFILES_DIR}/{bar}','r','utf-8')\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/22.html\"]}", "p": 1996, "c": 65}

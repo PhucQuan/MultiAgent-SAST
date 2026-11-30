@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses pickle.loads() with base64.urlsafe_b64decode(param) where param is user-controlled input, which can lead to arbitrary code execution.\",\"cited_refs\":[\"https://agentgg.com/injection/python-unsafe-deserialization#pickle-critical\"]}", "p": 1431, "c": 66}

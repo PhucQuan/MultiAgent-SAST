@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The write key is hardcoded in server-side code, which matches the true positive criteria for a leaked server-side key.\",\"cited_refs\":[\"https://github.com/segmentio/segment-write-key-exposure/blob/master/docs/segment_write_key_exposure.md#credential-types\"]}", "p": 902, "c": 68}

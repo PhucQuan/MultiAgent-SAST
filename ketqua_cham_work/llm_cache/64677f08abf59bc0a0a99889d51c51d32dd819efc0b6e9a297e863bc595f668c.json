@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses xml.dom.minidom.parseString with a user-controlled input, which can lead to XXE attacks. The feature_external_ges is enabled, making it vulnerable.\",\"cited_refs\":[\"https://docs.python.org/3/library/xml.dom.html#xml-dom-minidom-parsesring\"] }", "p": 1871, "c": 77}

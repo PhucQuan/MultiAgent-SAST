@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"The path is constructed using a template literal, which is not directly vulnerable to path traversal attacks. The `TESTFILES_DIR` variable is likely defined elsewhere in the codebase and is not user-controlled.\",\"context\":{\"vulnerability_type\":\"path_traversal\"}}", "p": 2032, "c": 65}

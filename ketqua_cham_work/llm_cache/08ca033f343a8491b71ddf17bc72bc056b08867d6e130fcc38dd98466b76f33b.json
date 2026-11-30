@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function BenchmarkTest00046_post is defined inside a function but never used.\",\"cited_refs\":[\"https://docs.python.org/3/library/functools.html#functools.partial\"]}", "p": 1607, "c": 52}

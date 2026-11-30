@@ -35,6 +35,7 @@ export interface StartBackendScanRequest {
 
 export interface BackendScanJob {
   scan_id: string;
+  project_id?: string;
   scanned_files?: string[];
   target_path?: string;
   target_type?: string;
@@ -65,6 +66,7 @@ export interface BackendScanJob {
 
 export interface BackendScanResult {
   scan_id: string;
+  project_id?: string;
   started_at?: string;
   finished_at?: string | null;
   scanned_files?: string[];
@@ -87,6 +89,28 @@ export interface BackendScanResult {
     enabled: boolean;
     error?: string | null;
   };
+}
+
+export interface BackendProjectScan {
+  scan_id: string;
+  project_id: string;
+  started_at: string | null;
+  finished_at: string | null;
+  status: BackendScanStatus;
+  files_scanned: number | null;
+  total_findings: number | null;
+  by_severity: Record<string, number>;
+  error: string | null;
+}
+
+export interface BackendProject {
+  id: string;
+  name: string;
+  path: string;
+  created_at: string | null;
+  last_scanned_at: string | null;
+  languages: string[];
+  scans: BackendProjectScan[];
 }
 
 const API_BASE_URL =
@@ -137,8 +161,8 @@ export async function startBackendScan(
 export async function getBackendScanStatus(
   scanId: string,
 ): Promise<BackendScanJob> {
-  requireScanId(scanId);
-  return requestJson<BackendScanJob>(`${API_BASE_URL}/api/v1/scan/${scanId}/status`, {
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return requestJson<BackendScanJob>(`${API_BASE_URL}/api/v1/scan/${validScanId}/status`, {
     cache: "no-store",
   });
 }
@@ -149,37 +173,58 @@ export async function getBackendScanStatus(
 export async function getBackendScanResults(
   scanId: string,
 ): Promise<BackendScanResult> {
-  requireScanId(scanId);
+  const validScanId = encodeURIComponent(requireScanId(scanId));
   return requestJson<BackendScanResult>(
-    `${API_BASE_URL}/api/v1/scan/${scanId}/results`,
+    `${API_BASE_URL}/api/v1/scan/${validScanId}/results`,
     {
       cache: "no-store",
     },
   );
 }
 
+export async function listBackendProjects(): Promise<BackendProject[]> {
+  const response = await requestJson<{ projects: BackendProject[] }>(
+    `${API_BASE_URL}/api/v1/projects`,
+    { cache: "no-store" },
+  );
+  return response.projects;
+}
+
+export async function listBackendProjectScans(
+  projectId: string,
+): Promise<BackendProjectScan[]> {
+  if (!/^project_[0-9a-f]{24}$/.test(projectId)) {
+    throw new Error("A valid project ID is required.");
+  }
+  const response = await requestJson<{ scans: BackendProjectScan[] }>(
+    `${API_BASE_URL}/api/v1/projects/${encodeURIComponent(projectId)}/scans`,
+    { cache: "no-store" },
+  );
+  return response.scans;
+}
+
 /**
  * Get download URL for standardized SARIF v2.1.0 report.
  */
 export function getExportSarifUrl(scanId: string): string {
-  requireScanId(scanId);
-  return `${API_BASE_URL}/api/v1/scan/${scanId}/export/sarif`;
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return `${API_BASE_URL}/api/v1/scan/${validScanId}/export/sarif`;
 }
 
 /**
  * Get download URL for Markdown summary report.
  */
 export function getExportMarkdownUrl(scanId: string): string {
-  requireScanId(scanId);
-  return `${API_BASE_URL}/api/v1/scan/${scanId}/export/markdown`;
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return `${API_BASE_URL}/api/v1/scan/${validScanId}/export/markdown`;
 }
 
 /**
  * Get download URL for Unified Diff patch document.
  */
 export function getExportPatchUrl(scanId: string): string {
-  requireScanId(scanId);
-  return `${API_BASE_URL}/api/v1/scan/${scanId}/export/patch`;
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return `${API_BASE_URL}/api/v1/scan/${validScanId}/export/patch`;
 }
 
 /**

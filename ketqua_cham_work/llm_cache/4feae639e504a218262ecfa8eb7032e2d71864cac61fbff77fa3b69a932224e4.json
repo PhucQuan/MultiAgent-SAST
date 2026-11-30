@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses flask.redirect with user-controlled input (param) without validation, allowing an attacker to redirect victims from the trusted domain to a phishing or malware site.\",\"cited_refs\":[\"https://agentgg.com/injection/open-redirect\"]}", "p": 1331, "c": 61}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest00047_get` is defined inside another function `init` but never used. This is a clear indication of a useless inner function, which is what the SAST rule is detecting.\",\"cited_refs\":[\"https://github.com/OWASP/SANS-Top-25/blob/master/data/78e609fb7e0f.md\"]}", "p": 1522, "c": 87}

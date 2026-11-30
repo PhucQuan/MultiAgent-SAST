@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"User input is concatenated into a shell command without proper sanitization, allowing for potential OS command injection.\",\"cited_refs\":[\"https://agentgg.com/injection/python-command-injection\"]}", "p": 1443, "c": 50}

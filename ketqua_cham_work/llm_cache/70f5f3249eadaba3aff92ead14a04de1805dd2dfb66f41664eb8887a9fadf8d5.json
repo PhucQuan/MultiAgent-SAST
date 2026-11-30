@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest00536_post` is defined inside another function `init` but never used directly. It's only called by `BenchmarkTest00536_get`, which makes it a useless inner function.\",\"cited_refs\":[]}", "p": 1485, "c": 61}

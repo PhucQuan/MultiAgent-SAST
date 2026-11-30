@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"\",\"cited_refs\":[\"https://github.com/OWASP/SafeSec/blob/master/01-javascript/rules/secrets/contentful-token.js#L12-L15\"]}", "p": 1424, "c": 47}

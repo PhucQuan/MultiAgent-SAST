@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"MD5 hash algorithm is considered insecure and not suitable for cryptographic signature. It's used in the code for hashing sensitive values.\",\"cited_refs\":[\"https://agentgg.com/cryptography/insecure-crypto\"]}", "p": 1658, "c": 55}

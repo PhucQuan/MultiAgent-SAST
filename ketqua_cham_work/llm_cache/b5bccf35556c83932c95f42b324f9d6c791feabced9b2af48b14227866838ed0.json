@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code reads a request header 'BenchmarkTest00481' which matches the pattern and gates a security-relevant action by calling another function without proper validation.\",\"cited_refs\":[\"https://github.com/OWASP/SANS-Top-25/blob/master/data/2022/en/cwe/CWE-79.md\"]}", "p": 1235, "c": 76}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest01048_post` is defined inside another function `init` but never used. This matches the rule for useless inner functions.\",\"cited_refs\":[\"https://github.com/OWASP/SafeSec/blob/master/rules/semgrep-oss-full.lang.maintainability.useless-inner-function.md\"]}", "p": 1434, "c": 78}

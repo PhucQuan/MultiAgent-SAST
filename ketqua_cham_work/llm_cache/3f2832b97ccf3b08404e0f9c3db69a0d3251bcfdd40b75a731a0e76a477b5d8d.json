@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The code uses xml.dom.minidom.parseString with a parser that has feature_external_ges set to True, which is disabled by default. This makes the XXE vulnerability unlikely to occur.\",\"cited_refs\":[\"https://docs.python.org/3/library/xml.dom.html#xml-dom-minidom-parsestring\"]}", "p": 1807, "c": 79}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code injection: eval() with user-controlled input can execute arbitrary Python. Use ast.literal_eval() for safe literal parsing.\",\"cited_refs\":[\"https://agentgg.com/injection/python-unsafe-deserialization\"]}", "p": 1468, "c": 55}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest01063_get` is defined inside another function `init` but never used. This matches the rule for useless inner functions.\",\"cited_refs\":[\"https://github.com/OWASP/SafeNancy/blob/master/BenchmarkTest01063.py#L23-L25\"]}", "p": 1427, "c": 73}

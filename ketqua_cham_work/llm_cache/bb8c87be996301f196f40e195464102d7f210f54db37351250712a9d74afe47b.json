@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest00890_post` is defined inside a function but never used, which matches the rule for useless inner functions.\",\"cited_refs\":[\"https://github.com/OWASP/SANS-Top-25/blob/master/data/rules/semgrep-oss-full.lang.maintainability.useless-inner-function.yaml\"]}", "p": 1344, "c": 79}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The code uses xml.etree.ElementTree which is safe against XXE attacks by default in Python 3.7.1 and later versions, as stated in the documentation.\", \"cited_refs\":[\"https://docs.python.org/3/library/xml.etree.elementtree.html#xml.etree.ElementTree.parse\"]}", "p": 1751, "c": 78}

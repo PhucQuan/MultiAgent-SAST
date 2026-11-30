@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"SHA1 is considered insecure and not suitable for cryptographic signature due to its lack of collision resistance.\",\"cited_refs\":[\"https://agentgg.com/cryptography/insecure-crypto\"]}", "p": 1661, "c": 49}

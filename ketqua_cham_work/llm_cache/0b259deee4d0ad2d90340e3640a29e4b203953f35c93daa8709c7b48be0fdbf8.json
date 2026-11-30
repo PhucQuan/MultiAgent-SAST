@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false positive\", \"confidence\":0.8, \"note\": \"The code uses a helper function `get_safe_value` to sanitize the user input before passing it to the XPath query. This suggests that the code is designed to prevent XPath injection attacks.\"}", "p": 2046, "c": 56}

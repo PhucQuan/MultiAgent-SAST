@@ -1,0 +1,18 @@
+{
+ "scan_id": "proj_1796052000_a1b2c3",
+ "status": "completed",
+ "started_at": "2026-11-30 10:00:00",
+ "finished_at": "2026-11-30 10:00:00",
+ "target": "C:\\2026-2027\\NCKH\\SAST_tool4pentester\\ketqua_cham_work\\tmp\\pytest-of-Asus\\pytest-1\\test_project_history_keeps_eac0\\proj",
+ "enable_ai": false,
+ "result": {
+  "summary": {
+   "files_scanned": 3,
+   "total_vulnerabilities": 2,
+   "by_severity": {
+    "high": 2
+   }
+  }
+ },
+ "error": null
+}

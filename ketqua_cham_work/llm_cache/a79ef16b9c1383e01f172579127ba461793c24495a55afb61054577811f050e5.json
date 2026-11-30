@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"\",\"cited_refs\":[\"https://github.com/OWASP/SafeCodingGuidelines/blob/master/CheatSheet.md#avoid-using-user-input-in-security-relevant-contexts\"]}", "p": 1460, "c": 48}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"The code uses a Base64 decoder to decode the input parameter, which prevents path traversal attacks. The decoded value is then used as part of the file name, but it's not directly used as a directory path. Therefore, this is not a true positive for CWE-22.\", \"cited_refs\":[]}", "p": 1768, "c": 76}

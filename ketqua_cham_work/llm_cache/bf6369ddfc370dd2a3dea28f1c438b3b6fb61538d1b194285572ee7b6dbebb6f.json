@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The function `BenchmarkTest00649_post` is defined inside a function but never used, which matches the description of the rule.\",\"cited_refs\":[\"rules.semgrep-oss-full.lang.maintainability.useless-inner-function\"]}", "p": 1598, "c": 61}

@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"Code reads a request header 'param' which is used to execute a command, and the header value is not sanitized or escaped. This matches the criteria for CWE-79: Cross-site Scripting (XSS).\",\"cited_refs\":[\"https://cwe.mitre.org/data/definitions/79.html\"]}", "p": 1453, "c": 76}

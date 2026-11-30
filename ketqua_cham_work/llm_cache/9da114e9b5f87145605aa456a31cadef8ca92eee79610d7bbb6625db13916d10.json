@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":0.9,\"reasoning\":\"The code uses response.getWriter().write() to output user data without proper encoding, which can lead to XSS attacks.\",\"cited_refs\":[{\"title\":\"Segment Write Key Exposure\",\"url\":\"https://segment.com/docs/credentials/write-keys/#server-side-write-key\"}]}", "p": 786, "c": 68}

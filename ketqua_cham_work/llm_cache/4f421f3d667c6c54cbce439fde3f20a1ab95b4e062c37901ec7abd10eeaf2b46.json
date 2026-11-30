@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":1,\"reasoning\":\"The path is constructed using f'{helpers.utils.TESTFILES_DIR}/passwordFile.txt', which is a constant directory path. The user-controlled input is passed to the hashlib.new('sha1') function, not used in file operations.\",\"related_to\":\"path-construction-with-user-input\"}", "p": 2000, "c": 70}

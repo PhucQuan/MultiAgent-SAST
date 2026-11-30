@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code uses pickle.loads() with base64.urlsafe_b64decode(bar) which is a known insecure deserialization library, backed by `pickle`, leading to remote code execution vulnerabilities.\",\"cited_refs\":[\"https://agentgg.com/injection/python-unsafe-deserialization#Risk-by-library\"]}", "p": 1391, "c": 72}

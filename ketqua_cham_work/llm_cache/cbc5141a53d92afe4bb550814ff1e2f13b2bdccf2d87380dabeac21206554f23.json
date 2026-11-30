@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code opens a file object without corresponding close in line 56 of BenchmarkTest00302.py.\",\"cited_refs\":[\"https://github.com/OWASP/SANS-Top-25/blob/master/data/2020/en/rules/semgrep-oss-full.lang.best-practice.open-never-closed\"]}", "p": 1714, "c": 75}

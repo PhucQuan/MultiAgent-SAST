@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"true_positive\",\"confidence\":1,\"reasoning\":\"The code is vulnerable to open redirect attack because it redirects the user to a URL provided by the user without proper validation.\",\"cited_refs\":[\"https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Open_Redirect_Vulnerability_Cheat_Sheet.md\"]}", "p": 1423, "c": 71}

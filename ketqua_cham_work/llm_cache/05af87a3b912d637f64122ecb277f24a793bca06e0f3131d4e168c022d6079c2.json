@@ -1,0 +1,1 @@
+{"text": "{\"label\":\"false_positive\",\"confidence\":0.8,\"reasoning\":\"The function `BenchmarkTest00412_get` is defined inside another function `init`, but it is used and called within that scope. The issue of useless inner function is not applicable in this case.\",\"cited_refs\":[\"https://github.com/flask/Flask/issues/3755\"]}", "p": 1579, "c": 74}
