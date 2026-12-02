@@ -12,8 +12,8 @@ import type {
   TriageSummary,
   WorkflowRoute,
   TaintFlowStep,
-  DiffLine,
   RemediationPatch,
+  SanitizerEvidence,
   MultiAgentLedger,
   ReportMetrics,
 } from "@/lib/report-types";
@@ -41,6 +41,7 @@ const EMPTY_REPORT_METRICS: ReportMetrics = {
   precision: null,
   owaspScore: null,
   filesScanned: null,
+  durationSeconds: null,
   aiEnabled: null,
 };
 
@@ -103,6 +104,10 @@ function asStringArray(value: unknown): string[] {
   return asArray(value)
     .map((entry) => asString(entry))
     .filter((entry): entry is string => Boolean(entry));
+}
+
+function asCodeLines(value: unknown): string[] {
+  return asArray(value).filter((line): line is string => typeof line === "string");
 }
 
 function uniqueStrings(values: Array<string | null | undefined>): string[] {
@@ -333,7 +338,7 @@ function normalizeContext(rawContext: JsonRecord | null): EvidenceContext | null
   const focusLine = firstNumber([rawContext.focus_line, rawContext.line]);
   const startLine = firstNumber([rawContext.start_line, rawContext.line]);
   const endLine = firstNumber([rawContext.end_line, rawContext.line]);
-  const lines = asStringArray(rawContext.lines);
+  const lines = asCodeLines(rawContext.lines);
   const snippet = asString(rawContext.snippet);
 
   if (!filePath && !lines.length && !snippet) {
@@ -355,6 +360,18 @@ function normalizeSnippetContext(rawContext: JsonRecord | null): EvidenceContext
     return null;
   }
 
+  const rawWindow = asRecord(rawContext.context);
+  if (rawWindow) {
+    const context = normalizeContext({
+      ...rawWindow,
+      file: firstString([rawWindow.file, rawContext.file, rawContext.file_path]) ?? "",
+      focus_line: firstNumber([rawWindow.focus_line, rawContext.line]),
+    });
+    if (context) {
+      return context;
+    }
+  }
+
   const filePath = firstString([rawContext.file, rawContext.file_path]) ?? "";
   const line = firstNumber([rawContext.line]);
   const snippet = asString(rawContext.snippet);
@@ -368,7 +385,7 @@ function normalizeSnippetContext(rawContext: JsonRecord | null): EvidenceContext
     focusLine: line,
     startLine: line,
     endLine: line,
-    lines: snippet ? [`${line ?? "?"}: ${snippet}`] : [],
+    lines: snippet ? [snippet] : [],
     ...(snippet ? { snippet } : {}),
   };
 }
@@ -569,44 +586,6 @@ function normalizeTriageSummary(
   return summary;
 }
 
-function deriveCweId(family: string): string {
-  const upper = family.toUpperCase();
-  if (upper.includes("PATH_TRAVERSAL") || upper.includes("CWE-22") || upper.includes("FILE_ACCESS")) return "CWE-22";
-  if (upper.includes("COMMAND_INJECTION") || upper.includes("CWE-78") || upper.includes("RCE") || upper.includes("OS_COMMAND")) return "CWE-78";
-  if (upper.includes("INSECURE_DESERIALIZATION") || upper.includes("DESERIALIZATION") || upper.includes("CWE-502")) return "CWE-502";
-  if (upper.includes("SQL_INJECTION") || upper.includes("SQLI") || upper.includes("CWE-89")) return "CWE-89";
-  if (upper.includes("CODE_INJECTION") || upper.includes("CWE-94")) return "CWE-94";
-  if (upper.includes("SSRF") || upper.includes("CWE-918")) return "CWE-918";
-  if (upper.includes("OPEN_REDIRECT") || upper.includes("CWE-601")) return "CWE-601";
-  if (upper.includes("XSS") || upper.includes("CWE-79")) return "CWE-79";
-  if (upper.includes("CSRF") || upper.includes("CWE-352")) return "CWE-352";
-  if (upper.includes("RESOURCE") || upper.includes("CWE-400")) return "CWE-400";
-  if (upper.includes("DISCLOSURE") || upper.includes("CWE-200")) return "CWE-200";
-  return "CWE-Generic";
-}
-
-function deriveCvssScore(severity: Severity, confidence: number | null): number {
-  const conf = confidence ?? 0.8;
-  switch (severity) {
-    case "critical": return Number((9.0 + conf * 0.8).toFixed(1));
-    case "high": return Number((7.2 + conf * 1.5).toFixed(1));
-    case "medium": return Number((4.5 + conf * 2.0).toFixed(1));
-    case "low": return Number((2.0 + conf * 1.5).toFixed(1));
-    case "info": return 1.0;
-    default: return 5.0;
-  }
-}
-
-function deriveOwaspCategory(family: string): string {
-  const upper = family.toUpperCase();
-  if (upper.includes("PATH_TRAVERSAL") || upper.includes("OPEN_REDIRECT") || upper.includes("CSRF")) return "A01:2021-Broken Access Control";
-  if (upper.includes("SQL") || upper.includes("COMMAND") || upper.includes("CODE") || upper.includes("XSS")) return "A03:2021-Injection";
-  if (upper.includes("DESERIALIZATION")) return "A08:2021-Software and Data Integrity Failures";
-  if (upper.includes("SSRF")) return "A10:2021-Server-Side Request Forgery";
-  if (upper.includes("RESOURCE")) return "A05:2021-Security Misconfiguration";
-  return "A04:2021-Insecure Design";
-}
-
 function buildTaintFlowSteps(
   rawFinding: JsonRecord,
   filePath: string,
@@ -627,13 +606,14 @@ function buildTaintFlowSteps(
       steps.push({
         stepNumber: 1,
         role: "source",
-        label: "Source (Untrusted Input)",
-        subLabel: asString(rawSource.type) || "Entrypoint parameter",
-        file: firstString([rawSource.file, filePath]) ?? filePath,
-        line: firstNumber([rawSource.line]) ?? line ?? 1,
+        label: "Source",
+        subLabel: firstString([rawSource.type, rawSource.name, rawSource.variable]) || "Reported source location",
+        file: firstString([rawSource.file]) ?? "",
+        line: firstNumber([rawSource.line]),
         column: firstNumber([rawSource.column]),
-        codeSnippet: asString(rawSource.snippet) || asString(rawSource.code) || "source_input",
-        description: asString(rawSource.description) || "External untrusted parameter entering application context.",
+        codeSnippet: asString(rawSource.snippet) || asString(rawSource.code) || "",
+        codeContext: normalizeSnippetContext(rawSource),
+        description: asString(rawSource.description) || "Source location reported by the scanner.",
       });
     }
 
@@ -645,9 +625,10 @@ function buildTaintFlowSteps(
           role: "propagation",
           label: `Propagation (Step ${idx + 1})`,
           subLabel: asString(rec.operation) || "Dataflow propagation",
-          file: firstString([rec.file, filePath]) ?? filePath,
-          line: firstNumber([rec.line]) ?? line ?? 1,
+          file: firstString([rec.file]) ?? "",
+          line: firstNumber([rec.line]),
           codeSnippet: asString(rec.snippet) || asString(rec.code) || "",
+          codeContext: normalizeSnippetContext(rec),
           description: asString(rec.description) || "Tainted data propagated through dataflow path.",
         });
       }
@@ -657,13 +638,14 @@ function buildTaintFlowSteps(
       steps.push({
         stepNumber: steps.length + 1,
         role: "sink",
-        label: "Sink (Vulnerable Function)",
-        subLabel: sinkFn ? `Sink: ${sinkFn}` : "Execution sink",
-        file: firstString([rawSink.file, filePath]) ?? filePath,
-        line: firstNumber([rawSink.line]) ?? line ?? 1,
+        label: "Sink",
+        subLabel: sinkFn ? `Sink: ${sinkFn}` : "Reported sink location",
+        file: firstString([rawSink.file]) ?? "",
+        line: firstNumber([rawSink.line]),
         column: firstNumber([rawSink.column]),
-        codeSnippet: asString(rawSink.snippet) || asString(rawSink.code) || (sinkFn ? `${sinkFn}(...)` : ""),
-        description: asString(rawSink.description) || "Sensitive sink executes with tainted argument.",
+        codeSnippet: asString(rawSink.snippet) || asString(rawSink.code) || "",
+        codeContext: normalizeSnippetContext(rawSink),
+        description: asString(rawSink.description) || "Sink location reported by the scanner.",
       });
     }
 
@@ -694,115 +676,36 @@ function buildTaintFlowSteps(
   return steps;
 }
 
-function buildRemediationPatch(
-  family: string,
-  filePath: string,
-  line: number | null,
-  sinkSnippet?: string
-): RemediationPatch {
-  const upper = family.toUpperCase();
-  const ln = line ?? 42;
+function normalizeSanitizerEvidence(rawEvidence: unknown): SanitizerEvidence[] {
+  return asArray(rawEvidence).flatMap((item) => {
+    const record = asRecord(item);
+    if (!record) return [];
+    const location = asRecord(record.location) ?? record;
+    const type = firstString([record.type, record.kind, record.name]);
+    const functionName = firstString([record.function, record.function_name]);
+    const file = firstString([location.file, location.path]);
+    const line = firstNumber([location.line]);
+    const snippet = firstString([location.snippet, location.code]);
 
-  if (upper.includes("SSRF")) {
-    return {
-      filePath,
-      diffLines: [
-        { type: "context", lineNum: ln - 2, text: "from urllib.parse import urlparse" },
-        { type: "context", lineNum: ln - 1, text: "target = request.args.get('url')" },
-        { type: "remove", lineNum: ln, text: "- response = requests.get(target, timeout=3)" },
-        { type: "add", lineNum: ln, text: "+ # Secure: validate destination URL against domain allowlist" },
-        { type: "add", lineNum: ln + 1, text: "+ if not is_safe_external_url(target):" },
-        { type: "add", lineNum: ln + 2, text: "+     raise SecurityException('SSRF blocked: host not allowed')" },
-        { type: "add", lineNum: ln + 3, text: "+ response = requests.get(target, timeout=3, allow_redirects=False)" },
-      ],
-      explanation: "Validate outbound URLs against a domain allowlist and block requests to internal IP ranges (127.0.0.1, 10.0.0.0/8, 192.168.0.0/16).",
-    };
-  }
+    if (!type && !functionName && !file && line === null && !snippet) return [];
 
-  if (upper.includes("PATH_TRAVERSAL")) {
-    return {
-      filePath,
-      diffLines: [
-        { type: "context", lineNum: ln - 2, text: "@app.route('/download')" },
-        { type: "context", lineNum: ln - 1, text: "def download_file():" },
-        { type: "context", lineNum: ln, text: "    filename = request.args.get('path')" },
-        { type: "add", lineNum: ln + 1, text: "    # Secure: resolve and validate path" },
-        { type: "add", lineNum: ln + 2, text: "    safe_path = os.path.abspath(os.path.join(BASE_DIR, filename))" },
-        { type: "add", lineNum: ln + 3, text: "    # Prevent directory traversal" },
-        { type: "add", lineNum: ln + 4, text: "    if not safe_path.startswith(os.path.abspath(BASE_DIR)):" },
-        { type: "add", lineNum: ln + 5, text: "        raise SecurityException(\"Directory Traversal detected\")" },
-        { type: "remove", lineNum: ln + 6, text: "    filepath = os.path.join(BASE_DIR, filename)" },
-        { type: "remove", lineNum: ln + 7, text: "    return send_file(filepath)" },
-        { type: "add", lineNum: ln + 8, text: "    return send_file(safe_path)" },
-      ],
-      explanation: "This patch uses path normalization and directory boundary validation to prevent path traversal.",
-    };
-  }
-
-  if (upper.includes("COMMAND")) {
-    return {
-      filePath,
-      diffLines: [
-        { type: "context", lineNum: ln - 2, text: "import subprocess, shlex" },
-        { type: "context", lineNum: ln - 1, text: "user_ip = request.form.get('ip')" },
-        { type: "remove", lineNum: ln, text: "- os.system(f'ping -c 1 {user_ip}')" },
-        { type: "add", lineNum: ln, text: "+ # Secure: execute with argv array without shell=True" },
-        { type: "add", lineNum: ln + 1, text: "+ subprocess.run(['ping', '-c', '1', user_ip], check=True, shell=False)" },
-      ],
-      explanation: "Execute external commands via argument lists instead of shell strings to eliminate command injection.",
-    };
-  }
-
-  if (upper.includes("SQL")) {
-    return {
-      filePath,
-      diffLines: [
-        { type: "context", lineNum: ln - 1, text: "user_id = request.args.get('id')" },
-        { type: "remove", lineNum: ln, text: "- cursor.execute(f'SELECT * FROM users WHERE id = {user_id}')" },
-        { type: "add", lineNum: ln, text: "+ # Secure: parameterized query" },
-        { type: "add", lineNum: ln + 1, text: "+ cursor.execute('SELECT * FROM users WHERE id = %s', (user_id,))" },
-      ],
-      explanation: "Adopt parameterized query binding to guarantee user input cannot alter SQL syntax.",
-    };
-  }
-
-  if (upper.includes("DESER")) {
-    return {
-      filePath,
-      diffLines: [
-        { type: "context", lineNum: ln - 1, text: "raw_data = request.get_data()" },
-        { type: "remove", lineNum: ln, text: "- obj = pickle.loads(raw_data)" },
-        { type: "add", lineNum: ln, text: "+ # Secure: use safe serialization format" },
-        { type: "add", lineNum: ln + 1, text: "+ obj = json.loads(raw_data.decode('utf-8'))" },
-      ],
-      explanation: "Replace unpickling with safe structured data interchange (JSON / Protocol Buffers).",
-    };
-  }
-
-  return {
-    filePath,
-    diffLines: [
-      { type: "remove", lineNum: ln, text: `- ${sinkSnippet || "vulnerable_call(input)"}` },
-      { type: "add", lineNum: ln, text: `+ # Secure: validate and sanitize input` },
-      { type: "add", lineNum: ln + 1, text: `+ sanitized_input = sanitize(input)` },
-      { type: "add", lineNum: ln + 2, text: `+ ${sinkSnippet ? sinkSnippet.replace("input", "sanitized_input") : "safe_call(sanitized_input)"}` },
-    ],
-    explanation: "Sanitize and validate all external user inputs prior to invocation of sensitive operations.",
-  };
+    return [{
+      type,
+      function: functionName,
+      file,
+      line,
+      snippet,
+      mitigates: asStringArray(record.mitigates),
+    }];
+  });
 }
 
 function buildMultiAgentLedger(
   rawFinding: JsonRecord,
-  family: string,
   status: TriageStatus,
   confidence: number | null,
   reviews: AgentReview[]
 ): MultiAgentLedger {
-  const conf = confidence ?? 0.94;
-  const isConfirmed = status === "confirmed" || status === "likely";
-  const isSuppressed = status === "suppressed";
-  const upper = family.toUpperCase();
-
   const auditorReview = reviews.find((r) => r.key === "auditor_review");
   const skepticReview = reviews.find((r) => r.key === "skeptic_review");
 
@@ -818,89 +721,30 @@ function buildMultiAgentLedger(
 
   const cleanAuditor = filterCleanNotes(auditorReview?.notes);
   const cleanSkeptic = filterCleanNotes(skepticReview?.notes);
-
-  const defaultAuditorChecks = upper.includes("SSRF")
-    ? [
-        "Untrusted URL parameter reaches outbound HTTP client.",
-        "Can target internal network ranges (127.0.0.1 or cloud metadata).",
-        "Reproducible in local environment.",
-        "High security impact (internal service reconnaissance / data leakage).",
-      ]
-    : upper.includes("COMMAND")
-    ? [
-        "Shell metacharacters (;, |, `) allow arbitrary command execution.",
-        "Input passed directly into system shell without sanitization.",
-        "High security impact (Remote Code Execution).",
-      ]
-    : upper.includes("SQL")
-    ? [
-        "Single quote payload alters query structure.",
-        "Database error or data extraction confirmed.",
-        "High security impact (Data breach).",
-      ]
-    : [
-        "Payload '../../etc/passwd' reliably bypasses weak join.",
-        "Can read arbitrary files on the server.",
-        "Reproducible in local environment.",
-        "High security impact (confidentiality breach).",
-      ];
-
-  const defaultSkepticChecks = isSuppressed
-    ? [
-        "Sanitization guard detected in call graph.",
-        "Input validation prevents dangerous sink invocation.",
-        "Confirmed as False Positive.",
-      ]
-    : upper.includes("SSRF")
-    ? [
-        "No domain or IP allowlist verification detected.",
-        "Outbound request client does not block private IP ranges.",
-        "Confirmed as a real security issue.",
-      ]
-    : [
-        "No sanitizers or early returns detected in scope.",
-        "Data flows directly from request args to dangerous sink.",
-        "No validation, allowlist, or path normalization found.",
-        "Confirmed as a real security issue.",
-      ];
-
-  const auditorChecks = cleanAuditor.length >= 2 ? cleanAuditor : defaultAuditorChecks;
-  const skepticChecks = cleanSkeptic.length >= 2 ? cleanSkeptic : defaultSkepticChecks;
-
   const judgeReview = reviews.find((r) => r.key === "judge_review");
   const verdictSummary =
     firstString([
       judgeReview?.summary,
       rawFinding.explanation,
       rawFinding.message,
-    ]) ||
-    (isSuppressed
-      ? "Skeptic validated defense guards. This is a false positive and safe to mute."
-      : "Validated exploit path. This is a real security issue and should be fixed.");
+    ]) ?? "No final verdict summary was reported.";
+  const recommendation = firstString([
+    getPath(rawFinding, ["triage_decision", "recommendation"]),
+    rawFinding.recommendation,
+    getPath(rawFinding, ["ai_verification", "recommendation"]),
+  ]);
 
   return {
-    auditorTitle: "Auditor Agent (Exploit Analysis)",
-    auditorChecks,
-    skepticTitle: "Skeptic Agent (Verification)",
-    skepticChecks,
-    finalVerdictTitle: "Final Verdict",
-    finalVerdictStatus: isSuppressed ? "FALSE POSITIVE" : isConfirmed ? "CONFIRMED EXPLOIT" : "NEEDS REVIEW",
-    confidence: conf,
-    confidenceText: `High Confidence: ${conf.toFixed(2)}`,
+    auditorTitle: auditorReview?.title || "Auditor Review",
+    auditorChecks: cleanAuditor,
+    skepticTitle: skepticReview?.title || "Skeptic Review",
+    skepticChecks: cleanSkeptic,
+    finalVerdictTitle: "Triage status",
+    finalVerdictStatus: status === "unknown" ? "NOT REPORTED" : status.toUpperCase(),
+    confidence,
+    confidenceText: confidence === null ? "Not reported" : `${Math.round(confidence * 100)}%`,
     summary: verdictSummary,
-    recommendations: upper.includes("SSRF")
-      ? [
-          "Validate outbound URLs against a strict whitelist of allowed domains.",
-          "Block requests to internal IP addresses (127.0.0.1, 169.254.169.254, 10.0.0.0/8).",
-          "Disable HTTP redirects on outbound request clients.",
-          "Run backend worker in a dedicated network zone with egress filtering.",
-        ]
-      : [
-          "Validate and normalize input using secure platform APIs.",
-          "Ensure resolved path/command is strictly constrained.",
-          "Adopt parameterized queries or safe APIs.",
-          "Add automated unit tests for attack payloads.",
-        ],
+    recommendations: recommendation ? [recommendation] : [],
   };
 }
 
@@ -948,6 +792,10 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
   const id =
     firstString([rawFinding.id]) ??
     `${reportId}:${fileName}:${line ?? "?"}:${firstString([rawFinding.type, rawFinding.rule_id]) ?? "finding"}`;
+  const fingerprint = firstString([
+    rawFinding.fingerprint,
+    rawFinding.fingerprint_hash,
+  ]);
   const family =
     firstString([rawFinding.type, rawFinding.vulnerability_type, rawFinding.rule_id]) ??
     "UNKNOWN";
@@ -1092,6 +940,11 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
   const knowledgeCards = collectKnowledgeCards(rawFinding);
   const reasonCodes = collectReasonCodes(rawFinding);
   const reasoningNotes = collectReasoningNotes(rawFinding, agentReviews);
+  const exploitabilityEvidence = uniqueStrings([
+    ...asStringArray(rawFinding.exploitability_evidence),
+    ...asStringArray(getPath(rawFinding, ["evidence", "exploitability_evidence"])),
+    ...asStringArray(getPath(rawFinding, ["triage_decision", "exploitability_evidence"])),
+  ]);
   const manualReviewRequired =
     firstBoolean([
       getPath(rawFinding, ["triage_decision", "manual_review_required"]),
@@ -1110,10 +963,31 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
       rawFinding.cwe_id,
       getPath(rawFinding, ["metadata", "cwe"]),
       getPath(rawFinding, ["metadata", "cwe_id"]),
-    ]) ?? deriveCweId(family);
-  const cvssScore = deriveCvssScore(severity, confidence);
-  const owaspCategory = deriveOwaspCategory(family);
+    ]) ??
+    firstStringArray([
+      rawFinding.cwe,
+      getPath(rawFinding, ["metadata", "cwe"]),
+    ])[0] ??
+    null;
+  const cvssScore = firstNumber([
+    rawFinding.cvss_score,
+    rawFinding.cvssScore,
+    rawFinding.cvss,
+  ]);
+  const owaspCategory =
+    firstString([
+      rawFinding.owasp_category,
+      rawFinding.owaspCategory,
+      rawFinding.owasp,
+    ]) ??
+    firstStringArray([
+      getPath(rawFinding, ["metadata", "owasp"]),
+    ])[0] ??
+    null;
   const taintFlowSteps = buildTaintFlowSteps(rawFinding, filePath, line, family, sinkFunction);
+  const sanitizerEvidence = normalizeSanitizerEvidence(
+    getPath(rawFinding, ["evidence", "sanitizers"]),
+  );
   const rawPatch = (
     rawFinding.remediation_patch ||
     getPath(rawFinding, ["metadata", "remediation_patch"]) ||
@@ -1141,14 +1015,13 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
           text: asString(item.text) || "",
         };
       }),
-      explanation: asString(rawPatch.explanation) || "AI-generated remediation patch.",
+      explanation: asString(rawPatch.explanation) || "No patch explanation was reported.",
     };
-  } else {
-    remediationPatch = buildRemediationPatch(family, filePath, line, sinkFunction ?? undefined);
   }
-  const multiAgentLedger = buildMultiAgentLedger(rawFinding, family, finalStatus, confidence, agentReviews);
+  const multiAgentLedger = buildMultiAgentLedger(rawFinding, finalStatus, confidence, agentReviews);
 
   return {
+    fingerprint,
     id,
     key: `${reportId}:${id}:${filePath}:${line ?? "?"}`,
     ruleId,
@@ -1182,8 +1055,10 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
     workflowRoute,
     agentReviews,
     reasoningNotes,
+    exploitabilityEvidence,
     manualReviewRequired,
     taintFlowSteps,
+    sanitizerEvidence,
     remediationPatch,
     multiAgentLedger,
   };
@@ -1246,15 +1121,19 @@ function normalizeReportMetrics(rawReport: JsonRecord): ReportMetrics {
   const precision = firstNumber([
     getPath(rawReport, ["metrics", "precision"]),
     getPath(rawReport, ["benchmark", "precision"]),
-  ]) ?? 0.914;
+  ]);
   const owaspScore = firstNumber([
     getPath(rawReport, ["metrics", "owasp_score"]),
     getPath(rawReport, ["metrics", "owaspScore"]),
     getPath(rawReport, ["benchmark", "owasp_score"]),
-  ]) ?? 0.765;
+  ]);
   const filesScanned = firstNumber([
     getPath(rawReport, ["metrics", "files_scanned"]),
     getPath(rawReport, ["summary", "files_scanned"]),
+  ]);
+  const durationSeconds = firstNumber([
+    getPath(rawReport, ["metrics", "duration_seconds"]),
+    getPath(rawReport, ["summary", "duration_seconds"]),
   ]);
   const aiEnabled = firstBoolean([
     getPath(rawReport, ["metrics", "ai_enabled"]),
@@ -1267,6 +1146,7 @@ function normalizeReportMetrics(rawReport: JsonRecord): ReportMetrics {
     precision,
     owaspScore,
     filesScanned,
+    durationSeconds,
     aiEnabled,
   };
 }
@@ -1311,11 +1191,21 @@ export function normalizeReport(rawReport: unknown, sourcePath: string): Normali
       getPath(rawReport, ["scan_metadata", "timestamp"]),
       getPath(rawReport, ["metadata", "timestamp"]),
     ]) ?? null;
+  const sourceKind = sourcePath.startsWith("api:")
+    ? "api"
+    : sourcePath.startsWith("imported/")
+      ? "imported"
+      : "filesystem";
+  const scanId = sourceKind === "api"
+    ? firstString([rawReport.scan_id, rawReport.id, sourcePath.slice("api:".length)])
+    : null;
   const reportKind = detectReportKind(rawReport, findings);
 
   return {
     id: reportId,
     sourcePath,
+    sourceKind,
+    scanId,
     shortName,
     target,
     timestamp,
@@ -1334,6 +1224,8 @@ export function normalizeReport(rawReport: unknown, sourcePath: string): Normali
 export function normalizeBackendScanResult(
   result: {
     scan_id: string;
+    project_id?: string;
+    started_at?: string;
     summary: {
       target: string;
       files_scanned: number;
@@ -1360,6 +1252,10 @@ export function normalizeBackendScanResult(
     target: result.summary.target,
     findings,
     errors: result.summary.errors,
+    scan_metadata: {
+      timestamp: result.started_at,
+      target: result.summary.target,
+    },
     workflow_summary: {
       ...(result.workflow_metadata ?? {}),
       ...(result.repo_profile ?? {}),
@@ -1370,12 +1266,19 @@ export function normalizeBackendScanResult(
       ai_enabled: result.ai.enabled,
     },
   };
-  return normalizeReport(rawReport, `api:${result.scan_id}`) ?? {
+  const normalized = normalizeReport(rawReport, `api:${result.scan_id}`);
+  if (normalized) {
+    return { ...normalized, projectId: result.project_id ?? null };
+  }
+  return {
     id: result.scan_id,
     sourcePath: `api:${result.scan_id}`,
+    sourceKind: "api",
+    projectId: result.project_id ?? null,
+    scanId: result.scan_id,
     shortName: result.summary.target.split(/[\\/]/).pop() || "API scan",
     target: result.summary.target,
-    timestamp: new Date().toISOString(),
+    timestamp: result.started_at ?? null,
     scanProfile: "api",
     frameworkHints: [],
     reportKind: "workflow",
@@ -1387,6 +1290,7 @@ export function normalizeBackendScanResult(
     metrics: {
       ...EMPTY_REPORT_METRICS,
       filesScanned: result.summary.files_scanned,
+      durationSeconds: result.summary.duration_seconds ?? null,
       aiEnabled: result.ai.enabled,
     },
   };
@@ -1394,6 +1298,10 @@ export function normalizeBackendScanResult(
 
 export function summarizeReport(report: NormalizedReport): ReportSummaryCard {
   return {
+    scanCompleteness: report.scanCompleteness,
+    projectId: report.projectId,
+    scanId: report.scanId,
+    sourceKind: report.sourceKind,
     id: report.id,
     sourcePath: report.sourcePath,
     shortName: report.shortName,

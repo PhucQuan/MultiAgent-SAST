@@ -1,8 +1,11 @@
 'use client';
 
+import { readScanDefaults } from "@/lib/scan-defaults";
+
 import {
   Suspense,
   startTransition,
+  useCallback,
   useDeferredValue,
   useEffect,
   useEffectEvent,
@@ -10,8 +13,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
-import { X } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import { FindingDetail } from "@/components/finding-detail";
@@ -19,28 +21,20 @@ import { FindingQueue, type QueueFilters } from "@/components/finding-queue";
 import { ReportSidebar, type ReportEntry } from "@/components/report-sidebar";
 import { AppRail } from "@/components/app-rail";
 import { ScanInventory, type ScannedTarget } from "@/components/scan-inventory";
-import { MetaTag } from "@/components/status-badge";
 import { TopBar } from "@/components/top-bar";
 import { DashboardOverviewPage } from "@/components/pages/dashboard-overview-page";
+import { NewScanPage } from "@/components/pages/new-scan-page";
+import { ScanResultsPage } from "@/components/pages/scan-results-page";
+import { VulnerabilityDetailsPage } from "@/components/vulnerability-details-page";
 import { VulnerabilityDeepDivePage } from "@/components/pages/vulnerability-deepdive-page";
 import { CodeBrowserPage } from "@/components/pages/code-browser-page";
 import { AiTriagePage } from "@/components/pages/ai-triage-page";
 import { ReportsPage } from "@/components/pages/reports-page";
 import { IntegrationsPage } from "@/components/pages/integrations-page";
 import { SettingsPage } from "@/components/pages/settings-page";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
-import {
-  describeReportSource,
-  formatDateTime,
-  formatLabel,
-  severityRank,
-  shortenPath,
-  triageRank,
-} from "@/lib/dashboard-ui";
+import { severityRank, triageRank } from "@/lib/dashboard-ui";
 import {
   normalizeBackendScanResult,
   normalizeReport,
@@ -50,11 +44,13 @@ import {
   getBackendScanResults,
   getBackendScanStatus,
   getExportSarifUrl,
-  getExportPatchUrl,
+  listBackendProjects,
   syncReviewerDisposition,
   startBackendScan,
+  type BackendProject,
   type BackendScanJob,
 } from "@/lib/aegis-api";
+import { reportScanId } from "@/lib/report-identity";
 import {
   clearReviewEntry,
   readReviewStore,
@@ -107,7 +103,7 @@ type ScanApiResponse = {
   error?: string;
 };
 
-type ScanJobStatus = "queued" | "running" | "completed" | "failed";
+type ScanJobStatus = "queued" | "running" | "completed" | "partial" | "failed";
 
 type ScanJobProgress = {
   stage: string | null;
@@ -367,107 +363,9 @@ function buildDashboardReportHref(
   return `${pathname}?${params.toString()}`;
 }
 
-function SummaryStatCard({
-  label,
-  value,
-  accent = "default",
-}: {
-  label: string;
-  value: string | number;
-  accent?: "default" | "primary" | "warning";
-}) {
-  return (
-    <div className="rounded-xl border border-border bg-background px-3 py-3">
-      <div className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-        {label}
-      </div>
-      <div
-        className={[
-          "mt-1 num text-[20px] font-semibold tracking-tight",
-          accent === "primary"
-            ? "text-primary"
-            : accent === "warning"
-              ? "text-sev-high"
-              : "text-foreground",
-        ].join(" ")}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function SelectedReportPanel({
-  report,
-  totalFindings,
-  selectedFindings,
-  reviewedLocally,
-}: {
-  report: ReportEntry | null;
-  totalFindings: number;
-  selectedFindings: number;
-  reviewedLocally: number;
-}) {
-  if (!report) {
-    return (
-      <div className="rounded-2xl border border-dashed border-border bg-surface px-4 py-5">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          Current workspace
-        </div>
-        <h2 className="mt-1 text-[18px] font-semibold tracking-tight text-foreground">
-          No report selected
-        </h2>
-        <p className="mt-2 max-w-2xl text-[12.5px] leading-6 text-muted-foreground">
-          Import a JSON report or run a local scan to populate the review queue.
-        </p>
-      </div>
-    );
-  }
-
-  const sourceDescriptor = describeReportSource(report.sourcePath);
-  const actionable = report.triageSummary.confirmed + report.triageSummary.likely;
-
-  return (
-    <div className="rounded-2xl border border-border bg-surface px-4 py-4">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <MetaTag className="border-primary/25 bg-primary/8 text-primary">
-              {sourceDescriptor.label}
-            </MetaTag>
-            <MetaTag>{formatLabel(report.reportKind)}</MetaTag>
-            <MetaTag>{formatLabel(report.scanProfile)}</MetaTag>
-          </div>
-          <h2 className="mt-3 text-[18px] font-semibold tracking-tight text-foreground">
-            {report.shortName}
-          </h2>
-          <p className="mt-1 text-[12.5px] leading-6 text-muted-foreground">
-            {sourceDescriptor.detail}
-          </p>
-          <div className="mt-3 space-y-1 text-[12px] text-muted-foreground">
-            <div className="font-mono">{shortenPath(report.target, 6)}</div>
-            <div>
-              Last updated {formatDateTime(report.timestamp)}
-              {report.frameworkHints.length
-                ? ` | ${report.frameworkHints.map((item) => formatLabel(item)).join(", ")}`
-                : ""}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:min-w-[420px]">
-          <SummaryStatCard label="Total findings" value={totalFindings} />
-          <SummaryStatCard label="Visible now" value={selectedFindings} accent="primary" />
-          <SummaryStatCard label="Actionable" value={actionable} accent="warning" />
-          <SummaryStatCard label="Local memory" value={reviewedLocally} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { requestedReportId, showArchiveReports: initialArchivePreference } =
     readDashboardLocationState(searchParams);
@@ -483,6 +381,12 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   const [loadingWorkspaceReports, setLoadingWorkspaceReports] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [backendProjects, setBackendProjects] = useState<BackendProject[]>([]);
+  const [loadingBackendProjects, setLoadingBackendProjects] = useState(true);
+  const [backendProjectsError, setBackendProjectsError] = useState<string | null>(null);
+  const [historyProjectId, setHistoryProjectId] = useState<string | null>(null);
+  const [historyScanId, setHistoryScanId] = useState<string | null>(null);
+  const [historyResultLoading, setHistoryResultLoading] = useState(false);
   const [reportsMeta, setReportsMeta] = useState(defaultReportsMeta);
   const [reviewStore, setReviewStore] = useState<ReviewerFeedbackStore>(() =>
     hydrated ? readReviewStore() : {},
@@ -493,19 +397,19 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   );
   const [explorerOpen, setExplorerOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
-  const [activeAppTab, setActiveAppTab] = useState<string>("scans");
+  const [activeAppTab, setActiveAppTab] = useState<string>(() => {
+    if (pathname.startsWith("/scans/")) return "scan-results";
+    return searchParams.get("view") || "dashboard";
+  });
   const [selectedQuickFamily, setSelectedQuickFamily] = useState<string | null>(null);
-  const [scanSheetOpen, setScanSheetOpen] = useState(false);
-  const [scanTargetPath, setScanTargetPath] = useState("");
-  const [scanEnableAi, setScanEnableAi] = useState(false);
+  const [scanTargetPath, setScanTargetPath] = useState(() => searchParams.get("target") || "");
+  const [scanEnableAi, setScanEnableAi] = useState(() => readScanDefaults().enableAi);
   const [scanMaxDepth, setScanMaxDepth] = useState("5");
   const [scanJobId, setScanJobId] = useState<string | null>(null);
   const [scanJobStatus, setScanJobStatus] = useState<ScanJobStatus | null>(null);
   const [scanJobProgress, setScanJobProgress] =
     useState<ScanJobProgress>(emptyScanJobProgress);
   const [scanJobLogs, setScanJobLogs] = useState<string[]>([]);
-  const [scanJobResult, setScanJobResult] =
-    useState<ScanApiResponse["scan"] | null>(null);
   const [scanJobError, setScanJobError] = useState<string | null>(null);
   // Keep the server snapshot and the client's first render identical. Persisted
   // inventory is loaded after hydration so it cannot change button/div shape
@@ -517,8 +421,45 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   const appliedLocationStateRef = useRef<string | null>(null);
   const missingLinkedReportRef = useRef<string | null>(null);
   const scannedTargetsLoadedRef = useRef(false);
+  const historyLoadRequestRef = useRef(0);
   const deferredSearch = useDeferredValue(filters.search);
   const scanRunning = scanJobStatus === "queued" || scanJobStatus === "running";
+
+  const refreshBackendProjects = useCallback(async () => {
+    try {
+      setBackendProjects(await listBackendProjects());
+      setBackendProjectsError(null);
+    } catch (error) {
+      setBackendProjectsError(
+        error instanceof Error ? error.message : "Unable to load scan history.",
+      );
+    } finally {
+      setLoadingBackendProjects(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    let cancelled = false;
+    void listBackendProjects()
+      .then((projects) => {
+        if (!cancelled) {
+          setBackendProjects(projects);
+          setBackendProjectsError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setBackendProjectsError(
+            error instanceof Error ? error.message : "Unable to load scan history.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingBackendProjects(false);
+      });
+    return () => { cancelled = true; };
+  }, [hydrated]);
 
   useEffect(() => {
     if (!hydrated || scannedTargetsLoadedRef.current) {
@@ -530,6 +471,8 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       const stored = window.localStorage.getItem("aegis-scan-inventory");
       const parsed = stored ? JSON.parse(stored) : [];
       if (Array.isArray(parsed)) {
+        // The persisted inventory is intentionally loaded after hydration.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setScannedTargets(parsed as ScannedTarget[]);
       }
     } catch {
@@ -721,8 +664,11 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     });
   }, [loadingWorkspaceReports, reportEntries, requestedReportId]);
 
-  const effectiveSelectedReportId =
-    selectedReportId && reportEntries.some((report) => report.id === selectedReportId)
+  const effectiveSelectedReportId = historyProjectId
+    ? historyScanId
+      ? reportEntries.find((report) => report.scanId === historyScanId)?.id ?? null
+      : null
+    : selectedReportId && reportEntries.some((report) => report.id === selectedReportId)
       ? selectedReportId
       : reportEntries[0]?.id ?? null;
 
@@ -735,12 +681,104 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   const shareableWorkspaceReport =
     selectedReportSummary?.origin === "workspace" ? selectedReportSummary : null;
 
-  function handleOpenScanSheet() {
+  function handleSelectHistoryScan(scanId: string, projectId?: string) {
+    const requestId = ++historyLoadRequestRef.current;
+    const project = backendProjects.find((item) => item.id === projectId)
+      ?? backendProjects.find((item) => item.scans.some((scan) => scan.scan_id === scanId));
+    const scan = project?.scans.find((item) => item.scan_id === scanId);
+    setHistoryProjectId(project?.id ?? projectId ?? historyProjectId);
+    setHistoryScanId(scanId);
+    setSelectedFindingKey(null);
+    setReportError(null);
+    setActiveAppTab("scan-results");
+
+    const cachedReport = importedReports.find((report) => report.scanId === scanId);
+    if (cachedReport) {
+      setHistoryResultLoading(false);
+      setSelectedReportId(cachedReport.id);
+      return;
+    }
+
+    setSelectedReportId(null);
+    setLoadedWorkspaceReport(null);
+    if (scan && scan.status !== "completed") {
+      setHistoryResultLoading(false);
+      return;
+    }
+
+    setHistoryResultLoading(true);
+    void getBackendScanResults(scanId)
+      .then((result) => {
+        if (requestId !== historyLoadRequestRef.current) return;
+        const report = normalizeBackendScanResult(result);
+        setImportedReports((current) =>
+          sortByTimestamp([report, ...current.filter((item) => item.id !== report.id)]),
+        );
+        setSelectedReportId(report.id);
+      })
+      .catch((error) => {
+        if (requestId !== historyLoadRequestRef.current) return;
+        setReportError(
+          error instanceof Error ? error.message : "Unable to load the selected scan.",
+        );
+      })
+      .finally(() => {
+        if (requestId === historyLoadRequestRef.current) setHistoryResultLoading(false);
+      });
+  }
+
+  function handleSelectHistoryProject(projectId: string) {
+    ++historyLoadRequestRef.current;
+    const project = backendProjects.find((item) => item.id === projectId);
+    setHistoryProjectId(projectId);
+    const scan = project?.scans.find((item) => item.status === "completed")
+      ?? project?.scans[0];
+    if (scan) {
+      handleSelectHistoryScan(scan.scan_id, projectId);
+      return;
+    }
+
+    setHistoryScanId(null);
+    setSelectedReportId(null);
+    setLoadedWorkspaceReport(null);
+    setSelectedFindingKey(null);
+    setHistoryResultLoading(false);
+    setReportError(null);
+    setActiveAppTab("scan-results");
+  }
+
+  // Mở web lần đầu mà chưa có báo cáo nào: nạp lượt quét xong gần nhất từ backend để mọi tab có dữ liệu ngay.
+  const autoLoadedBackendScanRef = useRef(false);
+  useEffect(() => {
+    if (!hydrated || loadingBackendProjects || loadingWorkspaceReports || autoLoadedBackendScanRef.current) return;
+    if (reportEntries.length > 0) return;
+    const recent = backendProjects
+      .flatMap((project) => project.scans)
+      .filter((scan) => scan.status === "completed")
+      .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""))
+      .slice(0, 10);
+    if (!recent.length) return;
+    autoLoadedBackendScanRef.current = true;
+    void Promise.allSettled(recent.map((scan) => getBackendScanResults(scan.scan_id))).then((outcomes) => {
+      const reports = outcomes.flatMap((outcome) =>
+        outcome.status === "fulfilled" ? [normalizeBackendScanResult(outcome.value)] : [],
+      );
+      if (!reports.length) {
+        autoLoadedBackendScanRef.current = false;
+        return;
+      }
+      setImportedReports((current) => {
+        const ids = new Set(reports.map((report) => report.id));
+        return sortByTimestamp([...reports, ...current.filter((item) => !ids.has(item.id))]);
+      });
+    });
+  }, [hydrated, loadingBackendProjects, loadingWorkspaceReports, backendProjects, reportEntries.length]);
+
+  function handleNavigateToNewScan() {
     if (!scanTargetPath.trim() && selectedReportSummary?.target) {
       setScanTargetPath(selectedReportSummary.target);
     }
-
-    setScanSheetOpen(true);
+    setActiveAppTab("new-scan");
   }
 
   function applyScanJob(job: NonNullable<ScanJobResponse["job"]>) {
@@ -748,7 +786,6 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     setScanJobStatus(job.status);
     setScanJobProgress(job.progress ?? emptyScanJobProgress);
     setScanJobLogs(job.logs ?? []);
-    setScanJobResult(job.result ?? null);
     setScanJobError(job.error ?? null);
   }
 
@@ -774,7 +811,6 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         durationSeconds: result.summary.duration_seconds ?? scanJobProgress.durationSeconds,
       };
       setScanJobProgress(finalProgress);
-      setScanJobResult({ ...job.result, summary: result.summary });
       const apiReport = normalizeBackendScanResult(result);
       const targetPath = result.summary.target;
       const targetName = targetPath.split(/[\\/]/).filter(Boolean).pop() || targetPath;
@@ -798,6 +834,9 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       );
       const nextSelectedReportId = apiReport.id;
 
+      setHistoryProjectId(apiReport.projectId ?? null);
+      setHistoryScanId(result.scan_id);
+      setHistoryResultLoading(false);
       if (nextSelectedReportId) {
         startTransition(() => {
           setSelectedReportId(nextSelectedReportId);
@@ -808,6 +847,8 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         setReportError(null);
       }
       await refreshWorkspaceReports(false);
+      await refreshBackendProjects();
+      setActiveAppTab("scan-results");
 
       const filesScanned = result.summary.files_scanned;
       const findings = result.summary.total_vulnerabilities;
@@ -1060,6 +1101,10 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     null;
 
   function handleSelectReport(reportId: string) {
+    ++historyLoadRequestRef.current;
+    setHistoryProjectId(null);
+    setHistoryScanId(null);
+    setHistoryResultLoading(false);
     startTransition(() => {
       setSelectedReportId(reportId);
       setSelectedFindingKey(null);
@@ -1092,6 +1137,26 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       setDetailOpen(true);
     }
+  }
+
+  function handleSelectFindingByValue(finding: NormalizedFinding) {
+    handleSelectFinding(finding.key);
+  }
+
+  function handleOpenFinding(finding: NormalizedFinding) {
+    if (selectedReportSummary) {
+      const scanId = reportScanId(selectedReportSummary);
+      if (scanId) {
+        const returnHref = `/scans/${encodeURIComponent(scanId)}/findings?report=${encodeURIComponent(selectedReportSummary.id)}`;
+        router.push(
+          `/scans/${encodeURIComponent(scanId)}/findings/${encodeURIComponent(finding.id)}?return=${encodeURIComponent(returnHref)}`,
+        );
+        return;
+      }
+    }
+
+    handleSelectFinding(finding.key);
+    setActiveAppTab("finding-details");
   }
 
   function handleImportRequest() {
@@ -1136,7 +1201,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     const targetPath = scanTargetPath.trim();
     if (!targetPath) {
       toast.error("Target path is required", {
-        description: "Enter a local file or repository path before starting a scan.",
+        description: "Enter a repository folder path before starting a scan.",
       });
       return;
     }
@@ -1154,14 +1219,13 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       message: "Submitting local scan request.",
     });
     setScanJobLogs(["Preparing local scan request..."]);
-    setScanJobResult(null);
     setScanJobError(null);
     handledScanJobRef.current = null;
 
     try {
       const backendJob = await startBackendScan({
         path: targetPath,
-        language: "auto",
+        language: readScanDefaults().language,
         config: {
           enable_ai_verification: scanEnableAi,
           max_analysis_depth: maxDepth,
@@ -1277,7 +1341,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       version: "2.1.0",
       runs: [
         {
-          tool: { driver: { name: "Aegis-SAST", version: "1.0.0" } },
+          tool: { driver: { name: "Veritrace", version: "3.0" } },
           results: allFindings.map((f) => ({
             ruleId: f.ruleId,
             message: { text: f.message },
@@ -1373,41 +1437,6 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     });
   }
 
-  const scanProgressPercent =
-    scanJobProgress.totalFiles &&
-    scanJobProgress.totalFiles > 0 &&
-    scanJobProgress.filesProcessed !== null
-      ? Math.max(
-          0,
-          Math.min(
-            100,
-            Math.round(
-              (scanJobProgress.filesProcessed / scanJobProgress.totalFiles) * 100,
-            ),
-          ),
-        )
-      : null;
-
-  const scanStatusLabel =
-    scanJobStatus === "queued"
-      ? "Queued"
-      : scanJobStatus === "running"
-        ? "Running"
-        : scanJobStatus === "completed"
-          ? "Completed"
-          : scanJobStatus === "failed"
-            ? "Failed"
-            : "Idle";
-
-  const scanStatusClassName =
-    scanJobStatus === "completed"
-      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-      : scanJobStatus === "failed"
-        ? "border-destructive/30 bg-destructive/10 text-destructive"
-        : scanRunning
-          ? "border-primary/25 bg-primary/8 text-primary"
-          : "border-border bg-surface text-muted-foreground";
-
   const explorer = (
     <ReportSidebar
       reports={reportEntries}
@@ -1479,7 +1508,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       {/* Far Left: Slim App Rail */}
       <div className="hidden lg:flex">
         <AppRail
-          activeTab={activeAppTab}
+          activeTab={activeAppTab === "finding-details" ? "scan-results" : activeAppTab}
           onTabChange={setActiveAppTab}
           findingsCount={allFindings.length}
         />
@@ -1487,6 +1516,27 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
 
       {/* Main Workspace Area */}
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
+        <nav className="flex gap-1 overflow-x-auto border-b border-[#e6e8ec] bg-white px-3 py-2 lg:hidden">
+          {[
+            ["dashboard", "Dashboard"],
+            ["new-scan", "Scan"],
+            ["scan-results", "Findings"],
+            ["ai", "AI Triage"],
+            ["settings", "Settings"],
+          ].map(([tab, label]) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveAppTab(tab)}
+              aria-current={activeAppTab === tab ? "page" : undefined}
+              className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11px] font-medium ${
+                activeAppTab === tab ? "bg-[#eef2ff] text-[#3659c9]" : "text-[#737984]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
         {/* TopBar */}
         <TopBar
           report={selectedReportSummary}
@@ -1500,7 +1550,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           onExport={handleExportFeedback}
           onExportSarif={handleExportSarif}
           onExportPatch={handleExportPatch}
-          onRunScan={handleOpenScanSheet}
+          onRunScan={handleNavigateToNewScan}
           copyLinkDisabled={!shareableWorkspaceReport}
           scanPending={scanRunning}
           findings={allFindings}
@@ -1511,11 +1561,63 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         {activeAppTab === "dashboard" ? (
           <DashboardOverviewPage
             reports={reportEntries}
+            projects={backendProjects}
+            onOpenScan={(scanId) => handleSelectHistoryScan(scanId)}
             activeReport={selectedReport}
-            onOpenReport={(p) => handleSelectReport(p)}
+            onOpenReport={(sourcePath) => {
+              const report = reportEntries.find((item) => item.sourcePath === sourcePath || item.id === sourcePath);
+              if (report) handleSelectReport(report.id);
+            }}
             onNavigateTab={setActiveAppTab}
-            onRunScan={handleOpenScanSheet}
+            onRunScan={handleNavigateToNewScan}
             scanPending={scanRunning}
+            loading={loadingWorkspaceReports || loadingSelectedReport}
+            error={listError || reportError}
+          />
+        ) : activeAppTab === "new-scan" ? (
+          <NewScanPage
+            targetPath={scanTargetPath}
+            onTargetPathChange={setScanTargetPath}
+            maxDepth={scanMaxDepth}
+            onMaxDepthChange={setScanMaxDepth}
+            enableAi={scanEnableAi}
+            onEnableAiChange={setScanEnableAi}
+            status={scanJobStatus}
+            progress={scanJobProgress}
+            logs={scanJobLogs}
+            error={scanJobError}
+            scanPending={scanRunning}
+            activeReport={selectedReportSummary}
+            onStart={() => void handleRunScan()}
+            onOpenResults={() => setActiveAppTab("scan-results")}
+          />
+        ) : activeAppTab === "scan-results" ? (
+          <ScanResultsPage
+            report={selectedReport}
+            summary={selectedReportSummary}
+            loading={loadingSelectedReport || loadingWorkspaceReports || historyResultLoading}
+            error={reportError || listError}
+            projects={backendProjects}
+            selectedProjectId={historyProjectId ?? selectedReportSummary?.projectId ?? null}
+            selectedScanId={historyProjectId ? historyScanId : selectedReportSummary?.scanId ?? null}
+            historyLoading={loadingBackendProjects}
+            historyError={backendProjectsError}
+            onSelectProject={handleSelectHistoryProject}
+            onSelectScan={(scanId) => handleSelectHistoryScan(scanId)}
+            onOpenFinding={handleOpenFinding}
+            onExportSarif={handleExportSarif}
+            onRescan={handleNavigateToNewScan}
+          />
+        ) : activeAppTab === "finding-details" && selectedFinding ? (
+          <VulnerabilityDetailsPage
+            key={selectedFinding.key}
+            finding={selectedFinding}
+            projectName={selectedReportSummary?.shortName}
+            scanId={selectedReportSummary ? reportScanId(selectedReportSummary) : null}
+            allFindings={filteredFindings}
+            onBack={() => setActiveAppTab("scan-results")}
+            onSelectFinding={handleSelectFindingByValue}
+            onFalsePositive={() => handleSetDisposition(selectedFinding.key, "false-positive")}
           />
         ) : activeAppTab === "vulnerabilities" ? (
           <VulnerabilityDeepDivePage
@@ -1534,7 +1636,6 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
                 ? pathFilteredFindings[0]?.filePath ?? null
                 : selectedPath
             }
-            onSelectFinding={handleSelectFinding}
             onOpenFindingDeepDive={(f) => {
               handleSelectFinding(f.key);
               setActiveAppTab("vulnerabilities");
@@ -1553,9 +1654,12 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         ) : activeAppTab === "reports" ? (
           <ReportsPage
             reports={reportEntries}
-            onOpenReport={(p) => handleSelectReport(p)}
+            onOpenReport={(sourcePath) => {
+              const report = reportEntries.find((item) => item.sourcePath === sourcePath || item.id === sourcePath);
+              if (report) handleSelectReport(report.id);
+            }}
             onNavigateTab={setActiveAppTab}
-            onRunScan={handleOpenScanSheet}
+            onRunScan={handleNavigateToNewScan}
             scanPending={scanRunning}
           />
         ) : activeAppTab === "integrations" ? (
@@ -1649,242 +1753,6 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           />
         </SheetContent>
       </Sheet>
-
-      {scanSheetOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/45"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setScanSheetOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="run-local-scan-title"
-            className="flex h-full w-full max-w-[460px] flex-col border-l border-border bg-background shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-5">
-              <div>
-                <h2
-                  id="run-local-scan-title"
-                  className="text-left text-[18px] font-semibold text-foreground"
-                >
-                  Run local scan
-                </h2>
-                <p className="mt-2 text-[13px] leading-6 text-muted-foreground">
-                  Trigger the Python scan pipeline from the dashboard, export a
-                  fresh JSON report, and reopen it here automatically. Large
-                  repositories can take several minutes to finish.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setScanSheetOpen(false)}
-                className="rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
-                aria-label="Close scan panel"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
-              <div className={`rounded-lg border px-4 py-3 ${scanStatusClassName}`}>
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.16em]">
-                      Scan status
-                    </div>
-                    <div className="mt-1 text-[15px] font-semibold">
-                      {scanStatusLabel}
-                    </div>
-                  </div>
-
-                  {scanProgressPercent !== null ? (
-                    <div className="text-right">
-                      <div className="num text-[18px] font-semibold">
-                        {scanProgressPercent}%
-                      </div>
-                      <div className="text-[11px] text-current/80">
-                        {scanJobProgress.filesProcessed ?? 0}/
-                        {scanJobProgress.totalFiles ?? 0} files
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/8">
-                  <div
-                    className="h-full rounded-full bg-current transition-[width]"
-                    style={{
-                      width:
-                        scanProgressPercent !== null ? `${scanProgressPercent}%` : "0%",
-                    }}
-                  />
-                </div>
-
-                <div className="mt-3 grid gap-2 text-[12px] sm:grid-cols-2">
-                  <div>
-                    <span className="text-current/75">Stage:</span>{" "}
-                    <span className="font-medium">
-                      {scanJobProgress.stage ?? "not started"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-current/75">Findings:</span>{" "}
-                    <span className="num font-medium">
-                      {scanJobProgress.findings ?? 0}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-current/75">Files scanned:</span>{" "}
-                    <span className="num font-medium">
-                      {scanJobProgress.filesScanned ?? 0}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-current/75">Errors:</span>{" "}
-                    <span className="num font-medium">
-                      {scanJobProgress.errors ?? 0}
-                    </span>
-                  </div>
-                </div>
-
-                {scanJobProgress.message ? (
-                  <p className="mt-3 text-[12px] leading-5 text-current/85">
-                    {scanJobProgress.message}
-                  </p>
-                ) : null}
-
-                {scanJobProgress.currentFile ? (
-                  <p className="mt-2 truncate font-mono text-[11.5px] text-current/80">
-                    {scanJobProgress.currentFile}
-                  </p>
-                ) : null}
-
-                {scanJobStatus === "completed" && scanJobResult?.selectedReportPath ? (
-                  <p className="mt-2 truncate font-mono text-[11.5px] text-current/80">
-                    Report: {scanJobResult.selectedReportPath}
-                  </p>
-                ) : null}
-
-                {scanJobError ? (
-                  <p className="mt-2 text-[12px] leading-5 text-current">
-                    {scanJobError}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                  Target path
-                </div>
-                <Input
-                  autoFocus
-                  value={scanTargetPath}
-                  onChange={(event) => setScanTargetPath(event.target.value)}
-                  placeholder="C:\\path\\to\\repo or examples/vulnerable_rce.py"
-                  className="h-11 rounded-lg border-border bg-surface text-[13px]"
-                  disabled={scanRunning}
-                />
-                <p className="text-[12px] leading-5 text-muted-foreground">
-                  Relative paths resolve from the Aegis-SAST repo root.
-                </p>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
-                <div className="space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                    Max depth
-                  </div>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={scanMaxDepth}
-                    onChange={(event) => setScanMaxDepth(event.target.value)}
-                    className="h-11 rounded-lg border-border bg-surface text-[13px]"
-                    disabled={scanRunning}
-                  />
-                </div>
-
-                <div className="rounded-lg border border-border bg-surface px-4 py-3">
-                  <label className="flex items-start gap-3">
-                    <Checkbox
-                      checked={scanEnableAi}
-                      onCheckedChange={(checked) => setScanEnableAi(checked === true)}
-                      className="mt-0.5"
-                      disabled={scanRunning}
-                    />
-                    <div>
-                      <div className="text-[13px] font-medium text-foreground">
-                        Enable AI triage overlay
-                      </div>
-                      <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
-                        Keep deterministic detection as the source of truth, then
-                        let the language model filter each alert with evidence (configured in .env.local).
-                      </p>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                  Safe defaults
-                </div>
-                <p className="mt-2 text-[12.5px] leading-6 text-foreground">
-                  Directory scans automatically skip common dependency, cache,
-                  and build-output folders such as <code>node_modules</code>,
-                  <code>.venv</code>, <code>.next</code>, and <code>dist</code>.
-                </p>
-                <p className="mt-2 text-[12px] leading-5 text-muted-foreground">
-                  For large codebases like PyTorch, start with AI off and a max
-                  depth of 3.
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-border bg-background">
-                <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                    Live log
-                  </div>
-                  <div className="num text-[11.5px] text-muted-foreground">
-                    {scanJobLogs.length} line{scanJobLogs.length === 1 ? "" : "s"}
-                  </div>
-                </div>
-                <div className="max-h-[240px] overflow-y-auto px-4 py-3 font-mono text-[11.5px] leading-6 text-foreground">
-                  {scanJobLogs.length ? (
-                    scanJobLogs.map((line, index) => (
-                      <div key={`${line}-${index}`} className="break-words">
-                        {line}
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-muted-foreground">
-                      Start a scan to see detector progress and exported artifact logs here.
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap justify-end gap-2 border-t border-border px-5 py-4">
-              <Button
-                variant="outline"
-                onClick={() => setScanSheetOpen(false)}
-              >
-                {scanRunning ? "Hide panel" : "Close"}
-              </Button>
-              <Button
-                onClick={() => void handleRunScan()}
-                disabled={scanRunning || !scanTargetPath.trim()}
-              >
-                {scanRunning ? "Running scan..." : "Start scan"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
 
       <Toaster position="bottom-right" />
     </div>

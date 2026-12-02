@@ -1,189 +1,127 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Bot, Key, Save, Settings, Sliders } from "lucide-react";
+import { useState } from "react";
+import { Bot, Save, Server, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useBackendStatus } from "@/lib/backend-status";
+import { readScanDefaults, writeScanDefaults, type ScanLanguage } from "@/lib/scan-defaults";
 
-const SETTINGS_STORAGE_KEY = "aegis_scanner_settings";
+const API_URL = process.env.NEXT_PUBLIC_AEGIS_API_URL || "http://localhost:8000";
 
 export function SettingsPage() {
-  const [maxDepth, setMaxDepth] = useState("5");
-  const [enableAi, setEnableAi] = useState(true);
-  const [aiModel, setAiModel] = useState("gemini-2.5-pro");
-  const [confidenceThreshold, setConfidenceThreshold] = useState("0.85");
-  const [crossFileTracking, setCrossFileTracking] = useState(true);
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.maxDepth) setMaxDepth(parsed.maxDepth);
-        if (typeof parsed.enableAi === "boolean") setEnableAi(parsed.enableAi);
-        if (parsed.aiModel) setAiModel(parsed.aiModel);
-        if (parsed.confidenceThreshold) setConfidenceThreshold(parsed.confidenceThreshold);
-        if (typeof parsed.crossFileTracking === "boolean") setCrossFileTracking(parsed.crossFileTracking);
-      }
-    } catch {
-      // Ignore JSON error
-    }
-  }, []);
+  const backend = useBackendStatus();
+  const [initial] = useState(readScanDefaults);
+  const [enableAi, setEnableAi] = useState(initial.enableAi);
+  const [language, setLanguage] = useState<ScanLanguage>(initial.language);
+  const aiReady = backend.state === "online" && backend.ai?.configured === true;
 
   const handleSave = () => {
-    try {
-      localStorage.setItem(
-        SETTINGS_STORAGE_KEY,
-        JSON.stringify({
-          maxDepth,
-          enableAi,
-          aiModel,
-          confidenceThreshold,
-          crossFileTracking,
-        }),
-      );
-      toast.success("Settings saved");
-    } catch {
-      toast.error("Failed to persist settings");
-    }
+    writeScanDefaults({ enableAi, language });
+    toast.success("Scan defaults saved", { description: "New scans start with these options." });
   };
 
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto bg-slate-50/50 p-6 dark:bg-[#0b0f19]">
-      <div className="mx-auto w-full max-w-[960px] space-y-6">
-        <div className="flex items-center justify-between">
+    <main className="min-h-0 flex-1 overflow-y-auto bg-[#f5f6f8] p-4 sm:p-6">
+      <div className="mx-auto w-full max-w-3xl space-y-5">
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Settings
-            </h1>
-            <p className="mt-0.5 text-[12.5px] text-slate-500">
-              Taint traversal depth, AI model configuration, and triage thresholds.
-            </p>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">Settings</h1>
+            <p className="mt-0.5 text-[12.5px] text-slate-500">Scan service status and the defaults used for new scans.</p>
           </div>
-
-          <Button
-            onClick={handleSave}
-            className="h-8 gap-1.5 rounded-md bg-blue-600 px-3 text-[12px] font-semibold text-white hover:bg-blue-700"
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span>Save</span>
+          <Button onClick={handleSave} className="gap-2 bg-[#3659c9] text-white hover:bg-[#2f4fb5]">
+            <Save className="h-4 w-4" /> Save
           </Button>
         </div>
 
-        {/* 1. SAST Analysis Engine */}
-        <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4">
-          <div className="flex items-center gap-2 pb-2.5 border-b border-border">
-            <Sliders className="h-4 w-4 text-blue-600" />
-            <h2 className="font-semibold text-[14px] text-slate-900 dark:text-slate-100">
-              Taint analysis parameters
-            </h2>
-          </div>
+        <section className="dashboard-card p-5">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <Server className="h-4 w-4 text-slate-500" /> Scan service
+          </h2>
+          <dl className="mt-4 grid grid-cols-[140px_1fr] gap-y-2.5 text-[13px]">
+            <dt className="text-slate-500">Status</dt>
+            <dd className="font-medium">
+              {backend.state === "online" ? (
+                <span className="text-emerald-700">Online</span>
+              ) : backend.state === "offline" ? (
+                <span className="text-rose-700">Offline. Start it with <code className="rounded bg-slate-100 px-1">python -m aegis serve</code></span>
+              ) : (
+                <span className="text-amber-700">Checking...</span>
+              )}
+            </dd>
+            <dt className="text-slate-500">Address</dt>
+            <dd className="font-mono text-[12px] text-slate-700">{API_URL}</dd>
+            <dt className="text-slate-500">Engine</dt>
+            <dd className="text-slate-700">{backend.state === "online" ? backend.engine : "n/a"}</dd>
+            <dt className="text-slate-500">Languages</dt>
+            <dd className="text-slate-700">{backend.state === "online" ? backend.languages.join(", ") : "n/a"}</dd>
+          </dl>
+        </section>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="text-[12px] font-medium text-slate-700 dark:text-slate-300">
-                Max traversal depth
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="20"
-                value={maxDepth}
-                onChange={(e) => setMaxDepth(e.target.value)}
-                className="h-9 w-full rounded-md border border-border bg-slate-50/80 px-3 font-mono text-[12.5px] text-slate-800 focus:outline-hidden dark:bg-slate-800 dark:text-slate-200"
-              />
-              <p className="text-[11px] text-slate-500">
-                Inter-procedural propagation depth limit.
-              </p>
-            </div>
+        <section className="dashboard-card p-5">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <Bot className="h-4 w-4 text-slate-500" /> AI triage
+          </h2>
+          <dl className="mt-4 grid grid-cols-[140px_1fr] gap-y-2.5 text-[13px]">
+            <dt className="text-slate-500">Model server</dt>
+            <dd className="font-medium">
+              {backend.state !== "online" ? (
+                <span className="text-slate-500">n/a</span>
+              ) : aiReady ? (
+                <span className="text-emerald-700">Configured</span>
+              ) : (
+                <span className="text-amber-700">Not configured</span>
+              )}
+            </dd>
+            <dt className="text-slate-500">Model</dt>
+            <dd className="font-mono text-[12px] text-slate-700">{backend.state === "online" && backend.ai?.model ? backend.ai.model : "n/a"}</dd>
+          </dl>
+          {backend.state === "online" && !aiReady && (
+            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+              Set <code>OPENAI_COMPATIBLE_BASE_URL</code>, <code>OPENAI_COMPATIBLE_API_KEY</code> and <code>OPENAI_COMPATIBLE_MODEL</code> in
+              <code> .env.local</code> on the server, then restart the scan service. Scans without AI still run and report every finding for manual review.
+            </p>
+          )}
+          <p className="mt-3 text-[12px] text-slate-500">
+            The key stays on the server and is never shown here. A finding is only dismissed when the model cites real code as evidence.
+          </p>
+        </section>
 
-            <div className="space-y-1.5">
-              <label className="text-[12px] font-medium text-slate-700 dark:text-slate-300">
-                Python cross-file analysis
-              </label>
-              <div className="flex items-center gap-2.5 pt-2">
-                <input
-                  type="checkbox"
-                  id="crossFile"
-                  checked={crossFileTracking}
-                  onChange={(e) => setCrossFileTracking(e.target.checked)}
-                  className="h-4 w-4 rounded border-border text-blue-600 focus:ring-blue-500"
-                />
-                <label htmlFor="crossFile" className="text-[12.5px] text-slate-700 dark:text-slate-300">
-                  Track imports across module boundaries
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 2. AI Multi-Agent Verification */}
-        <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4">
-          <div className="flex items-center gap-2 pb-2.5 border-b border-border">
-            <Bot className="h-4 w-4 text-blue-600" />
-            <h2 className="font-semibold text-[14px] text-slate-900 dark:text-slate-100">
-              AI verification engine
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="text-[12px] font-medium text-slate-700 dark:text-slate-300">
-                Verification model
-              </label>
+        <section className="dashboard-card p-5">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <SlidersHorizontal className="h-4 w-4 text-slate-500" /> Scan defaults
+          </h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="block text-[13px]">
+              <span className="font-medium text-slate-700">Language</span>
               <select
-                value={aiModel}
-                onChange={(e) => setAiModel(e.target.value)}
-                className="h-9 w-full rounded-md border border-border bg-slate-50/80 px-3 text-[12.5px] text-slate-800 focus:outline-hidden dark:bg-slate-800 dark:text-slate-200"
+                value={language}
+                onChange={(event) => setLanguage(event.target.value as ScanLanguage)}
+                className="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-slate-900"
               >
-                <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
-                <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-                <option value="claude-3-7-sonnet">Claude 3.7 Sonnet</option>
-                <option value="gpt-4o">GPT-4o</option>
+                <option value="auto">Detect automatically</option>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
               </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[12px]">
-                <label className="font-medium text-slate-700 dark:text-slate-300">
-                  Confidence threshold
-                </label>
-                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
-                  {confidenceThreshold}
-                </span>
-              </div>
+            </label>
+            <label className={`flex items-start gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-[13px] ${aiReady ? "" : "opacity-60"}`}>
               <input
-                type="range"
-                min="0.5"
-                max="0.99"
-                step="0.05"
-                value={confidenceThreshold}
-                onChange={(e) => setConfidenceThreshold(e.target.value)}
-                className="w-full accent-blue-600 pt-2"
+                type="checkbox"
+                checked={enableAi && aiReady}
+                disabled={!aiReady}
+                onChange={(event) => setEnableAi(event.target.checked)}
+                className="mt-0.5"
               />
-              <div className="flex justify-between text-[10.5px] text-slate-400">
-                <span>0.50</span>
-                <span>0.85 (default)</span>
-                <span>0.99</span>
-              </div>
-            </div>
+              <span>
+                <span className="font-medium text-slate-800">Use AI triage by default</span>
+                <span className="mt-0.5 block text-[12px] text-slate-500">
+                  {aiReady ? "Filters false positives with cited evidence." : "Available once a model server is configured."}
+                </span>
+              </span>
+            </label>
           </div>
-
-          {/* API Key Status */}
-          <div className="rounded-md border border-border bg-slate-50/60 p-3 dark:bg-slate-950/40 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <Key className="h-4 w-4 text-slate-500" />
-              <div className="text-[12px] text-slate-600 dark:text-slate-400">
-                Key configured via <code className="font-mono text-slate-800 dark:text-slate-200">GEMINI_API_KEY</code>
-              </div>
-            </div>
-
-            <span className="rounded-md border border-border bg-white px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              Active
-            </span>
-          </div>
-        </div>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }

@@ -25,7 +25,7 @@ def to_sarif(items: list[tuple[Finding, Verdict]]) -> dict:
             res["suppressions"] = [{"kind": "external", "status": "accepted", "justification": v.reasoning[:500]}]
         results.append(res)
     return {"version": "2.1.0", "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-            "runs": [{"tool": {"driver": {"name": "aegis", "version": "3.0.0", "rules": list(rules.values())}},
+            "runs": [{"tool": {"driver": {"name": "Veritrace", "version": "3.0.0", "rules": list(rules.values())}},
                       "results": results}]}
 
 

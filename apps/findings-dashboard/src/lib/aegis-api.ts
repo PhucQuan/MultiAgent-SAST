@@ -1,5 +1,10 @@
+import { requireScanId } from "./report-identity";
+
 /**
- * API client for interacting with the Aegis-SAST FastAPI backend (http://localhost:8000).
+ * API client for the Aegis-SAST FastAPI backend.
+ *
+ * Set NEXT_PUBLIC_AEGIS_API_URL for a deployed backend. The localhost value
+ * is only a development default and is centralized here.
  */
 
 export interface BackendScanConfig {
@@ -10,10 +15,16 @@ export interface BackendScanConfig {
   exclude_dir_names?: string[];
   exclude_globs?: string[];
   scan_engine?: "deterministic" | "semgrep";
-  rule_profile?: "auto" | "semgrep-oss" | "semgrep-oss-full";
+  rule_profile?:
+    | "auto"
+    | "semgrep-python-core4"
+    | "semgrep-python-ssrf"
+    | "semgrep-oss-full"
+    | "semgrep-community-python";
+  allow_deterministic_fallback?: boolean;
 }
 
-export type BackendScanStatus = "queued" | "running" | "completed" | "failed";
+export type BackendScanStatus = "queued" | "running" | "completed" | "partial" | "failed";
 
 export interface StartBackendScanRequest {
   path: string;
@@ -24,11 +35,17 @@ export interface StartBackendScanRequest {
 
 export interface BackendScanJob {
   scan_id: string;
+  project_id?: string;
+  scanned_files?: string[];
+  target_path?: string;
+  target_type?: string;
+  config?: BackendScanConfig;
   status: BackendScanStatus;
   started_at: string;
   finished_at?: string | null;
   progress: Array<Record<string, unknown>>;
   result?: {
+    finding_counts?: {total:number;actionable:number;suppressed:number};
     summary: {
       target: string;
       files_scanned: number;
@@ -49,6 +66,10 @@ export interface BackendScanJob {
 
 export interface BackendScanResult {
   scan_id: string;
+  project_id?: string;
+  started_at?: string;
+  finished_at?: string | null;
+  scanned_files?: string[];
   summary: {
     target: string;
     files_scanned: number;
@@ -70,8 +91,54 @@ export interface BackendScanResult {
   };
 }
 
+export interface BackendProjectScan {
+  scan_id: string;
+  project_id: string;
+  started_at: string | null;
+  finished_at: string | null;
+  status: BackendScanStatus;
+  files_scanned: number | null;
+  total_findings: number | null;
+  by_severity: Record<string, number>;
+  error: string | null;
+}
+
+export interface BackendProject {
+  id: string;
+  name: string;
+  path: string;
+  created_at: string | null;
+  last_scanned_at: string | null;
+  languages: string[];
+  scans: BackendProjectScan[];
+}
+
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_AEGIS_API_URL || "http://localhost:8000";
+
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      signal: init?.signal ?? AbortSignal.timeout(30000),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Network request failed.";
+    throw new Error(`Aegis backend is unavailable: ${message}`);
+  }
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Aegis backend request failed (${response.status}): ${errorText}`);
+  }
+
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new Error("Aegis backend returned invalid JSON.");
+  }
+}
 
 /**
  * Start a new scan via the FastAPI backend.
@@ -79,22 +146,13 @@ const API_BASE_URL =
 export async function startBackendScan(
   payload: StartBackendScanRequest,
 ): Promise<BackendScanJob> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/scan`, {
+  return requestJson<BackendScanJob>(`${API_BASE_URL}/api/v1/scan`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(payload),
   });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(
-      `Failed to start backend scan (${response.status}): ${errorText}`,
-    );
-  }
-
-  return (await response.json()) as BackendScanJob;
 }
 
 /**
@@ -103,18 +161,10 @@ export async function startBackendScan(
 export async function getBackendScanStatus(
   scanId: string,
 ): Promise<BackendScanJob> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/scan/${scanId}/status`, {
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return requestJson<BackendScanJob>(`${API_BASE_URL}/api/v1/scan/${validScanId}/status`, {
     cache: "no-store",
   });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(
-      `Failed to fetch scan status (${response.status}): ${errorText}`,
-    );
-  }
-
-  return (await response.json()) as BackendScanJob;
 }
 
 /**
@@ -123,42 +173,73 @@ export async function getBackendScanStatus(
 export async function getBackendScanResults(
   scanId: string,
 ): Promise<BackendScanResult> {
-  const response = await fetch(
-    `${API_BASE_URL}/api/v1/scan/${scanId}/results`,
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return requestJson<BackendScanResult>(
+    `${API_BASE_URL}/api/v1/scan/${validScanId}/results`,
     {
       cache: "no-store",
     },
   );
+}
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(
-      `Failed to fetch scan results (${response.status}): ${errorText}`,
-    );
+export interface BackendStatus {
+  status: string;
+  engine: string;
+  languages: string[];
+  ai?: { configured: boolean; model: string | null };
+}
+
+/** Hỏi backend còn sống không; dùng cho chỉ báo trạng thái ở thanh bên. */
+export async function getBackendStatus(): Promise<BackendStatus> {
+  return requestJson<BackendStatus>(`${API_BASE_URL}/api/v1/status`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(4000),
+  });
+}
+
+export async function listBackendProjects(): Promise<BackendProject[]> {
+  const response = await requestJson<{ projects: BackendProject[] }>(
+    `${API_BASE_URL}/api/v1/projects`,
+    { cache: "no-store" },
+  );
+  return response.projects;
+}
+
+export async function listBackendProjectScans(
+  projectId: string,
+): Promise<BackendProjectScan[]> {
+  if (!/^project_[0-9a-f]{24}$/.test(projectId)) {
+    throw new Error("A valid project ID is required.");
   }
-
-  return (await response.json()) as BackendScanResult;
+  const response = await requestJson<{ scans: BackendProjectScan[] }>(
+    `${API_BASE_URL}/api/v1/projects/${encodeURIComponent(projectId)}/scans`,
+    { cache: "no-store" },
+  );
+  return response.scans;
 }
 
 /**
  * Get download URL for standardized SARIF v2.1.0 report.
  */
 export function getExportSarifUrl(scanId: string): string {
-  return `${API_BASE_URL}/api/v1/scan/${scanId}/export/sarif`;
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return `${API_BASE_URL}/api/v1/scan/${validScanId}/export/sarif`;
 }
 
 /**
  * Get download URL for Markdown summary report.
  */
 export function getExportMarkdownUrl(scanId: string): string {
-  return `${API_BASE_URL}/api/v1/scan/${scanId}/export/markdown`;
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return `${API_BASE_URL}/api/v1/scan/${validScanId}/export/markdown`;
 }
 
 /**
  * Get download URL for Unified Diff patch document.
  */
 export function getExportPatchUrl(scanId: string): string {
-  return `${API_BASE_URL}/api/v1/scan/${scanId}/export/patch`;
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return `${API_BASE_URL}/api/v1/scan/${validScanId}/export/patch`;
 }
 
 /**
@@ -169,8 +250,7 @@ export async function syncReviewerDisposition(
   disposition: string,
   note?: string,
 ): Promise<void> {
-  try {
-    await fetch(
+    const response = await fetch(
       `${API_BASE_URL}/api/v1/findings/${encodeURIComponent(fingerprint)}/disposition`,
       {
         method: "POST",
@@ -182,8 +262,29 @@ export async function syncReviewerDisposition(
         }),
       },
     );
-  } catch {
-    // Graceful offline fallback
-  }
+    if (!response.ok) throw new Error(`Reviewer sync failed (${response.status}).`);
 }
 
+export async function getWorkspaceReport(sourcePath: string): Promise<unknown> {
+  const response = await fetch(`/api/reports?path=${encodeURIComponent(sourcePath)}`, {
+    cache: "no-store", signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) throw new Error(`Unable to load report (${response.status}).`);
+  const data = await response.json();
+  if (!data.report || !Array.isArray(data.report.findings)) throw new Error("Invalid report response.");
+  return data;
+}
+
+export async function getBackendSarif(scanId: string): Promise<unknown> {
+  const response = await fetch(getExportSarifUrl(scanId), { signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error(`SARIF export failed (${response.status}).`);
+  const data = await response.json();
+  if (data.version !== "2.1.0" || !Array.isArray(data.runs)) throw new Error("Invalid SARIF response.");
+  return data;
+}
+
+export async function listBackendScans(): Promise<BackendScanJob[]> {
+  return requestJson<BackendScanJob[]>(`${API_BASE_URL}/api/v1/scans`, {
+    cache: "no-store",
+  });
+}

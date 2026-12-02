@@ -7,6 +7,7 @@ Mọi lượt quét đi qua cùng một dịch vụ (scan_service) nên kết qu
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
@@ -28,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 STRATEGIES = {"S0": "Không lọc (như SAST truyền thống)",
               "S1": "Lọc có bằng chứng bằng mô hình (khuyến nghị)"}
 
-app = FastAPI(title="Aegis-SAST", version="3.0", docs_url="/api/docs", redoc_url=None)
+app = FastAPI(title="Veritrace", version="3.0", docs_url="/api/docs", redoc_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=os.environ.get(
     "AEGIS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3100,http://127.0.0.1:3100").split(","),
     allow_methods=["*"], allow_headers=["*"])
@@ -59,24 +60,33 @@ def _write(sid: str, job: dict) -> None:
     d = _dir(sid)
     d.mkdir(parents=True, exist_ok=True)
     with _LOCK:
-        (d / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
+        temp_path = d / f".job.{threading.get_ident()}.tmp"
+        temp_path.write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
+        temp_path.replace(d / "job.json")
 
 
 def _now() -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
-def _start(target: Path, enable_ai: bool) -> dict:
+def _project_id(target: str | Path) -> str:
+    canonical = os.path.normcase(str(Path(target).expanduser().resolve()))
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
+    return f"project_{digest}"
+
+
+def _start(target: Path, enable_ai: bool, language: str | None = None) -> dict:
     sid = f"{''.join(c if c.isalnum() else '_' for c in target.name)}_{int(time.time())}_{uuid.uuid4().hex[:6]}"
     job = {"scan_id": sid, "status": "queued", "started_at": _now(), "finished_at": None, "target": str(target),
-           "enable_ai": enable_ai, "progress": [{"stage": "queued", "message": "Đã xếp hàng lượt quét.", "timestamp": _now()}],
+           "project_id": _project_id(target), "enable_ai": enable_ai, "language": language,
+           "progress": [{"stage": "queued", "message": "Đã xếp hàng lượt quét.", "timestamp": _now()}],
            "result": None, "error": None}
     _write(sid, job)
-    threading.Thread(target=_run, args=(sid, target, enable_ai), daemon=True).start()
+    threading.Thread(target=_run, args=(sid, target, enable_ai, language), daemon=True).start()
     return job
 
 
-def _run(sid: str, target: Path, enable_ai: bool) -> None:
+def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -> None:
     from ..report import to_sarif
     from .scan_service import run_scan
 
@@ -89,8 +99,9 @@ def _run(sid: str, target: Path, enable_ai: bool) -> None:
         _write(sid, job)
 
     try:
-        res = run_scan(target, enable_ai, progress)
+        res = run_scan(target, enable_ai, progress, language=language)
         report, items = res["report"], res["items"]
+        _attach_source_contexts(report, target)
         d = _dir(sid)
         summary = dict(report["summary"])
         (d / "aegis.sarif").write_text(json.dumps(to_sarif(items), ensure_ascii=False, indent=1), encoding="utf-8")
@@ -113,6 +124,7 @@ def _run(sid: str, target: Path, enable_ai: bool) -> None:
 # ---- API cho bảng điều khiển -------------------------------------------------------------------
 class ScanConfig(BaseModel):
     enable_ai_verification: bool | None = None
+    language: str | None = None          # python hoặc java; bỏ trống thì tự nhận theo số tệp nguồn
 
 
 class ScanRequest(BaseModel):
@@ -120,7 +132,18 @@ class ScanRequest(BaseModel):
     target: str | None = None
     repo_path: str | None = None
     strategy: str | None = None          # dùng cho trang gọn: S0 hoặc S1
+    language: str | None = None          # python, java hoặc auto (mặc định: tự nhận)
     config: ScanConfig | None = None
+
+
+def _requested_language(req: ScanRequest) -> str | None:
+    """Ngôn ngữ người dùng chọn; auto hoặc bỏ trống nghĩa là để dịch vụ tự nhận theo tệp nguồn."""
+    raw = req.language or (req.config.language if req.config else None)
+    if raw is None or raw.strip().lower() in {"", "auto"}:
+        return None
+    if raw.strip().lower() not in {"python", "java"}:
+        raise HTTPException(400, "Ngôn ngữ chưa được hỗ trợ (chỉ python hoặc java)")
+    return raw.strip().lower()
 
 
 def _target(req: ScanRequest) -> Path:
@@ -135,12 +158,85 @@ def _target(req: ScanRequest) -> Path:
 
 
 def _job_view(job: dict) -> dict:
-    return {k: job[k] for k in ("scan_id", "status", "started_at", "finished_at", "progress", "result", "error")}
+    view = {k: job[k] for k in ("scan_id", "status", "started_at", "finished_at", "progress", "result", "error")}
+    view["project_id"] = job.get("project_id") or _project_id(job["target"])
+    return view
+
+
+def _saved_jobs() -> list[dict]:
+    jobs = []
+    for path in _store().glob("*/job.json"):
+        job = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(job, dict) and isinstance(job.get("target"), str):
+            job.setdefault("scan_id", path.parent.name)
+            jobs.append(job)
+    return jobs
+
+
+def _scan_history_item(job: dict) -> dict:
+    result = job.get("result") or {}
+    summary = result.get("summary") or {}
+    counts = result.get("counts") or {}
+    return {
+        "scan_id": job["scan_id"],
+        "project_id": job.get("project_id") or _project_id(job["target"]),
+        "started_at": job.get("started_at"),
+        "finished_at": job.get("finished_at"),
+        "status": job.get("status", "failed"),
+        "files_scanned": summary.get("files_scanned"),
+        "total_findings": summary.get("total_vulnerabilities", counts.get("kept")),
+        "by_severity": summary.get("by_severity", {}),
+        "error": job.get("error"),
+    }
+
+
+def _project_history() -> list[dict]:
+    projects: dict[str, dict] = {}
+    for job in _saved_jobs():
+        project_id = job.get("project_id") or _project_id(job["target"])
+        target = Path(job["target"])
+        project = projects.setdefault(project_id, {
+            "id": project_id,
+            "name": target.name or str(target),
+            "path": str(target),
+            "created_at": job.get("started_at"),
+            "last_scanned_at": job.get("started_at"),
+            "languages": [],
+            "scans": [],
+        })
+        started_at = job.get("started_at")
+        if started_at and (not project["created_at"] or started_at < project["created_at"]):
+            project["created_at"] = started_at
+        if started_at and (not project["last_scanned_at"] or started_at > project["last_scanned_at"]):
+            project["last_scanned_at"] = started_at
+        project["scans"].append(_scan_history_item(job))
+
+        report_path = _dir(job["scan_id"]) / "report.json"
+        if report_path.is_file():
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            for finding in report.get("findings", []):
+                language = finding.get("language")
+                if isinstance(language, str) and language and language not in project["languages"]:
+                    project["languages"].append(language)
+
+    for project in projects.values():
+        project["scans"].sort(key=lambda scan: scan.get("started_at") or "", reverse=True)
+        project["languages"].sort()
+    return sorted(projects.values(), key=lambda project: project.get("last_scanned_at") or "", reverse=True)
+
+
+def _ai_status() -> dict:
+    """Mô hình lọc đã được cấu hình chưa. Chỉ trả tên mô hình, không bao giờ trả khóa hay địa chỉ máy chủ."""
+    from ..llm.client import load_env
+
+    env = load_env(".env", ".env.local")
+    ready = bool(env.get("OPENAI_COMPATIBLE_MODEL") and env.get("OPENAI_COMPATIBLE_BASE_URL"))
+    return {"configured": ready, "model": env.get("OPENAI_COMPATIBLE_MODEL") if ready else None}
 
 
 @app.get("/api/v1/status")
 def status():
-    return {"status": "ok", "engine": "aegis-v3", "languages": ["python", "java"]}
+    return {"status": "ok", "engine": "aegis-v3", "languages": ["python", "java"], "ai": _ai_status()}
 
 
 @app.post("/api/v1/scan")
@@ -148,7 +244,31 @@ def start_scan(req: ScanRequest):
     if req.strategy is not None and req.strategy not in STRATEGIES:
         raise HTTPException(400, "Chiến lược không hợp lệ")
     enable_ai = req.strategy == "S1" if req.strategy else bool(req.config and req.config.enable_ai_verification)
-    return JSONResponse(_job_view(_start(_target(req), enable_ai)))
+    language = _requested_language(req)
+    return JSONResponse(_job_view(_start(_target(req), enable_ai, language)))
+
+
+@app.get("/api/v1/projects")
+def list_projects():
+    return {"projects": _project_history()}
+
+
+@app.get("/api/v1/projects/{project_id}")
+def get_project(project_id: str):
+    if not project_id.startswith("project_") or len(project_id) != 32 or any(
+        char not in "0123456789abcdef" for char in project_id[8:]
+    ):
+        raise HTTPException(404, "không có dự án này")
+    project = next((item for item in _project_history() if item["id"] == project_id), None)
+    if project is None:
+        raise HTTPException(404, "không có dự án này")
+    return project
+
+
+@app.get("/api/v1/projects/{project_id}/scans")
+def list_project_scans(project_id: str):
+    project = get_project(project_id)
+    return {"project_id": project_id, "scans": project["scans"]}
 
 
 @app.get("/api/v1/scan/{sid}/status")
@@ -162,7 +282,9 @@ def scan_results(sid: str):
     if job["status"] != "completed":
         raise HTTPException(409, "Lượt quét chưa xong")
     report = json.loads((_dir(sid) / "report.json").read_text(encoding="utf-8"))
-    return {"scan_id": sid, "summary": report["summary"], "findings": report["findings"], "evidence_bundles": [],
+    return {"scan_id": sid, "project_id": job.get("project_id") or _project_id(job["target"]),
+            "started_at": job.get("started_at"), "finished_at": job.get("finished_at"),
+            "summary": report["summary"], "findings": report["findings"], "evidence_bundles": [],
             "triage_records": [], "repo_profile": {"target": job["target"], "timestamp": job["finished_at"]},
             "workflow_metadata": report["workflow_summary"],
             "ai": {"requested": job["enable_ai"], "enabled": job["enable_ai"], "error": None}}
@@ -189,7 +311,7 @@ def export_markdown(sid: str):
 @app.get("/api/v1/scan/{sid}/export/patch")
 def export_patch(sid: str):
     _read(sid)
-    return PlainTextResponse("# Aegis-SAST chưa sinh bản vá tự động; xem mục gợi ý sửa của từng cảnh báo.\n",
+    return PlainTextResponse("# Veritrace chưa sinh bản vá tự động; xem mục gợi ý sửa của từng cảnh báo.\n",
                              media_type="text/x-diff")
 
 
@@ -237,14 +359,56 @@ def list_scans():
 
 
 def _snippet(root: Path, rel: str, line: int, radius: int = 6) -> dict | None:
-    try:
-        p = (root / rel).resolve()
-        p.relative_to(root.resolve())  # chặn đường dẫn thoát khỏi thư mục đã quét
-        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
-    except (ValueError, OSError):
+    if line < 1:
+        return None
+    lines = _source_lines(root, rel)
+    if lines is None or line > len(lines):
         return None
     a, b = max(1, line - radius), min(len(lines), line + radius)
     return {"start": a, "line": line, "code": lines[a - 1:b]}
+
+
+def _source_lines(root: Path, rel: str) -> list[str] | None:
+    try:
+        resolved_root = root.resolve()
+        path = (resolved_root / rel).resolve()
+        path.relative_to(resolved_root)  # chặn đường dẫn thoát khỏi thư mục đã quét
+        return path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except (ValueError, OSError, RuntimeError):
+        return None
+
+
+def _attach_source_contexts(report: dict, root: Path) -> None:
+    nodes_by_file: dict[str, list[dict]] = {}
+    for finding in report.get("findings", []):
+        evidence = finding.get("evidence") if isinstance(finding, dict) else None
+        if not isinstance(evidence, dict):
+            continue
+        nodes = [evidence.get("source"), *evidence.get("intermediate_steps", []), evidence.get("sink")]
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            file_path, line = node.get("file"), node.get("line")
+            if isinstance(file_path, str) and isinstance(line, int) and not isinstance(line, bool) and line > 0:
+                nodes_by_file.setdefault(file_path, []).append(node)
+
+    for file_path, nodes in nodes_by_file.items():
+        lines = _source_lines(root, file_path)
+        if lines is None:
+            continue
+        for node in nodes:
+            focus_line = node["line"]
+            if focus_line > len(lines):
+                continue
+            start_line = max(1, focus_line - 8)
+            end_line = min(len(lines), focus_line + 8)
+            node["context"] = {
+                "file": file_path,
+                "focus_line": focus_line,
+                "start_line": start_line,
+                "end_line": end_line,
+                "lines": lines[start_line - 1:end_line],
+            }
 
 
 @app.get("/api/scans/{sid}")
@@ -266,7 +430,7 @@ def get_scan(sid: str):
             "refs": [r[5:] for r in f["triage_decision"]["reason_codes"] if r.startswith("cite:")],
             "snippet": _snippet(root, f["file"], f["line"])} for f in report["findings"]]
     order = {"true_positive": 0, "abstain": 1, "false_positive": 2}
-    out.sort(key=lambda r: (order.get(r["label"], 1), -r["confidence"]))
+    out.sort(key=lambda r: (order.get(r["label"], 1), -(r["confidence"] or 0)))
     return {"meta": meta, "findings": out}
 
 
@@ -287,5 +451,5 @@ def evaluation():
 def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
     import uvicorn
 
-    print(f"Aegis-SAST: mở http://{host}:{port} (API cho bảng điều khiển ở cùng cổng)")
+    print(f"Veritrace: mở http://{host}:{port} (API cho bảng điều khiển ở cùng cổng)")
     uvicorn.run(app, host=host, port=port, log_level="warning")
