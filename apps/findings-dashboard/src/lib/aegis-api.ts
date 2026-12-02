@@ -156,6 +156,44 @@ export async function startBackendScan(
 }
 
 /**
+ * Upload a zip of source code and start a scan. Uses XMLHttpRequest because fetch cannot report upload progress.
+ */
+export function startBackendUploadScan(
+  file: File,
+  options: { enableAi: boolean; language: string },
+  onProgress?: (percent: number) => void,
+): Promise<BackendScanJob> {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("strategy", options.enableAi ? "S1" : "S0");
+    form.append("language", options.language);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_BASE_URL}/api/v1/scan/upload`);
+    xhr.timeout = 600000;
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+    };
+    xhr.onerror = () => reject(new Error("Aegis backend is unavailable. Start it with: python -m aegis serve"));
+    xhr.ontimeout = () => reject(new Error("The upload timed out."));
+    xhr.onload = () => {
+      let body: { detail?: unknown } & Partial<BackendScanJob> = {};
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        // fall through to the status check
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(body as BackendScanJob);
+      } else {
+        reject(new Error(typeof body.detail === "string" ? body.detail : `Upload failed (${xhr.status}).`));
+      }
+    };
+    xhr.send(form);
+  });
+}
+
+/**
  * Poll scan status and live progress events.
  */
 export async function getBackendScanStatus(

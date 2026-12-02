@@ -23,7 +23,8 @@ import { AppRail } from "@/components/app-rail";
 import { ScanInventory, type ScannedTarget } from "@/components/scan-inventory";
 import { TopBar } from "@/components/top-bar";
 import { DashboardOverviewPage } from "@/components/pages/dashboard-overview-page";
-import { NewScanPage } from "@/components/pages/new-scan-page";
+import { NewScanPage, type ScanSourceMode } from "@/components/pages/new-scan-page";
+import { toScanEvents, type ScanEvent } from "@/lib/scan-events";
 import { ScanResultsPage } from "@/components/pages/scan-results-page";
 import { VulnerabilityDetailsPage } from "@/components/vulnerability-details-page";
 import { VulnerabilityDeepDivePage } from "@/components/pages/vulnerability-deepdive-page";
@@ -47,6 +48,7 @@ import {
   listBackendProjects,
   syncReviewerDisposition,
   startBackendScan,
+  startBackendUploadScan,
   type BackendProject,
   type BackendScanJob,
 } from "@/lib/aegis-api";
@@ -131,6 +133,7 @@ type ScanJobResponse = {
     finishedAt: string | null;
     progress: ScanJobProgress;
     logs: string[];
+    events?: Array<Record<string, unknown>>;
     result: ScanApiResponse["scan"] | null;
     error: string | null;
   };
@@ -239,6 +242,7 @@ function backendJobToUiJob(job: BackendScanJob): NonNullable<ScanJobResponse["jo
     logs: job.progress
       .map((event) => stringValueForEvent(event))
       .filter((message): message is string => Boolean(message)),
+    events: job.progress,
     result: null,
     error: job.error ?? null,
   };
@@ -409,7 +413,11 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   const [scanJobStatus, setScanJobStatus] = useState<ScanJobStatus | null>(null);
   const [scanJobProgress, setScanJobProgress] =
     useState<ScanJobProgress>(emptyScanJobProgress);
-  const [scanJobLogs, setScanJobLogs] = useState<string[]>([]);
+  const [, setScanJobLogs] = useState<string[]>([]);
+  const [scanEvents, setScanEvents] = useState<ScanEvent[]>([]);
+  const [scanSourceMode, setScanSourceMode] = useState<ScanSourceMode>("zip");
+  const [scanZipFile, setScanZipFile] = useState<File | null>(null);
+  const [scanUploadPercent, setScanUploadPercent] = useState<number | null>(null);
   const [scanJobError, setScanJobError] = useState<string | null>(null);
   // Keep the server snapshot and the client's first render identical. Persisted
   // inventory is loaded after hydration so it cannot change button/div shape
@@ -786,6 +794,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     setScanJobStatus(job.status);
     setScanJobProgress(job.progress ?? emptyScanJobProgress);
     setScanJobLogs(job.logs ?? []);
+    if (job.events) setScanEvents(toScanEvents(job.events));
     setScanJobError(job.error ?? null);
   }
 
@@ -1199,6 +1208,37 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
 
   async function handleRunScan() {
     const targetPath = scanTargetPath.trim();
+    if (scanSourceMode === "zip") {
+      if (!scanZipFile) {
+        toast.error("Choose a zip file", { description: "Drop a .zip of the source code before starting a scan." });
+        return;
+      }
+      setScanJobId(null);
+      setScanJobStatus("queued");
+      setScanJobProgress({ ...emptyScanJobProgress, stage: "upload", message: "Uploading archive." });
+      setScanJobLogs([]);
+      setScanEvents([]);
+      setScanJobError(null);
+      setScanUploadPercent(0);
+      handledScanJobRef.current = null;
+      try {
+        const backendJob = await startBackendUploadScan(
+          scanZipFile,
+          { enableAi: scanEnableAi, language: readScanDefaults().language },
+          setScanUploadPercent,
+        );
+        setScanUploadPercent(null);
+        applyScanJob(backendJobToUiJob(backendJob));
+        toast("Archive received", { description: "The scan is running. Follow it in the console." });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unable to upload the archive.";
+        setScanUploadPercent(null);
+        setScanJobStatus("failed");
+        setScanJobError(message);
+        toast.error("Upload failed", { description: message });
+      }
+      return;
+    }
     if (!targetPath) {
       toast.error("Target path is required", {
         description: "Enter a repository folder path before starting a scan.",
@@ -1219,6 +1259,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       message: "Submitting local scan request.",
     });
     setScanJobLogs(["Preparing local scan request..."]);
+    setScanEvents([]);
     setScanJobError(null);
     handledScanJobRef.current = null;
 
@@ -1576,6 +1617,11 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           />
         ) : activeAppTab === "new-scan" ? (
           <NewScanPage
+            sourceMode={scanSourceMode}
+            onSourceModeChange={setScanSourceMode}
+            zipFile={scanZipFile}
+            onZipFileChange={setScanZipFile}
+            uploadPercent={scanUploadPercent}
             targetPath={scanTargetPath}
             onTargetPathChange={setScanTargetPath}
             maxDepth={scanMaxDepth}
@@ -1583,10 +1629,9 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             enableAi={scanEnableAi}
             onEnableAiChange={setScanEnableAi}
             status={scanJobStatus}
-            progress={scanJobProgress}
-            logs={scanJobLogs}
+            events={scanEvents}
             error={scanJobError}
-            scanPending={scanRunning}
+            scanPending={scanRunning || scanUploadPercent !== null}
             activeReport={selectedReportSummary}
             onStart={() => void handleRunScan()}
             onOpenResults={() => setActiveAppTab("scan-results")}

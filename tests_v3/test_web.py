@@ -213,3 +213,67 @@ def test_requested_language_accepts_auto_and_rejects_unknown():
     assert server._requested_language(req(path="x", config=server.ScanConfig(language="python"))) == "python"
     with pytest.raises(HTTPException):
         server._requested_language(req(path="x", language="cobol"))
+
+
+def _zip_bytes(entries: dict[str, str]) -> bytes:
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, text in entries.items():
+            zf.writestr(name, text)
+    return buf.getvalue()
+
+
+def test_upload_zip_scans_and_streams_log(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    app_py = (_project(tmp_path) / "app.py").read_text(encoding="utf-8")
+    data = _zip_bytes({"demo-app/app.py": app_py, "demo-app/node_modules/x/y.js": "1", "demo-app/.git/config": "x"})
+    r = c.post("/api/v1/scan/upload", files={"file": ("demo-app.zip", data, "application/zip")}, data={"strategy": "S0"})
+    assert r.status_code == 200, r.text
+    job = r.json()
+    done = _wait(c, job["scan_id"])
+    assert done["status"] == "completed", done
+    stages = [e["stage"] for e in done["progress"]]
+    assert stages[:2] == ["upload", "upload"] and {"detect", "evidence", "triage", "complete"} <= set(stages)
+    assert all("level" in e for e in done["progress"])
+    assert any(e["stage"] == "triage" and e.get("total") == e.get("triaged") for e in done["progress"])
+    res = c.get(f"/api/v1/scan/{job['scan_id']}/results").json()
+    assert any(f["type"] == "COMMAND_INJECTION" and f["file"] == "app.py" for f in res["findings"])
+    (proj,) = c.get("/api/v1/projects").json()["projects"]
+    assert proj["name"] == "demo-app" and proj["path"] == "Uploaded: demo-app.zip"
+
+
+def test_upload_rejects_unsafe_or_invalid_archives(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    slip = _zip_bytes({"../evil.py": "x = 1"})
+    assert c.post("/api/v1/scan/upload", files={"file": ("a.zip", slip)}).status_code == 400
+    assert not (tmp_path / "evil.py").exists()
+    assert c.post("/api/v1/scan/upload", files={"file": ("a.zip", b"not a zip")}).status_code == 400
+    assert c.post("/api/v1/scan/upload", files={"file": ("a.txt", b"x")}).status_code == 400
+    ok = _zip_bytes({"a.py": "x = 1"})
+    assert c.post("/api/v1/scan/upload", files={"file": ("a.zip", ok)}, data={"language": "cobol"}).status_code == 400
+
+
+def test_upload_corrupted_zip_is_a_clean_400_not_a_crash(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    good = _zip_bytes({"a.py": "x = 1\n" * 200})
+    cut = good[:len(good) // 2] + b"\x00" * (len(good) - len(good) // 2)      # tiêu đề còn, dữ liệu hỏng
+    r = c.post("/api/v1/scan/upload", files={"file": ("broken.zip", cut)})
+    assert r.status_code == 400 and any(w in r.json()["detail"].lower() for w in ("corrupted", "valid zip"))
+
+
+def test_abandoned_running_scan_is_reported_as_interrupted(tmp_path, monkeypatch):
+    import json
+    import os
+    c = _client(tmp_path, monkeypatch)
+    job = c.post("/api/v1/scan", json={"path": str(_project(tmp_path)), "config": {"enable_ai_verification": False}}).json()
+    _wait(c, job["scan_id"])
+    path = server._dir(job["scan_id"]) / "job.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["status"] = "running"                                  # như thể dịch vụ bị tắt giữa chừng
+    path.write_text(json.dumps(data), encoding="utf-8")
+    old = time.time() - 7200
+    os.utime(path, (old, old))
+    got = c.get(f"/api/v1/scan/{job['scan_id']}/status").json()
+    assert got["status"] == "failed" and "Interrupted" in got["error"]

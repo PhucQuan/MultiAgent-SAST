@@ -10,12 +10,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import threading
 import time
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel
@@ -34,6 +35,8 @@ app.add_middleware(CORSMiddleware, allow_origins=os.environ.get(
     "AEGIS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3100,http://127.0.0.1:3100").split(","),
     allow_methods=["*"], allow_headers=["*"])
 _LOCK = threading.Lock()
+_ACTIVE: set[str] = set()          # lượt quét đang chạy trong tiến trình này
+_STALE_SECONDS = 1800
 
 
 # ---- lưu trữ lượt quét ----------------------------------------------------------------------------
@@ -49,11 +52,30 @@ def _dir(sid: str) -> Path:
     return _store() / sid
 
 
+def _load(path: Path) -> dict:
+    """Đọc job.json. Giữ khóa để không đọc đúng lúc _write đang thay tệp (trên Windows việc đó làm hỏng cả hai bên)."""
+    for attempt in range(40):
+        try:
+            with _LOCK:
+                job = json.loads(path.read_text(encoding="utf-8"))
+                mtime = path.stat().st_mtime
+            if (isinstance(job, dict) and job.get("status") in ("queued", "running")
+                    and job.get("scan_id", path.parent.name) not in _ACTIVE and time.time() - mtime > _STALE_SECONDS):
+                # lượt quét bị bỏ dở khi dịch vụ tắt hoặc khởi động lại: không để hiện "đang quét" mãi
+                job["status"], job["error"] = "failed", "Interrupted: the scan service stopped while this scan was running."
+            return job
+        except (PermissionError, json.JSONDecodeError):    # trình quét virus hoặc tiến trình khác đang giữ tệp trong chốc lát
+            if attempt == 39:
+                raise
+            time.sleep(0.05)
+    raise AssertionError("unreachable")
+
+
 def _read(sid: str) -> dict:
     p = _dir(sid) / "job.json"
     if not p.is_file():
         raise HTTPException(404, "không có lượt quét này")
-    return json.loads(p.read_text(encoding="utf-8"))
+    return _load(p)
 
 
 def _write(sid: str, job: dict) -> None:
@@ -62,7 +84,14 @@ def _write(sid: str, job: dict) -> None:
     with _LOCK:
         temp_path = d / f".job.{threading.get_ident()}.tmp"
         temp_path.write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
-        temp_path.replace(d / "job.json")
+        for attempt in range(40):       # Windows từ chối thay tệp nếu nơi khác đang mở nó; thử lại thay vì làm chết lượt quét
+            try:
+                temp_path.replace(d / "job.json")
+                break
+            except PermissionError:
+                if attempt == 39:
+                    raise
+                time.sleep(0.05)
 
 
 def _now() -> str:
@@ -75,13 +104,18 @@ def _project_id(target: str | Path) -> str:
     return f"project_{digest}"
 
 
-def _start(target: Path, enable_ai: bool, language: str | None = None) -> dict:
-    sid = f"{''.join(c if c.isalnum() else '_' for c in target.name)}_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+def _start(target: Path, enable_ai: bool, language: str | None = None, *, name: str | None = None,
+           project_key: str | None = None, source: str | None = None, events: list[dict] | None = None) -> dict:
+    """Xếp hàng một lượt quét. name/project_key/source dùng cho mã nguồn tải lên (tên dự án theo tên tệp zip)."""
+    label = name or target.name
+    sid = f"{''.join(c if c.isalnum() else '_' for c in label)}_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+    pid = ("project_" + hashlib.sha256(project_key.encode("utf-8")).hexdigest()[:24]) if project_key else _project_id(target)
     job = {"scan_id": sid, "status": "queued", "started_at": _now(), "finished_at": None, "target": str(target),
-           "project_id": _project_id(target), "enable_ai": enable_ai, "language": language,
-           "progress": [{"stage": "queued", "message": "Đã xếp hàng lượt quét.", "timestamp": _now()}],
+           "project_id": pid, "project_name": label, "source": source, "enable_ai": enable_ai, "language": language,
+           "progress": [*(events or []), {"stage": "queued", "message": "Scan queued.", "level": "info", "timestamp": _now()}],
            "result": None, "error": None}
     _write(sid, job)
+    _ACTIVE.add(sid)
     threading.Thread(target=_run, args=(sid, target, enable_ai, language), daemon=True).start()
     return job
 
@@ -94,9 +128,12 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
     job["status"] = "running"
     _write(sid, job)
 
-    def progress(stage: str, message: str) -> None:
-        job["progress"].append({"stage": stage, "message": message, "timestamp": _now()})
-        _write(sid, job)
+    def progress(stage: str, message: str, level: str = "info", **extra) -> None:
+        job["progress"].append({"stage": stage, "message": message, "level": level, "timestamp": _now(), **extra})
+        try:
+            _write(sid, job)
+        except OSError:      # mất một dòng nhật ký còn hơn làm chết cả lượt quét
+            pass
 
     try:
         res = run_scan(target, enable_ai, progress, language=language)
@@ -113,12 +150,14 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
                          "counts": {"total": len(items), "kept": kept, "dropped": len(items) - kept,
                                     "traditional_alerts": sum(1 for f, _ in items if f.engine == "semgrep")}}
         job["status"] = "completed"
-        progress("complete", f"Xong: {len(items)} cảnh báo, giữ {kept}.")
+        progress("complete", f"Done: {len(items)} finding(s), {kept} kept, {len(items) - kept} dismissed. "
+                             f"Reports written (SARIF, Markdown, JSON).", level="success")
     except Exception as e:  # noqa: BLE001 - lỗi nào cũng phải hiện ra cho người dùng, không để treo trạng thái
         job["status"], job["error"] = "failed", str(e)[:500]
-        job["progress"].append({"stage": "error", "message": f"Quét không thành công: {e}", "timestamp": _now()})
+        job["progress"].append({"stage": "error", "message": f"Scan failed: {e}", "level": "error", "timestamp": _now()})
     job["finished_at"] = _now()
     _write(sid, job)
+    _ACTIVE.discard(sid)
 
 
 # ---- API cho bảng điều khiển -------------------------------------------------------------------
@@ -166,7 +205,7 @@ def _job_view(job: dict) -> dict:
 def _saved_jobs() -> list[dict]:
     jobs = []
     for path in _store().glob("*/job.json"):
-        job = json.loads(path.read_text(encoding="utf-8"))
+        job = _load(path)
         if isinstance(job, dict) and isinstance(job.get("target"), str):
             job.setdefault("scan_id", path.parent.name)
             jobs.append(job)
@@ -197,8 +236,8 @@ def _project_history() -> list[dict]:
         target = Path(job["target"])
         project = projects.setdefault(project_id, {
             "id": project_id,
-            "name": target.name or str(target),
-            "path": str(target),
+            "name": job.get("project_name") or target.name or str(target),
+            "path": job.get("source") or str(target),
             "created_at": job.get("started_at"),
             "last_scanned_at": job.get("started_at"),
             "languages": [],
@@ -246,6 +285,53 @@ def start_scan(req: ScanRequest):
     enable_ai = req.strategy == "S1" if req.strategy else bool(req.config and req.config.enable_ai_verification)
     language = _requested_language(req)
     return JSONResponse(_job_view(_start(_target(req), enable_ai, language)))
+
+
+_UPLOADS = "_uploads"
+
+
+@app.post("/api/v1/scan/upload")
+def start_upload_scan(file: UploadFile = File(...), strategy: str | None = Form(None),
+                      language: str | None = Form(None)):
+    """Quét mã nguồn tải lên dưới dạng zip: lưu, giải nén an toàn rồi xếp hàng như một lượt quét thường."""
+    from .upload import MAX_ZIP_BYTES, UploadError, extract_zip
+
+    if strategy is not None and strategy not in STRATEGIES:
+        raise HTTPException(400, "Invalid strategy")
+    lang = (language or "").strip().lower()
+    if lang not in {"", "auto", "python", "java"}:
+        raise HTTPException(400, "Unsupported language (python or java only)")
+    name = Path(file.filename or "upload.zip").name
+    if not name.lower().endswith(".zip"):
+        raise HTTPException(400, "Upload a .zip archive of the source code")
+    stem = name[:-4] or "upload"
+    work = _store() / _UPLOADS / uuid.uuid4().hex
+    work.mkdir(parents=True, exist_ok=True)
+    archive, started = work / "upload.zip", time.time()
+    try:
+        size = 0
+        with open(archive, "wb") as out:
+            while chunk := file.file.read(1 << 20):
+                size += len(chunk)
+                if size > MAX_ZIP_BYTES:
+                    raise UploadError(f"The zip is too large (limit {MAX_ZIP_BYTES // 2**20} MB).")
+                out.write(chunk)
+        res = extract_zip(archive, work / "src")
+    except UploadError as e:
+        shutil.rmtree(work, ignore_errors=True)
+        raise HTTPException(400, str(e)) from e
+    finally:
+        archive.unlink(missing_ok=True)
+    note = f"; skipped {res.skipped} (links, .git, node_modules, caches)" if res.skipped else ""
+    events = [
+        {"stage": "upload", "message": f"Received {name} ({size / 2**20:.1f} MB).", "level": "info", "timestamp": _now()},
+        {"stage": "upload", "message": f"Unpacked {res.files} file(s), {res.bytes / 2**20:.1f} MB in "
+                                       f"{time.time() - started:.1f}s{note}.", "level": "success", "timestamp": _now()},
+    ]
+    enable_ai = strategy == "S1"
+    job = _start(res.root, enable_ai, None if lang in {"", "auto"} else lang, name=stem,
+                 project_key=f"upload:{stem.lower()}", source=f"Uploaded: {name}", events=events)
+    return JSONResponse(_job_view(job))
 
 
 @app.get("/api/v1/projects")

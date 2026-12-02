@@ -84,6 +84,7 @@ class Pipeline:
         self.stats: dict = {"skipped": {}}
         self._trace_surface = None
         self._java_routes: dict = {}
+        self.on_verdict = None          # gọi sau mỗi cảnh báo được lọc xong: (finding, verdict); dùng để hiện nhật ký quét trực tiếp
 
     # ---- Spec (hướng 3) ---------------------------------------------------
     def _spec_rules(self, root: Path) -> list[str]:
@@ -240,8 +241,17 @@ class Pipeline:
                 v = Verdict(finding_id=f.id, label=Label.ABSTAIN, strategy=strategy.name, reasoning=f"error: {e}")
             return f, apply_policy(v, f, packs[f.id], self.cfg.mode, self.cfg.min_fp_confidence)
 
+        def reported(f: Finding) -> tuple[Finding, Verdict]:
+            item = one(f)
+            if self.on_verdict is not None:
+                try:
+                    self.on_verdict(*item)
+                except Exception:  # noqa: BLE001 - nhật ký không được làm hỏng lượt quét
+                    pass
+            return item
+
         with ThreadPoolExecutor(max_workers=self.cfg.workers) as ex:
-            return list(ex.map(one, findings))
+            return list(ex.map(reported, findings))
 
     def run(self, target: str | Path) -> ScanResult:
         root = Path(target).resolve()
