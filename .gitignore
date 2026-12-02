@@ -96,3 +96,6 @@ integrations/
 oss-scanner/
 .claude/
 ketqua_cham/
+
+# bộ nhớ đệm và kết quả chạy thử, không đưa vào repo
+ketqua_cham_work/

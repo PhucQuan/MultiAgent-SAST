@@ -77,14 +77,24 @@ export interface AgentReview {
 
 export interface TaintFlowStep {
   stepNumber: number;
-  role: "source" | "propagation" | "sink";
+  role: "source" | "assignment" | "propagation" | "sanitizer" | "sink";
   label: string;
   subLabel: string;
   file: string;
   line: number | null;
   column?: number | null;
   codeSnippet: string;
+  codeContext?: EvidenceContext | null;
   description: string;
+}
+
+export interface SanitizerEvidence {
+  type: string | null;
+  function: string | null;
+  file: string | null;
+  line: number | null;
+  snippet: string | null;
+  mitigates: string[];
 }
 
 export interface DiffLine {
@@ -109,21 +119,24 @@ export interface MultiAgentLedger {
   skepticChecks: string[];
   finalVerdictTitle: string;
   finalVerdictStatus: string;
-  confidence: number;
+  confidence: number | null;
   confidenceText: string;
   summary: string;
   recommendations: string[];
 }
 
 export interface NormalizedFinding {
+  fingerprint?: string | null;
+  evidenceGraph?: InvestigationGraph | null;
+  evidenceDiagnostic?: string | null;
   id: string;
   key: string;
   ruleId: string;
   title: string;
   family: string;
-  cweId: string;
-  cvssScore: number;
-  owaspCategory: string;
+  cweId: string | null;
+  cvssScore: number | null;
+  owaspCategory: string | null;
   severity: Severity;
   status: TriageStatus;
   confidence: number | null;
@@ -149,10 +162,66 @@ export interface NormalizedFinding {
   workflowRoute: WorkflowRoute | null;
   agentReviews: AgentReview[];
   reasoningNotes: string[];
+  exploitabilityEvidence?: string[];
   manualReviewRequired: boolean;
+  traceCompleteness?: "complete" | "partial" | "unavailable";
   taintFlowSteps: TaintFlowStep[];
+  sanitizerEvidence?: SanitizerEvidence[];
   remediationPatch: RemediationPatch | null;
   multiAgentLedger: MultiAgentLedger | null;
+}
+
+export interface InvestigationNode {
+  id: string;
+  kind: string;
+  label: string;
+  file: string;
+  line: number;
+  column: number;
+  snippet: string;
+  context?: string[];
+  origin?: string;
+}
+
+export interface InvestigationEdge {
+  id: string;
+  source: string;
+  target: string;
+  relation: string;
+  kind: "data" | "control";
+  verified: boolean;
+}
+
+export interface InvestigationPath {
+  id: string;
+  source: string;
+  sink: string;
+  node_ids: string[];
+  edge_ids: string[];
+  control_node_ids: string[];
+  control_edge_ids: string[];
+  sanitizers: string[];
+  trace_completeness: "complete" | "partial" | "unavailable";
+  verified: boolean;
+  confidence: string;
+  analysis_limitations: string[];
+}
+
+export interface InvestigationGraph {
+  schema_version: string;
+  analysis_engine: string;
+  evidence_mode: "verified_path" | "partial_path" | "sink_only" | "pattern_only" | "no_evidence";
+  nodes: InvestigationNode[];
+  edges: InvestigationEdge[];
+  paths: InvestigationPath[];
+  sources: string[];
+  sinks: string[];
+  sanitizers: string[];
+  trace_completeness: string;
+  analysis_limitations: string[];
+  truncated?: boolean;
+  sink_function?: string;
+  sink_missing_reason?: string;
 }
 
 export interface BackendEvidenceBundle {
@@ -169,6 +238,10 @@ export interface BackendEvidenceBundle {
 }
 
 export interface NormalizedReport {
+  scanCompleteness?: "COMPLETE" | "PARTIAL" | "FAILED" | "UNKNOWN";
+  projectId?: string | null;
+  scanId?: string | null;
+  sourceKind?: "api" | "filesystem" | "imported";
   id: string;
   sourcePath: string;
   shortName: string;
@@ -193,6 +266,10 @@ export interface ReportMetrics {
 }
 
 export interface ReportSummaryCard {
+  scanCompleteness?: "COMPLETE" | "PARTIAL" | "FAILED" | "UNKNOWN";
+  projectId?: string | null;
+  scanId?: string | null;
+  sourceKind?: "api" | "filesystem" | "imported";
   id: string;
   sourcePath: string;
   shortName: string;

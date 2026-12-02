@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import {
-  AlertOctagon,
-  AlertTriangle,
   Bot,
   CheckCircle2,
   ChevronDown,
@@ -14,11 +12,9 @@ import {
   Copy,
   ExternalLink,
   FileCode,
-  GitPullRequest,
   Maximize2,
   Shield,
   ShieldAlert,
-  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -46,8 +42,6 @@ interface FindingDetailProps {
 
 export function FindingDetail({
   finding,
-  feedback,
-  loading,
   onDisposition,
   currentIndex = 1,
   totalCount = 30,
@@ -63,7 +57,7 @@ export function FindingDetail({
     return (
       <div className="flex h-full w-[490px] shrink-0 flex-col items-center justify-center border-l border-border bg-slate-50/50 p-6 text-center text-slate-400 dark:bg-slate-900/40">
         <Shield className="h-10 w-10 text-slate-300 dark:text-slate-700" />
-        <p className="mt-3 text-[13px]">Select a finding to inspect exploit path and remediation.</p>
+        <p className="mt-3 text-[13px]">Select a finding to inspect reported evidence and remediation.</p>
       </div>
     );
   }
@@ -261,7 +255,7 @@ export function FindingDetail({
               )}
             </div>
 
-            {/* AI Multi-Agent Verdict Banner */}
+            {/* Triage summary */}
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -271,11 +265,11 @@ export function FindingDetail({
                   </span>
                 </div>
                 <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
-                  {ledger?.confidenceText || "95% confidence"}
+                  {ledger?.confidenceText || "Not reported"}
                 </span>
               </div>
               <p className="mt-2 text-[11.5px] leading-relaxed text-slate-700 dark:text-slate-300">
-                {ledger?.summary || "Auditor validated offensive exploit path. Skeptic confirmed absence of sanitizers."}
+                {ledger?.summary || "No final verdict summary was reported."}
               </p>
             </div>
           </div>
@@ -429,19 +423,18 @@ export function FindingDetail({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 font-bold text-rose-700 dark:text-rose-400">
                       <ShieldAlert className="h-4 w-4 shrink-0" />
-                      <span>Auditor Agent (Offensive Perspective)</span>
+                      <span>Reported auditor evidence</span>
                     </div>
                     <span className="rounded bg-rose-200/60 px-1.5 py-0.5 text-[10px] font-semibold text-rose-800 dark:bg-rose-900/60 dark:text-rose-300">
                       Attack Path
                     </span>
                   </div>
                   <ul className="mt-2 space-y-1 text-[11.5px] text-slate-700 dark:text-slate-300 list-disc list-inside">
-                    {(ledger?.auditorChecks || [
-                      "Validated exploit payload reaches dangerous sink without sanitization.",
-                      "High security impact (Arbitrary code execution or data exposure).",
-                    ]).map((check, i) => (
-                      <li key={i}>{check}</li>
-                    ))}
+                    {ledger?.auditorChecks.length ? (
+                      ledger.auditorChecks.map((check, i) => <li key={i}>{check}</li>)
+                    ) : (
+                      <li>Auditor evidence unavailable.</li>
+                    )}
                   </ul>
                 </div>
 
@@ -450,19 +443,18 @@ export function FindingDetail({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 font-bold text-blue-700 dark:text-blue-400">
                       <Shield className="h-4 w-4 shrink-0" />
-                      <span>Skeptic Agent (Defensive Perspective)</span>
+                      <span>Reported skeptic evidence</span>
                     </div>
                     <span className="rounded bg-blue-200/60 px-1.5 py-0.5 text-[10px] font-semibold text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
                       Defense Check
                     </span>
                   </div>
                   <ul className="mt-2 space-y-1 text-[11.5px] text-slate-700 dark:text-slate-300 list-disc list-inside">
-                    {(ledger?.skepticChecks || [
-                      "No guardrails, sanitization or allowlists detected in call scope.",
-                      "Confirmed as a real vulnerability (Not a False Positive).",
-                    ]).map((check, i) => (
-                      <li key={i}>{check}</li>
-                    ))}
+                    {ledger?.skepticChecks.length ? (
+                      ledger.skepticChecks.map((check, i) => <li key={i}>{check}</li>)
+                    ) : (
+                      <li>Skeptic evidence unavailable.</li>
+                    )}
                   </ul>
                 </div>
 
@@ -474,11 +466,11 @@ export function FindingDetail({
                       <span className="text-[12.5px]">{ledger?.finalVerdictStatus || finding.status}</span>
                     </div>
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
-                      {ledger?.confidenceText || "95% confidence"}
+                      {ledger?.confidenceText || "Not reported"}
                     </span>
                   </div>
                   <p className="mt-2 text-[11.5px] leading-relaxed text-slate-700 dark:text-slate-300">
-                    {ledger?.summary || "Consensus reached: Finding confirmed as an authentic security risk requiring remediation."}
+                    {ledger?.summary || "No final verdict summary was reported."}
                   </p>
                 </div>
               </div>
@@ -596,28 +588,32 @@ export function FindingDetail({
               <div className="space-y-2 text-[12px]">
                 <div className="flex items-center justify-between rounded-lg border border-border p-2.5 bg-slate-50/50 dark:bg-slate-800/40">
                   <span className="font-semibold text-slate-700 dark:text-slate-300">CWE Identifier</span>
-                  <a
-                    href={`https://cwe.mitre.org/data/definitions/${(finding.cweId || "89").replace(/\D/g, "")}.html`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-1 font-mono text-blue-600 hover:underline dark:text-blue-400"
-                  >
-                    <span>{finding.cweId || "CWE-89"}</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                  {finding.cweId ? (
+                    <a
+                      href={`https://cwe.mitre.org/data/definitions/${finding.cweId.replace(/\D/g, "")}.html`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-1 font-mono text-blue-600 hover:underline dark:text-blue-400"
+                    >
+                      <span>{finding.cweId}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : (
+                    <span className="font-mono text-slate-400">Not reported</span>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between rounded-lg border border-border p-2.5 bg-slate-50/50 dark:bg-slate-800/40">
                   <span className="font-semibold text-slate-700 dark:text-slate-300">OWASP Category</span>
                   <span className="font-medium text-slate-900 dark:text-slate-100">
-                    {finding.owaspCategory || "A03:2021-Injection"}
+                    {finding.owaspCategory || "Not reported"}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between rounded-lg border border-border p-2.5 bg-slate-50/50 dark:bg-slate-800/40">
                   <span className="font-semibold text-slate-700 dark:text-slate-300">Estimated CVSS Score</span>
                   <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                    {finding.cvssScore ? finding.cvssScore.toFixed(1) : "9.2"} (Critical)
+                    {finding.cvssScore === null ? "Not reported" : finding.cvssScore.toFixed(1)}
                   </span>
                 </div>
               </div>
