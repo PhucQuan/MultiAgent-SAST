@@ -32,7 +32,7 @@ def _wait(c, sid):
 
 def test_pages_and_evaluation(tmp_path, monkeypatch):
     c = _client(tmp_path, monkeypatch)
-    assert "Aegis-SAST" in c.get("/").text
+    assert "Veritrace" in c.get("/").text
     assert c.get("/api/v1/status").json()["engine"] == "aegis-v3"
     ev = c.get("/api/evaluation").json()
     assert ev["rows"][-1]["highlight"]
@@ -184,3 +184,32 @@ def test_web_scan_runs_on_java_project(tmp_path, monkeypatch):
     assert weak and weak[0]["language"] == "java" and weak[0]["file"] == "A.java"
     bad = c.post("/api/v1/scan", json={"path": str(proj), "config": {"language": "cobol"}})
     assert bad.status_code == 400
+
+
+def test_status_reports_ai_configuration_without_leaking_secrets(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)                       # không có .env.local ở đây
+    monkeypatch.delenv("OPENAI_COMPATIBLE_MODEL", raising=False)
+    monkeypatch.delenv("OPENAI_COMPATIBLE_BASE_URL", raising=False)
+    c = _client(tmp_path, monkeypatch)
+    off = c.get("/api/v1/status").json()
+    assert off["ai"] == {"configured": False, "model": None} and off["languages"] == ["python", "java"]
+    monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "demo-model")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_BASE_URL", "http://secret-host:1234/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "sk-should-never-appear")
+    on = c.get("/api/v1/status").json()
+    assert on["ai"] == {"configured": True, "model": "demo-model"}
+    text = c.get("/api/v1/status").text
+    assert "sk-should-never-appear" not in text and "secret-host" not in text
+
+
+def test_requested_language_accepts_auto_and_rejects_unknown():
+    import pytest
+    from fastapi import HTTPException
+
+    req = server.ScanRequest
+    assert server._requested_language(req(path="x")) is None
+    assert server._requested_language(req(path="x", language="auto")) is None
+    assert server._requested_language(req(path="x", language="Java")) == "java"
+    assert server._requested_language(req(path="x", config=server.ScanConfig(language="python"))) == "python"
+    with pytest.raises(HTTPException):
+        server._requested_language(req(path="x", language="cobol"))

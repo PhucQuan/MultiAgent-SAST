@@ -23,7 +23,7 @@ const SNIPPETS: IntegrationSnippet[] = [
     id: "github-actions",
     title: "GitHub Actions code scanning",
     runtime: ".github/workflows/aegis-sast.yml",
-    command: `name: Aegis-SAST Scan
+    command: `name: Veritrace Scan
 on: [push, pull_request]
 jobs:
   sast:
@@ -47,7 +47,7 @@ jobs:
   - repo: local
     hooks:
       - id: aegis-sast
-        name: Aegis SAST Security Guard
+        name: Veritrace Security Guard
         entry: python -m aegis scan . --strategy S0 --trace-routes --config rules/semgrep-oss-full -o aegis-out
         language: system
         pass_filenames: false
@@ -78,7 +78,7 @@ export function IntegrationsPage() {
       <div className="mx-auto w-full max-w-[1100px] space-y-5">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Pipeline integration
+            Integrations
           </h1>
           <p className="mt-0.5 text-[12.5px] text-slate-500">
             CI/CD runners, git hooks, and REST endpoints for automated scanning.

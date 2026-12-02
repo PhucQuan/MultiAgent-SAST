@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 STRATEGIES = {"S0": "Không lọc (như SAST truyền thống)",
               "S1": "Lọc có bằng chứng bằng mô hình (khuyến nghị)"}
 
-app = FastAPI(title="Aegis-SAST", version="3.0", docs_url="/api/docs", redoc_url=None)
+app = FastAPI(title="Veritrace", version="3.0", docs_url="/api/docs", redoc_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=os.environ.get(
     "AEGIS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3100,http://127.0.0.1:3100").split(","),
     allow_methods=["*"], allow_headers=["*"])
@@ -132,7 +132,18 @@ class ScanRequest(BaseModel):
     target: str | None = None
     repo_path: str | None = None
     strategy: str | None = None          # dùng cho trang gọn: S0 hoặc S1
+    language: str | None = None          # python, java hoặc auto (mặc định: tự nhận)
     config: ScanConfig | None = None
+
+
+def _requested_language(req: ScanRequest) -> str | None:
+    """Ngôn ngữ người dùng chọn; auto hoặc bỏ trống nghĩa là để dịch vụ tự nhận theo tệp nguồn."""
+    raw = req.language or (req.config.language if req.config else None)
+    if raw is None or raw.strip().lower() in {"", "auto"}:
+        return None
+    if raw.strip().lower() not in {"python", "java"}:
+        raise HTTPException(400, "Ngôn ngữ chưa được hỗ trợ (chỉ python hoặc java)")
+    return raw.strip().lower()
 
 
 def _target(req: ScanRequest) -> Path:
@@ -214,9 +225,18 @@ def _project_history() -> list[dict]:
     return sorted(projects.values(), key=lambda project: project.get("last_scanned_at") or "", reverse=True)
 
 
+def _ai_status() -> dict:
+    """Mô hình lọc đã được cấu hình chưa. Chỉ trả tên mô hình, không bao giờ trả khóa hay địa chỉ máy chủ."""
+    from ..llm.client import load_env
+
+    env = load_env(".env", ".env.local")
+    ready = bool(env.get("OPENAI_COMPATIBLE_MODEL") and env.get("OPENAI_COMPATIBLE_BASE_URL"))
+    return {"configured": ready, "model": env.get("OPENAI_COMPATIBLE_MODEL") if ready else None}
+
+
 @app.get("/api/v1/status")
 def status():
-    return {"status": "ok", "engine": "aegis-v3", "languages": ["python", "java"]}
+    return {"status": "ok", "engine": "aegis-v3", "languages": ["python", "java"], "ai": _ai_status()}
 
 
 @app.post("/api/v1/scan")
@@ -224,9 +244,7 @@ def start_scan(req: ScanRequest):
     if req.strategy is not None and req.strategy not in STRATEGIES:
         raise HTTPException(400, "Chiến lược không hợp lệ")
     enable_ai = req.strategy == "S1" if req.strategy else bool(req.config and req.config.enable_ai_verification)
-    language = (req.config.language or None) if req.config else None
-    if language is not None and language.lower() not in {"python", "java"}:
-        raise HTTPException(400, "Ngôn ngữ chưa được hỗ trợ (chỉ python hoặc java)")
+    language = _requested_language(req)
     return JSONResponse(_job_view(_start(_target(req), enable_ai, language)))
 
 
@@ -293,7 +311,7 @@ def export_markdown(sid: str):
 @app.get("/api/v1/scan/{sid}/export/patch")
 def export_patch(sid: str):
     _read(sid)
-    return PlainTextResponse("# Aegis-SAST chưa sinh bản vá tự động; xem mục gợi ý sửa của từng cảnh báo.\n",
+    return PlainTextResponse("# Veritrace chưa sinh bản vá tự động; xem mục gợi ý sửa của từng cảnh báo.\n",
                              media_type="text/x-diff")
 
 
@@ -433,5 +451,5 @@ def evaluation():
 def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
     import uvicorn
 
-    print(f"Aegis-SAST: mở http://{host}:{port} (API cho bảng điều khiển ở cùng cổng)")
+    print(f"Veritrace: mở http://{host}:{port} (API cho bảng điều khiển ở cùng cổng)")
     uvicorn.run(app, host=host, port=port, log_level="warning")

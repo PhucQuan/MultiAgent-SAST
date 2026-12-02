@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "MultiAgentSAST",
+  title: "Veritrace",
   description: "Multi-agent static application security testing review console.",
 };
 

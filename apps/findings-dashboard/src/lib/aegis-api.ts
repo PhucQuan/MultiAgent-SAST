@@ -182,6 +182,21 @@ export async function getBackendScanResults(
   );
 }
 
+export interface BackendStatus {
+  status: string;
+  engine: string;
+  languages: string[];
+  ai?: { configured: boolean; model: string | null };
+}
+
+/** Hỏi backend còn sống không; dùng cho chỉ báo trạng thái ở thanh bên. */
+export async function getBackendStatus(): Promise<BackendStatus> {
+  return requestJson<BackendStatus>(`${API_BASE_URL}/api/v1/status`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(4000),
+  });
+}
+
 export async function listBackendProjects(): Promise<BackendProject[]> {
   const response = await requestJson<{ projects: BackendProject[] }>(
     `${API_BASE_URL}/api/v1/projects`,

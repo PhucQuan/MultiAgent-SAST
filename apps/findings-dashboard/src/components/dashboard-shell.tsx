@@ -1,5 +1,7 @@
 'use client';
 
+import { readScanDefaults } from "@/lib/scan-defaults";
+
 import {
   Suspense,
   startTransition,
@@ -401,7 +403,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   });
   const [selectedQuickFamily, setSelectedQuickFamily] = useState<string | null>(null);
   const [scanTargetPath, setScanTargetPath] = useState(() => searchParams.get("target") || "");
-  const [scanEnableAi, setScanEnableAi] = useState(false);
+  const [scanEnableAi, setScanEnableAi] = useState(() => readScanDefaults().enableAi);
   const [scanMaxDepth, setScanMaxDepth] = useState("5");
   const [scanJobId, setScanJobId] = useState<string | null>(null);
   const [scanJobStatus, setScanJobStatus] = useState<ScanJobStatus | null>(null);
@@ -744,6 +746,33 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     setReportError(null);
     setActiveAppTab("scan-results");
   }
+
+  // Mở web lần đầu mà chưa có báo cáo nào: nạp lượt quét xong gần nhất từ backend để mọi tab có dữ liệu ngay.
+  const autoLoadedBackendScanRef = useRef(false);
+  useEffect(() => {
+    if (!hydrated || loadingBackendProjects || loadingWorkspaceReports || autoLoadedBackendScanRef.current) return;
+    if (reportEntries.length > 0) return;
+    const recent = backendProjects
+      .flatMap((project) => project.scans)
+      .filter((scan) => scan.status === "completed")
+      .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""))
+      .slice(0, 10);
+    if (!recent.length) return;
+    autoLoadedBackendScanRef.current = true;
+    void Promise.allSettled(recent.map((scan) => getBackendScanResults(scan.scan_id))).then((outcomes) => {
+      const reports = outcomes.flatMap((outcome) =>
+        outcome.status === "fulfilled" ? [normalizeBackendScanResult(outcome.value)] : [],
+      );
+      if (!reports.length) {
+        autoLoadedBackendScanRef.current = false;
+        return;
+      }
+      setImportedReports((current) => {
+        const ids = new Set(reports.map((report) => report.id));
+        return sortByTimestamp([...reports, ...current.filter((item) => !ids.has(item.id))]);
+      });
+    });
+  }, [hydrated, loadingBackendProjects, loadingWorkspaceReports, backendProjects, reportEntries.length]);
 
   function handleNavigateToNewScan() {
     if (!scanTargetPath.trim() && selectedReportSummary?.target) {
@@ -1196,7 +1225,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     try {
       const backendJob = await startBackendScan({
         path: targetPath,
-        language: "auto",
+        language: readScanDefaults().language,
         config: {
           enable_ai_verification: scanEnableAi,
           max_analysis_depth: maxDepth,
@@ -1312,7 +1341,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       version: "2.1.0",
       runs: [
         {
-          tool: { driver: { name: "Aegis-SAST", version: "1.0.0" } },
+          tool: { driver: { name: "Veritrace", version: "3.0" } },
           results: allFindings.map((f) => ({
             ruleId: f.ruleId,
             message: { text: f.message },
@@ -1490,9 +1519,9 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         <nav className="flex gap-1 overflow-x-auto border-b border-[#e6e8ec] bg-white px-3 py-2 lg:hidden">
           {[
             ["dashboard", "Dashboard"],
-            ["new-scan", "New Scan"],
-            ["scan-results", "Scan Results"],
-            ["ai", "Agents & Rules"],
+            ["new-scan", "Scan"],
+            ["scan-results", "Findings"],
+            ["ai", "AI Triage"],
             ["settings", "Settings"],
           ].map(([tab, label]) => (
             <button
@@ -1532,6 +1561,8 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         {activeAppTab === "dashboard" ? (
           <DashboardOverviewPage
             reports={reportEntries}
+            projects={backendProjects}
+            onOpenScan={(scanId) => handleSelectHistoryScan(scanId)}
             activeReport={selectedReport}
             onOpenReport={(sourcePath) => {
               const report = reportEntries.find((item) => item.sourcePath === sourcePath || item.id === sourcePath);

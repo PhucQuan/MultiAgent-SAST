@@ -72,9 +72,9 @@ export function NewScanPage({
       <div className="mx-auto w-full max-w-[1180px] space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-[#7b818c]">Projects / New scan</p>
+            <p className="text-xs font-medium text-[#7b818c]">Projects / Scan</p>
             <h1 className="mt-1 text-[24px] font-semibold tracking-[-0.03em] text-[#20232a]">
-              New Scan
+              Run a scan
             </h1>
             <p className="mt-1 text-sm text-[#737984]">
               Scan a source path available to the backend and follow its live pipeline progress.

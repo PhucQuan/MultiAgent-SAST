@@ -12,10 +12,14 @@ import {
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatLabel, formatVulnerabilityTitle } from "@/lib/dashboard-ui";
+import type { BackendProject } from "@/lib/aegis-api";
 import type { NormalizedReport, ReportSummaryCard } from "@/lib/report-types";
 
 interface DashboardOverviewPageProps {
   reports: ReportSummaryCard[];
+  /** Lịch sử quét do backend lưu; dùng khi chưa có báo cáo nào được chọn. */
+  projects?: BackendProject[];
+  onOpenScan?: (scanId: string) => void;
   activeReport: NormalizedReport | null;
   onOpenReport: (sourcePath: string) => void;
   onNavigateTab: (tab: string) => void;
@@ -40,6 +44,8 @@ function openFindingCount(report: NormalizedReport | null): number {
 
 export function DashboardOverviewPage({
   reports,
+  projects = [],
+  onOpenScan,
   activeReport,
   onOpenReport,
   onNavigateTab,
@@ -58,11 +64,41 @@ export function DashboardOverviewPage({
     typeCounts.set(type, (typeCounts.get(type) ?? 0) + 1);
   }
   const topTypes = [...typeCounts].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const history = reports.slice(0, 8).reverse();
-  const maxHistoryCount = Math.max(
-    1,
-    ...history.map((item) => item.totalFindings),
-  );
+  // Dữ liệu từ backend: các lượt quét đã xong, mới nhất trước
+  const backendScans = projects
+    .flatMap((project) => project.scans.map((scan) => ({ scan, project })))
+    .filter(({ scan }) => scan.status === "completed")
+    .sort((a, b) => (b.scan.started_at ?? "").localeCompare(a.scan.started_at ?? ""));
+  const latest = backendScans[0];
+  const latestSeverity = latest?.scan.by_severity ?? {};
+  const showBackend = !activeReport && Boolean(latest);
+  const preferBackend = backendScans.length > 0;
+  type HistoryItem = {
+    id: string;
+    label: string;
+    when: string | null;
+    total: number;
+    severity: Record<string, number>;
+    open: () => void;
+  };
+  const history: HistoryItem[] = !preferBackend && reports.length
+    ? reports.slice(0, 8).reverse().map((item) => ({
+        id: item.id,
+        label: item.shortName,
+        when: item.timestamp ?? null,
+        total: item.totalFindings,
+        severity: item.severitySummary as unknown as Record<string, number>,
+        open: () => onOpenReport(item.sourcePath),
+      }))
+    : backendScans.slice(0, 8).reverse().map(({ scan, project }) => ({
+        id: scan.scan_id,
+        label: project.name,
+        when: scan.started_at,
+        total: scan.total_findings ?? 0,
+        severity: scan.by_severity,
+        open: () => onOpenScan?.(scan.scan_id),
+      }));
+  const maxHistoryCount = Math.max(1, ...history.map((item) => item.total));
   const recentFindings = findings.slice(0, 5);
   const openCount = openFindingCount(activeReport);
 
@@ -74,7 +110,7 @@ export function DashboardOverviewPage({
             <p className="text-xs text-[#7b818c]">Overview / Project</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <h1 className="truncate text-[24px] font-semibold tracking-[-0.03em] text-[#20232a]">
-                {activeReport?.shortName || "MultiAgentSAST"}
+                {activeReport?.shortName || (showBackend ? latest.project.name : "Overview")}
               </h1>
               {activeReport && (
                 <span className="rounded-full bg-[#eef2ff] px-2.5 py-1 text-[10px] font-semibold text-[#405db4]">
@@ -83,8 +119,8 @@ export function DashboardOverviewPage({
               )}
             </div>
             <p className="mt-1 truncate text-xs text-[#737984]" title={activeReport?.target}>
-              {activeReport?.target || "No project scan selected"}
-              {activeReport?.timestamp ? ` · Last scan ${formatDateTime(activeReport.timestamp)}` : ""}
+              {activeReport?.target || (showBackend ? latest.project.path : "No scans yet. Start with New Scan.")}
+              {activeReport?.timestamp ? ` · Last scan ${formatDateTime(activeReport.timestamp)}` : showBackend && latest.scan.started_at ? ` · Last scan ${formatDateTime(latest.scan.started_at)}` : ""}
             </p>
           </div>
           <Button
@@ -102,29 +138,29 @@ export function DashboardOverviewPage({
           <MetricCard
             icon={<CircleAlert className="h-4 w-4" />}
             label="Open vulnerabilities"
-            value={activeReport ? openCount : "—"}
-            note={activeReport ? `${activeReport.totalFindings} findings in selected report` : "Select or run a scan"}
+            value={activeReport ? openCount : showBackend ? (latest.scan.total_findings ?? 0) : "—"}
+            note={activeReport ? `${activeReport.totalFindings} findings in selected report` : showBackend ? "In the latest completed scan" : "Run a scan to begin"}
             accent="rose"
           />
           <MetricCard
             icon={<ShieldAlert className="h-4 w-4" />}
             label="Critical + High"
-            value={activeReport ? criticalHigh : "—"}
-            note="From selected scan"
+            value={activeReport ? criticalHigh : showBackend ? (latestSeverity.critical ?? 0) + (latestSeverity.high ?? 0) : "—"}
+            note={showBackend ? "In the latest completed scan" : "From selected scan"}
             accent="orange"
           />
           <MetricCard
             icon={<FolderGit2 className="h-4 w-4" />}
             label="Files analyzed"
-            value={activeReport?.metrics.filesScanned ?? "—"}
+            value={activeReport?.metrics.filesScanned ?? (showBackend ? (latest.scan.files_scanned ?? "—") : "—")}
             note="Reported by scanner"
             accent="blue"
           />
           <MetricCard
             icon={<Gauge className="h-4 w-4" />}
-            label="Security score"
-            value="—"
-            note="Not provided by current scan API"
+            label="Projects"
+            value={projects.length || "—"}
+            note={projects.length ? `${projects.reduce((n, p) => n + p.scans.length, 0)} scans stored by the backend` : "No project scanned yet"}
             accent="slate"
           />
         </div>
@@ -147,13 +183,13 @@ export function DashboardOverviewPage({
                     <button
                       type="button"
                       key={item.id}
-                      onClick={() => onOpenReport(item.sourcePath)}
-                      title={`${item.shortName}: ${item.totalFindings} findings`}
+                      onClick={item.open}
+                      title={`${item.label}: ${item.total} findings`}
                       className="group flex h-full min-w-0 flex-col items-center justify-end gap-2"
                     >
                       <div className="flex h-full w-full max-w-12 items-end overflow-hidden rounded-t-md bg-[#f5f6f8]">
                         {severityKeys.map((severity) => {
-                          const count = item.severitySummary[severity] ?? 0;
+                          const count = item.severity[severity] ?? 0;
                           return count ? (
                             <span
                               key={severity}
@@ -167,7 +203,7 @@ export function DashboardOverviewPage({
                         })}
                       </div>
                       <span className="max-w-full truncate text-[9px] text-[#818793]">
-                        {item.timestamp ? new Date(item.timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : `#${index + 1}`}
+                        {item.when ? new Date(item.when).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : `#${index + 1}`}
                       </span>
                     </button>
                   ))}
@@ -188,11 +224,11 @@ export function DashboardOverviewPage({
 
           <section className="dashboard-card p-4 sm:p-5">
             <h2 className="text-sm font-semibold text-[#252a33]">Severity</h2>
-            <p className="mt-1 text-[11px] text-[#818793]">Current selected report</p>
+            <p className="mt-1 text-[11px] text-[#818793]">{activeReport ? "Current selected report" : "Latest completed scan"}</p>
             <div className="mt-5 space-y-4">
               {severityKeys.map((severity) => {
-                const count = activeReport?.severitySummary[severity] ?? 0;
-                const denominator = Math.max(1, activeReport?.totalFindings ?? 0);
+                const count = activeReport ? (activeReport.severitySummary[severity] ?? 0) : (latestSeverity[severity] ?? 0);
+                const denominator = Math.max(1, activeReport ? activeReport.totalFindings : (latest?.scan.total_findings ?? 0));
                 return (
                   <div key={severity}>
                     <div className="flex items-center justify-between text-xs">
@@ -200,7 +236,7 @@ export function DashboardOverviewPage({
                         <i className="h-2 w-2 rounded-full" style={{ backgroundColor: severityColors[severity] }} />
                         {severity}
                       </span>
-                      <span className="font-mono font-semibold text-[#343a45]">{activeReport ? count : "—"}</span>
+                      <span className="font-mono font-semibold text-[#343a45]">{activeReport || showBackend ? count : "—"}</span>
                     </div>
                     <div className="mt-1.5 h-1.5 rounded-full bg-[#eff0f2]">
                       <div className="h-full rounded-full" style={{ width: `${(count / denominator) * 100}%`, backgroundColor: severityColors[severity] }} />
@@ -233,7 +269,7 @@ export function DashboardOverviewPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#eff0f2]">
-                  {reports.slice(0, 5).map((report, index) => (
+                  {!preferBackend && reports.slice(0, 5).map((report, index) => (
                     <tr key={report.id} className="hover:bg-[#fafbfc]">
                       <td className="px-4 py-3 font-mono text-[#626a76]">#{report.scanId?.slice(-6) || index + 1}</td>
                       <td className="max-w-[180px] truncate px-3 py-3 font-medium text-[#343a45]">{report.shortName}</td>
@@ -249,8 +285,24 @@ export function DashboardOverviewPage({
                       </td>
                     </tr>
                   ))}
-                  {!reports.length && (
-                    <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-[#858b95]">{loading ? "Loading reports..." : "No saved scans found."}</td></tr>
+                  {preferBackend && backendScans.slice(0, 5).map(({ scan, project }) => (
+                    <tr key={scan.scan_id} className="hover:bg-[#fafbfc]">
+                      <td className="px-4 py-3 font-mono text-[#626a76]">#{scan.scan_id.slice(-6)}</td>
+                      <td className="max-w-[180px] truncate px-3 py-3 font-medium text-[#343a45]">{project.name}</td>
+                      <td className="px-3 py-3 text-[#737984]">{scan.started_at ? formatDateTime(scan.started_at) : "—"}</td>
+                      <td className="px-3 py-3 font-mono font-semibold text-[#343a45]">{scan.total_findings ?? 0}</td>
+                      <td className="px-3 py-3 font-mono text-[#626a76]">
+                        {scan.by_severity.critical ?? 0} / {scan.by_severity.high ?? 0} / {scan.by_severity.medium ?? 0}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button size="sm" variant="outline" onClick={() => onOpenScan?.(scan.scan_id)} className="h-7 gap-1.5 px-2 text-[10px]">
+                          View <ArrowUpRight className="h-3 w-3" />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                  {!reports.length && !preferBackend && (
+                    <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-[#858b95]">{loading ? "Loading scan history..." : "No scans yet. Use New Scan to analyze a project."}</td></tr>
                   )}
                 </tbody>
               </table>

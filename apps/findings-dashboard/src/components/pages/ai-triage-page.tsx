@@ -58,7 +58,7 @@ export function AiTriagePage({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Triage queue
+              AI Triage
             </h1>
             <p className="mt-0.5 text-[12.5px] text-slate-500">
               Multi-agent verification dispositions and false-positive suppression.

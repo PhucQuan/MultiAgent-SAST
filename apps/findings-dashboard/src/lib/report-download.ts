@@ -21,7 +21,7 @@ export async function reportSarif(report: NormalizedReport): Promise<unknown> {
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
     version: "2.1.0",
     runs: [{
-      tool: { driver: { name: "Aegis-SAST", version: "1.0.0" } },
+      tool: { driver: { name: "Veritrace", version: "3.0" } },
       invocations: [{ executionSuccessful: report.errors.length === 0,
         toolExecutionNotifications: report.errors.map(text => ({level: "error", message: {text}})) }],
       results: report.findings.map(finding => ({

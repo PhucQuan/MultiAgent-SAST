@@ -75,14 +75,14 @@ export function TopBar({
         <div className="flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-slate-500 dark:text-slate-400">
           <FolderGit2 className="h-4 w-4 text-slate-400 shrink-0" />
           <span className="hover:text-slate-800 dark:hover:text-slate-200">
-            Repositories
+            Projects
           </span>
           <ChevronRight className="h-3.5 w-3.5 text-slate-300 dark:text-slate-600 shrink-0" />
           <span
             title={report ? `${report.scanProfile} · ${report.timestamp ?? ""}` : undefined}
             className="font-semibold text-slate-900 dark:text-slate-100 max-w-[260px] truncate"
           >
-            {(report?.shortName || "Scan Workspace").replace(/^aegis[-._]/i, "")}
+            {(report?.shortName || "Workspace").replace(/^aegis[-._]/i, "")}
           </span>
         </div>
       </div>

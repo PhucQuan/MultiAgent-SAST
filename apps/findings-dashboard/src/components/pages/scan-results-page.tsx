@@ -110,7 +110,7 @@ export function ScanResultsPage({
             <p className="text-xs text-[#7b818c]">
               {summary?.shortName || report?.shortName || "Project"} / Scan {report?.scanId || report?.id || "—"} / Results
             </p>
-            <h1 className="mt-1 text-[24px] font-semibold tracking-[-0.03em] text-[#20232a]">Scan Results</h1>
+            <h1 className="mt-1 text-[24px] font-semibold tracking-[-0.03em] text-[#20232a]">Findings</h1>
             <p className="mt-1 truncate text-xs text-[#737984]" title={summary?.target || report?.target}>
               {summary?.target || report?.target || "Select a scan report to inspect findings."}
             </p>

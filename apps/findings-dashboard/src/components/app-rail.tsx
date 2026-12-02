@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useTheme } from "@/lib/theme";
+import { useBackendStatus } from "@/lib/backend-status";
 
 interface AppRailProps {
   activeTab?: string;
@@ -35,26 +36,27 @@ export function AppRail({
 }: AppRailProps) {
   const [collapsed, setCollapsed] = useState(false);
   const { theme } = useTheme();
+  const backend = useBackendStatus();
   const detailLayout = variant === "details";
   const dark = detailLayout && theme === "dark";
 
   const primaryItems: RailItem[] = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "new-scan", label: "New Scan", icon: Shield },
+    { id: "dashboard", label: "Overview", icon: LayoutDashboard },
+    { id: "new-scan", label: "Scan", icon: Shield },
     {
       id: "scan-results",
-      label: "Scan Results",
+      label: "Findings",
       icon: AlertTriangle,
       badge: findingsCount > 0 ? String(findingsCount) : "",
       badgeColor: "bg-rose-100 text-rose-700 font-semibold",
     },
-    { id: "ai", label: "Agents & Rules", icon: Bot },
+    { id: "ai", label: "AI Triage", icon: Bot },
     { id: "settings", label: "Settings", icon: Settings },
   ];
   const reviewItems: RailItem[] = [
-    { id: "scans", label: "Review Workbench", icon: ShieldCheck },
-    { id: "vulnerabilities", label: "Vulnerability Explorer", icon: AlertTriangle },
-    { id: "code", label: "Code Browser", icon: Code2 },
+    { id: "scans", label: "Review Queue", icon: ShieldCheck },
+    { id: "vulnerabilities", label: "Vulnerabilities", icon: AlertTriangle },
+    { id: "code", label: "Source Code", icon: Code2 },
     { id: "reports", label: "Reports", icon: FileText },
     { id: "integrations", label: "Integrations", icon: Layers },
   ];
@@ -145,7 +147,7 @@ export function AppRail({
           </div>
           {!collapsed && (
             <span className={`truncate text-[13px] font-bold tracking-tight ${dark ? "text-[#f4f7fb]" : "text-slate-900 dark:text-slate-100"}`}>
-              MultiAgentSAST
+              Veritrace
             </span>
           )}
         </div>
@@ -156,7 +158,7 @@ export function AppRail({
             <>
               <div className="my-2 border-t border-[#eceef1]" />
               <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#9298a2]">
-                Review tools
+                Analysis
               </p>
             </>
           )}
@@ -171,11 +173,20 @@ export function AppRail({
             <div className={`truncate text-[11px] font-semibold ${dark ? "text-[#d9e2ef]" : "text-[#343a45]"}`} title={projectName}>
               {projectName || "Project"}
             </div>
-            <div className={`mt-0.5 text-[10px] ${dark ? "text-[#8492a3]" : "text-[#818793]"}`}>AST + Multi-Agent</div>
+            <div className={`mt-0.5 text-[10px] ${dark ? "text-[#8492a3]" : "text-[#818793]"}`}>Verified code security</div>
           </div>
         ) : !collapsed ? (
-          <div className="px-1 text-[11px] text-slate-400">
-            v2.0.0
+          <div className="space-y-1 px-1">
+            <div
+              className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600"
+              title={backend.state === "offline" ? "Start the scan service with: python -m aegis serve" : undefined}
+            >
+              <i className={`h-2 w-2 rounded-full ${backend.state === "online" ? "bg-emerald-500" : backend.state === "offline" ? "bg-rose-500" : "bg-amber-400"}`} />
+              {backend.state === "online" ? "Scan service online" : backend.state === "offline" ? "Scan service offline" : "Checking service..."}
+            </div>
+            <div className="text-[10px] text-slate-400">
+              {backend.state === "online" ? `${backend.languages.join(", ")} · v3.0` : backend.state === "offline" ? "Run: python -m aegis serve" : "v3.0"}
+            </div>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2.5">
@@ -188,10 +199,10 @@ export function AppRail({
               <HelpCircle className="h-4 w-4" />
             </button>
             <div
-              title="Aegis-SAST v3.0"
-              className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-50 text-[9.5px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+              title={backend.state === "online" ? "Scan service online" : backend.state === "offline" ? "Scan service offline" : "Checking service..."}
+              className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-50"
             >
-              v0.1
+              <i className={`h-2.5 w-2.5 rounded-full ${backend.state === "online" ? "bg-emerald-500" : backend.state === "offline" ? "bg-rose-500" : "bg-amber-400"}`} />
             </div>
           </div>
         )}
