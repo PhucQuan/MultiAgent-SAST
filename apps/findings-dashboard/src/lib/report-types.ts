@@ -262,6 +262,7 @@ export interface ReportMetrics {
   precision: number | null;
   owaspScore: number | null;
   filesScanned: number | null;
+  durationSeconds: number | null;
   aiEnabled: boolean | null;
 }
 

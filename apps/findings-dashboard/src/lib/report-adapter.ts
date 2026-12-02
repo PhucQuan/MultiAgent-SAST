@@ -41,6 +41,7 @@ const EMPTY_REPORT_METRICS: ReportMetrics = {
   precision: null,
   owaspScore: null,
   filesScanned: null,
+  durationSeconds: null,
   aiEnabled: null,
 };
 
@@ -1130,6 +1131,10 @@ function normalizeReportMetrics(rawReport: JsonRecord): ReportMetrics {
     getPath(rawReport, ["metrics", "files_scanned"]),
     getPath(rawReport, ["summary", "files_scanned"]),
   ]);
+  const durationSeconds = firstNumber([
+    getPath(rawReport, ["metrics", "duration_seconds"]),
+    getPath(rawReport, ["summary", "duration_seconds"]),
+  ]);
   const aiEnabled = firstBoolean([
     getPath(rawReport, ["metrics", "ai_enabled"]),
     getPath(rawReport, ["ai", "enabled"]),
@@ -1141,6 +1146,7 @@ function normalizeReportMetrics(rawReport: JsonRecord): ReportMetrics {
     precision,
     owaspScore,
     filesScanned,
+    durationSeconds,
     aiEnabled,
   };
 }
@@ -1284,6 +1290,7 @@ export function normalizeBackendScanResult(
     metrics: {
       ...EMPTY_REPORT_METRICS,
       filesScanned: result.summary.files_scanned,
+      durationSeconds: result.summary.duration_seconds ?? null,
       aiEnabled: result.ai.enabled,
     },
   };

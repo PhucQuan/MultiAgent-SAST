@@ -6,8 +6,6 @@ import {
   Code2,
   FileCode2,
   FolderGit2,
-  GitBranch,
-  GitCommit,
   Layers,
   Server,
   ShieldAlert,
@@ -235,24 +233,10 @@ export function ScanInventory({
           <div className="flex items-center justify-between">
             <span className="text-slate-500">Duration</span>
             <span className="text-slate-800 dark:text-slate-200 font-medium">
-              unavailable
+              {activeReport?.metrics.durationSeconds != null
+                ? `${activeReport.metrics.durationSeconds.toFixed(1)} s`
+                : "Not recorded"}
             </span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-slate-500">Branch</span>
-            <div className="flex items-center gap-1 font-mono text-slate-700 dark:text-slate-300">
-              <GitBranch className="h-3 w-3 text-slate-400" />
-              <span>branch unavailable</span>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-slate-500">Commit</span>
-            <div className="flex items-center gap-1 font-mono text-blue-600">
-              <GitCommit className="h-3 w-3" />
-              <span>—</span>
-            </div>
           </div>
 
           {/* Breakdown dots */}
@@ -284,14 +268,14 @@ export function ScanInventory({
           <div className="mt-1 border-t border-slate-100 pt-2 dark:border-slate-800">
             <div className="text-[11px] text-slate-500">Engine</div>
             <div className="truncate font-semibold text-slate-800 dark:text-slate-200">
-              Aegis v3: đề cử tuyến + lọc có bằng chứng
+              Aegis v3: route proposal + evidence-based triage
             </div>
           </div>
 
           <div>
             <div className="text-[11px] text-slate-500">Ruleset</div>
             <div className="truncate font-semibold text-slate-800 dark:text-slate-200">
-              Semgrep OSS + danh mục điểm nguy hiểm Python/Java
+              Semgrep OSS + Python/Java sink catalog
             </div>
           </div>
         </div>
