@@ -47,6 +47,7 @@ def test_dashboard_contract_scan_without_llm(tmp_path, monkeypatch):
     assert res["project_id"] == job["project_id"]
     (f,) = [x for x in res["findings"] if x["type"] == "COMMAND_INJECTION"]
     assert f["file"] == "app.py" and f["line"] == 8 and f["evidence"]["source"]["line"] == 7
+    assert f["triage_status"] == "needs-review" and f["confidence"] is None      # quét không AI: chưa được xác nhận
     context = f["evidence"]["sink"]["context"]
     assert context["focus_line"] == 8 and context["start_line"] == 1
     assert "os.system('ls ' + q)" in context["lines"][7]
@@ -124,3 +125,62 @@ def test_legacy_report_matches_dashboard_contract():
     assert r["triage_summary"] == {"confirmed": 1, "needs-review": 0, "likely": 0, "suppressed": 1}
     first = r["findings"][0]
     assert first["type"] == "COMMAND_INJECTION" and first["triage_status"] == "confirmed"
+
+
+def test_evidence_source_uses_entry_file_not_sink_file(tmp_path):
+    """Luồng liên tệp: dòng nguồn thuộc tệp của hàm điểm vào, không phải tệp của điểm nguy hiểm."""
+    from types import SimpleNamespace
+
+    from aegis.ir.models import Finding
+    from aegis.web.legacy_report import _evidence
+
+    (tmp_path / "app.py").write_text("from flask import request\nfrom util import go\n\ndef h():\n    q = request.args.get('q')\n    go(q)\n", encoding="utf-8")
+    (tmp_path / "util.py").write_text("import os\n\ndef go(c):\n    os.system(c)\n", encoding="utf-8")
+    surface = SimpleNamespace(funcs={"app.py::h": SimpleNamespace(file="app.py")})
+    route = SimpleNamespace(file="util.py", entry="app.py::h", source_lines=[5])
+    f = Finding(engine="trace", rule_id="trace.CWE-78", cwe="CWE-78", file="util.py", line=4, message="m")
+    ev = _evidence(tmp_path, f, route, surface)
+    assert ev["source"]["file"] == "app.py" and ev["source"]["line"] == 5
+    assert "request.args" in ev["source"]["snippet"]
+    assert ev["sink"]["file"] == "util.py"
+
+
+def test_unfiltered_finding_is_not_reported_as_confirmed():
+    from aegis.ir.models import Label, Verdict
+    from aegis.web.legacy_report import _status
+
+    raw = Verdict(finding_id="x", label=Label.TP, confidence=1.0, strategy="S0_none")
+    assert _status(raw) == "needs-review"
+    triaged = Verdict(finding_id="x", label=Label.TP, confidence=0.95, strategy="S1_single")
+    assert _status(triaged) == "confirmed"
+
+
+def test_language_is_detected_from_source_files(tmp_path):
+    from aegis.web.scan_service import detect_language
+
+    (tmp_path / "A.java").write_text("class A {}", encoding="utf-8")
+    (tmp_path / "B.java").write_text("class B {}", encoding="utf-8")
+    (tmp_path / "x.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "node_modules").mkdir()
+    for i in range(5):
+        (tmp_path / "node_modules" / f"m{i}.py").write_text("y = 2\n", encoding="utf-8")   # thư mục bị bỏ qua
+    assert detect_language(tmp_path) == "java"
+    assert detect_language(tmp_path / "node_modules") == "python"
+
+
+def test_web_scan_runs_on_java_project(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    proj = tmp_path / "jproj"
+    proj.mkdir()
+    (proj / "A.java").write_text(
+        "public class A { void m(HttpServletRequest request) throws Exception {\n"
+        'java.security.MessageDigest md = java.security.MessageDigest.getInstance("MD5");\n'
+        "} }\n", encoding="utf-8")
+    job = c.post("/api/v1/scan", json={"path": str(proj), "config": {"enable_ai_verification": False}}).json()
+    done = _wait(c, job["scan_id"])
+    assert done["status"] == "completed", done
+    res = c.get(f"/api/v1/scan/{job['scan_id']}/results").json()
+    weak = [x for x in res["findings"] if x["type"] == "WEAK_CRYPTO"]
+    assert weak and weak[0]["language"] == "java" and weak[0]["file"] == "A.java"
+    bad = c.post("/api/v1/scan", json={"path": str(proj), "config": {"language": "cobol"}})
+    assert bad.status_code == 400

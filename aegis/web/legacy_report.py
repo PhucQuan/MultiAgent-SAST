@@ -51,9 +51,16 @@ def _cwe_label(cwe: str) -> str:
 def _status(v: Verdict) -> str:
     if v.label is Label.FP:
         return "suppressed"
+    if v.strategy == "S0_none":     # chưa qua bước lọc nào: không được gọi là đã xác nhận
+        return "needs-review"
     if v.label is Label.TP:
         return "confirmed" if v.confidence >= 0.8 else "likely"
     return "needs-review"
+
+
+def _language_of(path: str) -> str:
+    suffix = Path(path).suffix.lower()
+    return {".java": "java", ".py": "python"}.get(suffix, "python")
 
 
 def _line_text(root: Path, rel: str, line: int) -> str:
@@ -67,11 +74,13 @@ def _step(root: Path, rel: str, line: int, note: str = "") -> dict:
     return {"file": rel, "line": line, "column": 0, "snippet": note or _line_text(root, rel, line)}
 
 
-def _evidence(root: Path, f: Finding, route) -> dict:
+def _evidence(root: Path, f: Finding, route, surface=None) -> dict:
     sink = _step(root, f.file, f.line)
     if route is None or not route.source_lines:
         return {"source": dict(sink), "sink": sink, "intermediate_steps": [], "sanitizers": [], "metadata": {}}
-    src_file = route.file.replace("\\", "/")
+    # dòng nguồn thuộc tệp của hàm điểm vào, không phải tệp của điểm nguy hiểm (luồng liên tệp)
+    entry = surface.funcs.get(route.entry) if (surface is not None and route.entry) else None
+    src_file = (entry.file if entry is not None else route.file).replace("\\", "/")
     try:
         src_file = Path(src_file).resolve().relative_to(root.resolve()).as_posix()
     except (ValueError, OSError):
@@ -86,7 +95,7 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
     out, by_sev, triage = [], Counter(), Counter()
     for f, v in items:
         route = (routes or {}).get((f.file, f.line, f.cwe))
-        evidence = _evidence(root, f, route)
+        evidence = _evidence(root, f, route, surface)
         steps, files_involved = [], {f.file}
         if route is not None and surface is not None:
             for fid in route.path:
@@ -96,14 +105,15 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
                     files_involved.add(fn.file)
         evidence["intermediate_steps"] = steps
         status = _status(v)
+        confidence = None if v.strategy == "S0_none" else round(v.confidence, 3)   # chưa qua lọc thì không có độ tin cậy
         sev = SEVERITY_OF_CWE.get((f.cwe or "").upper(), (f.severity or "medium").upper())
         explanation = v.reasoning or (f"Tuyến dữ liệu từ nguồn người dùng tới điểm nguy hiểm {f.cwe}." if f.engine == "trace" else f.message)
         advice = ADVICE.get((f.cwe or "").upper(), "Kiểm tra và làm sạch dữ liệu trước khi đưa vào điểm nguy hiểm.")
         reasons = [f"strategy:{v.strategy}", f"engine:{f.engine}", *v.policy_events] + [f"cite:{r}" for r in v.cited_refs[:5]]
         out.append({
-            "id": str(uuid.uuid4()), "tool": f"aegis-v3-{f.engine}", "language": "python", "rule_id": f.rule_id or f.engine,
+            "id": str(uuid.uuid4()), "tool": f"aegis-v3-{f.engine}", "language": _language_of(f.file), "rule_id": f.rule_id or f.engine,
             "type": TYPE_OF_CWE.get((f.cwe or "").upper(), (f.cwe or "UNKNOWN")), "severity": sev, "triage_status": status,
-            "confidence": round(v.confidence, 3), "file": f.file, "line": f.line, "message": f.message or f.rule_id,
+            "confidence": confidence, "file": f.file, "line": f.line, "message": f.message or f.rule_id,
             "evidence": evidence, "triage_input": {"schema_version": "aegis-triage-input-v1"},
             "explanation": explanation, "recommendation": advice,
             "metadata": {"cross_file": len(files_involved) > 1, "files_involved": sorted(files_involved),
@@ -112,7 +122,7 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
                                     "evidence_summary": {"path_length": len(steps) + 2, "intermediate_step_count": len(steps),
                                                          "sanitizer_count": 0, "has_sanitizers": False, "path_summary": []}}},
             "detected_at": datetime.now().isoformat(),
-            "triage_decision": {"status": status, "confidence": round(v.confidence, 3), "explanation": explanation,
+            "triage_decision": {"status": status, "confidence": confidence, "explanation": explanation,
                                 "recommendation": advice, "reviewer": v.strategy, "reason_codes": reasons,
                                 "evidence_summary": {"path_length": len(steps) + 2, "intermediate_step_count": len(steps),
                                                      "sanitizer_count": 0, "has_sanitizers": False, "path_summary": []}},

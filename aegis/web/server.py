@@ -75,18 +75,18 @@ def _project_id(target: str | Path) -> str:
     return f"project_{digest}"
 
 
-def _start(target: Path, enable_ai: bool) -> dict:
+def _start(target: Path, enable_ai: bool, language: str | None = None) -> dict:
     sid = f"{''.join(c if c.isalnum() else '_' for c in target.name)}_{int(time.time())}_{uuid.uuid4().hex[:6]}"
     job = {"scan_id": sid, "status": "queued", "started_at": _now(), "finished_at": None, "target": str(target),
-           "project_id": _project_id(target), "enable_ai": enable_ai,
+           "project_id": _project_id(target), "enable_ai": enable_ai, "language": language,
            "progress": [{"stage": "queued", "message": "Đã xếp hàng lượt quét.", "timestamp": _now()}],
            "result": None, "error": None}
     _write(sid, job)
-    threading.Thread(target=_run, args=(sid, target, enable_ai), daemon=True).start()
+    threading.Thread(target=_run, args=(sid, target, enable_ai, language), daemon=True).start()
     return job
 
 
-def _run(sid: str, target: Path, enable_ai: bool) -> None:
+def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -> None:
     from ..report import to_sarif
     from .scan_service import run_scan
 
@@ -99,7 +99,7 @@ def _run(sid: str, target: Path, enable_ai: bool) -> None:
         _write(sid, job)
 
     try:
-        res = run_scan(target, enable_ai, progress)
+        res = run_scan(target, enable_ai, progress, language=language)
         report, items = res["report"], res["items"]
         _attach_source_contexts(report, target)
         d = _dir(sid)
@@ -124,6 +124,7 @@ def _run(sid: str, target: Path, enable_ai: bool) -> None:
 # ---- API cho bảng điều khiển -------------------------------------------------------------------
 class ScanConfig(BaseModel):
     enable_ai_verification: bool | None = None
+    language: str | None = None          # python hoặc java; bỏ trống thì tự nhận theo số tệp nguồn
 
 
 class ScanRequest(BaseModel):
@@ -223,7 +224,10 @@ def start_scan(req: ScanRequest):
     if req.strategy is not None and req.strategy not in STRATEGIES:
         raise HTTPException(400, "Chiến lược không hợp lệ")
     enable_ai = req.strategy == "S1" if req.strategy else bool(req.config and req.config.enable_ai_verification)
-    return JSONResponse(_job_view(_start(_target(req), enable_ai)))
+    language = (req.config.language or None) if req.config else None
+    if language is not None and language.lower() not in {"python", "java"}:
+        raise HTTPException(400, "Ngôn ngữ chưa được hỗ trợ (chỉ python hoặc java)")
+    return JSONResponse(_job_view(_start(_target(req), enable_ai, language)))
 
 
 @app.get("/api/v1/projects")
@@ -408,7 +412,7 @@ def get_scan(sid: str):
             "refs": [r[5:] for r in f["triage_decision"]["reason_codes"] if r.startswith("cite:")],
             "snippet": _snippet(root, f["file"], f["line"])} for f in report["findings"]]
     order = {"true_positive": 0, "abstain": 1, "false_positive": 2}
-    out.sort(key=lambda r: (order.get(r["label"], 1), -r["confidence"]))
+    out.sort(key=lambda r: (order.get(r["label"], 1), -(r["confidence"] or 0)))
     return {"meta": meta, "findings": out}
 
 

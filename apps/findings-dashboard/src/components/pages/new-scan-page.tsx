@@ -114,7 +114,7 @@ export function NewScanPage({
               value={targetPath}
               onChange={(event) => onTargetPathChange(event.target.value)}
               placeholder="C:\Users\you\source\project"
-              className="mt-2 h-10 rounded-lg border-[#dfe2e7] bg-white text-[13px]"
+              className="mt-2 h-10 rounded-lg border-[#dfe2e7] bg-white text-[13px] text-slate-900 placeholder:text-slate-400"
               disabled={scanPending}
             />
             <p className="mt-2 text-[11px] text-[#858b95]">
@@ -148,7 +148,7 @@ export function NewScanPage({
                   max={20}
                   value={maxDepth}
                   onChange={(event) => onMaxDepthChange(event.target.value)}
-                  className="mt-2 h-10 rounded-lg border-[#dfe2e7] bg-white"
+                  className="mt-2 h-10 rounded-lg border-[#dfe2e7] bg-white text-slate-900"
                   disabled={scanPending}
                 />
               </div>

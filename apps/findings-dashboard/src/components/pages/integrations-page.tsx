@@ -17,7 +17,7 @@ const SNIPPETS: IntegrationSnippet[] = [
     id: "cli",
     title: "CLI scan & SARIF export",
     runtime: "Terminal / Bash",
-    command: "python -m aegis_sast.cli scan . --engine semgrep --format sarif -o aegis-report.sarif",
+    command: "python -m aegis scan . --strategy S1 --trace-routes --config rules/semgrep-oss-full -o aegis-out",
   },
   {
     id: "github-actions",
@@ -33,11 +33,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -e .
-      - run: python -m aegis_sast.cli scan . --format sarif -o results.sarif
+      - run: pip install -r requirements-aegis.txt
+      - run: python -m aegis scan . --strategy S0 --trace-routes --config rules/semgrep-oss-full -o aegis-out
       - uses: github/codeql-action/upload-sarif@v3
         with:
-          sarif_file: results.sarif`,
+          sarif_file: aegis-out/aegis.sarif`,
   },
   {
     id: "pre-commit",
@@ -48,7 +48,7 @@ jobs:
     hooks:
       - id: aegis-sast
         name: Aegis SAST Security Guard
-        entry: python -m aegis_sast.cli scan
+        entry: python -m aegis scan . --strategy S0 --trace-routes --config rules/semgrep-oss-full -o aegis-out
         language: system
         pass_filenames: false
         stages: [pre-push]`,
@@ -59,7 +59,7 @@ jobs:
     runtime: "HTTP POST /api/v1/scan",
     command: `curl -X POST http://localhost:8000/api/v1/scan \\
   -H "Content-Type: application/json" \\
-  -d '{"path": ".", "config": {"enable_ai_verification": true, "max_analysis_depth": 5}}'`,
+  -d '{"path": ".", "config": {"enable_ai_verification": false, "language": "python"}}'`,
   },
 ];
 

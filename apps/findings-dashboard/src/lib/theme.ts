@@ -7,8 +7,8 @@ export type Theme = "light" | "dark";
 export function useTheme() {
   const theme = useSyncExternalStore(
     (notify) => { window.addEventListener("aegis-theme", notify); return () => window.removeEventListener("aegis-theme", notify); },
-    () => localStorage.getItem("aegis_theme") === "light" ? "light" : "dark",
-    () => "dark" as Theme,
+    () => localStorage.getItem("aegis_theme") === "dark" ? "dark" : "light",   // mặc định sáng: giao diện tối còn lỗi tương phản
+    () => "light" as Theme,
   );
   const setTheme = (next: Theme) => { localStorage.setItem("aegis_theme", next); window.dispatchEvent(new Event("aegis-theme")); };
   useEffect(() => { document.documentElement.classList.toggle("dark", theme === "dark"); }, [theme]);

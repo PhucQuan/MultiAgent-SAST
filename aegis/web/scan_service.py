@@ -10,8 +10,19 @@ from .legacy_report import build_report
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def run_scan(target: Path, enable_ai: bool, progress: Callable[[str, str], None] | None = None, workers: int = 2) -> dict:
-    """Quét một thư mục Python. enable_ai=True dùng bộ lọc có bằng chứng bằng mô hình (S1), False thì không cần mô hình (S0).
+def detect_language(target: Path) -> str:
+    """Chọn ngôn ngữ theo số tệp nguồn: nhiều tệp .java hơn .py thì quét Java, ngược lại quét Python."""
+    skip = {".git", "node_modules", ".venv", "venv", "__pycache__", "target", "build"}
+    counts = {".py": 0, ".java": 0}
+    for p in Path(target).rglob("*"):
+        if p.suffix in counts and not (set(p.parts) & skip):
+            counts[p.suffix] += 1
+    return "java" if counts[".java"] > counts[".py"] else "python"
+
+
+def run_scan(target: Path, enable_ai: bool, progress: Callable[[str, str], None] | None = None, workers: int = 2,
+             language: str | None = None) -> dict:
+    """Quét một thư mục Python hoặc Java (tự nhận nếu không chỉ định). enable_ai=True dùng bộ lọc có bằng chứng bằng mô hình (S1), False thì không cần mô hình (S0).
 
     Trả về: {"report": báo cáo theo định dạng bảng điều khiển, "items": [(finding, verdict)], "markdown": str, "files": int}.
     """
@@ -27,10 +38,11 @@ def run_scan(target: Path, enable_ai: bool, progress: Callable[[str, str], None]
         raise FileNotFoundError(f"Thư mục cần quét không tồn tại: {target}")
     started = time.time()
     strategy = "S1" if enable_ai else "S0"
-    say("request", "Khởi động Aegis v3.")
+    language = (language or detect_language(target)).lower()
+    say("request", f"Khởi động Aegis v3 (ngôn ngữ: {language}).")
     llm = OpenAICompatLLM.from_env(max_tokens=8192) if enable_ai else None
     cfg = Config(semgrep_config=str(ROOT / "rules" / "semgrep-oss-full"), mode="product", workers=max(1, workers),
-                 language="python", trace_routes=True)
+                 language=language, trace_routes=True)
     pipe = Pipeline(make_strategies([strategy], llm, target, 0.8)[0], cfg, llm=llm)
 
     say("detect", "Chạy bộ dò (Semgrep) và đề cử tuyến dữ liệu bằng phân tích cấu trúc mã.")
@@ -45,6 +57,9 @@ def run_scan(target: Path, enable_ai: bool, progress: Callable[[str, str], None]
     if surface is not None:
         for r in generate_routes(surface):
             routes.setdefault((r.file.replace("\\", "/"), r.line, r.cwe), r)
-    files = surface.stats["files"] if surface is not None else sum(1 for _ in target.rglob("*.py"))
+    for r in pipe._java_routes.values():    # tuyến Java: nguồn và điểm nguy hiểm nằm cùng một tệp
+        routes.setdefault((r.file.replace("\\", "/"), r.line, r.cwe), r)
+    suffix = ".java" if language == "java" else ".py"
+    files = surface.stats["files"] if surface is not None else sum(1 for _ in target.rglob(f"*{suffix}"))
     report = build_report(items, target, routes, surface, time.time() - started, files, pipe.stats)
     return {"report": report, "items": items, "markdown": to_markdown(items, title=f"Aegis scan: {target.name}"), "files": files}

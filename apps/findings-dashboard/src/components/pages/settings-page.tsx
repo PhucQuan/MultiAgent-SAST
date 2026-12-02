@@ -1,34 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Bot, Key, Save, Settings, Sliders } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 const SETTINGS_STORAGE_KEY = "aegis_scanner_settings";
 
-export function SettingsPage() {
-  const [maxDepth, setMaxDepth] = useState("5");
-  const [enableAi, setEnableAi] = useState(true);
-  const [aiModel, setAiModel] = useState("gemini-2.5-pro");
-  const [confidenceThreshold, setConfidenceThreshold] = useState("0.85");
-  const [crossFileTracking, setCrossFileTracking] = useState(true);
+type StoredSettings = {
+  maxDepth?: string;
+  enableAi?: boolean;
+  aiModel?: string;
+  confidenceThreshold?: string;
+  crossFileTracking?: boolean;
+};
 
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.maxDepth) setMaxDepth(parsed.maxDepth);
-        if (typeof parsed.enableAi === "boolean") setEnableAi(parsed.enableAi);
-        if (parsed.aiModel) setAiModel(parsed.aiModel);
-        if (parsed.confidenceThreshold) setConfidenceThreshold(parsed.confidenceThreshold);
-        if (typeof parsed.crossFileTracking === "boolean") setCrossFileTracking(parsed.crossFileTracking);
-      }
-    } catch {
-      // Ignore JSON error
-    }
-  }, []);
+// Đọc cài đặt đã lưu ngay khi khởi tạo; trang này chỉ vẽ phía trình duyệt nên đọc localStorage ở đây là an toàn.
+function readStoredSettings(): StoredSettings {
+  if (typeof window === "undefined") return {};
+  try {
+    return JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? "{}") as StoredSettings;
+  } catch {
+    return {};
+  }
+}
+
+export function SettingsPage() {
+  const [stored] = useState(readStoredSettings);
+  const [maxDepth, setMaxDepth] = useState(stored.maxDepth || "5");
+  const [enableAi, setEnableAi] = useState(typeof stored.enableAi === "boolean" ? stored.enableAi : true);
+  const [aiModel, setAiModel] = useState(stored.aiModel || "gemini-2.5-pro");
+  const [confidenceThreshold, setConfidenceThreshold] = useState(stored.confidenceThreshold || "0.85");
+  const [crossFileTracking, setCrossFileTracking] = useState(typeof stored.crossFileTracking === "boolean" ? stored.crossFileTracking : true);
 
   const handleSave = () => {
     try {
