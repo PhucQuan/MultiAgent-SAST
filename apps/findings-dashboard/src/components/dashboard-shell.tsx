@@ -22,6 +22,7 @@ import { ReportSidebar, type ReportEntry } from "@/components/report-sidebar";
 import { AppRail } from "@/components/app-rail";
 import { ScanInventory, type ScannedTarget } from "@/components/scan-inventory";
 import { TopBar } from "@/components/top-bar";
+import { CopilotLayer } from "@/components/copilot/copilot-layer";
 import { DashboardOverviewPage } from "@/components/pages/dashboard-overview-page";
 import { NewScanPage, type ScanSourceMode } from "@/components/pages/new-scan-page";
 import { toScanEvents, type ScanEvent } from "@/lib/scan-events";
@@ -1152,6 +1153,24 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     handleSelectFinding(finding.key);
   }
 
+  const latestBackendScan = backendProjects
+    .flatMap((project) => project.scans.map((scan) => ({ project, scan })))
+    .filter((item) => item.scan.status === "completed")
+    .sort((a, b) => (b.scan.started_at ?? "").localeCompare(a.scan.started_at ?? ""))[0];
+  const openReportScanId = selectedReportSummary ? reportScanId(selectedReportSummary) : null;
+  // The Copilot follows the open scan; with none open it falls back to the newest completed scan.
+  const copilotScanId = openReportScanId ?? latestBackendScan?.scan.scan_id ?? null;
+  const copilotScanLabel = openReportScanId ? (selectedReportSummary?.shortName ?? null) : (latestBackendScan?.project.name ?? null);
+
+  function handleOpenFindingById(findingId: string) {
+    const finding = allFindings.find((item) => item.id === findingId);
+    if (!finding) {
+      toast.error("Finding not in the open scan", { description: "Open the scan this answer was about, then click the reference again." });
+      return;
+    }
+    handleOpenFinding(finding);
+  }
+
   function handleOpenFinding(finding: NormalizedFinding) {
     if (selectedReportSummary) {
       const scanId = reportScanId(selectedReportSummary);
@@ -1799,7 +1818,30 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         </SheetContent>
       </Sheet>
 
-      <Toaster position="bottom-right" />
+      {hydrated && (
+        <CopilotLayer
+          scanId={copilotScanId}
+          scanLabel={copilotScanLabel}
+          finding={
+            (activeAppTab === "finding-details" || activeAppTab === "vulnerabilities") && selectedFinding
+              ? { id: selectedFinding.id, title: `${selectedFinding.family.replace(/_/g, " ").toLowerCase()} · ${selectedFinding.fileName}:${selectedFinding.line ?? "?"}` }
+              : null
+          }
+          findings={allFindings}
+          projects={backendProjects}
+          onNavigate={setActiveAppTab}
+          onOpenFinding={handleOpenFinding}
+          onOpenFindingById={handleOpenFindingById}
+          onOpenScan={(scanId, projectId) => {
+            handleSelectHistoryScan(scanId, projectId);
+            setActiveAppTab("scan-results");
+          }}
+          onImport={handleImportRequest}
+          onExportSarif={selectedReportSummary ? handleExportSarif : undefined}
+        />
+      )}
+
+      <Toaster position="top-right" />
     </div>
   );
 }

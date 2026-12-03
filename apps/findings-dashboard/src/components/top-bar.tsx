@@ -9,11 +9,14 @@ import {
   PanelLeft,
   Play,
   RefreshCw,
+  Search,
+  Sparkles,
   Sun,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/lib/theme";
+import { openCommandPalette, toggleCopilot } from "@/components/copilot/copilot-layer";
 import type { NormalizedFinding, ReportSummaryCard } from "@/lib/report-types";
 
 interface TopBarProps {
@@ -87,6 +90,18 @@ export function TopBar({
         </div>
       </div>
 
+      {/* Center: global search / command palette */}
+      <button
+        type="button"
+        onClick={openCommandPalette}
+        aria-label="Search or jump to (Ctrl+K)"
+        className="mx-3 hidden h-9 w-full max-w-[380px] flex-1 items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-left text-[12.5px] text-slate-400 transition hover:border-slate-300 hover:bg-white md:flex"
+      >
+        <Search className="h-3.5 w-3.5" />
+        <span className="flex-1 truncate">Search findings, files, CWE, or ask...</span>
+        <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500">Ctrl K</kbd>
+      </button>
+
       {/* Right: Telemetry Badges, Theme Toggle, Actions */}
       <div className="flex shrink-0 items-center gap-2.5">
         <button
@@ -100,12 +115,12 @@ export function TopBar({
         </button>
         {/* Metrics */}
         <div className="hidden items-center gap-2 lg:flex">
-          <div className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[12px] font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-850 dark:text-slate-300">
-            <span className="text-slate-500">Precision:</span>
-            <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
-              {precision == null ? "n/a" : `${(precision * 100).toFixed(1)}%`}
-            </span>
-          </div>
+          {precision != null && (
+            <div className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[12px] font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-850 dark:text-slate-300">
+              <span className="text-slate-500">Precision:</span>
+              <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{`${(precision * 100).toFixed(1)}%`}</span>
+            </div>
+          )}
 
           <div className="flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[12px] font-medium text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/40 dark:text-rose-400">
             <span className="font-mono font-bold">{actionable}</span>
@@ -117,6 +132,17 @@ export function TopBar({
             <span>Suppressed</span>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={toggleCopilot}
+          title="Ask the Copilot (Ctrl+J)"
+          aria-label="Toggle Copilot"
+          className="flex h-8 items-center gap-1.5 rounded-md border border-[#cfd8f5] bg-[#f6f8ff] px-2.5 text-[12px] font-semibold text-[#3659c9] transition-colors hover:bg-[#e8edff]"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span className="hidden xl:inline">Copilot</span>
+        </button>
 
         {/* Theme Toggle Button */}
         <button

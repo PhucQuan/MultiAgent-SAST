@@ -2,6 +2,9 @@
 
 import { AppRail } from "@/components/app-rail";
 import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { CopilotLayer } from "@/components/copilot/copilot-layer";
+import type { NormalizedFinding } from "@/lib/report-types";
 import { useTheme } from "@/lib/theme";
 
 interface ScanRouteShellProps {
@@ -11,6 +14,10 @@ interface ScanRouteShellProps {
   status?: string;
   variant?: "standard" | "details";
   onNavigate: (tab: string) => void;
+  /** The finding open on this page, if any; lets the Copilot answer about it. */
+  finding?: { id: string; title: string } | null;
+  /** Findings of this scan, searched by the command palette. */
+  findings?: NormalizedFinding[];
   children: ReactNode;
 }
 
@@ -29,9 +36,14 @@ export function ScanRouteShell({
   status = "Completed",
   variant = "standard",
   onNavigate,
+  finding = null,
+  findings = [],
   children,
 }: ScanRouteShellProps) {
   const { theme } = useTheme();
+  const router = useRouter();
+  const findingsHref = `/scans/${encodeURIComponent(scanId)}/findings`;
+  const openFindingById = (id: string) => router.push(`${findingsHref}/${encodeURIComponent(id)}?return=${encodeURIComponent(findingsHref)}`);
   const detailLayout = variant === "details";
   const dark = detailLayout && theme === "dark";
   return (
@@ -82,6 +94,16 @@ export function ScanRouteShell({
         </nav>
         {children}
       </div>
+      <CopilotLayer
+        scanId={scanId}
+        scanLabel={projectName ?? null}
+        finding={finding}
+        findings={findings}
+        onNavigate={onNavigate}
+        onOpenFinding={(item) => openFindingById(item.id)}
+        onOpenFindingById={openFindingById}
+        onOpenScan={(id) => router.push(`/scans/${encodeURIComponent(id)}/findings`)}
+      />
     </div>
   );
 }

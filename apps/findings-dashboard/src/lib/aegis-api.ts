@@ -326,3 +326,38 @@ export async function listBackendScans(): Promise<BackendScanJob[]> {
     cache: "no-store",
   });
 }
+
+export interface CopilotCitation {
+  ref: string;
+  finding_id: string;
+  severity: string;
+  cwe: string;
+  file: string;
+  line: number | null;
+  title: string;
+}
+
+export interface CopilotReply {
+  reply: string;
+  citations: CopilotCitation[];
+  suggestions: string[];
+  mode: "ai" | "local";
+  language: "en" | "vi";
+  note: string | null;
+}
+
+/** Ask the Copilot a question about a completed scan (and optionally the finding the user has open). */
+export async function askCopilot(payload: {
+  message: string;
+  scan_id: string | null;
+  finding_id: string | null;
+  history: Array<{ role: "user" | "assistant"; content: string }>;
+  mode?: "auto" | "local" | "ai";
+}): Promise<CopilotReply> {
+  return requestJson<CopilotReply>(`${API_BASE_URL}/api/v1/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(120000),
+  });
+}

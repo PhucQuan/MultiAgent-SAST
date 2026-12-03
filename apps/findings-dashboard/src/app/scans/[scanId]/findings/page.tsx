@@ -107,6 +107,7 @@ export default function ScanFindingsPage() {
       projectName={summary?.shortName}
       scanId={scanId}
       onNavigate={navigate}
+      findings={report?.findings}
     >
       {error ? (
         <section className="m-auto max-w-lg rounded-xl border border-rose-200 bg-white p-6 text-center">

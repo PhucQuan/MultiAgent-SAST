@@ -93,6 +93,8 @@ export default function VulnerabilityInvestigationRoute() {
       scanId={scanId}
       variant="details"
       onNavigate={navigate}
+      findings={report?.findings}
+      finding={finding ? { id: finding.id, title: `${finding.family.replace(/_/g, " ").toLowerCase()} · ${finding.fileName}:${finding.line ?? "?"}` } : null}
     >
       {routeError || error ? (
         <section className="m-auto max-w-xl rounded-lg border border-rose-200 bg-white p-6 text-center dark:border-rose-900/70 dark:bg-[#151a20]">

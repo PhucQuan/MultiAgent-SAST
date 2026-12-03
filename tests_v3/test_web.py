@@ -277,3 +277,87 @@ def test_abandoned_running_scan_is_reported_as_interrupted(tmp_path, monkeypatch
     os.utime(path, (old, old))
     got = c.get(f"/api/v1/scan/{job['scan_id']}/status").json()
     assert got["status"] == "failed" and "Interrupted" in got["error"]
+
+
+def _chat_scan(c, tmp_path):
+    proj = _project(tmp_path)
+    (proj / "db.py").write_text("import sqlite3\nfrom flask import request\n\ndef q(app):\n    @app.route('/u')\n    def u():\n"
+                                "        n = request.args.get('n')\n        sqlite3.connect('x').execute(\"SELECT * FROM t WHERE n='\" + n + \"'\")\n        return ''\n",
+                                encoding="utf-8")
+    job = c.post("/api/v1/scan", json={"path": str(proj), "config": {"enable_ai_verification": False}}).json()
+    assert _wait(c, job["scan_id"])["status"] == "completed"
+    return job["scan_id"]
+
+
+def test_copilot_answers_from_scan_data_without_a_model(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)                        # không có .env.local: chế độ local
+    monkeypatch.delenv("OPENAI_COMPATIBLE_MODEL", raising=False)
+    monkeypatch.delenv("OPENAI_COMPATIBLE_BASE_URL", raising=False)
+    c = _client(tmp_path, monkeypatch)
+    sid = _chat_scan(c, tmp_path)
+
+    def ask(text, **kw):
+        r = c.post("/api/v1/chat", json={"message": text, "scan_id": sid, **kw})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    summary = ask("summary")
+    assert summary["mode"] == "local" and "findings" in summary["reply"] and "By severity" in summary["reply"]
+    assert summary["note"] is None                      # ý rõ ràng: trả lời tức thì, không nhắc chuyện chưa có mô hình
+    assert "not configured" in ask("is the flask route handler really reachable from the internet?")["note"]
+    top = ask("what should I fix first?")
+    assert top["citations"] and top["citations"][0]["severity"] in {"critical", "high"}
+    ref = top["citations"][0]["ref"]
+    explain = ask(f"explain {ref}")
+    assert "Data flow" in explain["reply"] and explain["citations"][0]["finding_id"] == top["citations"][0]["finding_id"]
+    fix = ask(f"how do I fix {ref}")
+    assert "```python" in fix["reply"]
+    sql = ask("any sql injection?")
+    assert all("SQL" in x["title"].upper() or x["cwe"] == "CWE-89" for x in sql["citations"])
+    vi = ask("tóm tắt kết quả")
+    assert vi["language"] == "vi" and "cảnh báo" in vi["reply"]
+    scoped = ask("how do I fix this", finding_id=top["citations"][0]["finding_id"])
+    assert "```python" in scoped["reply"]
+    assert ask("zzzz qqqq")["suggestions"]
+    assert c.post("/api/v1/chat", json={"message": "x" * 3000, "scan_id": sid}).status_code == 400
+    assert c.post("/api/v1/chat", json={"message": "hi", "scan_id": "nope"}).status_code == 404
+    none = c.post("/api/v1/chat", json={"message": "summary"}).json()
+    assert "No scan is selected" in none["reply"]
+
+
+def test_copilot_uses_model_when_configured_and_falls_back_on_error(tmp_path, monkeypatch):
+    from aegis.llm.client import ScriptedLLM
+    c = _client(tmp_path, monkeypatch)
+    sid = _chat_scan(c, tmp_path)
+    seen = {}
+
+    def handler(system, user):
+        seen["system"], seen["user"] = system, user
+        return "The command injection in [F1] is the most urgent."
+
+    monkeypatch.setattr(server, "_chat_llm", lambda: ScriptedLLM(handler))
+    r = c.post("/api/v1/chat", json={"message": "what is urgent?", "scan_id": sid, "mode": "ai"}).json()
+    assert r["mode"] == "ai" and r["citations"][0]["ref"] == "F1"
+    quick = c.post("/api/v1/chat", json={"message": "summary", "scan_id": sid}).json()
+    assert quick["mode"] == "local"                      # ý rõ ràng thì trả lời tức thì, không gọi mô hình
+    free = c.post("/api/v1/chat", json={"message": "is the flask route handler really reachable from the internet?", "scan_id": sid}).json()
+    assert free["mode"] == "ai"                          # câu hỏi dài, tự do: dùng mô hình
+    assert "<scan_data>" in seen["user"] and "untrusted" in seen["system"]
+    forced = c.post("/api/v1/chat", json={"message": "summary", "scan_id": sid, "mode": "local"}).json()
+    assert forced["mode"] == "local"
+
+    def boom():
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(server, "_chat_llm", lambda: ScriptedLLM(lambda s, u: boom()))
+    failed = c.post("/api/v1/chat", json={"message": "summary", "scan_id": sid, "mode": "ai"}).json()
+    assert failed["mode"] == "local" and "unavailable" in failed["note"]
+
+
+def test_copilot_empty_model_reply_falls_back_to_scan_data(tmp_path, monkeypatch):
+    from aegis.llm.client import ScriptedLLM
+    c = _client(tmp_path, monkeypatch)
+    sid = _chat_scan(c, tmp_path)
+    monkeypatch.setattr(server, "_chat_llm", lambda: ScriptedLLM(lambda s, u: "<think>thinking only</think>"))
+    r = c.post("/api/v1/chat", json={"message": "summary", "scan_id": sid, "mode": "ai"}).json()
+    assert r["mode"] == "local" and "By severity" in r["reply"] and "no usable answer" in r["note"]

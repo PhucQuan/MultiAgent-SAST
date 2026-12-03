@@ -334,6 +334,51 @@ def start_upload_scan(file: UploadFile = File(...), strategy: str | None = Form(
     return JSONResponse(_job_view(job))
 
 
+class ChatTurn(BaseModel):
+    role: str
+    content: str
+
+
+class ChatRequest(BaseModel):
+    message: str
+    scan_id: str | None = None
+    finding_id: str | None = None
+    history: list[ChatTurn] = []
+    mode: str = "auto"            # auto: hiểu rõ ý thì trả lời ngay từ dữ liệu, còn lại dùng mô hình; local; ai
+
+
+def _chat_llm():
+    """Mô hình dùng cho Copilot, hoặc None nếu chưa cấu hình (khi đó Copilot trả lời từ dữ liệu quét)."""
+    if not _ai_status()["configured"]:
+        return None
+    from ..llm.client import OpenAICompatLLM
+
+    return OpenAICompatLLM.from_env(".env", ".env.local", max_tokens=4096, cache_dir=None, timeout=90, retries=2)
+
+
+@app.post("/api/v1/chat")
+def chat(req: ChatRequest):
+    """Hỏi đáp về một lượt quét đã xong. Không bao giờ trả khóa hay địa chỉ máy chủ mô hình."""
+    from . import chat as copilot
+
+    if len(req.message) > copilot.MAX_MESSAGE:
+        raise HTTPException(400, f"Message too long (limit {copilot.MAX_MESSAGE} characters)")
+    if req.mode not in {"auto", "local", "ai"}:
+        raise HTTPException(400, "Invalid mode")
+    report = None
+    if req.scan_id:
+        job = _read(req.scan_id)
+        report_path = _dir(req.scan_id) / "report.json"
+        if job.get("status") == "completed" and report_path.is_file():
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+    history = [{"role": "assistant" if t.role == "assistant" else "user", "content": t.content[:copilot.MAX_MESSAGE]}
+               for t in req.history[-8:]]
+    try:
+        return copilot.answer(req.message, report, history, req.finding_id, _chat_llm, req.mode)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
 @app.get("/api/v1/projects")
 def list_projects():
     return {"projects": _project_history()}
@@ -436,9 +481,9 @@ def info():
 def list_scans():
     jobs = []
     for p in sorted(_store().glob("*/job.json"), key=lambda x: x.stat().st_mtime, reverse=True)[:50]:
-        j = json.loads(p.read_text(encoding="utf-8"))
+        j = _load(p)
         c = (j.get("result") or {}).get("counts", {})
-        jobs.append({"id": j["scan_id"], "name": Path(j["target"]).name, "path": j["target"], "created": j["started_at"],
+        jobs.append({"id": j["scan_id"], "name": j.get("project_name") or Path(j["target"]).name, "path": j["target"], "created": j["started_at"],
                      "strategy": "S1" if j["enable_ai"] else "S0",
                      "status": {"completed": "done", "failed": "error"}.get(j["status"], "running"), **c})
     return jobs
