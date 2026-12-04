@@ -76,18 +76,6 @@ export function CopilotLayer(props: CopilotLayerProps) {
 
   return (
     <>
-      {!copilotOpen && (
-        <button
-          type="button"
-          onClick={() => setCopilotOpen(true)}
-          className="fixed bottom-5 right-5 z-30 flex items-center gap-2 rounded-full border border-[#cfd8f5] bg-white py-2 pl-3 pr-3.5 text-[12.5px] font-semibold text-slate-800 shadow-[0_8px_24px_-6px_rgba(54,89,201,0.45)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-6px_rgba(54,89,201,0.55)]"
-          aria-label="Open Veritrace Copilot (Ctrl+J)"
-        >
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#3659c9] text-white"><Sparkles className="h-3.5 w-3.5" /></span>
-          Copilot
-          <span className="rounded bg-[#eef2ff] px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wide text-[#3659c9]">Ask</span>
-        </button>
-      )}
       <CopilotPanel
         open={copilotOpen}
         onOpenChange={setCopilotOpen}

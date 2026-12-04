@@ -1,0 +1,175 @@
+"""Git automation bot for verified AI security patches and CI/CD integration."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+
+def verify_github_signature(payload: bytes, signature_header: str | None, secret: str | None) -> bool:
+    """Verify GitHub X-Hub-Signature-256 HMAC header."""
+    if not secret:
+        return True
+    if not signature_header or not signature_header.startswith("sha256="):
+        return False
+    expected = "sha256=" + hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature_header)
+
+
+def _run_git(repo_dir: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    return subprocess.run(
+        ["git", *args],
+        cwd=str(repo_dir),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env=env,
+        check=False,
+    )
+
+
+def _github_repo_from_remote(remote_url: str) -> str | None:
+    m = re.search(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?$", remote_url.strip())
+    return m.group(1) if m else None
+
+
+def apply_patch_and_commit(
+    repo_dir: Path,
+    rel_file: str,
+    fixed_content: str,
+    branch_name: str,
+    commit_message: str,
+    *,
+    push: bool = False,
+    open_pr: bool = False,
+    pr_title: str | None = None,
+    pr_body: str | None = None,
+) -> dict[str, Any]:
+    """Safely create a dedicated fix branch, write the verified file, commit, and optionally push & open a GitHub PR.
+
+    Never commits directly to main/master.
+    """
+    repo_dir = repo_dir.resolve()
+    if not (repo_dir / ".git").exists():
+        raise ValueError("Target workspace is not a Git repository (.git folder not found). Only Git-backed folders can be committed.")
+
+    safe_branch = re.sub(r"[^A-Za-z0-9._/-]", "-", branch_name).strip("/")
+    if not safe_branch or safe_branch in {"main", "master"} or not safe_branch.startswith("aegis-fix/"):
+        safe_branch = f"aegis-fix/{safe_branch or 'patch'}"
+
+    target_file = (repo_dir / rel_file).resolve()
+    target_file.relative_to(repo_dir)
+
+    # Remember current branch so we can stay clean on error
+    base_proc = _run_git(repo_dir, ["rev-parse", "--abbrev-ref", "HEAD"])
+    base_branch = (base_proc.stdout or "main").strip() or "main"
+
+    co = _run_git(repo_dir, ["checkout", "-B", safe_branch])
+    if co.returncode != 0:
+        raise RuntimeError(f"Unable to create branch {safe_branch}: {(co.stderr or co.stdout).strip()}")
+
+    target_file.write_text(fixed_content, encoding="utf-8")
+    add = _run_git(repo_dir, ["add", "--", rel_file])
+    if add.returncode != 0:
+        raise RuntimeError(f"git add failed: {(add.stderr or add.stdout).strip()}")
+
+    commit = _run_git(repo_dir, ["commit", "-m", commit_message])
+    if commit.returncode != 0:
+        raise RuntimeError(f"git commit failed: {(commit.stderr or commit.stdout).strip()}")
+
+    sha = (_run_git(repo_dir, ["rev-parse", "HEAD"]).stdout or "").strip()
+    result: dict[str, Any] = {
+        "branch": safe_branch,
+        "base_branch": base_branch,
+        "commit_sha": sha,
+        "pushed": False,
+        "pr_url": None,
+    }
+
+    if push:
+        p = _run_git(repo_dir, ["push", "-u", "origin", safe_branch])
+        if p.returncode != 0:
+            raise RuntimeError(f"git push failed: {(p.stderr or p.stdout).strip()}")
+        result["pushed"] = True
+
+    if push and open_pr:
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("AEGIS_GITHUB_TOKEN")
+        remote = (_run_git(repo_dir, ["remote", "get-url", "origin"]).stdout or "").strip()
+        repo_slug = _github_repo_from_remote(remote)
+        if token and repo_slug:
+            import httpx
+
+            resp = httpx.post(
+                f"https://api.github.com/repos/{repo_slug}/pulls",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/vnd.github+json",
+                    "X-GitHub-Api-Version": "2022-11-28",
+                },
+                json={
+                    "title": pr_title or commit_message.splitlines()[0],
+                    "head": safe_branch,
+                    "base": base_branch,
+                    "body": pr_body or commit_message,
+                },
+                timeout=20,
+            )
+            if resp.status_code in (200, 201):
+                result["pr_url"] = resp.json().get("html_url")
+            else:
+                result["pr_error"] = f"GitHub PR API returned {resp.status_code}: {resp.text[:200]}"
+        else:
+            result["pr_error"] = "Set GITHUB_TOKEN on the server with a GitHub origin remote to open PRs automatically."
+
+    return result
+
+
+def github_actions_workflow(api_url: str = "${{ secrets.AEGIS_API_URL }}") -> str:
+    """Return a ready-to-use GitHub Actions workflow for Aegis-SAST CI/CD scanning & SARIF upload."""
+    return f"""name: Aegis-SAST AI Security Audit
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: write
+
+jobs:
+  aegis-sast:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Aegis-SAST
+        run: pip install -e .
+
+      - name: Run Aegis-SAST + Evidence-Grounded AI Triage
+        env:
+          OPENAI_COMPATIBLE_BASE_URL: ${{{{ secrets.OPENAI_COMPATIBLE_BASE_URL }}}}
+          OPENAI_COMPATIBLE_API_KEY: ${{{{ secrets.OPENAI_COMPATIBLE_API_KEY }}}}
+          OPENAI_COMPATIBLE_MODEL: ${{{{ secrets.OPENAI_COMPATIBLE_MODEL }}}}
+        run: |
+          python -m aegis scan . --strategy S1 --sarif aegis.sarif --markdown aegis-report.md
+
+      - name: Upload SARIF to GitHub Code Scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: aegis.sarif
+"""

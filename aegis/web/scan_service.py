@@ -1,36 +1,47 @@
-"""Một chỗ duy nhất chạy quét Aegis v3 cho mọi giao diện (cầu nối Next.js, máy chủ FastAPI cũ, trang web gọn)."""
+"""Unified Polyglot SAST scan runner for Web UI, CLI, and Autonomous Agent.
+
+Supports all major languages (Python, Java, JS/TS/React, Go, PHP, C/C++, C#, Ruby, Rust, IaC/Docker/K8s, Secrets):
+- Runs deep AST/Call-Graph + Semgrep when Python or Java files are present.
+- Runs Polyglot Multi-Language + IaC + Secrets engine across all detected languages.
+- Filters unit test files from expensive LLM triage by default and prioritizes Critical/High candidates
+  with parallel workers (default 6) + continuous SSE progress updates.
+"""
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
+from ..detect.polyglot import is_test_path, profile_repository, scan_polyglot
 from .legacy_report import build_report
 
 ROOT = Path(__file__).resolve().parents[2]
-_SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", "target", "build"}
+_SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", "target", "build", ".next", "dist"}
+_SEV_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
 
 
 def detect_language(target: Path) -> str:
-    """Chọn ngôn ngữ theo số tệp nguồn: nhiều tệp .java hơn .py thì quét Java, ngược lại quét Python."""
-    skip = {".git", "node_modules", ".venv", "venv", "__pycache__", "target", "build"}
-    counts = {".py": 0, ".java": 0}
-    for p in Path(target).rglob("*"):
-        if p.suffix in counts and not (set(p.parts) & skip):
-            counts[p.suffix] += 1
-    return "java" if counts[".java"] > counts[".py"] else "python"
+    """Detect primary deep-analysis language (java if more .java than .py, otherwise python)."""
+    counts = profile_repository(target)
+    if counts.get("java", 0) > counts.get("python", 0):
+        return "java"
+    return "python"
 
 
-def run_scan(target: Path, enable_ai: bool, progress: Callable[..., None] | None = None, workers: int = 2,
-             language: str | None = None) -> dict:
-    """Quét một thư mục Python hoặc Java (tự nhận nếu không chỉ định). enable_ai=True dùng bộ lọc có bằng chứng bằng mô hình (S1), False thì không cần mô hình (S0).
-
-    Trả về: {"report": báo cáo theo định dạng bảng điều khiển, "items": [(finding, verdict)], "markdown": str, "files": int}.
-    """
+def run_scan(
+    target: Path,
+    enable_ai: bool,
+    progress: Callable[..., None] | None = None,
+    workers: int | None = None,
+    language: str | None = None,
+    include_tests: bool = False,
+) -> dict:
+    """Run polyglot static detection + evidence-grounded AI triage on a target directory."""
     from ..cli import make_strategies
-    from ..ir.models import Label
+    from ..ir.models import Label, Verdict
     from ..llm.client import OpenAICompatLLM
     from ..pipeline import Config, Pipeline
     from ..report import to_markdown
@@ -42,65 +53,173 @@ def run_scan(target: Path, enable_ai: bool, progress: Callable[..., None] | None
 
     target = Path(target).resolve()
     if not target.is_dir():
-        raise FileNotFoundError(f"Thư mục cần quét không tồn tại: {target}")
+        raise FileNotFoundError(f"Target directory does not exist: {target}")
+
     started = time.time()
+    effective_workers = workers or int(os.environ.get("AEGIS_TRIAGE_WORKERS", "6"))
+    max_ai_budget = int(os.environ.get("AEGIS_MAX_AI_FINDINGS", "80"))
+
+    lang_profile = profile_repository(target)
+    req_lang = (language or "auto").strip().lower()
+    deep_lang = (
+        req_lang
+        if req_lang in {"python", "java"}
+        else ("java" if lang_profile.get("java", 0) > lang_profile.get("python", 0) else "python")
+    )
+    all_files = sum(lang_profile.values()) or sum(
+        1 for p in target.rglob("*") if p.is_file() and not (set(p.parts) & _SKIP)
+    )
+    profile_str = ", ".join(f"{k} ({v})" for k, v in list(lang_profile.items())[:6]) or "auto"
+    say(
+        "request",
+        f"Target: {target.name} ({all_files} source files). Detected: {profile_str}. "
+        f"Triage: {'Evidence-Grounded AI (S1, parallel x' + str(effective_workers) + ')' if enable_ai else 'Static Only (S0)'}.",
+    )
+
     strategy = "S1" if enable_ai else "S0"
-    language = (language or detect_language(target)).lower()
-    all_files = sum(1 for p in target.rglob("*") if p.is_file() and not (set(p.parts) & _SKIP))
-    say("request", f"Target: {target.name} ({all_files} files). Language: {language}. Triage: "
-                   f"{'evidence-grounded AI (S1)' if enable_ai else 'off (S0, every finding goes to manual review)'}.")
     llm = OpenAICompatLLM.from_env(max_tokens=8192) if enable_ai else None
-    cfg = Config(semgrep_config=str(ROOT / "rules" / "semgrep-oss-full"), mode="product", workers=max(1, workers),
-                 language=language, trace_routes=True)
+    cfg = Config(
+        semgrep_config=str(ROOT / "rules" / "semgrep-oss-full"),
+        mode="product",
+        workers=max(1, effective_workers),
+        language=deep_lang,
+        trace_routes=req_lang in {"auto", "all", "python", "java"},
+    )
     pipe = Pipeline(make_strategies([strategy], llm, target, 0.8)[0], cfg, llm=llm)
 
-    say("detect", "Running Semgrep rules and the structural route proposal (call graph + taint sources).")
-    findings = pipe.detect(target)
-    by_engine = Counter(f.engine for f in findings)
-    say("detect", f"Detection finished: {len(findings)} candidate(s) ("
-                  + ", ".join(f"{n} {e}" for e, n in sorted(by_engine.items())) + ").", findings=len(findings))
+    # 1. Run deep Semgrep + AST/Call-Graph detection when Python/Java or auto mode
+    findings = []
+    if req_lang in {"auto", "all", "python", "java"} and (
+        lang_profile.get("python", 0) > 0 or lang_profile.get("java", 0) > 0 or req_lang in {"python", "java"}
+    ):
+        say("detect", f"Running Semgrep rules and structural call-graph analysis ({deep_lang})...")
+        findings.extend(pipe.detect(target))
+
+    # 2. Run Polyglot detector (JS/TS/React, Go, PHP, C/C++, C#, Ruby, Rust, IaC/Docker/K8s, Secrets)
+    say("detect", "Running Polyglot multi-language, IaC, and Secrets engine across all detected languages...")
+    poly_findings = scan_polyglot(
+        target,
+        requested_language=None if req_lang in {"auto", "all"} else req_lang,
+        include_tests=include_tests,
+    )
+
+    # 3. Merge, deduplicate, and separate test-file noise
+    merged = []
+    seen: set[tuple[str, int, str]] = set()
+    skipped_tests = 0
+    for f in [*findings, *poly_findings]:
+        norm_file = f.file.replace("\\", "/")
+        if not include_tests and is_test_path(norm_file):
+            skipped_tests += 1
+            continue
+        key = (norm_file, f.line, (f.cwe or f.rule_id or "").upper())
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(f)
+
+    # Prioritize highest severity findings first so AI triage focuses on Critical/High immediately
+    merged.sort(key=lambda f: (_SEV_RANK.get((f.severity or "MEDIUM").upper(), 3), f.file, f.line))
+
+    by_engine = Counter(f.engine for f in merged)
+    engine_summary = ", ".join(f"{n} {e}" for e, n in sorted(by_engine.items())) or "0 candidates"
+    test_note = f" (excluded {skipped_tests} unit-test candidate(s) for speed)" if skipped_tests else ""
+    say("detect", f"Detection finished: {len(merged)} candidate(s) ({engine_summary}){test_note}.", findings=len(merged))
+
     trace = pipe.stats.get("trace_routes")
-    if trace and "resolved_calls" in trace:      # chỉ Python có đồ thị lời gọi; Java dùng tuyến theo từng phương thức
-        say("detect", f"Call graph: {trace['files']} files, {trace['resolved_calls']} resolved calls, "
-                      f"{trace.get('unresolved_calls', 0)} unresolved. Route candidates: {trace['candidates']}.")
-    elif trace:
-        say("detect", f"Route candidates: {trace.get('candidates', 0)}.")
-    for cwe, n in Counter(f.cwe or "unknown" for f in findings).most_common(6):
+    if trace and "resolved_calls" in trace:
+        say(
+            "detect",
+            f"Call graph: {trace['files']} files, {trace['resolved_calls']} resolved calls, "
+            f"{trace.get('unresolved_calls', 0)} unresolved. Route candidates: {trace['candidates']}.",
+        )
+    for cwe, n in Counter(f.cwe or "unknown" for f in merged).most_common(6):
         say("detect", f"  {cwe}: {n}", level="debug")
-    say("evidence", f"Building evidence packs for {len(findings)} candidate(s).")
-    packs = pipe.evidence(target, findings)
+
+    # 4. Budgeted AI Triage: triage top Critical/High candidates in parallel; overflow stays needs-review
+    to_triage = merged[:max_ai_budget] if enable_ai else merged
+    overflow = merged[max_ai_budget:] if enable_ai else []
+    if overflow:
+        say(
+            "triage",
+            f"Prioritizing top {len(to_triage)} Critical/High candidate(s) for AI triage; "
+            f"{len(overflow)} lower-priority candidate(s) queued for manual review.",
+            level="info",
+        )
+
+    say("evidence", f"Building evidence packs for {len(to_triage)} candidate(s)...")
+    packs = pipe.evidence(target, to_triage)
     say("evidence", f"Evidence packs ready: {len(packs)}.")
-    say("triage", "Triage: the model must cite real code before it may dismiss a finding." if enable_ai
-        else "Triage skipped: AI is off for this scan.")
-    total, done, lock = len(findings), [0], threading.Lock()
+    say(
+        "triage",
+        "AI Triage: verifying exploitability with real code citations."
+        if enable_ai
+        else "AI Triage off: reporting all candidates for analyst review.",
+    )
+
+    total, done, lock = len(to_triage), [0], threading.Lock()
 
     def on_verdict(f, v) -> None:
         with lock:
             done[0] += 1
             n = done[0]
-        if n > 150 and n != total:     # nhật ký không cần từng dòng khi có quá nhiều cảnh báo
+        # Never go silent after 150: emit every item up to 40, then every 5th item + final item
+        if n > 40 and n != total and n % 5 != 0:
             return
-        label = {"FP": "dismissed", "TP": "kept", "ABSTAIN": "needs review"}.get(getattr(v.label, "name", ""), "needs review")
-        if v.strategy == "S0_none":     # không có bước lọc: mọi cảnh báo chờ người xem, dòng riêng lẻ chỉ hiện ở chế độ chi tiết
+        label = {"FP": "dismissed", "TP": "kept", "ABSTAIN": "needs review"}.get(
+            getattr(v.label, "name", ""), "needs review"
+        )
+        if v.strategy == "S0_none":
             label, level = "needs review", "debug"
         else:
             level = "success" if label == "dismissed" else "warning" if label == "kept" else "info"
-        say("triage", f"[{n}/{total}] {f.cwe or 'unknown'} {f.file}:{f.line} -> {label}", level=level, triaged=n, total=total)
+        say(
+            "triage",
+            f"[{n}/{total}] {f.cwe or 'unknown'} {f.file}:{f.line} -> {label}",
+            level=level,
+            triaged=n,
+            total=total,
+        )
 
     pipe.on_verdict = on_verdict
-    items = pipe.triage_all(findings, packs)
+    items = pipe.triage_all(to_triage, packs)
+    for f in overflow:
+        items.append(
+            (
+                f,
+                Verdict(
+                    finding_id=f.id,
+                    label=Label.ABSTAIN,
+                    confidence=0.5,
+                    reasoning="Deferred due to AI triage budget; review manually.",
+                    strategy="budget_defer",
+                ),
+            )
+        )
+
     dismissed = sum(1 for _, v in items if v.label is Label.FP)
-    say("triage", (f"Triage finished: {len(items) - dismissed} kept, {dismissed} dismissed." if enable_ai
-                   else f"{len(items)} finding(s) are waiting for manual review."), triaged=total, total=total)
+    say(
+        "triage",
+        f"Triage finished: {len(items) - dismissed} kept, {dismissed} dismissed."
+        if enable_ai
+        else f"{len(items)} finding(s) ready for review.",
+        triaged=total,
+        total=total,
+    )
 
     surface = pipe._trace_surface
     routes = {}
     if surface is not None:
         for r in generate_routes(surface):
             routes.setdefault((r.file.replace("\\", "/"), r.line, r.cwe), r)
-    for r in pipe._java_routes.values():    # tuyến Java: nguồn và điểm nguy hiểm nằm cùng một tệp
+    for r in pipe._java_routes.values():
         routes.setdefault((r.file.replace("\\", "/"), r.line, r.cwe), r)
-    suffix = ".java" if language == "java" else ".py"
-    files = surface.stats["files"] if surface is not None else sum(1 for _ in target.rglob(f"*{suffix}"))
-    report = build_report(items, target, routes, surface, time.time() - started, files, pipe.stats)
-    return {"report": report, "items": items, "markdown": to_markdown(items, title=f"Aegis scan: {target.name}"), "files": files}
+
+    report = build_report(items, target, routes, surface, time.time() - started, all_files, pipe.stats)
+    return {
+        "report": report,
+        "items": items,
+        "markdown": to_markdown(items, title=f"Aegis Security Audit: {target.name}"),
+        "files": all_files,
+        "languages": lang_profile,
+    }

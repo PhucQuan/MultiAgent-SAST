@@ -1,6 +1,24 @@
 export const SETTINGS_STORAGE_KEY = "aegis_scanner_settings";
 
-export type ScanLanguage = "auto" | "python" | "java";
+export const SCAN_LANGUAGE_OPTIONS = [
+  { value: "auto", label: "All Languages (Auto-detect)" },
+  { value: "python", label: "Python" },
+  { value: "java", label: "Java / Kotlin" },
+  { value: "typescript", label: "TypeScript / React" },
+  { value: "javascript", label: "JavaScript / Node.js" },
+  { value: "go", label: "Go" },
+  { value: "php", label: "PHP" },
+  { value: "c", label: "C" },
+  { value: "cpp", label: "C++" },
+  { value: "csharp", label: "C# / .NET" },
+  { value: "ruby", label: "Ruby" },
+  { value: "rust", label: "Rust" },
+  { value: "iac", label: "IaC (Dockerfile / K8s / Terraform)" },
+] as const;
+
+export type ScanLanguage = (typeof SCAN_LANGUAGE_OPTIONS)[number]["value"] | "all";
+
+const VALID_LANGUAGES = new Set<string>([...SCAN_LANGUAGE_OPTIONS.map((o) => o.value), "all"]);
 
 export interface ScanDefaults {
   enableAi: boolean;
@@ -9,12 +27,15 @@ export interface ScanDefaults {
 
 const FALLBACK: ScanDefaults = { enableAi: false, language: "auto" };
 
-/** Đọc cài đặt quét mặc định của người dùng (lưu trong trình duyệt). An toàn khi chạy phía máy chủ. */
+/** Read user default scan settings from localStorage (SSR-safe). */
 export function readScanDefaults(): ScanDefaults {
   if (typeof window === "undefined") return FALLBACK;
   try {
     const raw = JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? "{}") as Partial<ScanDefaults>;
-    const language = raw.language === "python" || raw.language === "java" ? raw.language : "auto";
+    const language: ScanLanguage =
+      typeof raw.language === "string" && VALID_LANGUAGES.has(raw.language)
+        ? (raw.language as ScanLanguage)
+        : "auto";
     return { enableAi: raw.enableAi === true, language };
   } catch {
     return FALLBACK;

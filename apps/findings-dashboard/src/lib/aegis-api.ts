@@ -24,7 +24,7 @@ export interface BackendScanConfig {
   allow_deterministic_fallback?: boolean;
 }
 
-export type BackendScanStatus = "queued" | "running" | "completed" | "partial" | "failed";
+export type BackendScanStatus = "queued" | "running" | "completed" | "partial" | "failed" | "cancelled";
 
 export interface StartBackendScanRequest {
   path: string;
@@ -191,6 +191,484 @@ export function startBackendUploadScan(
     };
     xhr.send(form);
   });
+}
+
+export interface StartSnippetScanRequest {
+  code: string;
+  filename: string;
+  project_name?: string;
+  language?: string;
+  strategy?: "S0" | "S1";
+  enable_ai_verification?: boolean;
+}
+
+/**
+ * Scan a pasted source code snippet directly without zipping.
+ */
+export async function startBackendSnippetScan(
+  payload: StartSnippetScanRequest,
+): Promise<BackendScanJob> {
+  return requestJson<BackendScanJob>(`${API_BASE_URL}/api/v1/scan/snippet`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface StartGitScanRequest {
+  repo_url: string;
+  branch?: string;
+  language?: string;
+  strategy?: "S0" | "S1";
+  enable_ai_verification?: boolean;
+}
+
+/**
+ * Shallow-clone a public https:// Git repository and start a scan.
+ */
+export async function startBackendGitScan(
+  payload: StartGitScanRequest,
+): Promise<BackendScanJob> {
+  return requestJson<BackendScanJob>(`${API_BASE_URL}/api/v1/scan/git`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(90000),
+  });
+}
+
+/**
+ * Delete a completed/failed scan from backend history.
+ */
+export async function deleteBackendScan(scanId: string): Promise<void> {
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  await requestJson<{ ok: boolean }>(`${API_BASE_URL}/api/v1/scan/${validScanId}`, {
+    method: "DELETE",
+  });
+}
+
+/**
+ * Delete a project and all its saved scans from backend history.
+ */
+export async function deleteBackendProject(projectId: string): Promise<void> {
+  if (!/^project_[0-9a-f]{24}$/.test(projectId)) {
+    throw new Error("A valid project ID is required.");
+  }
+  await requestJson<{ ok: boolean }>(
+    `${API_BASE_URL}/api/v1/projects/${encodeURIComponent(projectId)}`,
+    { method: "DELETE" },
+  );
+}
+
+/**
+ * Return SSE stream URL for live scan progress.
+ */
+export function getBackendScanStreamUrl(scanId: string): string {
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return `${API_BASE_URL}/api/v1/scan/${validScanId}/stream`;
+}
+
+/**
+ * Request cancellation of a running/queued scan.
+ */
+export async function cancelBackendScan(scanId: string): Promise<BackendScanJob> {
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return requestJson<BackendScanJob>(`${API_BASE_URL}/api/v1/scan/${validScanId}/cancel`, {
+    method: "POST",
+  });
+}
+
+export interface RemediationPatchRecord {
+  id: string;
+  scan_id: string;
+  finding_id: string;
+  fingerprint: string;
+  file_path: string;
+  cwe_id: string;
+  title: string;
+  unified_diff: string;
+  explanation: string;
+  generator: "ai" | "deterministic" | string;
+  verification_status: "passed" | "failed" | "pending" | string;
+  verification_log: {
+    passed?: boolean;
+    syntax_ok?: boolean;
+    security_check_ok?: boolean;
+    details?: string[];
+  };
+  git_branch: string | null;
+  commit_sha: string | null;
+  pr_url: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Ask the AI Remediation Agent to generate and verify a unified diff patch for a finding.
+ */
+export async function generateFindingFix(
+  scanId: string,
+  findingId: string,
+): Promise<RemediationPatchRecord> {
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return requestJson<RemediationPatchRecord>(
+    `${API_BASE_URL}/api/v1/scan/${validScanId}/findings/${encodeURIComponent(findingId)}/fix`,
+    {
+      method: "POST",
+      signal: AbortSignal.timeout(120000),
+    },
+  );
+}
+
+/**
+ * List saved remediation patches for a scan.
+ */
+export async function listScanPatches(scanId: string): Promise<RemediationPatchRecord[]> {
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  const res = await requestJson<{ patches: RemediationPatchRecord[] }>(
+    `${API_BASE_URL}/api/v1/scan/${validScanId}/patches`,
+    { cache: "no-store" },
+  );
+  return res.patches;
+}
+
+/**
+ * Apply a verified patch onto a dedicated aegis-fix/* Git branch, commit, and optionally push & open a PR.
+ */
+export async function applyPatchToGit(
+  patchId: string,
+  options: { push?: boolean; open_pr?: boolean; branch_name?: string } = {},
+): Promise<RemediationPatchRecord & { git?: Record<string, unknown> }> {
+  return requestJson<RemediationPatchRecord & { git?: Record<string, unknown> }>(
+    `${API_BASE_URL}/api/v1/patches/${encodeURIComponent(patchId)}/apply`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(options),
+      signal: AbortSignal.timeout(60000),
+    },
+  );
+}
+
+/**
+ * Fetch ready-to-use GitHub Actions workflow YAML from the backend.
+ */
+export async function getCiWorkflowTemplate(): Promise<{
+  provider: string;
+  filename: string;
+  content: string;
+}> {
+  return requestJson<{ provider: string; filename: string; content: string }>(
+    `${API_BASE_URL}/api/v1/ci/workflow-template`,
+    { cache: "no-store" },
+  );
+}
+
+export interface CiIntegrationRecord {
+  id: string;
+  project_id: string;
+  provider: "github" | "gitlab" | string;
+  repo_full_name: string;
+  auto_fix_enabled: boolean;
+  auto_fix_min_severity: "critical" | "high" | "medium" | string;
+  auto_open_pr: boolean;
+  created_at: string;
+}
+
+export async function listCiIntegrations(): Promise<{
+  integrations: CiIntegrationRecord[];
+  webhook_secret_configured: boolean;
+  github_token_configured: boolean;
+}> {
+  return requestJson(`${API_BASE_URL}/api/v1/ci/integrations`, { cache: "no-store" });
+}
+
+export async function saveCiIntegration(payload: {
+  project_id: string;
+  provider: "github" | "gitlab";
+  repo_full_name: string;
+  auto_fix_enabled: boolean;
+  auto_fix_min_severity: "critical" | "high" | "medium";
+  auto_open_pr: boolean;
+}): Promise<CiIntegrationRecord> {
+  return requestJson<CiIntegrationRecord>(`${API_BASE_URL}/api/v1/ci/integrations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteCiIntegration(integrationId: string): Promise<void> {
+  await requestJson<{ ok: boolean }>(
+    `${API_BASE_URL}/api/v1/ci/integrations/${encodeURIComponent(integrationId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export interface AdminUserRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: "admin" | "analyst" | "developer" | "viewer" | string;
+  status: "active" | "suspended" | string;
+  created_at: string;
+  last_active_at: string;
+}
+
+export interface AdminTokenRecord {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string;
+  created_by: string;
+  created_at: string;
+  revoked: boolean;
+  secret?: string;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  actor: string;
+  action: string;
+  resource: string;
+  detail: string;
+  created_at: string;
+}
+
+export async function listAdminUsers(): Promise<AdminUserRecord[]> {
+  const res = await requestJson<{ users: AdminUserRecord[] }>(
+    `${API_BASE_URL}/api/v1/admin/users`,
+    { cache: "no-store" },
+  );
+  return res.users;
+}
+
+export async function createAdminUser(payload: {
+  name: string;
+  email: string;
+  role: string;
+}): Promise<AdminUserRecord> {
+  return requestJson<AdminUserRecord>(`${API_BASE_URL}/api/v1/admin/users`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateAdminUser(
+  userId: string,
+  payload: { role?: string; status?: string },
+): Promise<AdminUserRecord> {
+  return requestJson<AdminUserRecord>(
+    `${API_BASE_URL}/api/v1/admin/users/${encodeURIComponent(userId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function deleteAdminUser(userId: string): Promise<void> {
+  await requestJson<{ ok: boolean }>(
+    `${API_BASE_URL}/api/v1/admin/users/${encodeURIComponent(userId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function listAdminTokens(): Promise<AdminTokenRecord[]> {
+  const res = await requestJson<{ tokens: AdminTokenRecord[] }>(
+    `${API_BASE_URL}/api/v1/admin/tokens`,
+    { cache: "no-store" },
+  );
+  return res.tokens;
+}
+
+export async function createAdminToken(payload: {
+  name: string;
+  scopes: string;
+}): Promise<AdminTokenRecord> {
+  return requestJson<AdminTokenRecord>(`${API_BASE_URL}/api/v1/admin/tokens`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function revokeAdminToken(tokenId: string): Promise<void> {
+  await requestJson<{ ok: boolean }>(
+    `${API_BASE_URL}/api/v1/admin/tokens/${encodeURIComponent(tokenId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function listAdminAuditLogs(): Promise<AuditLogRecord[]> {
+  const res = await requestJson<{ logs: AuditLogRecord[] }>(
+    `${API_BASE_URL}/api/v1/admin/audit-logs`,
+    { cache: "no-store" },
+  );
+  return res.logs;
+}
+
+export interface AutonomousAgentStep {
+  seq: number;
+  agent: "goals" | "planner" | "worker" | "graph" | "stop" | "reporter" | string;
+  action: string;
+  message: string;
+  level: "info" | "success" | "warning" | "error" | string;
+  timestamp: string;
+  data?: Record<string, unknown>;
+}
+
+export interface AutonomousGraphState {
+  target: string;
+  objective: string;
+  revision: number;
+  counts: {
+    goals: number;
+    goals_met: number;
+    assets: number;
+    facts: number;
+    intents: number;
+    findings: number;
+    confirmed: number;
+    suppressed: number;
+    patches: number;
+  };
+  goals: Array<{ id: string; title: string; cwe_focus: string[]; status: string; evidence: string }>;
+  assets: Array<{ kind: string; name: string; path: string; line?: number }>;
+  facts: Array<{ category: string; summary: string; file?: string | null; line?: number | null }>;
+  intents: Array<{
+    id: string;
+    kind: string;
+    description: string;
+    status: string;
+    worker: string;
+    result_summary: string;
+  }>;
+}
+
+export interface AutonomousRunState {
+  run_id: string;
+  status: "queued" | "running" | "completed" | "failed" | "stopped" | string;
+  prompt: string;
+  target: string;
+  target_name: string;
+  enable_ai: boolean;
+  auto_fix: boolean;
+  started_at: string;
+  finished_at: string | null;
+  steps: AutonomousAgentStep[];
+  graph: AutonomousGraphState | null;
+  report: {
+    summary: {
+      target: string;
+      actionable: number;
+      suppressed: number;
+      by_severity: Record<string, number>;
+      patches: number;
+      duration_seconds: number;
+    };
+    findings: Array<{
+      id: string;
+      file: string;
+      line: number;
+      cwe: string;
+      type: string;
+      severity: string;
+      message: string;
+      triage_status: string;
+      confidence?: number | null;
+      explanation?: string;
+      recommendation?: string;
+      engine?: string;
+    }>;
+    patches: Array<{
+      finding_id: string;
+      file_path: string;
+      cwe?: string;
+      unified_diff: string;
+      explanation: string;
+      verification: { passed: boolean; syntax_ok: boolean; security_check_ok: boolean };
+    }>;
+    markdown: string;
+  } | null;
+  error: string | null;
+}
+
+export interface SkillPackSummary {
+  id: string;
+  label: string;
+  count: number;
+}
+
+export interface SkillRegistryResponse {
+  total: number;
+  packs: SkillPackSummary[];
+  skills: Array<{
+    id: string;
+    name: string;
+    pack: string;
+    pack_label: string;
+    description: string;
+    path: string;
+    tags: string[];
+  }>;
+}
+
+export async function listBackendSkills(): Promise<SkillRegistryResponse> {
+  return requestJson<SkillRegistryResponse>(`${API_BASE_URL}/api/v1/skills`, {
+    cache: "no-store",
+  });
+}
+
+export async function startAutonomousRun(payload: {
+  prompt: string;
+  path?: string;
+  project_id?: string;
+  enable_ai?: boolean;
+  auto_fix?: boolean;
+  skill_packs?: string[];
+}): Promise<AutonomousRunState> {
+  return requestJson<AutonomousRunState>(`${API_BASE_URL}/api/v1/autonomous/runs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function startAutonomousUploadRun(payload: {
+  file: File;
+  prompt: string;
+  enable_ai?: boolean;
+  auto_fix?: boolean;
+  skill_packs?: string[];
+}): Promise<AutonomousRunState> {
+  const form = new FormData();
+  form.append("file", payload.file);
+  form.append("prompt", payload.prompt);
+  form.append("enable_ai", String(payload.enable_ai ?? true));
+  form.append("auto_fix", String(payload.auto_fix ?? true));
+  if (payload.skill_packs?.length) {
+    form.append("skill_packs", payload.skill_packs.join(","));
+  }
+  return requestJson<AutonomousRunState>(`${API_BASE_URL}/api/v1/autonomous/runs/upload`, {
+    method: "POST",
+    body: form,
+    signal: AbortSignal.timeout(120000),
+  });
+}
+
+export function getAutonomousStreamUrl(runId: string): string {
+  return `${API_BASE_URL}/api/v1/autonomous/runs/${encodeURIComponent(runId)}/stream`;
+}
+
+export async function stopAutonomousRun(runId: string): Promise<void> {
+  await requestJson<{ ok: boolean }>(
+    `${API_BASE_URL}/api/v1/autonomous/runs/${encodeURIComponent(runId)}/stop`,
+    { method: "POST" },
+  );
 }
 
 /**

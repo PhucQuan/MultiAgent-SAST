@@ -165,7 +165,7 @@ export function formatDateTime(value: string | null): string {
     return value;
   }
 
-  return new Intl.DateTimeFormat("vi-VN", {
+  return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);

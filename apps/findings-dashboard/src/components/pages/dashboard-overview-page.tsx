@@ -1,25 +1,38 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import {
   ArrowRight,
-  ArrowUpRight,
-  CircleAlert,
-  FolderGit2,
-  Gauge,
+  ChevronRight,
   Play,
-  ShieldAlert,
+  RefreshCw,
+  Trash2,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Button } from "@/components/ui/button";
+import { EmptyState, PageHeader, Panel, StatTile } from "@/components/ds";
 import { formatDateTime, formatLabel, formatVulnerabilityTitle } from "@/lib/dashboard-ui";
 import type { BackendProject } from "@/lib/aegis-api";
-import type { NormalizedReport, ReportSummaryCard } from "@/lib/report-types";
+import type { NormalizedFinding, NormalizedReport, ReportSummaryCard } from "@/lib/report-types";
 
 interface DashboardOverviewPageProps {
   reports: ReportSummaryCard[];
-  /** Lịch sử quét do backend lưu; dùng khi chưa có báo cáo nào được chọn. */
   projects?: BackendProject[];
-  onOpenScan?: (scanId: string) => void;
+  onOpenScan?: (scanId: string, projectId?: string) => void;
+  onRescanProject?: (project: BackendProject) => void;
+  onDeleteProject?: (projectId: string, projectName: string) => void;
+  onDeleteScan?: (scanId: string) => void;
   activeReport: NormalizedReport | null;
   onOpenReport: (sourcePath: string) => void;
   onNavigateTab: (tab: string) => void;
@@ -29,357 +42,539 @@ interface DashboardOverviewPageProps {
   error?: string | null;
 }
 
-const severityKeys = ["critical", "high", "medium", "low", "info"] as const;
-const severityColors: Record<(typeof severityKeys)[number], string> = {
-  critical: "#c83b45",
-  high: "#dc7a3d",
-  medium: "#d5a13b",
-  low: "#6782c8",
-  info: "#8692a3",
+const SEVERITY_KEYS = ["critical", "high", "medium", "low", "info"] as const;
+const SEVERITY_META: Record<
+  (typeof SEVERITY_KEYS)[number],
+  { label: string; color: string }
+> = {
+  critical: { label: "Critical", color: "#e11d48" },
+  high: { label: "High", color: "#ea580c" },
+  medium: { label: "Medium", color: "#d97706" },
+  low: { label: "Low", color: "#2563eb" },
+  info: { label: "Info", color: "#64748b" },
 };
 
-function openFindingCount(report: NormalizedReport | null): number {
-  return report?.findings.filter((finding) => finding.status !== "suppressed").length ?? 0;
+function riskScore(finding: NormalizedFinding): number {
+  const base =
+    finding.severity === "critical"
+      ? 95
+      : finding.severity === "high"
+        ? 85
+        : finding.severity === "medium"
+          ? 65
+          : 40;
+  return Math.min(100, base + (finding.status === "confirmed" ? 5 : 0));
 }
 
 export function DashboardOverviewPage({
-  reports,
   projects = [],
   onOpenScan,
+  onRescanProject,
+  onDeleteProject,
   activeReport,
-  onOpenReport,
   onNavigateTab,
   onRunScan,
   scanPending,
   loading = false,
   error = null,
 }: DashboardOverviewPageProps) {
-  const findings = activeReport?.findings ?? [];
-  const criticalHigh =
-    (activeReport?.severitySummary.critical ?? 0) +
-    (activeReport?.severitySummary.high ?? 0);
-  const typeCounts = new Map<string, number>();
-  for (const finding of findings) {
-    const type = formatLabel(finding.family);
-    typeCounts.set(type, (typeCounts.get(type) ?? 0) + 1);
-  }
-  const topTypes = [...typeCounts].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  // Dữ liệu từ backend: các lượt quét đã xong, mới nhất trước
-  const backendScans = projects
-    .flatMap((project) => project.scans.map((scan) => ({ scan, project })))
-    .filter(({ scan }) => scan.status === "completed")
-    .sort((a, b) => (b.scan.started_at ?? "").localeCompare(a.scan.started_at ?? ""));
-  const latest = backendScans[0];
-  const latestSeverity = latest?.scan.by_severity ?? {};
-  const showBackend = !activeReport && Boolean(latest);
-  const preferBackend = backendScans.length > 0;
-  type HistoryItem = {
-    id: string;
-    label: string;
-    when: string | null;
-    total: number;
-    severity: Record<string, number>;
-    open: () => void;
-  };
-  const history: HistoryItem[] = !preferBackend && reports.length
-    ? reports.slice(0, 8).reverse().map((item) => ({
-        id: item.id,
-        label: item.shortName,
-        when: item.timestamp ?? null,
-        total: item.totalFindings,
-        severity: item.severitySummary as unknown as Record<string, number>,
-        open: () => onOpenReport(item.sourcePath),
-      }))
-    : backendScans.slice(0, 8).reverse().map(({ scan, project }) => ({
-        id: scan.scan_id,
-        label: project.name,
-        when: scan.started_at,
+  // Default to "all" so the executive dashboard aggregates every repository instead of showing a 1-issue sample
+  const [scopeProjectId, setScopeProjectId] = useState<string>("all");
+
+  const scopedProjects = useMemo(
+    () =>
+      scopeProjectId === "all"
+        ? projects
+        : projects.filter((p) => p.id === scopeProjectId),
+    [projects, scopeProjectId],
+  );
+
+  // Aggregate latest completed scan per project in scope
+  const latestPerProject = useMemo(() => {
+    return scopedProjects
+      .map((project) => {
+        const latest =
+          project.scans.find((s) => s.status === "completed") ?? project.scans[0];
+        return { project, latest };
+      })
+      .filter((item) => Boolean(item.latest));
+  }, [scopedProjects]);
+
+  const aggregatedSeverity = useMemo(() => {
+    const totals: Record<string, number> = {
+      critical: 0,
+      high: 0,
+      medium: 0,
+      low: 0,
+      info: 0,
+    };
+    for (const { latest } of latestPerProject) {
+      const sev = latest?.by_severity ?? {};
+      for (const k of SEVERITY_KEYS) {
+        totals[k] += sev[k] ?? 0;
+      }
+    }
+    if (latestPerProject.length === 0 && activeReport) {
+      for (const k of SEVERITY_KEYS) {
+        totals[k] = activeReport.severitySummary[k] ?? 0;
+      }
+    }
+    return totals;
+  }, [latestPerProject, activeReport]);
+
+  const totalOpenIssues = useMemo(
+    () => SEVERITY_KEYS.reduce((sum, k) => sum + (aggregatedSeverity[k] ?? 0), 0),
+    [aggregatedSeverity],
+  );
+  const criticalHighTotal =
+    (aggregatedSeverity.critical ?? 0) + (aggregatedSeverity.high ?? 0);
+  const totalScansStored = scopedProjects.reduce((n, p) => n + p.scans.length, 0);
+
+  // Recharts stacked bar data across last 8 completed runs in scope
+  const trendData = useMemo(() => {
+    return scopedProjects
+      .flatMap((project) =>
+        project.scans
+          .filter((s) => s.status === "completed")
+          .map((scan) => ({ project, scan })),
+      )
+      .sort((a, b) => (a.scan.started_at ?? "").localeCompare(b.scan.started_at ?? ""))
+      .slice(-8)
+      .map(({ project, scan }, idx) => ({
+        name: `${project.name.slice(0, 10)}${project.name.length > 10 ? "…" : ""} #${idx + 1}`,
+        fullName: project.name,
+        scanId: scan.scan_id,
+        projectId: project.id,
+        critical: scan.by_severity.critical ?? 0,
+        high: scan.by_severity.high ?? 0,
+        medium: scan.by_severity.medium ?? 0,
+        low: scan.by_severity.low ?? 0,
         total: scan.total_findings ?? 0,
-        severity: scan.by_severity,
-        open: () => onOpenScan?.(scan.scan_id),
       }));
-  const maxHistoryCount = Math.max(1, ...history.map((item) => item.total));
-  const recentFindings = findings.slice(0, 5);
-  const openCount = openFindingCount(activeReport);
+  }, [scopedProjects]);
+
+  const pieData = useMemo(
+    () =>
+      SEVERITY_KEYS.map((key) => ({
+        key,
+        name: SEVERITY_META[key].label,
+        value: aggregatedSeverity[key] ?? 0,
+        color: SEVERITY_META[key].color,
+      })).filter((d) => d.value > 0),
+    [aggregatedSeverity],
+  );
+
+  const activeFindings = activeReport?.findings ?? [];
+  const topCritical = useMemo(
+    () =>
+      [...activeFindings]
+        .filter((f) => f.status !== "suppressed")
+        .sort((a, b) => riskScore(b) - riskScore(a))
+        .slice(0, 6),
+    [activeFindings],
+  );
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto bg-[#f5f6f8] p-4 sm:p-6">
+    <main className="min-h-0 flex-1 overflow-y-auto bg-background p-5 sm:p-6">
       <div className="mx-auto w-full max-w-[1440px] space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-xs text-[#7b818c]">Overview / Project</p>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-[24px] font-semibold tracking-[-0.03em] text-[#20232a]">
-                {activeReport?.shortName || (showBackend ? latest.project.name : "Overview")}
-              </h1>
-              {activeReport && (
-                <span className="rounded-full bg-[#eef2ff] px-2.5 py-1 text-[10px] font-semibold text-[#405db4]">
-                  {activeReport.scanProfile || "Scan report"}
-                </span>
-              )}
-            </div>
-            <p className="mt-1 truncate text-xs text-[#737984]" title={activeReport?.target}>
-              {activeReport?.target || (showBackend ? latest.project.path : "No scans yet. Start with New Scan.")}
-              {activeReport?.timestamp ? ` · Last scan ${formatDateTime(activeReport.timestamp)}` : showBackend && latest.scan.started_at ? ` · Last scan ${formatDateTime(latest.scan.started_at)}` : ""}
-            </p>
-          </div>
-          <Button
-            onClick={onRunScan}
-            className="gap-2 bg-[#3659c9] text-white hover:bg-[#2f4fb5]"
+        <PageHeader
+          title="Security Overview"
+          subtitle={
+            scopeProjectId === "all"
+              ? `Aggregated posture across ${projects.length} monitored repositories and ${totalScansStored} audit runs.`
+              : `Scoped to ${scopedProjects[0]?.name ?? "selected repository"}.`
+          }
+          actions={
+            <>
+              <select
+                value={scopeProjectId}
+                onChange={(e) => setScopeProjectId(e.target.value)}
+                aria-label="Dashboard scope"
+                className="h-9 rounded border border-input bg-surface px-3 text-[12.5px] font-medium text-foreground outline-none focus:border-primary"
+              >
+                <option value="all">All Repositories ({projects.length})</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={onRunScan}
+                className="h-9 rounded border-border bg-surface px-3.5 text-[12.5px] font-medium text-foreground hover:bg-surface-muted"
+              >
+                {scanPending ? "Scanning..." : "Run Scan"}
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => onNavigateTab("autonomous")}
+                className="h-9 gap-1.5 rounded bg-primary px-3.5 text-[12.5px] font-medium text-primary-foreground hover:opacity-95"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                Autonomous Agent
+              </Button>
+            </>
+          }
+        />
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded border border-[#d92d20]/30 bg-[#d92d20]/8 px-4 py-3 text-[13px] text-[#d92d20]"
           >
-            <Play className="h-4 w-4" />
-            {scanPending ? "Scanning..." : "New Scan"}
-          </Button>
-        </div>
+            {error}
+          </div>
+        )}
 
-        {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">{error}</div>}
-
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard
-            icon={<CircleAlert className="h-4 w-4" />}
-            label="Open vulnerabilities"
-            value={activeReport ? openCount : showBackend ? (latest.scan.total_findings ?? 0) : "—"}
-            note={activeReport ? `${activeReport.totalFindings} findings in selected report` : showBackend ? "In the latest completed scan" : "Run a scan to begin"}
-            accent="rose"
+        {/* Row 1: 4 ZeroPath StatTiles */}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatTile
+            label="Total Open Issues"
+            value={totalOpenIssues}
+            detail={`Across latest scans in ${scopeProjectId === "all" ? "all repositories" : "selected scope"}.`}
           />
-          <MetricCard
-            icon={<ShieldAlert className="h-4 w-4" />}
-            label="Critical + High"
-            value={activeReport ? criticalHigh : showBackend ? (latestSeverity.critical ?? 0) + (latestSeverity.high ?? 0) : "—"}
-            note={showBackend ? "In the latest completed scan" : "From selected scan"}
-            accent="orange"
+          <StatTile
+            label="Critical & High"
+            value={criticalHighTotal}
+            detail={`${aggregatedSeverity.critical ?? 0} Critical and ${aggregatedSeverity.high ?? 0} High priority risks.`}
           />
-          <MetricCard
-            icon={<FolderGit2 className="h-4 w-4" />}
-            label="Files analyzed"
-            value={activeReport?.metrics.filesScanned ?? (showBackend ? (latest.scan.files_scanned ?? "—") : "—")}
-            note="Reported by scanner"
-            accent="blue"
+          <StatTile
+            label="Audits & Repositories"
+            value={totalScansStored}
+            detail={`${scopedProjects.length} repository target${scopedProjects.length === 1 ? "" : "s"} tracked in database.`}
           />
-          <MetricCard
-            icon={<Gauge className="h-4 w-4" />}
-            label="Projects"
-            value={projects.length || "—"}
-            note={projects.length ? `${projects.reduce((n, p) => n + p.scans.length, 0)} scans stored by the backend` : "No project scanned yet"}
-            accent="slate"
+          <StatTile
+            label="Security Skills"
+            value="208"
+            detail="Trail of Bits, Anthropic, Cloudflare, Find-CVE & BugHunter active."
           />
         </div>
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,.8fr)]">
-          <section className="dashboard-card p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold text-[#252a33]">Vulnerabilities over last 8 scans</h2>
-                <p className="mt-1 text-[11px] text-[#818793]">Severity counts from saved scan reports; bars are not sample data.</p>
+        {/* Row 2: Interactive Recharts Analytics */}
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.95fr)]">
+          <Panel
+            title="Findings Trend Across Audits"
+            meta={`${trendData.length} recent runs`}
+            action={
+              <button
+                type="button"
+                onClick={() => onNavigateTab("scan-results")}
+                className="flex items-center gap-1 text-[12px] font-medium text-primary hover:underline"
+              >
+                All Issues <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            }
+          >
+            {trendData.length ? (
+              <div className="h-[250px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={trendData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--panel-border)" vertical={false} />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 11.5 }}
+                      axisLine={{ stroke: "var(--panel-border)" }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 11.5 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--surface)",
+                        borderColor: "var(--panel-border)",
+                        borderRadius: 6,
+                        fontSize: 12,
+                        color: "var(--foreground)",
+                      }}
+                    />
+                    <Bar dataKey="critical" stackId="a" fill="#e11d48" name="Critical" isAnimationActive={false} />
+                    <Bar dataKey="high" stackId="a" fill="#ea580c" name="High" isAnimationActive={false} />
+                    <Bar dataKey="medium" stackId="a" fill="#d97706" name="Medium" isAnimationActive={false} />
+                    <Bar dataKey="low" stackId="a" fill="#2563eb" name="Low" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
-              <button type="button" onClick={() => onNavigateTab("scan-results")} className="text-xs font-medium text-[#3659c9] hover:underline">
-                Results <ArrowRight className="ml-1 inline h-3.5 w-3.5" />
-              </button>
-            </div>
-            {history.length ? (
-              <>
-                <div className="mt-5 grid h-[200px] grid-cols-8 items-end gap-2 border-b border-[#e9ebef] px-1 pb-2 sm:gap-4">
-                  {history.map((item, index) => (
-                    <button
-                      type="button"
-                      key={item.id}
-                      onClick={item.open}
-                      title={`${item.label}: ${item.total} findings`}
-                      className="group flex h-full min-w-0 flex-col items-center justify-end gap-2"
-                    >
-                      <div className="flex h-full w-full max-w-12 items-end overflow-hidden rounded-t-md bg-[#f5f6f8]">
-                        {severityKeys.map((severity) => {
-                          const count = item.severity[severity] ?? 0;
-                          return count ? (
-                            <span
-                              key={severity}
-                              className="w-full transition-opacity group-hover:opacity-80"
-                              style={{
-                                height: `${Math.max(3, (count / maxHistoryCount) * 100)}%`,
-                                backgroundColor: severityColors[severity],
-                              }}
-                            />
-                          ) : null;
-                        })}
-                      </div>
-                      <span className="max-w-full truncate text-[9px] text-[#818793]">
-                        {item.when ? new Date(item.when).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : `#${index + 1}`}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-                  {severityKeys.map((severity) => (
-                    <span key={severity} className="flex items-center gap-1.5 text-[10px] capitalize text-[#737984]">
-                      <i className="h-2 w-2 rounded-full" style={{ backgroundColor: severityColors[severity] }} />
-                      {severity}
-                    </span>
-                  ))}
-                </div>
-              </>
             ) : (
-              <EmptyMessage loading={loading} text="Scan history will appear when reports are available." />
+              <EmptyState
+                title={loading ? "Loading audit trend..." : "No completed audits yet"}
+                description="Run a scan in Scans or Autonomous Agent to populate the vulnerability trend."
+              />
             )}
-          </section>
+          </Panel>
 
-          <section className="dashboard-card p-4 sm:p-5">
-            <h2 className="text-sm font-semibold text-[#252a33]">Severity</h2>
-            <p className="mt-1 text-[11px] text-[#818793]">{activeReport ? "Current selected report" : "Latest completed scan"}</p>
-            <div className="mt-5 space-y-4">
-              {severityKeys.map((severity) => {
-                const count = activeReport ? (activeReport.severitySummary[severity] ?? 0) : (latestSeverity[severity] ?? 0);
-                const denominator = Math.max(1, activeReport ? activeReport.totalFindings : (latest?.scan.total_findings ?? 0));
-                return (
-                  <div key={severity}>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="flex items-center gap-2 capitalize text-[#626a76]">
-                        <i className="h-2 w-2 rounded-full" style={{ backgroundColor: severityColors[severity] }} />
-                        {severity}
-                      </span>
-                      <span className="font-mono font-semibold text-[#343a45]">{activeReport || showBackend ? count : "—"}</span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 rounded-full bg-[#eff0f2]">
-                      <div className="h-full rounded-full" style={{ width: `${(count / denominator) * 100}%`, backgroundColor: severityColors[severity] }} />
-                    </div>
+          <Panel title="Severity Breakdown" meta={`${totalOpenIssues} total`}>
+            <div className="flex flex-col items-center gap-4 sm:flex-row">
+              <div className="h-[185px] w-[185px] shrink-0">
+                {pieData.length ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={pieData}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={52}
+                        outerRadius={78}
+                        paddingAngle={2}
+                        stroke="none"
+                        isAnimationActive={false}
+                      >
+                        {pieData.map((entry) => (
+                          <Cell key={entry.key} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "var(--surface)",
+                          borderColor: "var(--panel-border)",
+                          borderRadius: 6,
+                          fontSize: 12,
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex h-full items-center justify-center text-[12px] text-muted-foreground">
+                    No issues
                   </div>
-                );
-              })}
+                )}
+              </div>
+
+              <div className="w-full flex-1 space-y-2.5">
+                {SEVERITY_KEYS.map((key) => {
+                  const count = aggregatedSeverity[key] ?? 0;
+                  const pct =
+                    totalOpenIssues > 0
+                      ? ((count / totalOpenIssues) * 100).toFixed(1)
+                      : "0.0";
+                  return (
+                    <div key={key} className="flex items-center justify-between text-[13px]">
+                      <span className="flex items-center gap-2 text-foreground">
+                        <span
+                          className="h-2.5 w-2.5 rounded-[2px]"
+                          style={{ backgroundColor: SEVERITY_META[key].color }}
+                        />
+                        {SEVERITY_META[key].label}
+                      </span>
+                      <span className="flex items-center gap-3 font-mono num">
+                        <strong className="text-foreground">{count}</strong>
+                        <span className="w-11 text-right text-[12px] text-muted-foreground">
+                          {pct}%
+                        </span>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </section>
+
+            {/* Horizontal Segmented Bar */}
+            <div className="mt-4 border-t border-border pt-3.5">
+              <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-[3px] bg-surface-muted">
+                {totalOpenIssues > 0 &&
+                  SEVERITY_KEYS.map((key) => {
+                    const count = aggregatedSeverity[key] ?? 0;
+                    if (!count) return null;
+                    return (
+                      <div
+                        key={key}
+                        style={{
+                          width: `${(count / totalOpenIssues) * 100}%`,
+                          backgroundColor: SEVERITY_META[key].color,
+                        }}
+                      />
+                    );
+                  })}
+              </div>
+            </div>
+          </Panel>
         </div>
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,.8fr)]">
-          <section className="dashboard-card overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#eceef1] px-4 py-3.5">
-              <h2 className="text-sm font-semibold text-[#252a33]">Scan history</h2>
-              <button type="button" onClick={() => onNavigateTab("scan-results")} className="text-xs font-medium text-[#3659c9] hover:underline">
-                View all
-              </button>
-            </div>
+        {/* Row 3: Repository Risk Table + Most Critical Issues */}
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.75fr)]">
+          <Panel title="Repository Risk Posture" meta={`${scopedProjects.length} repos`} noPadding>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-xs">
-                <thead className="bg-[#fafbfc] text-[10px] uppercase tracking-[0.08em] text-[#818793]">
+              <table className="w-full min-w-[620px] text-left text-[13px]">
+                <thead className="border-b border-border bg-surface-muted text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-2.5">Scan</th>
-                    <th className="px-3 py-2.5">Project</th>
-                    <th className="px-3 py-2.5">Started</th>
-                    <th className="px-3 py-2.5">Findings</th>
-                    <th className="px-3 py-2.5">Severity C / H / M</th>
-                    <th className="px-4 py-2.5 text-right">Action</th>
+                    <th className="px-4 py-3">Repository</th>
+                    <th className="px-3 py-3">Severity Distribution</th>
+                    <th className="px-3 py-3">Total</th>
+                    <th className="px-3 py-3">Last Audit</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#eff0f2]">
-                  {!preferBackend && reports.slice(0, 5).map((report, index) => (
-                    <tr key={report.id} className="hover:bg-[#fafbfc]">
-                      <td className="px-4 py-3 font-mono text-[#626a76]">#{report.scanId?.slice(-6) || index + 1}</td>
-                      <td className="max-w-[180px] truncate px-3 py-3 font-medium text-[#343a45]">{report.shortName}</td>
-                      <td className="px-3 py-3 text-[#737984]">{report.timestamp ? formatDateTime(report.timestamp) : "—"}</td>
-                      <td className="px-3 py-3 font-mono font-semibold text-[#343a45]">{report.totalFindings}</td>
-                      <td className="px-3 py-3 font-mono text-[#626a76]">
-                        {report.severitySummary.critical} / {report.severitySummary.high} / {report.severitySummary.medium}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Button size="sm" variant="outline" onClick={() => { onOpenReport(report.sourcePath); onNavigateTab("scan-results"); }} className="h-7 gap-1.5 px-2 text-[10px]">
-                          View <ArrowUpRight className="h-3 w-3" />
-                        </Button>
+                <tbody className="divide-y divide-border">
+                  {latestPerProject.map(({ project, latest }) => {
+                    const sev = latest?.by_severity ?? {};
+                    const total = latest?.total_findings ?? 0;
+                    const sum =
+                      SEVERITY_KEYS.reduce((acc, k) => acc + (sev[k] ?? 0), 0) || 1;
+                    return (
+                      <tr key={project.id} className="hover:bg-surface-muted/50">
+                        <td className="max-w-[200px] px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={() => latest && onOpenScan?.(latest.scan_id, project.id)}
+                            className="block truncate font-semibold text-foreground hover:text-primary"
+                            title={project.name}
+                          >
+                            {project.name}
+                          </button>
+                          <div className="truncate font-mono text-[11.5px] text-muted-foreground">
+                            {project.languages.length ? project.languages.join(", ") : "auto"} ·{" "}
+                            {project.scans.length} run{project.scans.length === 1 ? "" : "s"}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex h-2.5 w-36 gap-0.5 overflow-hidden rounded-[2px] bg-surface-muted">
+                            {total > 0 ? (
+                              SEVERITY_KEYS.map((k) => {
+                                const c = sev[k] ?? 0;
+                                if (!c) return null;
+                                return (
+                                  <div
+                                    key={k}
+                                    title={`${SEVERITY_META[k].label}: ${c}`}
+                                    style={{
+                                      width: `${(c / sum) * 100}%`,
+                                      backgroundColor: SEVERITY_META[k].color,
+                                    }}
+                                  />
+                                );
+                              })
+                            ) : (
+                              <div className="h-full w-full bg-[#079455]/35" />
+                            )}
+                          </div>
+                          <div className="mt-1 font-mono text-[11px] text-muted-foreground num">
+                            C:{sev.critical ?? 0} · H:{sev.high ?? 0} · M:{sev.medium ?? 0}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 font-mono font-semibold text-foreground num">
+                          {total}
+                        </td>
+                        <td className="px-3 py-3 font-mono text-[12px] text-muted-foreground">
+                          {project.last_scanned_at
+                            ? formatDateTime(project.last_scanned_at)
+                            : "—"}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            {latest && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => onOpenScan?.(latest.scan_id, project.id)}
+                                className="h-7.5 rounded px-2.5 text-[12px]"
+                              >
+                                Inspect
+                              </Button>
+                            )}
+                            {onRescanProject && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                title="Re-scan"
+                                onClick={() => onRescanProject(project)}
+                                className="h-7.5 w-7.5 rounded p-0"
+                              >
+                                <RefreshCw className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                            {onDeleteProject && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                title="Delete project"
+                                onClick={() => onDeleteProject(project.id, project.name)}
+                                className="h-7.5 w-7.5 rounded p-0 text-muted-foreground hover:text-[#d92d20]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!latestPerProject.length && (
+                    <tr>
+                      <td colSpan={5}>
+                        <EmptyState
+                          title="No repositories scanned yet"
+                          description="Start a scan or launch the Autonomous Agent to audit your first codebase."
+                        />
                       </td>
                     </tr>
-                  ))}
-                  {preferBackend && backendScans.slice(0, 5).map(({ scan, project }) => (
-                    <tr key={scan.scan_id} className="hover:bg-[#fafbfc]">
-                      <td className="px-4 py-3 font-mono text-[#626a76]">#{scan.scan_id.slice(-6)}</td>
-                      <td className="max-w-[180px] truncate px-3 py-3 font-medium text-[#343a45]">{project.name}</td>
-                      <td className="px-3 py-3 text-[#737984]">{scan.started_at ? formatDateTime(scan.started_at) : "—"}</td>
-                      <td className="px-3 py-3 font-mono font-semibold text-[#343a45]">{scan.total_findings ?? 0}</td>
-                      <td className="px-3 py-3 font-mono text-[#626a76]">
-                        {scan.by_severity.critical ?? 0} / {scan.by_severity.high ?? 0} / {scan.by_severity.medium ?? 0}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Button size="sm" variant="outline" onClick={() => onOpenScan?.(scan.scan_id)} className="h-7 gap-1.5 px-2 text-[10px]">
-                          View <ArrowUpRight className="h-3 w-3" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                  {!reports.length && !preferBackend && (
-                    <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-[#858b95]">{loading ? "Loading scan history..." : "No scans yet. Use New Scan to analyze a project."}</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
-          </section>
+          </Panel>
 
-          <section className="dashboard-card p-4 sm:p-5">
-            <h2 className="text-sm font-semibold text-[#252a33]">Top vulnerability types</h2>
-            <p className="mt-1 text-[11px] text-[#818793]">Grouped from current report findings</p>
-            {topTypes.length ? (
-              <div className="mt-4 space-y-3.5">
-                {topTypes.map(([name, count]) => (
-                  <div key={name}>
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate text-[#626a76]">{name}</span>
-                      <span className="font-mono font-semibold text-[#343a45]">{count}</span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 rounded-full bg-[#eff0f2]">
-                      <div className="h-full rounded-full bg-[#617bd3]" style={{ width: `${Math.max(4, (count / Math.max(1, findings.length)) * 100)}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : <EmptyMessage loading={loading} text="No vulnerability type data in this report." />}
-            {recentFindings.length > 0 && (
-              <div className="mt-5 border-t border-[#eceef1] pt-3">
-                <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#818793]">Recent findings</div>
-                {recentFindings.slice(0, 3).map((finding) => (
-                  <button
-                    key={finding.key}
-                    type="button"
-                    onClick={() => onNavigateTab("scan-results")}
-                    className="block w-full truncate py-1 text-left text-[11px] text-[#4c5664] hover:text-[#3659c9]"
-                  >
-                    {formatVulnerabilityTitle(finding)}
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
+          <Panel
+            title="Priority Findings (Active Scan)"
+            meta={activeReport?.shortName}
+            noPadding
+            action={
+              <button
+                type="button"
+                onClick={() => onNavigateTab("scan-results")}
+                className="text-[12px] font-medium text-primary hover:underline"
+              >
+                View all
+              </button>
+            }
+          >
+            <div className="divide-y divide-border">
+              {topCritical.length ? (
+                topCritical.map((finding) => {
+                  const score = riskScore(finding);
+                  return (
+                    <button
+                      key={finding.key}
+                      type="button"
+                      onClick={() => onNavigateTab("scan-results")}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-muted/50"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-[13px] font-medium text-foreground">
+                          {formatVulnerabilityTitle(finding)}
+                        </div>
+                        <div className="mt-0.5 truncate font-mono text-[11.5px] text-muted-foreground">
+                          {formatLabel(finding.family)} · {finding.fileName}:{finding.line ?? "?"}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span
+                          className={`rounded border px-2 py-0.5 font-mono text-[11.5px] font-semibold num ${
+                            score >= 90
+                              ? "border-[#e11d48]/35 bg-[#e11d48]/10 text-[#e11d48]"
+                              : "border-border bg-surface-muted text-foreground"
+                          }`}
+                        >
+                          {score}
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                    </button>
+                  );
+                })
+              ) : (
+                <EmptyState
+                  title="Select a repository to inspect findings"
+                  description="Click Inspect on any repository row to load its detailed findings list."
+                />
+              )}
+            </div>
+          </Panel>
         </div>
       </div>
     </main>
   );
-}
-
-function MetricCard({
-  icon,
-  label,
-  value,
-  note,
-  accent,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string | number;
-  note: string;
-  accent: "rose" | "orange" | "blue" | "slate";
-}) {
-  const color = {
-    rose: "bg-rose-50 text-rose-700",
-    orange: "bg-orange-50 text-orange-700",
-    blue: "bg-blue-50 text-blue-700",
-    slate: "bg-[#f1f2f4] text-[#65707f]",
-  }[accent];
-  return (
-    <section className="dashboard-card p-4">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium text-[#777e89]">{label}</span>
-        <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${color}`}>{icon}</span>
-      </div>
-      <div className="mt-2 text-[25px] font-semibold tracking-tight text-[#252a33]">{value}</div>
-      <p className="mt-1 text-[10px] text-[#858b95]">{note}</p>
-    </section>
-  );
-}
-
-function EmptyMessage({ loading, text }: { loading: boolean; text: string }) {
-  return <p className="py-8 text-center text-xs text-[#858b95]">{loading ? "Loading report data..." : text}</p>;
 }

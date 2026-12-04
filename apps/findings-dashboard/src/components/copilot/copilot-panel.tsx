@@ -196,19 +196,19 @@ export function CopilotPanel({ open, onOpenChange, scanId, scanLabel, finding, o
   return (
     <aside
       role="dialog"
-      aria-label="Veritrace Copilot"
-      className={`fixed bottom-4 right-4 top-[72px] z-40 flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_60px_-12px_rgba(15,23,42,0.35)] transition-[width] duration-200 ${expanded ? "w-[760px]" : "w-[440px]"}`}
+      aria-label="Aegis Security Assistant"
+      className={`fixed bottom-4 right-4 top-[64px] z-40 flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-[0_20px_50px_-12px_rgba(15,23,42,0.3)] transition-[width] duration-200 ${expanded ? "w-[780px]" : "w-[500px]"}`}
       onKeyDown={(event) => {
         if (event.key === "Escape") onOpenChange(false);
       }}
     >
-      <header className="flex items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-[#3659c9] to-[#4f74e3] px-4 py-3 text-white">
+      <header className="flex items-center justify-between gap-3 border-b border-border bg-[#0f172a] px-4 py-3 text-white">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15"><Sparkles className="h-4 w-4" /></span>
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-white/15 bg-white/10"><Sparkles className="h-3.5 w-3.5" /></span>
           <div className="min-w-0">
-            <div className="text-[13.5px] font-semibold leading-tight">Veritrace Copilot</div>
-            <div className="flex items-center gap-1.5 text-[10.5px] text-blue-100">
-              <i className={`h-1.5 w-1.5 rounded-full ${backend.state === "online" ? "bg-emerald-300" : "bg-rose-300"}`} />
+            <div className="text-[13px] font-semibold leading-tight">Aegis Assistant</div>
+            <div className="flex items-center gap-1.5 text-[10.5px] text-slate-300">
+              <i className={`h-1.5 w-1.5 rounded-full ${backend.state === "online" ? "bg-emerald-400" : "bg-rose-400"}`} />
               {backend.state === "offline" ? "Scan service offline" : aiOn ? `AI · ${backend.state === "online" ? backend.ai?.model : ""}` : "Local answers from scan data"}
             </div>
           </div>

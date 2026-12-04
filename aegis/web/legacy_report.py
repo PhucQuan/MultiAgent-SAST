@@ -6,6 +6,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+from ..detect.polyglot import EXT_TO_LANG
 from ..ir.models import Finding, Label, Verdict
 from ..knowledge.cwe import CWE
 
@@ -14,6 +15,8 @@ TYPE_OF_CWE = {
     "CWE-327": "WEAK_CRYPTO", "CWE-328": "WEAK_CRYPTO", "CWE-90": "LDAP_INJECTION", "CWE-22": "PATH_TRAVERSAL",
     "CWE-601": "OPEN_REDIRECT", "CWE-614": "SECURE_COOKIE", "CWE-89": "SQL_INJECTION", "CWE-501": "TRUST_BOUNDARY",
     "CWE-330": "WEAK_RANDOM", "CWE-643": "XPATH_INJECTION", "CWE-79": "XSS", "CWE-611": "XXE", "CWE-918": "SSRF",
+    "CWE-798": "HARDCODED_SECRET", "CWE-250": "PRIVILEGE_MISCONFIG", "CWE-295": "TLS_MISCONFIG",
+    "CWE-120": "BUFFER_OVERFLOW", "CWE-242": "UNSAFE_CODE", "CWE-284": "ACCESS_CONTROL", "CWE-98": "FILE_INCLUSION",
 }
 OWASP_OF_CWE = {"CWE-78": "A03:2021 - Injection", "CWE-89": "A03:2021 - Injection", "CWE-94": "A03:2021 - Injection",
                 "CWE-79": "A03:2021 - Injection", "CWE-90": "A03:2021 - Injection", "CWE-643": "A03:2021 - Injection",
@@ -79,8 +82,11 @@ def _status(v: Verdict) -> str:
 
 
 def _language_of(path: str) -> str:
-    suffix = Path(path).suffix.lower()
-    return {".java": "java", ".py": "python"}.get(suffix, "python")
+    p = Path(path)
+    name = p.name.lower()
+    if name == "dockerfile" or name.startswith("dockerfile."):
+        return "iac"
+    return EXT_TO_LANG.get(p.suffix.lower(), "python")
 
 
 def _line_text(root: Path, rel: str, line: int) -> str:

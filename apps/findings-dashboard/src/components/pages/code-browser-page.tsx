@@ -1,16 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Code2,
-  Copy,
-  FileCode,
-  FolderOpen,
-  Search,
-  ShieldAlert,
-} from "lucide-react";
+import { Copy, FileCode, FolderOpen, Search } from "lucide-react";
 import { toast } from "sonner";
-import { shortenPath } from "@/lib/dashboard-ui";
+import { Button } from "@/components/ui/button";
+import { EmptyState, SeverityTag } from "@/components/ds";
+import { formatVulnerabilityTitle, shortenPath } from "@/lib/dashboard-ui";
 import type { NormalizedFinding } from "@/lib/report-types";
 
 interface CodeBrowserPageProps {
@@ -26,70 +21,68 @@ export function CodeBrowserPage({
   onOpenFindingDeepDive,
   selectedFilePath,
 }: CodeBrowserPageProps) {
-  // Collect unique files from findings
-  const uniqueFiles = Array.from(new Set(findings.map((f) => f.filePath).filter(Boolean)));
+  const uniqueFiles = Array.from(
+    new Set(findings.map((f) => f.filePath).filter(Boolean)),
+  );
   const [fileChoice, setSelectedFile] = useState<string | null>(null);
-  const selectedFile = fileChoice && uniqueFiles.includes(fileChoice) ? fileChoice : selectedFilePath && uniqueFiles.includes(selectedFilePath) ? selectedFilePath : uniqueFiles[0] || "";
+  const selectedFile =
+    fileChoice && uniqueFiles.includes(fileChoice)
+      ? fileChoice
+      : selectedFilePath && uniqueFiles.includes(selectedFilePath)
+        ? selectedFilePath
+        : uniqueFiles[0] || "";
   const [searchFilter, setSearchFilter] = useState("");
 
   const fileFindings = findings.filter((f) => f.filePath === selectedFile);
   const activeFinding = fileFindings[0] || findings[0];
-
   const filteredFiles = uniqueFiles.filter((f) =>
-    f.toLowerCase().includes(searchFilter.toLowerCase())
+    f.toLowerCase().includes(searchFilter.toLowerCase()),
   );
 
   return (
-    <div className="flex flex-1 overflow-hidden bg-background">
+    <div className="flex min-h-0 flex-1 overflow-hidden bg-background">
       {/* Left Pane: Repository File Tree */}
-      <div className="w-[300px] border-r border-border bg-slate-50/50 flex flex-col shrink-0 dark:bg-slate-950/40">
-        <div className="p-4 border-b border-border/80">
-          <div className="flex items-center gap-2 pb-2">
-            <Code2 className="h-4.5 w-4.5 text-blue-600" />
-            <h2 className="text-[14px] font-bold text-slate-900 dark:text-slate-100">
-              Repository Files
-            </h2>
-          </div>
-          <div className="relative mt-1">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+      <aside className="flex w-[280px] shrink-0 flex-col border-r border-border bg-surface">
+        <div className="border-b border-border p-3.5">
+          <div className="text-[13px] font-semibold text-foreground">Source Explorer</div>
+          <div className="relative mt-2">
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search file path..."
+              placeholder="Filter files..."
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              className="h-8.5 w-full rounded-lg border border-border bg-white pl-8 pr-3 text-[12px] text-slate-800 placeholder-slate-400 focus:outline-hidden dark:bg-slate-900 dark:text-slate-200"
+              className="h-8.5 w-full rounded border border-input bg-surface-muted pl-8 pr-3 text-[12.5px] text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
             />
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2 space-y-1">
-          <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="flex-1 space-y-0.5 overflow-y-auto p-2">
+          <div className="flex items-center gap-1.5 px-2 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             <FolderOpen className="h-3.5 w-3.5" />
-            <span>{activeProjectName}</span>
+            <span className="truncate">{activeProjectName}</span>
           </div>
 
           {filteredFiles.map((file) => {
             const isSelected = selectedFile === file;
             const count = findings.filter((f) => f.filePath === file).length;
-
             return (
               <button
                 key={file}
                 type="button"
                 onClick={() => setSelectedFile(file)}
-                className={`w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left font-mono text-[12px] transition-colors ${
+                className={`flex w-full items-center justify-between gap-2 rounded px-2.5 py-2 text-left font-mono text-[12px] transition-colors ${
                   isSelected
-                    ? "bg-blue-600/10 font-semibold text-blue-600 dark:bg-blue-500/15 dark:text-blue-400"
-                    : "text-slate-700 hover:bg-slate-200/50 dark:text-slate-300 dark:hover:bg-slate-800/60"
+                    ? "bg-accent font-semibold text-primary"
+                    : "text-foreground hover:bg-surface-muted"
                 }`}
               >
-                <div className="flex items-center gap-2 truncate">
-                  <FileCode className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="flex min-w-0 items-center gap-2">
+                  <FileCode className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{shortenPath(file, 2)}</span>
-                </div>
-
+                </span>
                 {count > 0 && (
-                  <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                  <span className="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[10.5px] font-semibold text-foreground num">
                     {count}
                   </span>
                 )}
@@ -97,113 +90,103 @@ export function CodeBrowserPage({
             );
           })}
         </div>
-      </div>
+      </aside>
 
-      {/* Right Pane: Code Viewer & Finding Highlights */}
-      <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-slate-900">
-        {/* File Header Bar */}
-        <div className="flex items-center justify-between border-b border-border px-6 py-3 bg-slate-50/70 dark:bg-slate-950/40">
-          <div className="flex items-center gap-2 font-mono text-[12.5px] text-slate-700 dark:text-slate-300">
-            <FileCode className="h-4 w-4 text-blue-600" />
-            <span className="font-semibold">{selectedFile}</span>
-            <span className="text-slate-400 font-sans text-[11px]">
-              ({fileFindings.length} vulnerability markers detected)
-            </span>
-          </div>
-
-          <button
-            type="button"
-            aria-label="Copy file path"
-            title="Copy file path"
-            onClick={() => {
-              navigator.clipboard.writeText(selectedFile);
-              toast.success("File path copied");
-            }}
-            className="flex items-center gap-1 text-[11.5px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            <span>Copy Path</span>
-          </button>
-        </div>
-
-        {/* Code Content & Vulnerability Cards */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Active Findings in this file */}
-          {fileFindings.length > 0 && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50/30 p-4 shadow-xs dark:border-rose-900/40 dark:bg-rose-950/20 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 font-bold text-[13.5px] text-rose-800 dark:text-rose-300">
-                  <ShieldAlert className="h-4.5 w-4.5 text-rose-600" />
-                  <span>Vulnerability Annotations on this file ({fileFindings.length})</span>
-                </div>
-                <span className="text-[11px] text-slate-500">
-                  Click to inspect finding evidence
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {fileFindings.map((finding) => (
-                  <div
-                    key={finding.key}
-                    onClick={() => onOpenFindingDeepDive?.(finding)}
-                    className="cursor-pointer rounded-xl border border-rose-200 bg-white p-3.5 shadow-2xs transition-all hover:border-rose-400 hover:shadow-xs dark:border-rose-900/60 dark:bg-slate-900"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
-                        {finding.severity}
-                      </span>
-                      <span className="font-mono text-[11px] text-slate-400">
-                        Line {finding.line ?? "-"}
-                      </span>
-                    </div>
-                    <div className="mt-2 font-semibold text-[13px] text-slate-900 dark:text-slate-100">
-                      {finding.cweId || "CWE not reported"}: {finding.sinkFunction || "unknown sink"}
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-[11.5px] text-slate-600 dark:text-slate-400">
-                      {finding.message}
-                    </p>
-                    <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-blue-600 dark:text-blue-400">
-                      <span>Inspect finding</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Code Viewer Block */}
-          <div className="rounded-lg border border-slate-800 bg-[#0F172A] p-4 font-mono text-[12px] leading-relaxed text-slate-200 shadow-xs overflow-x-auto">
-            <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-800 text-slate-400 text-[11px]">
-              <span># Reported code evidence</span>
-              <span>{activeFinding?.language || "plain"}</span>
-            </div>
-
-            {activeFinding?.taintFlowSteps && activeFinding.taintFlowSteps.length > 0 ? (
-              <div className="space-y-3">
-                {activeFinding.taintFlowSteps.map((step) => (
-                  <div
-                    key={step.stepNumber}
-                    className="rounded-md border border-slate-800/80 bg-slate-900/60 p-3"
-                  >
-                    <div className="flex items-center justify-between text-slate-400 text-[11px] mb-1.5">
-                      <span className="font-bold text-amber-400">
-                        {`// Step ${step.stepNumber}: ${step.label} (Line ${step.line})`}
-                      </span>
-                      <span className="text-[10px]">{step.subLabel}</span>
-                    </div>
-                    <pre className="text-emerald-300 font-mono whitespace-pre">
-                      {step.codeSnippet}
-                    </pre>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <pre className="whitespace-pre text-slate-300 font-mono text-[11.5px]">
-                {activeFinding?.sinkContext?.snippet ||
-                  `# Source file: ${selectedFile}\n# No code snippet available in report for this finding.\n`}
-              </pre>
+      {/* Right Pane: Findings & Code Evidence */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
+        <div className="flex items-center justify-between border-b border-border bg-surface px-5 py-3">
+          <div className="flex min-w-0 items-center gap-2 font-mono text-[13px] text-foreground">
+            <FileCode className="h-4 w-4 shrink-0 text-primary" />
+            <span className="truncate font-semibold">{selectedFile || "No file selected"}</span>
+            {selectedFile && (
+              <span className="font-sans text-[12px] text-muted-foreground">
+                · {fileFindings.length} issue{fileFindings.length === 1 ? "" : "s"}
+              </span>
             )}
           </div>
+
+          {selectedFile && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void navigator.clipboard.writeText(selectedFile);
+                toast.success("File path copied");
+              }}
+              className="h-7.5 gap-1.5 rounded text-[12px]"
+            >
+              <Copy className="h-3.5 w-3.5" /> Copy Path
+            </Button>
+          )}
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {!selectedFile ? (
+            <EmptyState
+              title="No source files with findings"
+              description="Open a completed scan report to browse annotated source files."
+            />
+          ) : (
+            <>
+              <div className="divide-y divide-border rounded border border-border bg-surface">
+                {fileFindings.map((f) => (
+                  <div
+                    key={f.key}
+                    className="flex flex-wrap items-start justify-between gap-3 p-4"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <SeverityTag severity={f.severity} />
+                        <span className="font-semibold text-[13.5px] text-foreground">
+                          {formatVulnerabilityTitle(f)}
+                        </span>
+                        <span className="font-mono text-[12px] text-muted-foreground">
+                          Line {f.line ?? "—"}
+                        </span>
+                      </div>
+                      <p className="text-[12.5px] text-muted-foreground">{f.message}</p>
+                    </div>
+                    {onOpenFindingDeepDive && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onOpenFindingDeepDive(f)}
+                        className="h-8 rounded text-[12px]"
+                      >
+                        Inspect Taint & Fix
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {activeFinding && activeFinding.taintFlowSteps.length > 0 && (
+                <div className="overflow-hidden rounded border border-border bg-[#0d1117] text-[#e6edf3]">
+                  <div className="flex items-center justify-between border-b border-[#21262d] px-4 py-2 font-mono text-[11.5px] text-[#8b949e]">
+                    <span>Source-to-Sink Evidence Trace</span>
+                    <span>{activeFinding.language}</span>
+                  </div>
+                  <div className="divide-y divide-[#21262d] p-4 font-mono text-[12.5px] leading-6">
+                    {activeFinding.taintFlowSteps.map((step, idx) => (
+                      <div key={idx} className="py-2.5 first:pt-0 last:pb-0">
+                        <div className="flex items-center justify-between text-[11px] text-[#8b949e]">
+                          <span className="text-[#79c0ff]">
+                            Step {idx + 1} · {step.label || step.role} (Line {step.line ?? "?"})
+                          </span>
+                          <span>{shortenPath(step.file || selectedFile, 2)}</span>
+                        </div>
+                        {step.subLabel && (
+                          <pre className="mt-1 overflow-x-auto text-[#e6edf3]">
+                            {step.subLabel}
+                          </pre>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
     </div>

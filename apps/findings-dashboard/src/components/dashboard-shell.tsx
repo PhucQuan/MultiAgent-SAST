@@ -1,6 +1,6 @@
 'use client';
 
-import { readScanDefaults } from "@/lib/scan-defaults";
+import { readScanDefaults, type ScanLanguage } from "@/lib/scan-defaults";
 
 import {
   Suspense,
@@ -24,6 +24,7 @@ import { ScanInventory, type ScannedTarget } from "@/components/scan-inventory";
 import { TopBar } from "@/components/top-bar";
 import { CopilotLayer } from "@/components/copilot/copilot-layer";
 import { DashboardOverviewPage } from "@/components/pages/dashboard-overview-page";
+import { AutonomousAgentPage } from "@/components/pages/autonomous-agent-page";
 import { NewScanPage, type ScanSourceMode } from "@/components/pages/new-scan-page";
 import { toScanEvents, type ScanEvent } from "@/lib/scan-events";
 import { ScanResultsPage } from "@/components/pages/scan-results-page";
@@ -33,6 +34,7 @@ import { CodeBrowserPage } from "@/components/pages/code-browser-page";
 import { AiTriagePage } from "@/components/pages/ai-triage-page";
 import { ReportsPage } from "@/components/pages/reports-page";
 import { IntegrationsPage } from "@/components/pages/integrations-page";
+import { TeamAccessPage } from "@/components/pages/team-access-page";
 import { SettingsPage } from "@/components/pages/settings-page";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
@@ -43,12 +45,18 @@ import {
   summarizeReport,
 } from "@/lib/report-adapter";
 import {
+  cancelBackendScan,
+  deleteBackendProject,
+  deleteBackendScan,
   getBackendScanResults,
   getBackendScanStatus,
+  getBackendScanStreamUrl,
   getExportSarifUrl,
   listBackendProjects,
   syncReviewerDisposition,
+  startBackendGitScan,
   startBackendScan,
+  startBackendSnippetScan,
   startBackendUploadScan,
   type BackendProject,
   type BackendScanJob,
@@ -106,7 +114,7 @@ type ScanApiResponse = {
   error?: string;
 };
 
-type ScanJobStatus = "queued" | "running" | "completed" | "partial" | "failed";
+type ScanJobStatus = "queued" | "running" | "completed" | "partial" | "failed" | "cancelled";
 
 type ScanJobProgress = {
   stage: string | null;
@@ -408,6 +416,11 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   });
   const [selectedQuickFamily, setSelectedQuickFamily] = useState<string | null>(null);
   const [scanTargetPath, setScanTargetPath] = useState(() => searchParams.get("target") || "");
+  const [scanGitUrl, setScanGitUrl] = useState("");
+  const [scanGitBranch, setScanGitBranch] = useState("");
+  const [scanSnippetCode, setScanSnippetCode] = useState("");
+  const [scanSnippetFilename, setScanSnippetFilename] = useState("app.py");
+  const [scanLanguage, setScanLanguage] = useState<ScanLanguage>(() => readScanDefaults().language);
   const [scanEnableAi, setScanEnableAi] = useState(() => readScanDefaults().enableAi);
   const [scanMaxDepth, setScanMaxDepth] = useState("5");
   const [scanJobId, setScanJobId] = useState<string | null>(null);
@@ -756,16 +769,15 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     setActiveAppTab("scan-results");
   }
 
-  // Mở web lần đầu mà chưa có báo cáo nào: nạp lượt quét xong gần nhất từ backend để mọi tab có dữ liệu ngay.
+  // Auto-load the latest completed Backend DB scans on startup so Dashboard, Issues, Reports, and Assistant use live DB data.
   const autoLoadedBackendScanRef = useRef(false);
   useEffect(() => {
-    if (!hydrated || loadingBackendProjects || loadingWorkspaceReports || autoLoadedBackendScanRef.current) return;
-    if (reportEntries.length > 0) return;
+    if (!hydrated || loadingBackendProjects || autoLoadedBackendScanRef.current) return;
     const recent = backendProjects
       .flatMap((project) => project.scans)
       .filter((scan) => scan.status === "completed")
       .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""))
-      .slice(0, 10);
+      .slice(0, 6);
     if (!recent.length) return;
     autoLoadedBackendScanRef.current = true;
     void Promise.allSettled(recent.map((scan) => getBackendScanResults(scan.scan_id))).then((outcomes) => {
@@ -780,14 +792,82 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         const ids = new Set(reports.map((report) => report.id));
         return sortByTimestamp([...reports, ...current.filter((item) => !ids.has(item.id))]);
       });
+      setSelectedReportId(reports[0].id);
     });
-  }, [hydrated, loadingBackendProjects, loadingWorkspaceReports, backendProjects, reportEntries.length]);
+  }, [hydrated, loadingBackendProjects, backendProjects]);
 
   function handleNavigateToNewScan() {
     if (!scanTargetPath.trim() && selectedReportSummary?.target) {
       setScanTargetPath(selectedReportSummary.target);
     }
     setActiveAppTab("new-scan");
+  }
+
+  function handleRescanProject(project: BackendProject) {
+    if (project.path.startsWith("https://")) {
+      setScanSourceMode("git");
+      setScanGitUrl(project.path);
+    } else if (project.path.startsWith("Uploaded:")) {
+      setScanSourceMode("zip");
+    } else if (project.path.startsWith("Snippet:")) {
+      setScanSourceMode("snippet");
+    } else {
+      setScanSourceMode("folder");
+      setScanTargetPath(project.path);
+    }
+    setActiveAppTab("new-scan");
+  }
+
+  async function handleDeleteProject(projectId: string, projectName: string) {
+    if (typeof window !== "undefined" && !window.confirm(`Delete project "${projectName}" and all its saved audits?`)) {
+      return;
+    }
+    try {
+      await deleteBackendProject(projectId);
+      setImportedReports((current) => current.filter((r) => r.projectId !== projectId));
+      if (historyProjectId === projectId) {
+        setHistoryProjectId(null);
+        setHistoryScanId(null);
+      }
+      await refreshBackendProjects();
+      toast.success("Project deleted", { description: `Removed "${projectName}" from audit history.` });
+    } catch (error) {
+      toast.error("Delete failed", {
+        description: error instanceof Error ? error.message : "Unable to delete project.",
+      });
+    }
+  }
+
+  async function handleCancelScan() {
+    if (!scanJobId) return;
+    try {
+      const updated = await cancelBackendScan(scanJobId);
+      applyScanJob(backendJobToUiJob(updated));
+      toast("Cancellation requested", { description: "The scan will stop at the next checkpoint." });
+    } catch (error) {
+      toast.error("Cancel failed", {
+        description: error instanceof Error ? error.message : "Unable to cancel scan.",
+      });
+    }
+  }
+
+  async function handleDeleteScan(scanId: string) {
+    if (typeof window !== "undefined" && !window.confirm("Delete this audit run from history?")) {
+      return;
+    }
+    try {
+      await deleteBackendScan(scanId);
+      setImportedReports((current) => current.filter((r) => r.scanId !== scanId));
+      if (historyScanId === scanId) {
+        setHistoryScanId(null);
+      }
+      await refreshBackendProjects();
+      toast.success("Audit deleted");
+    } catch (error) {
+      toast.error("Delete failed", {
+        description: error instanceof Error ? error.message : "Unable to delete scan.",
+      });
+    }
   }
 
   function applyScanJob(job: NonNullable<ScanJobResponse["job"]>) {
@@ -908,28 +988,28 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     }
 
     let cancelled = false;
+    let intervalId: number | null = null;
+    let source: EventSource | null = null;
+
+    const handleBackendUpdate = async (backendJob: BackendScanJob) => {
+      if (cancelled) return;
+      const data = backendJobToUiJob(backendJob);
+      applyScanJob(data);
+      if (data.status === "completed") {
+        source?.close();
+        await finalizeCompletedScan(data);
+      } else if (data.status === "failed" || data.status === "cancelled") {
+        source?.close();
+        finalizeFailedScan(data);
+      }
+    };
 
     const pollJob = async () => {
       try {
         const backendJob = await getBackendScanStatus(scanJobId);
-        const data = backendJobToUiJob(backendJob);
-
-        if (cancelled) {
-          return;
-        }
-
-        applyScanJob(data);
-
-        if (data.status === "completed") {
-          await finalizeCompletedScan(data);
-        } else if (data.status === "failed") {
-          finalizeFailedScan(data);
-        }
+        await handleBackendUpdate(backendJob);
       } catch (error) {
-        if (cancelled) {
-          return;
-        }
-
+        if (cancelled) return;
         const message =
           error instanceof Error ? error.message : "Unable to load scan status.";
         setScanJobStatus("failed");
@@ -938,14 +1018,41 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       }
     };
 
-    void pollJob();
-    const intervalId = window.setInterval(() => {
+    const startPolling = () => {
+      if (intervalId !== null) return;
       void pollJob();
-    }, 1500);
+      intervalId = window.setInterval(() => {
+        void pollJob();
+      }, 1500);
+    };
+
+    if (typeof EventSource !== "undefined") {
+      try {
+        source = new EventSource(getBackendScanStreamUrl(scanJobId));
+        source.addEventListener("status", (event) => {
+          try {
+            const parsed = JSON.parse((event as MessageEvent<string>).data) as BackendScanJob;
+            void handleBackendUpdate(parsed);
+          } catch {
+            // ignore malformed frame
+          }
+        });
+        source.onerror = () => {
+          source?.close();
+          source = null;
+          if (!cancelled) startPolling();
+        };
+      } catch {
+        startPolling();
+      }
+    } else {
+      startPolling();
+    }
 
     return () => {
       cancelled = true;
-      window.clearInterval(intervalId);
+      source?.close();
+      if (intervalId !== null) window.clearInterval(intervalId);
     };
   }, [scanJobId, scanRunning]);
 
@@ -1243,12 +1350,12 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       try {
         const backendJob = await startBackendUploadScan(
           scanZipFile,
-          { enableAi: scanEnableAi, language: readScanDefaults().language },
+          { enableAi: scanEnableAi, language: scanLanguage },
           setScanUploadPercent,
         );
         setScanUploadPercent(null);
         applyScanJob(backendJobToUiJob(backendJob));
-        toast("Archive received", { description: "The scan is running. Follow it in the console." });
+        toast("Archive received", { description: "The audit is running. Follow it in the console." });
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unable to upload the archive.";
         setScanUploadPercent(null);
@@ -1258,6 +1365,74 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       }
       return;
     }
+
+    if (scanSourceMode === "git") {
+      const repoUrl = scanGitUrl.trim();
+      if (!repoUrl) {
+        toast.error("Repository URL is required", {
+          description: "Enter a public https:// Git repository URL before starting an audit.",
+        });
+        return;
+      }
+      setScanJobId(null);
+      setScanJobStatus("queued");
+      setScanJobProgress({ ...emptyScanJobProgress, stage: "upload", message: "Cloning repository..." });
+      setScanJobLogs([]);
+      setScanEvents([]);
+      setScanJobError(null);
+      handledScanJobRef.current = null;
+      try {
+        const backendJob = await startBackendGitScan({
+          repo_url: repoUrl,
+          branch: scanGitBranch.trim() || undefined,
+          language: scanLanguage,
+          strategy: scanEnableAi ? "S1" : "S0",
+          enable_ai_verification: scanEnableAi,
+        });
+        applyScanJob(backendJobToUiJob(backendJob));
+        toast("Repository cloned", { description: "The audit is running. Follow progress below." });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unable to clone repository.";
+        setScanJobStatus("failed");
+        setScanJobError(message);
+        toast.error("Git audit failed", { description: message });
+      }
+      return;
+    }
+
+    if (scanSourceMode === "snippet") {
+      if (!scanSnippetCode.trim()) {
+        toast.error("Code snippet is empty", {
+          description: "Paste Python or Java code (or load a sample) before starting an audit.",
+        });
+        return;
+      }
+      setScanJobId(null);
+      setScanJobStatus("queued");
+      setScanJobProgress({ ...emptyScanJobProgress, stage: "upload", message: "Preparing code snippet..." });
+      setScanJobLogs([]);
+      setScanEvents([]);
+      setScanJobError(null);
+      handledScanJobRef.current = null;
+      try {
+        const backendJob = await startBackendSnippetScan({
+          code: scanSnippetCode,
+          filename: scanSnippetFilename.trim() || "snippet.py",
+          language: scanLanguage,
+          strategy: scanEnableAi ? "S1" : "S0",
+          enable_ai_verification: scanEnableAi,
+        });
+        applyScanJob(backendJobToUiJob(backendJob));
+        toast("Snippet submitted", { description: "Running static analysis and AI triage." });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unable to scan code snippet.";
+        setScanJobStatus("failed");
+        setScanJobError(message);
+        toast.error("Snippet audit failed", { description: message });
+      }
+      return;
+    }
+
     if (!targetPath) {
       toast.error("Target path is required", {
         description: "Enter a repository folder path before starting a scan.",
@@ -1285,7 +1460,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     try {
       const backendJob = await startBackendScan({
         path: targetPath,
-        language: readScanDefaults().language,
+        language: scanLanguage,
         config: {
           enable_ai_verification: scanEnableAi,
           max_analysis_depth: maxDepth,
@@ -1576,12 +1751,15 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
 
       {/* Main Workspace Area */}
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
-        <nav className="flex gap-1 overflow-x-auto border-b border-[#e6e8ec] bg-white px-3 py-2 lg:hidden">
+        <nav className="flex gap-1 overflow-x-auto border-b border-border bg-surface px-3 py-2 lg:hidden">
           {[
             ["dashboard", "Dashboard"],
-            ["new-scan", "Scan"],
-            ["scan-results", "Findings"],
-            ["ai", "AI Triage"],
+            ["autonomous", "Autonomous Agent"],
+            ["scan-results", "Issues"],
+            ["new-scan", "Scans"],
+            ["integrations", "CI/CD"],
+            ["reports", "Reports"],
+            ["team", "Team"],
             ["settings", "Settings"],
           ].map(([tab, label]) => (
             <button
@@ -1589,8 +1767,10 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
               type="button"
               onClick={() => setActiveAppTab(tab)}
               aria-current={activeAppTab === tab ? "page" : undefined}
-              className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11px] font-medium ${
-                activeAppTab === tab ? "bg-[#eef2ff] text-[#3659c9]" : "text-[#737984]"
+              className={`whitespace-nowrap rounded px-2.5 py-1.5 text-[12px] font-medium ${
+                activeAppTab === tab
+                  ? "bg-accent text-primary"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {label}
@@ -1622,7 +1802,10 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           <DashboardOverviewPage
             reports={reportEntries}
             projects={backendProjects}
-            onOpenScan={(scanId) => handleSelectHistoryScan(scanId)}
+            onOpenScan={(scanId, projectId) => handleSelectHistoryScan(scanId, projectId)}
+            onRescanProject={handleRescanProject}
+            onDeleteProject={(projectId, projectName) => void handleDeleteProject(projectId, projectName)}
+            onDeleteScan={(scanId) => void handleDeleteScan(scanId)}
             activeReport={selectedReport}
             onOpenReport={(sourcePath) => {
               const report = reportEntries.find((item) => item.sourcePath === sourcePath || item.id === sourcePath);
@@ -1634,6 +1817,24 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             loading={loadingWorkspaceReports || loadingSelectedReport}
             error={listError || reportError}
           />
+        ) : activeAppTab === "autonomous" ? (
+          <AutonomousAgentPage
+            projects={backendProjects}
+            defaultTargetPath={selectedReportSummary?.target || ""}
+            scanId={copilotScanId}
+            scanLabel={copilotScanLabel}
+            onOpenFinding={(findingId) => {
+              const target = allFindings.find((f) => f.id === findingId);
+              if (target) {
+                handleOpenFinding(target);
+              } else {
+                setActiveAppTab("scan-results");
+              }
+            }}
+            onRunCompleted={() => {
+              void refreshBackendProjects();
+            }}
+          />
         ) : activeAppTab === "new-scan" ? (
           <NewScanPage
             sourceMode={scanSourceMode}
@@ -1641,8 +1842,18 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             zipFile={scanZipFile}
             onZipFileChange={setScanZipFile}
             uploadPercent={scanUploadPercent}
+            gitUrl={scanGitUrl}
+            onGitUrlChange={setScanGitUrl}
+            gitBranch={scanGitBranch}
+            onGitBranchChange={setScanGitBranch}
+            snippetCode={scanSnippetCode}
+            onSnippetCodeChange={setScanSnippetCode}
+            snippetFilename={scanSnippetFilename}
+            onSnippetFilenameChange={setScanSnippetFilename}
             targetPath={scanTargetPath}
             onTargetPathChange={setScanTargetPath}
+            language={scanLanguage}
+            onLanguageChange={setScanLanguage}
             maxDepth={scanMaxDepth}
             onMaxDepthChange={setScanMaxDepth}
             enableAi={scanEnableAi}
@@ -1653,6 +1864,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             scanPending={scanRunning || scanUploadPercent !== null}
             activeReport={selectedReportSummary}
             onStart={() => void handleRunScan()}
+            onCancel={scanRunning && scanJobId ? () => void handleCancelScan() : undefined}
             onOpenResults={() => setActiveAppTab("scan-results")}
           />
         ) : activeAppTab === "scan-results" ? (
@@ -1669,6 +1881,9 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             onSelectProject={handleSelectHistoryProject}
             onSelectScan={(scanId) => handleSelectHistoryScan(scanId)}
             onOpenFinding={handleOpenFinding}
+            onBulkDisposition={(keys, disposition) => {
+              keys.forEach((k) => handleSetDisposition(k, disposition));
+            }}
             onExportSarif={handleExportSarif}
             onRescan={handleNavigateToNewScan}
           />
@@ -1717,73 +1932,38 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           />
         ) : activeAppTab === "reports" ? (
           <ReportsPage
-            reports={reportEntries}
-            onOpenReport={(sourcePath) => {
-              const report = reportEntries.find((item) => item.sourcePath === sourcePath || item.id === sourcePath);
-              if (report) handleSelectReport(report.id);
-            }}
-            onNavigateTab={setActiveAppTab}
+            projects={backendProjects}
+            onOpenScan={(scanId, projectId) => handleSelectHistoryScan(scanId, projectId)}
+            onDeleteScan={(scanId) => void handleDeleteScan(scanId)}
             onRunScan={handleNavigateToNewScan}
             scanPending={scanRunning}
           />
         ) : activeAppTab === "integrations" ? (
           <IntegrationsPage />
+        ) : activeAppTab === "team" ? (
+          <TeamAccessPage />
         ) : activeAppTab === "settings" ? (
           <SettingsPage />
-          ) : (
-          /* Default: 3-Column Tri-Pane Workbench (Scans) */
-          <div className="flex flex-1 min-h-0 overflow-hidden">
-            {/* Column 1: Scan Inventory */}
-            <div className="hidden w-[260px] shrink-0 lg:flex">
-              <ScanInventory
-                reports={reportEntries}
-                selectedReportId={effectiveSelectedReportId}
-                onSelectReport={(r) => handleSelectReport(r.sourcePath)}
-                activeReport={selectedReportSummary}
-                scannedTargets={scannedTargets}
-                selectedPath={selectedPath}
-                onSelectPath={handleSelectPath}
-                onOpenPath={handleOpenPath}
-              />
-            </div>
-
-            {/* Column 2: Findings Queue Table */}
-            <div className="flex flex-1 min-w-0 flex-col overflow-y-auto">
-              <FindingQueue
-                findings={filteredFindings}
-                total={allFindings.length}
-                feedbackStore={reviewStore}
-                filters={filters}
-                onFiltersChange={setFilters}
-                selectedFindingKey={effectiveSelectedFindingKey}
-                onSelectFinding={handleSelectFinding}
-                languages={languageOptions}
-                families={familyOptions}
-                statuses={statusOptions}
-                severities={severityOptions}
-                loading={loadingSelectedReport}
-                error={reportError}
-              />
-            </div>
-
-            {/* Column 3: Persistent detail on desktop; a sheet on mobile. */}
-            <div className="hidden w-[440px] shrink-0 lg:flex">
-              <FindingDetail
-                key={selectedFinding?.key ?? "empty-detail"}
-                finding={selectedFinding}
-                feedback={selectedFinding ? reviewStore[selectedFinding.key] : undefined}
-                loading={loadingSelectedReport}
-                currentIndex={currentFindingIndex}
-                totalCount={filteredFindings.length}
-                onNavigate={handleNavigateFinding}
-                onExpand={() => setActiveAppTab("vulnerabilities")}
-                onDisposition={(disposition) => selectedFinding && handleSetDisposition(selectedFinding.key, disposition)}
-                onMuteToggle={() => selectedFinding && handleSetMuted(selectedFinding.key, !reviewStore[selectedFinding.key]?.muted)}
-                onSaveNote={(note) => selectedFinding && handleSaveNote(selectedFinding.key, note)}
-                onReset={() => selectedFinding && handleClearFeedback(selectedFinding.key)}
-              />
-            </div>
-          </div>
+        ) : (
+          <ScanResultsPage
+            report={selectedReport}
+            summary={selectedReportSummary}
+            loading={loadingSelectedReport || loadingWorkspaceReports || historyResultLoading}
+            error={reportError || listError}
+            projects={backendProjects}
+            selectedProjectId={historyProjectId ?? selectedReportSummary?.projectId ?? null}
+            selectedScanId={historyProjectId ? historyScanId : selectedReportSummary?.scanId ?? null}
+            historyLoading={loadingBackendProjects}
+            historyError={backendProjectsError}
+            onSelectProject={handleSelectHistoryProject}
+            onSelectScan={(scanId) => handleSelectHistoryScan(scanId)}
+            onOpenFinding={handleOpenFinding}
+            onBulkDisposition={(keys, disposition) => {
+              keys.forEach((k) => handleSetDisposition(k, disposition));
+            }}
+            onExportSarif={handleExportSarif}
+            onRescan={handleNavigateToNewScan}
+          />
         )}
       </div>
 
@@ -1841,7 +2021,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         />
       )}
 
-      <Toaster position="top-right" />
+      <Toaster position="bottom-right" />
     </div>
   );
 }

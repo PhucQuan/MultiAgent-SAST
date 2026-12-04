@@ -10,19 +10,53 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
+import subprocess
 import threading
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import urlparse
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 
+from ..db import AegisStore
+from ..detect.polyglot import EXT_TO_LANG, SUPPORTED_LANGUAGES
 from ..ir.models import Label
 from ..workdir import configured
+
+_CONCRETE_LANGUAGES = sorted(lang for lang in SUPPORTED_LANGUAGES if lang not in {"auto", "all"})
+_LANG_DEFAULT_EXT: dict[str, str] = {
+    "python": ".py",
+    "java": ".java",
+    "javascript": ".js",
+    "typescript": ".ts",
+    "go": ".go",
+    "php": ".php",
+    "c": ".c",
+    "cpp": ".cpp",
+    "csharp": ".cs",
+    "ruby": ".rb",
+    "rust": ".rs",
+    "iac": ".yaml",
+}
+
+
+def _normalize_language(raw: str | None) -> str | None:
+    """Validate and normalize requested language; empty/auto/all means full polyglot auto-detect."""
+    if raw is None:
+        return None
+    norm = raw.strip().lower()
+    if norm in {"", "auto", "all"}:
+        return None
+    if norm not in SUPPORTED_LANGUAGES:
+        allowed = ", ".join(_CONCRETE_LANGUAGES)
+        raise HTTPException(400, f"Unsupported language '{raw}'. Supported: auto, all, {allowed}")
+    return norm
 
 STATIC = Path(__file__).parent / "static"
 DATA = Path(__file__).parent / "data"
@@ -36,7 +70,12 @@ app.add_middleware(CORSMiddleware, allow_origins=os.environ.get(
     allow_methods=["*"], allow_headers=["*"])
 _LOCK = threading.Lock()
 _ACTIVE: set[str] = set()          # lượt quét đang chạy trong tiến trình này
+_CANCELLED: set[str] = set()       # lượt quét được yêu cầu hủy
+_AUTO_RUNS: dict[str, dict] = {}   # phiên Multi-Agent tự trị (ARTEN architecture)
+_AUTO_STOP: set[str] = set()
+_DB_CACHE: dict[str, AegisStore] = {}
 _STALE_SECONDS = 1800
+_UPLOAD_TTL_SECONDS = 86400
 
 
 # ---- lưu trữ lượt quét ----------------------------------------------------------------------------
@@ -44,6 +83,30 @@ def _store() -> Path:
     d = (configured() or ROOT / ".aegis_cache") / "web_scans"
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def _db() -> AegisStore:
+    store_dir = _store()
+    key = os.environ.get("AEGIS_DATABASE_URL") or os.environ.get("DATABASE_URL") or str(store_dir.resolve())
+    store = _DB_CACHE.get(key)
+    if store is None:
+        store = AegisStore.for_dir(store_dir)
+        _DB_CACHE[key] = store
+    return store
+
+
+def _cleanup_stale_uploads() -> None:
+    """Dọn các thư mục tạm trong _uploads cũ hơn 24h (không đụng vào lượt quét đang chạy)."""
+    up = _store() / _UPLOADS
+    if not up.is_dir():
+        return
+    cutoff = time.time() - _UPLOAD_TTL_SECONDS
+    for entry in up.iterdir():
+        try:
+            if entry.is_dir() and entry.stat().st_mtime < cutoff:
+                shutil.rmtree(entry, ignore_errors=True)
+        except OSError:
+            pass
 
 
 def _dir(sid: str) -> Path:
@@ -92,6 +155,10 @@ def _write(sid: str, job: dict) -> None:
                 if attempt == 39:
                     raise
                 time.sleep(0.05)
+    try:
+        _db().upsert_job(job)
+    except Exception:  # noqa: BLE001 - DB sync error must not crash an active scan
+        pass
 
 
 def _now() -> str:
@@ -129,6 +196,8 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
     _write(sid, job)
 
     def progress(stage: str, message: str, level: str = "info", **extra) -> None:
+        if sid in _CANCELLED:
+            raise InterruptedError("Scan cancelled by user.")
         job["progress"].append({"stage": stage, "message": message, "level": level, "timestamp": _now(), **extra})
         try:
             _write(sid, job)
@@ -136,7 +205,10 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
             pass
 
     try:
+        _cleanup_stale_uploads()
         res = run_scan(target, enable_ai, progress, language=language)
+        if sid in _CANCELLED:
+            raise InterruptedError("Scan cancelled by user.")
         report, items = res["report"], res["items"]
         _attach_source_contexts(report, target)
         d = _dir(sid)
@@ -152,12 +224,16 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
         job["status"] = "completed"
         progress("complete", f"Done: {len(items)} finding(s), {kept} kept, {len(items) - kept} dismissed. "
                              f"Reports written (SARIF, Markdown, JSON).", level="success")
+    except InterruptedError:
+        job["status"], job["error"] = "cancelled", "Scan cancelled by user."
+        job["progress"].append({"stage": "error", "message": "Scan cancelled by user.", "level": "warning", "timestamp": _now()})
     except Exception as e:  # noqa: BLE001 - lỗi nào cũng phải hiện ra cho người dùng, không để treo trạng thái
         job["status"], job["error"] = "failed", str(e)[:500]
         job["progress"].append({"stage": "error", "message": f"Scan failed: {e}", "level": "error", "timestamp": _now()})
     job["finished_at"] = _now()
     _write(sid, job)
     _ACTIVE.discard(sid)
+    _CANCELLED.discard(sid)
 
 
 # ---- API cho bảng điều khiển -------------------------------------------------------------------
@@ -176,13 +252,9 @@ class ScanRequest(BaseModel):
 
 
 def _requested_language(req: ScanRequest) -> str | None:
-    """Ngôn ngữ người dùng chọn; auto hoặc bỏ trống nghĩa là để dịch vụ tự nhận theo tệp nguồn."""
+    """Ngôn ngữ người dùng chọn; auto/all hoặc bỏ trống nghĩa là tự nhận đa ngôn ngữ (polyglot)."""
     raw = req.language or (req.config.language if req.config else None)
-    if raw is None or raw.strip().lower() in {"", "auto"}:
-        return None
-    if raw.strip().lower() not in {"python", "java"}:
-        raise HTTPException(400, "Ngôn ngữ chưa được hỗ trợ (chỉ python hoặc java)")
-    return raw.strip().lower()
+    return _normalize_language(raw)
 
 
 def _target(req: ScanRequest) -> Path:
@@ -275,7 +347,7 @@ def _ai_status() -> dict:
 
 @app.get("/api/v1/status")
 def status():
-    return {"status": "ok", "engine": "aegis-v3", "languages": ["python", "java"], "ai": _ai_status()}
+    return {"status": "ok", "engine": "aegis-v3", "languages": _CONCRETE_LANGUAGES, "ai": _ai_status()}
 
 
 @app.post("/api/v1/scan")
@@ -298,9 +370,7 @@ def start_upload_scan(file: UploadFile = File(...), strategy: str | None = Form(
 
     if strategy is not None and strategy not in STRATEGIES:
         raise HTTPException(400, "Invalid strategy")
-    lang = (language or "").strip().lower()
-    if lang not in {"", "auto", "python", "java"}:
-        raise HTTPException(400, "Unsupported language (python or java only)")
+    lang = _normalize_language(language)
     name = Path(file.filename or "upload.zip").name
     if not name.lower().endswith(".zip"):
         raise HTTPException(400, "Upload a .zip archive of the source code")
@@ -329,8 +399,158 @@ def start_upload_scan(file: UploadFile = File(...), strategy: str | None = Form(
                                        f"{time.time() - started:.1f}s{note}.", "level": "success", "timestamp": _now()},
     ]
     enable_ai = strategy == "S1"
-    job = _start(res.root, enable_ai, None if lang in {"", "auto"} else lang, name=stem,
+    job = _start(res.root, enable_ai, lang, name=stem,
                  project_key=f"upload:{stem.lower()}", source=f"Uploaded: {name}", events=events)
+    return JSONResponse(_job_view(job))
+
+
+MAX_SNIPPET_BYTES = 512 * 1024
+
+
+class SnippetScanRequest(BaseModel):
+    code: str
+    filename: str = "snippet.py"
+    project_name: str | None = None
+    language: str | None = None
+    strategy: str | None = None
+    enable_ai_verification: bool | None = None
+
+
+@app.post("/api/v1/scan/snippet")
+def start_snippet_scan(req: SnippetScanRequest):
+    """Quét nhanh một đoạn mã dán trực tiếp (Python hoặc Java) mà không cần đóng gói zip."""
+    if req.strategy is not None and req.strategy not in STRATEGIES:
+        raise HTTPException(400, "Invalid strategy")
+    raw_code = req.code or ""
+    if not raw_code.strip():
+        raise HTTPException(400, "Source code snippet cannot be empty.")
+    encoded = raw_code.encode("utf-8")
+    if len(encoded) > MAX_SNIPPET_BYTES:
+        raise HTTPException(400, f"Code snippet is too large (limit {MAX_SNIPPET_BYTES // 1024} KB).")
+
+    lang = _normalize_language(req.language)
+
+    raw_name = Path(req.filename or "snippet.py").name
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", raw_name)
+    default_ext = _LANG_DEFAULT_EXT.get(lang or "python", ".py")
+    if not safe_name or safe_name in {".", ".."}:
+        safe_name = f"Snippet{default_ext}" if lang == "java" else f"snippet{default_ext}"
+
+    lower_name = safe_name.lower()
+    ext = Path(lower_name).suffix
+    is_dockerfile = lower_name == "dockerfile" or lower_name.startswith("dockerfile.")
+    if not is_dockerfile and ext not in EXT_TO_LANG:
+        safe_name = f"{safe_name}{default_ext}"
+        ext = default_ext
+
+    inferred_lang = "iac" if is_dockerfile else EXT_TO_LANG.get(ext, "python")
+    effective_lang = lang or inferred_lang
+    project_label = (req.project_name or "").strip() or Path(safe_name).stem or "quick-snippet"
+    work = _store() / _UPLOADS / uuid.uuid4().hex / "src"
+    work.mkdir(parents=True, exist_ok=True)
+    (work / safe_name).write_bytes(encoded)
+
+    enable_ai = req.strategy == "S1" if req.strategy else bool(req.enable_ai_verification)
+    events = [
+        {
+            "stage": "upload",
+            "message": f"Prepared code snippet {safe_name} ({len(encoded)} bytes, {len(raw_code.splitlines())} lines).",
+            "level": "success",
+            "timestamp": _now(),
+        }
+    ]
+    job = _start(
+        work,
+        enable_ai,
+        effective_lang,
+        name=project_label,
+        project_key=f"snippet:{project_label.lower()}",
+        source=f"Snippet: {safe_name}",
+        events=events,
+    )
+    return JSONResponse(_job_view(job))
+
+
+class GitScanRequest(BaseModel):
+    repo_url: str
+    branch: str | None = None
+    language: str | None = None
+    strategy: str | None = None
+    enable_ai_verification: bool | None = None
+
+
+def _validate_git_url(raw_url: str) -> tuple[str, str]:
+    url = raw_url.strip()
+    if not url:
+        raise HTTPException(400, "Repository URL is required.")
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+        raise HTTPException(400, "Only public https:// Git repository URLs without embedded credentials are allowed.")
+    host = (parsed.hostname or "").lower()
+    if host in {"localhost", "127.0.0.1", "::1", "0.0.0.0"} or host.endswith(".local"):
+        raise HTTPException(400, "Local or loopback Git URLs are not allowed.")
+    if any(ch in url for ch in ("\r", "\n", " ", "\t")):
+        raise HTTPException(400, "Invalid characters in repository URL.")
+    repo_name = Path(parsed.path.rstrip("/")).name
+    if repo_name.endswith(".git"):
+        repo_name = repo_name[:-4]
+    repo_name = re.sub(r"[^A-Za-z0-9._-]", "_", repo_name) or "git-repo"
+    return url, repo_name
+
+
+@app.post("/api/v1/scan/git")
+def start_git_scan(req: GitScanRequest):
+    """Clone nông một kho Git công khai (https://, --depth 1, không chạy hook) rồi xếp hàng quét."""
+    if req.strategy is not None and req.strategy not in STRATEGIES:
+        raise HTTPException(400, "Invalid strategy")
+    lang = _normalize_language(req.language)
+    url, repo_name = _validate_git_url(req.repo_url)
+    branch = (req.branch or "").strip()
+    if branch and not re.fullmatch(r"[A-Za-z0-9._/-]{1,120}", branch):
+        raise HTTPException(400, "Invalid branch name.")
+
+    work = _store() / _UPLOADS / uuid.uuid4().hex
+    dest = work / "src"
+    work.mkdir(parents=True, exist_ok=True)
+    started = time.time()
+    cmd = ["git", "-c", "core.hooksPath=/dev/null", "clone", "--depth", "1", "--single-branch", "--no-tags"]
+    if branch:
+        cmd.extend(["--branch", branch])
+    cmd.extend(["--", url, str(dest)])
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60, env=env, check=False)
+    except FileNotFoundError as e:
+        shutil.rmtree(work, ignore_errors=True)
+        raise HTTPException(500, "Git is not installed on the scan service host.") from e
+    except subprocess.TimeoutExpired as e:
+        shutil.rmtree(work, ignore_errors=True)
+        raise HTTPException(408, "Git clone timed out after 60 seconds.") from e
+
+    if proc.returncode != 0 or not dest.is_dir():
+        err = (proc.stderr or proc.stdout or "Git clone failed.").strip().splitlines()[-1:]
+        shutil.rmtree(work, ignore_errors=True)
+        raise HTTPException(400, f"Git clone failed: {err[0] if err else 'unknown error'}")
+
+    shutil.rmtree(dest / ".git", ignore_errors=True)
+    enable_ai = req.strategy == "S1" if req.strategy else bool(req.enable_ai_verification)
+    events = [
+        {
+            "stage": "upload",
+            "message": f"Cloned {url}" + (f" (branch {branch})" if branch else "") + f" in {time.time() - started:.1f}s.",
+            "level": "success",
+            "timestamp": _now(),
+        }
+    ]
+    job = _start(
+        dest,
+        enable_ai,
+        lang,
+        name=repo_name,
+        project_key=f"git:{url.lower()}",
+        source=url,
+        events=events,
+    )
     return JSONResponse(_job_view(job))
 
 
@@ -402,6 +622,78 @@ def list_project_scans(project_id: str):
     return {"project_id": project_id, "scans": project["scans"]}
 
 
+@app.delete("/api/v1/scan/{sid}")
+def delete_scan(sid: str):
+    job = _read(sid)
+    if sid in _ACTIVE or job.get("status") in ("queued", "running"):
+        raise HTTPException(409, "Cannot delete a scan while it is running.")
+    scan_dir = _dir(sid)
+    with _LOCK:
+        shutil.rmtree(scan_dir, ignore_errors=True)
+    _db().delete_scan(sid)
+    return {"ok": True, "deleted_scan_id": sid}
+
+
+@app.delete("/api/v1/projects/{project_id}")
+def delete_project(project_id: str):
+    project = get_project(project_id)
+    scan_ids = [s["scan_id"] for s in project.get("scans", [])]
+    for sid in scan_ids:
+        if sid in _ACTIVE:
+            raise HTTPException(409, "Cannot delete a project while one of its scans is running.")
+    deleted = 0
+    with _LOCK:
+        for sid in scan_ids:
+            scan_dir = _dir(sid)
+            if scan_dir.exists():
+                shutil.rmtree(scan_dir, ignore_errors=True)
+                deleted += 1
+    _db().delete_project(project_id)
+    return {"ok": True, "project_id": project_id, "deleted_scans": deleted}
+
+
+@app.post("/api/v1/scan/{sid}/cancel")
+def cancel_scan(sid: str):
+    job = _read(sid)
+    if job.get("status") not in ("queued", "running"):
+        return JSONResponse(_job_view(job))
+    _CANCELLED.add(sid)
+    if sid not in _ACTIVE:
+        job["status"] = "cancelled"
+        job["error"] = "Scan cancelled by user."
+        job["finished_at"] = _now()
+        _write(sid, job)
+    return JSONResponse(_job_view(job))
+
+
+@app.get("/api/v1/scan/{sid}/stream")
+def stream_scan(sid: str):
+    """Server-Sent Events (SSE) stream for live scan progress."""
+    _read(sid)
+
+    def event_stream():
+        last_len = -1
+        last_status = None
+        while True:
+            job = _read(sid)
+            status = job.get("status")
+            progress = job.get("progress") or []
+            if len(progress) != last_len or status != last_status:
+                last_len = len(progress)
+                last_status = status
+                payload = json.dumps(_job_view(job), ensure_ascii=False)
+                yield f"event: status\ndata: {payload}\n\n"
+            if status in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.5)
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @app.get("/api/v1/scan/{sid}/status")
 def scan_status(sid: str):
     return JSONResponse(_job_view(_read(sid)))
@@ -442,8 +734,752 @@ def export_markdown(sid: str):
 @app.get("/api/v1/scan/{sid}/export/patch")
 def export_patch(sid: str):
     _read(sid)
-    return PlainTextResponse("# Veritrace chưa sinh bản vá tự động; xem mục gợi ý sửa của từng cảnh báo.\n",
-                             media_type="text/x-diff")
+    patches = _db().list_patches(sid)
+    if not patches:
+        return PlainTextResponse(
+            "# No verified remediation patches generated for this scan yet. "
+            "Use 'Generate AI Fix' on any finding to produce a verified unified diff.\n",
+            media_type="text/x-diff",
+        )
+    blocks = []
+    for p in patches:
+        blocks.append(
+            f"# Patch {p['id']} | {p['cwe_id'] or p['title']} | Verification: {p['verification_status']}\n"
+            f"# Explanation: {p['explanation']}\n"
+            f"{p['unified_diff']}"
+        )
+    return PlainTextResponse("\n\n".join(blocks) + "\n", media_type="text/x-diff")
+
+
+@app.post("/api/v1/scan/{sid}/findings/{finding_id}/fix")
+def generate_finding_fix(sid: str, finding_id: str):
+    """Run AI Remediation Agent + Patch Verification Gate for a specific finding."""
+    from ..remediate import generate_and_verify_fix
+
+    job = _read(sid)
+    if job.get("status") != "completed":
+        raise HTTPException(409, "Scan must complete before generating fixes.")
+    report_path = _dir(sid) / "report.json"
+    if not report_path.is_file():
+        raise HTTPException(404, "Scan report not found.")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    finding = next(
+        (
+            f
+            for f in report.get("findings", [])
+            if str(f.get("id")) == finding_id or str(f.get("fingerprint")) == finding_id
+        ),
+        None,
+    )
+    if finding is None:
+        raise HTTPException(404, f"Finding not found: {finding_id}")
+
+    root = Path(job["target"])
+    try:
+        proposal = generate_and_verify_fix(root, finding, llm=_chat_llm())
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+    cwe_list = (finding.get("metadata") or {}).get("cwe") or []
+    cwe_id = str(cwe_list[0]).split(":")[0] if cwe_list else str(finding.get("type") or "")
+    now = _now()
+    saved = _db().save_patch(
+        {
+            "id": f"patch_{uuid.uuid4().hex[:12]}",
+            "scan_id": sid,
+            "finding_id": str(finding.get("id") or finding_id),
+            "fingerprint": str(finding.get("fingerprint") or ""),
+            "file_path": proposal.file_path,
+            "cwe_id": cwe_id,
+            "title": str(finding.get("message") or finding.get("type") or "Security Fix"),
+            "unified_diff": proposal.unified_diff,
+            "fixed_content": proposal.fixed_content,
+            "explanation": proposal.explanation,
+            "generator": proposal.generator,
+            "verification_status": "passed" if proposal.verification.passed else "failed",
+            "verification_log": proposal.verification.to_dict(),
+            "status": "verified" if proposal.verification.passed else "draft",
+            "created_at": now,
+            "updated_at": now,
+        }
+    )
+    return JSONResponse(saved)
+
+
+@app.get("/api/v1/scan/{sid}/patches")
+def list_scan_patches(sid: str):
+    _read(sid)
+    return {"scan_id": sid, "patches": _db().list_patches(sid)}
+
+
+class ApplyPatchRequest(BaseModel):
+    branch_name: str | None = None
+    commit_message: str | None = None
+    push: bool = False
+    open_pr: bool = False
+
+
+@app.post("/api/v1/patches/{patch_id}/apply")
+def apply_patch(patch_id: str, req: ApplyPatchRequest):
+    """Apply a verified patch onto a dedicated aegis-fix/* Git branch, commit, and optionally push & open a PR."""
+    from ..ci import apply_patch_and_commit
+
+    patch = _db().get_patch(patch_id)
+    if patch is None:
+        raise HTTPException(404, "Patch not found.")
+    if patch.get("verification_status") != "passed":
+        raise HTTPException(400, "Refusing to commit a patch that did not pass the Verification Gate.")
+    job = _read(patch["scan_id"])
+    repo_dir = Path(job["target"])
+    cwe_slug = re.sub(r"[^A-Za-z0-9_-]", "", (patch.get("cwe_id") or "fix").lower()) or "fix"
+    branch = req.branch_name or f"aegis-fix/{cwe_slug}-{patch_id[-6:]}"
+    commit_msg = req.commit_message or (
+        f"fix(security): remediate {patch.get('cwe_id') or 'vulnerability'} in {patch['file_path']}\n\n"
+        f"{patch.get('explanation') or ''}\n\n"
+        f"Verified-by: Aegis-SAST Patch Verification Gate ({patch_id})"
+    )
+    try:
+        git_res = apply_patch_and_commit(
+            repo_dir,
+            patch["file_path"],
+            patch["fixed_content"],
+            branch,
+            commit_msg,
+            push=req.push,
+            open_pr=req.open_pr,
+            pr_title=f"[Aegis-SAST] Fix {patch.get('cwe_id') or 'security issue'} in {patch['file_path']}",
+            pr_body=(
+                f"### Automated Security Remediation\n\n"
+                f"- **Finding:** `{patch['finding_id']}` ({patch.get('cwe_id') or 'N/A'})\n"
+                f"- **File:** `{patch['file_path']}`\n"
+                f"- **Verification Gate:** `PASSED` (Syntax + Security Pattern Check)\n\n"
+                f"#### Explanation\n{patch.get('explanation') or ''}\n"
+            ),
+        )
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except RuntimeError as e:
+        raise HTTPException(500, str(e)) from e
+
+    patch["git_branch"] = git_res["branch"]
+    patch["commit_sha"] = git_res["commit_sha"]
+    patch["pr_url"] = git_res.get("pr_url")
+    patch["status"] = "pr_opened" if git_res.get("pr_url") else "committed"
+    patch["updated_at"] = _now()
+    saved = _db().save_patch(patch)
+    return JSONResponse({**saved, "git": git_res})
+
+
+@app.get("/api/v1/ci/workflow-template")
+def ci_workflow_template():
+    from ..ci import github_actions_workflow
+
+    return {"provider": "github-actions", "filename": ".github/workflows/aegis-sast.yml", "content": github_actions_workflow()}
+
+
+class CiIntegrationRequest(BaseModel):
+    project_id: str
+    provider: str = "github"
+    repo_full_name: str
+    auto_fix_enabled: bool = True
+    auto_fix_min_severity: str = "high"
+    auto_open_pr: bool = True
+
+
+@app.get("/api/v1/ci/integrations")
+def list_ci_integrations():
+    return {
+        "integrations": _db().list_ci_integrations(),
+        "webhook_secret_configured": bool(os.environ.get("AEGIS_WEBHOOK_SECRET")),
+        "github_token_configured": bool(os.environ.get("GITHUB_TOKEN") or os.environ.get("AEGIS_GITHUB_TOKEN")),
+    }
+
+
+@app.post("/api/v1/ci/integrations")
+def upsert_ci_integration(req: CiIntegrationRequest):
+    repo = req.repo_full_name.strip()
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise HTTPException(400, "Repository must be in 'owner/repo' format (e.g. acme/backend).")
+    if req.provider not in {"github", "gitlab"}:
+        raise HTTPException(400, "Provider must be 'github' or 'gitlab'.")
+    if req.auto_fix_min_severity not in {"critical", "high", "medium"}:
+        raise HTTPException(400, "Severity threshold must be critical, high, or medium.")
+    saved = _db().upsert_ci_integration(
+        {
+            "id": f"ci_{uuid.uuid4().hex[:10]}",
+            "project_id": req.project_id.strip() or f"repo_{hashlib.sha256(repo.encode()).hexdigest()[:16]}",
+            "provider": req.provider,
+            "repo_full_name": repo,
+            "auto_fix_enabled": req.auto_fix_enabled,
+            "auto_fix_min_severity": req.auto_fix_min_severity,
+            "auto_open_pr": req.auto_open_pr,
+            "created_at": _now(),
+        }
+    )
+    return JSONResponse(saved)
+
+
+@app.delete("/api/v1/ci/integrations/{integration_id}")
+def delete_ci_integration(integration_id: str):
+    if not _db().delete_ci_integration(integration_id):
+        raise HTTPException(404, "CI integration not found.")
+    _db().record_audit(f"log_{uuid.uuid4().hex[:10]}", "admin", "ci.disconnect", integration_id, "Disconnected CI repository", _now())
+    return {"ok": True, "deleted_id": integration_id}
+
+
+# ---- Team, RBAC, API Tokens & Activity Audit Logs --------------------------------------------------
+class CreateUserRequest(BaseModel):
+    name: str
+    email: str
+    role: str = "analyst"
+
+
+class UpdateUserRequest(BaseModel):
+    role: str | None = None
+    status: str | None = None
+
+
+class CreateTokenRequest(BaseModel):
+    name: str
+    scopes: str = "scan:write,ci:webhook"
+
+
+@app.get("/api/v1/admin/users")
+def list_admin_users():
+    return {"users": _db().list_users(_now())}
+
+
+@app.post("/api/v1/admin/users")
+def create_admin_user(req: CreateUserRequest):
+    name = req.name.strip()
+    email = req.email.strip().lower()
+    if not name or "@" not in email:
+        raise HTTPException(400, "Valid name and email are required.")
+    if req.role not in {"admin", "analyst", "developer", "viewer"}:
+        raise HTTPException(400, "Role must be admin, analyst, developer, or viewer.")
+    now = _now()
+    try:
+        user = _db().create_user(
+            {
+                "id": f"usr_{uuid.uuid4().hex[:10]}",
+                "name": name,
+                "email": email,
+                "role": req.role,
+                "status": "active",
+                "created_at": now,
+                "last_active_at": now,
+            }
+        )
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+    _db().record_audit(f"log_{uuid.uuid4().hex[:10]}", "admin", "user.create", email, f"Added member with role {req.role}", now)
+    return JSONResponse(user)
+
+
+@app.patch("/api/v1/admin/users/{user_id}")
+def update_admin_user(user_id: str, req: UpdateUserRequest):
+    if req.role is not None and req.role not in {"admin", "analyst", "developer", "viewer"}:
+        raise HTTPException(400, "Invalid role.")
+    if req.status is not None and req.status not in {"active", "suspended"}:
+        raise HTTPException(400, "Invalid status.")
+    updated = _db().update_user(user_id, role=req.role, status=req.status)
+    if updated is None:
+        raise HTTPException(404, "User not found.")
+    _db().record_audit(
+        f"log_{uuid.uuid4().hex[:10]}",
+        "admin",
+        "user.update",
+        updated["email"],
+        f"Updated role={updated['role']}, status={updated['status']}",
+        _now(),
+    )
+    return JSONResponse(updated)
+
+
+@app.delete("/api/v1/admin/users/{user_id}")
+def delete_admin_user(user_id: str):
+    if user_id == "usr_admin_default":
+        raise HTTPException(400, "Cannot delete the default primary administrator.")
+    if not _db().delete_user(user_id):
+        raise HTTPException(404, "User not found.")
+    _db().record_audit(f"log_{uuid.uuid4().hex[:10]}", "admin", "user.delete", user_id, "Removed workspace member", _now())
+    return {"ok": True, "deleted_id": user_id}
+
+
+@app.get("/api/v1/admin/tokens")
+def list_admin_tokens():
+    return {"tokens": _db().list_api_tokens()}
+
+
+@app.post("/api/v1/admin/tokens")
+def create_admin_token(req: CreateTokenRequest):
+    name = req.name.strip()
+    if not name:
+        raise HTTPException(400, "Token name is required.")
+    raw_secret = f"aegis_{uuid.uuid4().hex}{uuid.uuid4().hex[:16]}"
+    token_hash = hashlib.sha256(raw_secret.encode("utf-8")).hexdigest()
+    now = _now()
+    saved = _db().create_api_token(
+        {
+            "id": f"tok_{uuid.uuid4().hex[:10]}",
+            "name": name,
+            "prefix": raw_secret[:14] + "...",
+            "token_hash": token_hash,
+            "scopes": req.scopes.strip() or "scan:write,ci:webhook",
+            "created_by": "admin",
+            "created_at": now,
+            "revoked": False,
+        }
+    )
+    _db().record_audit(f"log_{uuid.uuid4().hex[:10]}", "admin", "token.create", name, f"Issued API token ({saved['prefix']})", now)
+    return JSONResponse({**saved, "secret": raw_secret})
+
+
+@app.delete("/api/v1/admin/tokens/{token_id}")
+def revoke_admin_token(token_id: str):
+    if not _db().revoke_api_token(token_id):
+        raise HTTPException(404, "API token not found.")
+    _db().record_audit(f"log_{uuid.uuid4().hex[:10]}", "admin", "token.revoke", token_id, "Revoked API token", _now())
+    return {"ok": True, "revoked_id": token_id}
+
+
+@app.get("/api/v1/admin/audit-logs")
+def list_admin_audit_logs(limit: int = 50):
+    return {"logs": _db().list_audit_logs(min(max(limit, 1), 200))}
+
+
+# ---- Skill Registry & Autonomous Multi-Agent -------------------------------------------------------
+@app.get("/api/v1/skills")
+def list_skills(pack: str | None = None):
+    from ..skills.registry import discover_skills, summarize_packs
+
+    all_skills = discover_skills()
+    packs = summarize_packs(all_skills)
+    filtered = [s for s in all_skills if not pack or s.pack == pack]
+    return {
+        "total": len(all_skills),
+        "packs": packs,
+        "skills": [s.to_dict() for s in filtered[:300]],
+    }
+
+
+class AutonomousRunRequest(BaseModel):
+    prompt: str
+    path: str | None = None
+    project_id: str | None = None
+    enable_ai: bool = True
+    auto_fix: bool = False
+    skill_packs: list[str] | None = None
+
+
+def _resolve_autonomous_target(req: AutonomousRunRequest) -> Path:
+    if req.path and req.path.strip():
+        p = Path(req.path.strip()).expanduser()
+        p = (p if p.is_absolute() else ROOT / p).resolve()
+        if p.is_dir():
+            return p
+        raise HTTPException(400, f"Target directory not found: {req.path}")
+    if req.project_id:
+        for job in sorted(_saved_jobs(), key=lambda j: j.get("started_at") or "", reverse=True):
+            pid = job.get("project_id") or _project_id(job["target"])
+            if pid == req.project_id and Path(job["target"]).is_dir():
+                return Path(job["target"]).resolve()
+    # Fallback to most recently scanned existing directory or examples/cross_file_rce
+    for job in sorted(_saved_jobs(), key=lambda j: j.get("started_at") or "", reverse=True):
+        if Path(job["target"]).is_dir():
+            return Path(job["target"]).resolve()
+    ex = ROOT / "examples" / "cross_file_rce"
+    if ex.is_dir():
+        return ex.resolve()
+    raise HTTPException(400, "Specify a valid target directory path or select an existing project.")
+
+
+def _persist_autonomous_run_as_scan(state: dict, target: Path) -> None:
+    """Persist a completed Autonomous Agent run into the unified scan store & SQL DB."""
+    from collections import Counter
+    from .legacy_report import _language_of
+
+    rep = state.get("report") or {}
+    findings = rep.get("findings") or []
+    summary_in = rep.get("summary") or {}
+    run_id = state["run_id"]
+    target_name = state.get("target_name") or target.name
+    d = _dir(run_id)
+    d.mkdir(parents=True, exist_ok=True)
+
+    normalized_findings: list[dict] = []
+    by_sev: Counter[str] = Counter()
+    triage_counts: Counter[str] = Counter()
+    for f in findings:
+        item = dict(f)
+        item.setdefault("language", _language_of(item.get("file", "")))
+        item.setdefault("triage_status", "needs-review")
+        sev = str(item.get("severity") or "MEDIUM").upper()
+        item["severity"] = sev
+        triage_counts[item["triage_status"]] += 1
+        if item["triage_status"] != "suppressed":
+            by_sev[sev.lower()] += 1
+        normalized_findings.append(item)
+
+    actionable = sum(1 for f in normalized_findings if f.get("triage_status") != "suppressed")
+    suppressed = len(normalized_findings) - actionable
+    files_scanned = (state.get("graph") or {}).get("counts", {}).get("assets", 0)
+
+    unified_report = {
+        "tool": "Aegis-SAST Autonomous Agent",
+        "version": "3.0",
+        "timestamp": _now(),
+        "summary": {
+            "target": str(target),
+            "duration_seconds": summary_in.get("duration_seconds", 0.0),
+            "files_scanned": files_scanned,
+            "total_vulnerabilities": actionable,
+            "by_severity": {
+                "critical": by_sev.get("critical", 0),
+                "high": by_sev.get("high", 0),
+                "medium": by_sev.get("medium", 0),
+                "low": by_sev.get("low", 0),
+            },
+            "errors": [],
+        },
+        "workflow_summary": {
+            "engine": "aegis-v3-autonomous",
+            "prompt": state.get("prompt", ""),
+            "triage_summary": dict(triage_counts),
+        },
+        "findings": normalized_findings,
+    }
+    _attach_source_contexts(unified_report, target)
+
+    # Write unified report.json, aegis-report.md, and SARIF 2.1.0
+    (d / "report.json").write_text(json.dumps(unified_report, ensure_ascii=False, indent=1), encoding="utf-8")
+    (d / "aegis-report.md").write_text(rep.get("markdown") or "", encoding="utf-8")
+    sarif_results = []
+    for f in normalized_findings:
+        if f.get("triage_status") == "suppressed":
+            continue
+        sarif_results.append({
+            "ruleId": f.get("rule_id") or f.get("cwe") or "aegis-autonomous",
+            "level": "error" if f.get("severity") in ("CRITICAL", "HIGH") else "warning",
+            "message": {"text": f.get("message") or f.get("type") or "Security finding"},
+            "locations": [{
+                "physicalLocation": {
+                    "artifactLocation": {"uri": str(f.get("file") or "").replace("\\", "/")},
+                    "region": {"startLine": max(1, int(f.get("line") or 1))},
+                }
+            }],
+        })
+    sarif = {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {"name": "Aegis-SAST Autonomous Agent", "version": "3.0"}},
+            "results": sarif_results,
+        }],
+    }
+    (d / "aegis.sarif").write_text(json.dumps(sarif, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    # Save any verified patches to DB
+    for p in rep.get("patches") or []:
+        try:
+            ver = p.get("verification") or {}
+            _db().save_patch(
+                scan_id=run_id,
+                finding_id=str(p.get("finding_id") or ""),
+                file_path=str(p.get("file_path") or ""),
+                unified_diff=str(p.get("unified_diff") or ""),
+                explanation=str(p.get("explanation") or ""),
+                verification_status="passed" if ver.get("passed") else "failed",
+                verification_log=ver,
+            )
+        except Exception:  # noqa: BLE001
+            pass
+
+    pid = _project_id(target)
+    job = {
+        "scan_id": run_id,
+        "status": "completed",
+        "started_at": state.get("started_at") or _now(),
+        "finished_at": _now(),
+        "target": str(target),
+        "project_id": pid,
+        "project_name": target_name,
+        "source": f"Autonomous Agent: {target_name}",
+        "enable_ai": bool(state.get("enable_ai")),
+        "language": "auto",
+        "progress": [
+            {
+                "stage": "complete",
+                "message": f"Autonomous Agent completed: {actionable} actionable finding(s), {suppressed} suppressed.",
+                "level": "success",
+                "timestamp": _now(),
+            }
+        ],
+        "result": {
+            "summary": unified_report["summary"],
+            "ai": {"requested": bool(state.get("enable_ai")), "enabled": bool(state.get("enable_ai")), "error": None},
+            "workflow_metadata": unified_report["workflow_summary"],
+            "counts": {"total": len(normalized_findings), "kept": actionable, "dropped": suppressed, "traditional_alerts": 0},
+        },
+        "error": None,
+    }
+    _write(run_id, job)
+
+
+def _run_autonomous_worker(
+    run_id: str,
+    target: Path,
+    prompt: str,
+    enable_ai: bool,
+    auto_fix: bool,
+    skill_packs: list[str] | None = None,
+) -> None:
+    from ..autonomous import AutonomousOrchestrator
+
+    state = _AUTO_RUNS[run_id]
+    state["status"] = "running"
+
+    def on_step(step, graph) -> None:
+        with _LOCK:
+            state["steps"].append(step.to_dict())
+            state["graph"] = graph.to_dict()
+
+    try:
+        orch = AutonomousOrchestrator(
+            target=target,
+            prompt=prompt,
+            enable_ai=enable_ai and _ai_status()["configured"],
+            auto_fix=auto_fix,
+            skill_packs=skill_packs,
+            on_step=on_step,
+            should_stop=lambda: run_id in _AUTO_STOP,
+        )
+        out = orch.run()
+        with _LOCK:
+            state["graph"] = out["graph"]
+            state["report"] = out["report"]
+            state["status"] = "stopped" if run_id in _AUTO_STOP else "completed"
+        if state["status"] == "completed":
+            try:
+                _persist_autonomous_run_as_scan(state, target)
+            except Exception:  # noqa: BLE001 - persistence failure must not fail the UI run
+                pass
+    except Exception as e:  # noqa: BLE001
+        with _LOCK:
+            state["status"] = "failed"
+            state["error"] = str(e)[:500]
+    finally:
+        with _LOCK:
+            state["finished_at"] = _now()
+        _AUTO_STOP.discard(run_id)
+
+
+@app.post("/api/v1/autonomous/runs")
+def start_autonomous_run(req: AutonomousRunRequest):
+    if not (req.prompt or "").strip():
+        raise HTTPException(400, "Prompt cannot be empty.")
+    target = _resolve_autonomous_target(req)
+    run_id = f"auto_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+    state = {
+        "run_id": run_id,
+        "status": "queued",
+        "prompt": req.prompt.strip(),
+        "target": str(target),
+        "target_name": target.name,
+        "enable_ai": req.enable_ai,
+        "auto_fix": req.auto_fix,
+        "started_at": _now(),
+        "finished_at": None,
+        "steps": [],
+        "graph": None,
+        "report": None,
+        "error": None,
+    }
+    _AUTO_RUNS[run_id] = state
+    threading.Thread(
+        target=_run_autonomous_worker,
+        args=(run_id, target, req.prompt.strip(), req.enable_ai, req.auto_fix, req.skill_packs),
+        daemon=True,
+    ).start()
+    return JSONResponse(state)
+
+
+@app.post("/api/v1/autonomous/runs/upload")
+def start_autonomous_upload_run(
+    file: UploadFile = File(...),
+    prompt: str = Form("Perform a full security audit and verify all exploitable vulnerabilities."),
+    enable_ai: bool = Form(True),
+    auto_fix: bool = Form(True),
+    skill_packs: str | None = Form(None),
+):
+    """Upload a .zip directly in the Autonomous Agent chat and launch the multi-agent run."""
+    from .upload import MAX_ZIP_BYTES, UploadError, extract_zip
+
+    name = Path(file.filename or "upload.zip").name
+    if not name.lower().endswith(".zip"):
+        raise HTTPException(400, "Upload a .zip archive of the source code.")
+    stem = name[:-4] or "upload"
+    work = _store() / _UPLOADS / uuid.uuid4().hex
+    work.mkdir(parents=True, exist_ok=True)
+    archive = work / "upload.zip"
+    try:
+        size = 0
+        with open(archive, "wb") as out:
+            while chunk := file.file.read(1 << 20):
+                size += len(chunk)
+                if size > MAX_ZIP_BYTES:
+                    raise UploadError(f"The zip is too large (limit {MAX_ZIP_BYTES // 2**20} MB).")
+                out.write(chunk)
+        res = extract_zip(archive, work / "src")
+    except UploadError as e:
+        shutil.rmtree(work, ignore_errors=True)
+        raise HTTPException(400, str(e)) from e
+    finally:
+        archive.unlink(missing_ok=True)
+
+    run_id = f"auto_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+    clean_prompt = prompt.strip() or "Perform a full security audit."
+    state = {
+        "run_id": run_id,
+        "status": "queued",
+        "prompt": clean_prompt,
+        "target": str(res.root),
+        "target_name": stem,
+        "enable_ai": enable_ai,
+        "auto_fix": auto_fix,
+        "started_at": _now(),
+        "finished_at": None,
+        "steps": [
+            {
+                "seq": 0,
+                "agent": "worker",
+                "action": "tool_call",
+                "message": f"Extracted {name} ({res.files} files, {res.bytes / 2**20:.1f} MB).",
+                "level": "success",
+                "timestamp": _now(),
+                "data": {
+                    "tool": {
+                        "name": "ingest.extract_zip",
+                        "skill": "aegis-sast-agent",
+                        "args": {"archive": name, "files": res.files},
+                        "output": f"Safely unpacked {res.files} source file(s) with zip-slip protection.",
+                        "duration_ms": 0,
+                    }
+                },
+            }
+        ],
+        "graph": None,
+        "report": None,
+        "error": None,
+    }
+    parsed_packs = [p.strip() for p in (skill_packs or "").split(",") if p.strip()] or None
+    _AUTO_RUNS[run_id] = state
+    threading.Thread(
+        target=_run_autonomous_worker,
+        args=(run_id, res.root, clean_prompt, enable_ai, auto_fix, parsed_packs),
+        daemon=True,
+    ).start()
+    return JSONResponse(state)
+
+
+@app.get("/api/v1/autonomous/runs")
+def list_autonomous_runs():
+    runs = sorted(_AUTO_RUNS.values(), key=lambda r: r.get("started_at") or "", reverse=True)[:25]
+    return {
+        "runs": [
+            {
+                "run_id": r["run_id"],
+                "status": r["status"],
+                "prompt": r["prompt"],
+                "target_name": r["target_name"],
+                "started_at": r["started_at"],
+                "finished_at": r["finished_at"],
+                "findings": ((r.get("report") or {}).get("summary") or {}).get("actionable"),
+            }
+            for r in runs
+        ]
+    }
+
+
+@app.get("/api/v1/autonomous/runs/{run_id}")
+def get_autonomous_run(run_id: str):
+    state = _AUTO_RUNS.get(run_id)
+    if state is None:
+        raise HTTPException(404, "Autonomous run not found.")
+    return JSONResponse(state)
+
+
+@app.post("/api/v1/autonomous/runs/{run_id}/stop")
+def stop_autonomous_run(run_id: str):
+    state = _AUTO_RUNS.get(run_id)
+    if state is None:
+        raise HTTPException(404, "Autonomous run not found.")
+    _AUTO_STOP.add(run_id)
+    return JSONResponse({"ok": True, "run_id": run_id})
+
+
+@app.get("/api/v1/autonomous/runs/{run_id}/stream")
+def stream_autonomous_run(run_id: str):
+    if run_id not in _AUTO_RUNS:
+        raise HTTPException(404, "Autonomous run not found.")
+
+    def event_stream():
+        last_seq = -1
+        last_status = None
+        while True:
+            state = _AUTO_RUNS.get(run_id)
+            if state is None:
+                break
+            seq = len(state["steps"])
+            st = state["status"]
+            if seq != last_seq or st != last_status:
+                last_seq = seq
+                last_status = st
+                yield f"event: update\ndata: {json.dumps(state, ensure_ascii=False)}\n\n"
+            if st in ("completed", "failed", "stopped"):
+                break
+            time.sleep(0.35)
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.post("/api/v1/ci/webhook/github")
+async def github_webhook(request: Request):
+    """Receive GitHub push/pull_request webhooks (verifies X-Hub-Signature-256 when AEGIS_WEBHOOK_SECRET is set)."""
+    from ..ci import verify_github_signature
+
+    raw_body = await request.body()
+    secret = os.environ.get("AEGIS_WEBHOOK_SECRET")
+    sig = request.headers.get("X-Hub-Signature-256")
+    if not verify_github_signature(raw_body, sig, secret):
+        raise HTTPException(401, "Invalid webhook signature.")
+    try:
+        payload = json.loads(raw_body.decode("utf-8"))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, "Invalid JSON payload.") from e
+
+    repo = payload.get("repository") or {}
+    clone_url = repo.get("clone_url") or ""
+    if not clone_url:
+        return {"ok": True, "ignored": True, "reason": "No repository.clone_url in webhook payload."}
+    ref = str(payload.get("ref") or "")
+    branch = ref.removeprefix("refs/heads/") if ref.startswith("refs/heads/") else (
+        (payload.get("pull_request") or {}).get("head", {}).get("ref")
+    )
+    enable_ai = _ai_status()["configured"]
+    req_obj = GitScanRequest(
+        repo_url=clone_url,
+        branch=branch or None,
+        strategy="S1" if enable_ai else "S0",
+        enable_ai_verification=enable_ai,
+    )
+    return start_git_scan(req_obj)
 
 
 class Disposition(BaseModel):
@@ -456,11 +1492,13 @@ class Disposition(BaseModel):
 def save_disposition(fingerprint: str, req: Disposition):
     if req.disposition not in {"confirmed", "false_positive", "needs_review", "suppressed"}:
         raise HTTPException(400, "Đánh giá không hợp lệ")
+    at = _now()
     p = _store() / "reviewer_feedback.json"
     with _LOCK:
         data = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
-        data[fingerprint[:200]] = {**req.model_dump(), "at": _now()}
+        data[fingerprint[:200]] = {**req.model_dump(), "at": at}
         p.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    _db().save_disposition(fingerprint[:200], req.disposition, req.note, req.reviewer or "reviewer", at)
     return {"ok": True}
 
 

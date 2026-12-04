@@ -192,7 +192,7 @@ def test_status_reports_ai_configuration_without_leaking_secrets(tmp_path, monke
     monkeypatch.delenv("OPENAI_COMPATIBLE_BASE_URL", raising=False)
     c = _client(tmp_path, monkeypatch)
     off = c.get("/api/v1/status").json()
-    assert off["ai"] == {"configured": False, "model": None} and off["languages"] == ["python", "java"]
+    assert off["ai"] == {"configured": False, "model": None} and {"python", "java", "typescript", "go", "iac"} <= set(off["languages"])
     monkeypatch.setenv("OPENAI_COMPATIBLE_MODEL", "demo-model")
     monkeypatch.setenv("OPENAI_COMPATIBLE_BASE_URL", "http://secret-host:1234/v1")
     monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "sk-should-never-appear")
@@ -361,3 +361,33 @@ def test_copilot_empty_model_reply_falls_back_to_scan_data(tmp_path, monkeypatch
     monkeypatch.setattr(server, "_chat_llm", lambda: ScriptedLLM(lambda s, u: "<think>thinking only</think>"))
     r = c.post("/api/v1/chat", json={"message": "summary", "scan_id": sid, "mode": "ai"}).json()
     assert r["mode"] == "local" and "By severity" in r["reply"] and "no usable answer" in r["note"]
+
+
+def test_snippet_scan_and_delete_lifecycle(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    assert c.post("/api/v1/scan/snippet", json={"code": "   ", "filename": "a.py"}).status_code == 400
+    code = "import os\nfrom flask import request\ndef run():\n    os.system(request.args['cmd'])\n"
+    r = c.post("/api/v1/scan/snippet", json={"code": code, "filename": "quick.py", "strategy": "S0"})
+    assert r.status_code == 200, r.text
+    job = r.json()
+    done = _wait(c, job["scan_id"])
+    assert done["status"] == "completed", done
+    projects = c.get("/api/v1/projects").json()["projects"]
+    assert len(projects) == 1 and projects[0]["path"] == "Snippet: quick.py"
+    pid = projects[0]["id"]
+    assert c.delete(f"/api/v1/scan/{job['scan_id']}").status_code == 200
+    assert c.get(f"/api/v1/scan/{job['scan_id']}/status").status_code == 404
+    assert c.get(f"/api/v1/projects/{pid}").status_code == 404
+
+
+def test_git_scan_rejects_unsafe_urls(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    for bad in [
+        "file:///etc/passwd",
+        "http://github.com/org/repo",
+        "https://localhost/org/repo",
+        "https://user:pass@github.com/org/repo",
+        "ssh://git@github.com/org/repo",
+    ]:
+        r = c.post("/api/v1/scan/git", json={"repo_url": bad, "strategy": "S0"})
+        assert r.status_code == 400, (bad, r.status_code, r.text)
