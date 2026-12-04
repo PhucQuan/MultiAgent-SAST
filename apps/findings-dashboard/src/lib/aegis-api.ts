@@ -664,6 +664,30 @@ export function getAutonomousStreamUrl(runId: string): string {
   return `${API_BASE_URL}/api/v1/autonomous/runs/${encodeURIComponent(runId)}/stream`;
 }
 
+export interface AutonomousRunSummary {
+  run_id: string;
+  status: string;
+  prompt: string;
+  target_name: string;
+  started_at: string;
+  finished_at: string | null;
+  findings: number | null;
+}
+
+export async function listAutonomousRuns(): Promise<{ runs: AutonomousRunSummary[] }> {
+  return requestJson<{ runs: AutonomousRunSummary[] }>(
+    `${API_BASE_URL}/api/v1/autonomous/runs`,
+    { cache: "no-store" },
+  );
+}
+
+export async function getAutonomousRun(runId: string): Promise<AutonomousRunState> {
+  return requestJson<AutonomousRunState>(
+    `${API_BASE_URL}/api/v1/autonomous/runs/${encodeURIComponent(runId)}`,
+    { cache: "no-store" },
+  );
+}
+
 export async function stopAutonomousRun(runId: string): Promise<void> {
   await requestJson<{ ok: boolean }>(
     `${API_BASE_URL}/api/v1/autonomous/runs/${encodeURIComponent(runId)}/stop`,

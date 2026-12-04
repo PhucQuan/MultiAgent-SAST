@@ -1273,6 +1273,13 @@ def _run_autonomous_worker(
     finally:
         with _LOCK:
             state["finished_at"] = _now()
+            snapshot = dict(state)
+        try:
+            d = _dir(run_id)
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "autonomous_run.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=1), encoding="utf-8")
+        except Exception:  # noqa: BLE001
+            pass
         _AUTO_STOP.discard(run_id)
 
 
@@ -1384,9 +1391,30 @@ def start_autonomous_upload_run(
     return JSONResponse(state)
 
 
+def _load_autonomous_run(run_id: str) -> dict | None:
+    if run_id in _AUTO_RUNS:
+        return _AUTO_RUNS[run_id]
+    try:
+        p = _dir(run_id) / "autonomous_run.json"
+        if p.is_file():
+            return json.loads(p.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
 @app.get("/api/v1/autonomous/runs")
 def list_autonomous_runs():
-    runs = sorted(_AUTO_RUNS.values(), key=lambda r: r.get("started_at") or "", reverse=True)[:25]
+    merged: dict[str, dict] = {}
+    for p in _store().glob("*/autonomous_run.json"):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("run_id"):
+                merged[data["run_id"]] = data
+        except Exception:  # noqa: BLE001
+            continue
+    merged.update(_AUTO_RUNS)
+    runs = sorted(merged.values(), key=lambda r: r.get("started_at") or "", reverse=True)[:25]
     return {
         "runs": [
             {
@@ -1405,7 +1433,7 @@ def list_autonomous_runs():
 
 @app.get("/api/v1/autonomous/runs/{run_id}")
 def get_autonomous_run(run_id: str):
-    state = _AUTO_RUNS.get(run_id)
+    state = _load_autonomous_run(run_id)
     if state is None:
         raise HTTPException(404, "Autonomous run not found.")
     return JSONResponse(state)

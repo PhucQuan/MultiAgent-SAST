@@ -27,13 +27,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   askCopilot,
+  getAutonomousRun,
   getAutonomousStreamUrl,
+  listAutonomousRuns,
   listBackendSkills,
   startAutonomousRun,
   startAutonomousUploadRun,
   stopAutonomousRun,
   type AutonomousAgentStep,
   type AutonomousRunState,
+  type AutonomousRunSummary,
   type BackendProject,
   type CopilotCitation,
   type SkillPackSummary,
@@ -194,6 +197,7 @@ export function AutonomousAgentPage({
   const [enableAi, setEnableAi] = useState(true);
   const [autoFix, setAutoFix] = useState(true);
   const [run, setRun] = useState<AutonomousRunState | null>(null);
+  const [runHistory, setRunHistory] = useState<AutonomousRunSummary[]>([]);
   const [chatTurns, setChatTurns] = useState<QuickChatTurn[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [skillPacks, setSkillPacks] = useState<SkillPackSummary[]>([]);
@@ -218,9 +222,29 @@ export function AutonomousAgentPage({
       .catch(() => {
         // ignore when offline
       });
+
+    void listAutonomousRuns()
+      .then(async (res) => {
+        if (cancelled) return;
+        setRunHistory(res.runs);
+        if (res.runs.length > 0) {
+          const latest = await getAutonomousRun(res.runs[0].run_id);
+          if (!cancelled) {
+            setRun(latest);
+            if (latest.status === "queued" || latest.status === "running") {
+              attachStream(latest.run_id);
+            }
+          }
+        }
+      })
+      .catch(() => {
+        // ignore when offline
+      });
+
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const togglePack = (packId: string) => {
@@ -252,6 +276,7 @@ export function AutonomousAgentPage({
         if (next.status === "completed") {
           es.close();
           onRunCompleted?.();
+          void listAutonomousRuns().then((res) => setRunHistory(res.runs)).catch(() => {});
           toast.success("Autonomous audit completed & saved to Reports", {
             description: `${next.report?.summary.actionable ?? 0} actionable finding(s) documented.`,
           });
@@ -375,6 +400,35 @@ export function AutonomousAgentPage({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+            {runHistory.length > 0 && (
+              <select
+                value={run?.run_id ?? ""}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  if (!id) {
+                    setRun(null);
+                    return;
+                  }
+                  void getAutonomousRun(id)
+                    .then((loaded) => {
+                      setRun(loaded);
+                      if (loaded.status === "queued" || loaded.status === "running") {
+                        attachStream(loaded.run_id);
+                      }
+                    })
+                    .catch(() => toast.error("Failed to load autonomous run"));
+                }}
+                aria-label="Autonomous run history"
+                className="h-7.5 max-w-[240px] rounded border border-border bg-surface px-2 text-[11px] text-foreground outline-none focus:border-primary"
+              >
+                <option value="">+ New Agent Session</option>
+                {runHistory.map((item) => (
+                  <option key={item.run_id} value={item.run_id}>
+                    {item.target_name} · {item.status} ({item.findings ?? 0})
+                  </option>
+                ))}
+              </select>
+            )}
             {scanLabel && (
               <span className="rounded border border-border bg-surface px-2 py-1 text-muted-foreground">
                 Active Scan: <strong className="text-foreground">{scanLabel}</strong>
