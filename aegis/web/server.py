@@ -14,15 +14,17 @@ import shutil
 import threading
 import time
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..ir.models import Label
 from ..workdir import configured
+from . import database
 
 STATIC = Path(__file__).parent / "static"
 DATA = Path(__file__).parent / "data"
@@ -30,13 +32,20 @@ ROOT = Path(__file__).resolve().parents[2]
 STRATEGIES = {"S0": "Không lọc (như SAST truyền thống)",
               "S1": "Lọc có bằng chứng bằng mô hình (khuyến nghị)"}
 
-app = FastAPI(title="Veritrace", version="3.0", docs_url="/api/docs", redoc_url=None)
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    database.initialize()
+    yield
+
+
+app = FastAPI(title="Veritrace", version="3.0", docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=os.environ.get(
     "AEGIS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3100,http://127.0.0.1:3100").split(","),
     allow_methods=["*"], allow_headers=["*"])
 _LOCK = threading.Lock()
 _ACTIVE: set[str] = set()          # lượt quét đang chạy trong tiến trình này
 _STALE_SECONDS = 1800
+_LEGACY_SYNC_LOCK = threading.Lock()
 
 
 # ---- lưu trữ lượt quét ----------------------------------------------------------------------------
@@ -59,10 +68,14 @@ def _load(path: Path) -> dict:
             with _LOCK:
                 job = json.loads(path.read_text(encoding="utf-8"))
                 mtime = path.stat().st_mtime
-            if (isinstance(job, dict) and job.get("status") in ("queued", "running")
-                    and job.get("scan_id", path.parent.name) not in _ACTIVE and time.time() - mtime > _STALE_SECONDS):
+            stale = (isinstance(job, dict) and job.get("status") in ("queued", "running")
+                     and job.get("scan_id", path.parent.name) not in _ACTIVE and time.time() - mtime > _STALE_SECONDS)
+            if stale:
                 # lượt quét bị bỏ dở khi dịch vụ tắt hoặc khởi động lại: không để hiện "đang quét" mãi
                 job["status"], job["error"] = "failed", "Interrupted: the scan service stopped while this scan was running."
+                job["finished_at"] = _now()
+                database.record_scan_status(job.get("scan_id", path.parent.name), "failed", job["error"], job["finished_at"])
+                _write(job.get("scan_id", path.parent.name), job)
             return job
         except (PermissionError, json.JSONDecodeError):    # trình quét virus hoặc tiến trình khác đang giữ tệp trong chốc lát
             if attempt == 39:
@@ -105,16 +118,31 @@ def _project_id(target: str | Path) -> str:
 
 
 def _start(target: Path, enable_ai: bool, language: str | None = None, *, name: str | None = None,
-           project_key: str | None = None, source: str | None = None, events: list[dict] | None = None) -> dict:
+           project_key: str | None = None, source: str | None = None, events: list[dict] | None = None,
+           project_id: str | None = None) -> dict:
     """Xếp hàng một lượt quét. name/project_key/source dùng cho mã nguồn tải lên (tên dự án theo tên tệp zip)."""
     label = name or target.name
     sid = f"{''.join(c if c.isalnum() else '_' for c in label)}_{int(time.time())}_{uuid.uuid4().hex[:6]}"
-    pid = ("project_" + hashlib.sha256(project_key.encode("utf-8")).hexdigest()[:24]) if project_key else _project_id(target)
+    if project_id:
+        project = database.get_project(project_id)
+        if project is None:
+            raise HTTPException(404, "không có dự án này")
+        pid, label = project_id, project["name"]
+    else:
+        pid = ("project_" + hashlib.sha256(project_key.encode("utf-8")).hexdigest()[:24]) if project_key else _project_id(target)
+        project = database.get_project(pid)
+        if project is None:
+            database.upsert_project(pid, label, source or str(target), "upload" if source else "folder",
+                                    primary_language=language)
+        else:
+            label = project["name"]
     job = {"scan_id": sid, "status": "queued", "started_at": _now(), "finished_at": None, "target": str(target),
            "project_id": pid, "project_name": label, "source": source, "enable_ai": enable_ai, "language": language,
            "progress": [*(events or []), {"stage": "queued", "message": "Scan queued.", "level": "info", "timestamp": _now()}],
            "result": None, "error": None}
     _write(sid, job)
+    database.record_scan_started(sid, pid, label, source or str(target), job["started_at"],
+                                 {"language": language, "enable_ai": enable_ai})
     _ACTIVE.add(sid)
     threading.Thread(target=_run, args=(sid, target, enable_ai, language), daemon=True).start()
     return job
@@ -127,6 +155,7 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
     job = _read(sid)
     job["status"] = "running"
     _write(sid, job)
+    database.record_scan_status(sid, "running")
 
     def progress(stage: str, message: str, level: str = "info", **extra) -> None:
         job["progress"].append({"stage": stage, "message": message, "level": level, "timestamp": _now(), **extra})
@@ -149,15 +178,20 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
                          "workflow_metadata": report["workflow_summary"],
                          "counts": {"total": len(items), "kept": kept, "dropped": len(items) - kept,
                                     "traditional_alerts": sum(1 for f, _ in items if f.engine == "semgrep")}}
+        job["finished_at"] = _now()
+        database.record_scan_completed(sid, report, job["finished_at"])
         job["status"] = "completed"
         progress("complete", f"Done: {len(items)} finding(s), {kept} kept, {len(items) - kept} dismissed. "
                              f"Reports written (SARIF, Markdown, JSON).", level="success")
     except Exception as e:  # noqa: BLE001 - lỗi nào cũng phải hiện ra cho người dùng, không để treo trạng thái
         job["status"], job["error"] = "failed", str(e)[:500]
+        job["finished_at"] = _now()
+        database.record_scan_status(sid, "failed", job["error"], job["finished_at"])
         job["progress"].append({"stage": "error", "message": f"Scan failed: {e}", "level": "error", "timestamp": _now()})
-    job["finished_at"] = _now()
-    _write(sid, job)
-    _ACTIVE.discard(sid)
+    finally:
+        job["finished_at"] = job.get("finished_at") or _now()
+        _write(sid, job)
+        _ACTIVE.discard(sid)
 
 
 # ---- API cho bảng điều khiển -------------------------------------------------------------------
@@ -166,10 +200,24 @@ class ScanConfig(BaseModel):
     language: str | None = None          # python hoặc java; bỏ trống thì tự nhận theo số tệp nguồn
 
 
+class ProjectPayload(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    source_path: str = Field(min_length=1, max_length=2048)
+    source_type: str = "folder"
+    description: str = Field(default="", max_length=2000)
+    primary_language: str | None = Field(default=None, max_length=40)
+
+
+class FindingStatusPayload(BaseModel):
+    status: str
+    note: str | None = Field(default=None, max_length=2000)
+
+
 class ScanRequest(BaseModel):
     path: str | None = None
     target: str | None = None
     repo_path: str | None = None
+    project_id: str | None = None
     strategy: str | None = None          # dùng cho trang gọn: S0 hoặc S1
     language: str | None = None          # python, java hoặc auto (mặc định: tự nhận)
     config: ScanConfig | None = None
@@ -212,56 +260,18 @@ def _saved_jobs() -> list[dict]:
     return jobs
 
 
-def _scan_history_item(job: dict) -> dict:
-    result = job.get("result") or {}
-    summary = result.get("summary") or {}
-    counts = result.get("counts") or {}
-    return {
-        "scan_id": job["scan_id"],
-        "project_id": job.get("project_id") or _project_id(job["target"]),
-        "started_at": job.get("started_at"),
-        "finished_at": job.get("finished_at"),
-        "status": job.get("status", "failed"),
-        "files_scanned": summary.get("files_scanned"),
-        "total_findings": summary.get("total_vulnerabilities", counts.get("kept")),
-        "by_severity": summary.get("by_severity", {}),
-        "error": job.get("error"),
-    }
-
-
 def _project_history() -> list[dict]:
-    projects: dict[str, dict] = {}
-    for job in _saved_jobs():
-        project_id = job.get("project_id") or _project_id(job["target"])
-        target = Path(job["target"])
-        project = projects.setdefault(project_id, {
-            "id": project_id,
-            "name": job.get("project_name") or target.name or str(target),
-            "path": job.get("source") or str(target),
-            "created_at": job.get("started_at"),
-            "last_scanned_at": job.get("started_at"),
-            "languages": [],
-            "scans": [],
-        })
-        started_at = job.get("started_at")
-        if started_at and (not project["created_at"] or started_at < project["created_at"]):
-            project["created_at"] = started_at
-        if started_at and (not project["last_scanned_at"] or started_at > project["last_scanned_at"]):
-            project["last_scanned_at"] = started_at
-        project["scans"].append(_scan_history_item(job))
-
-        report_path = _dir(job["scan_id"]) / "report.json"
-        if report_path.is_file():
-            report = json.loads(report_path.read_text(encoding="utf-8"))
-            for finding in report.get("findings", []):
-                language = finding.get("language")
-                if isinstance(language, str) and language and language not in project["languages"]:
-                    project["languages"].append(language)
-
-    for project in projects.values():
-        project["scans"].sort(key=lambda scan: scan.get("started_at") or "", reverse=True)
-        project["languages"].sort()
-    return sorted(projects.values(), key=lambda project: project.get("last_scanned_at") or "", reverse=True)
+    if not database.legacy_imported():
+        with _LEGACY_SYNC_LOCK:
+            if not database.legacy_imported():
+                for job in _saved_jobs():
+                    report = None
+                    report_path = _dir(job["scan_id"]) / "report.json"
+                    if report_path.is_file():
+                        report = json.loads(report_path.read_text(encoding="utf-8"))
+                    database.import_legacy_scan(job, report)
+                database.mark_legacy_imported()
+    return database.list_projects()
 
 
 def _ai_status() -> dict:
@@ -284,7 +294,7 @@ def start_scan(req: ScanRequest):
         raise HTTPException(400, "Chiến lược không hợp lệ")
     enable_ai = req.strategy == "S1" if req.strategy else bool(req.config and req.config.enable_ai_verification)
     language = _requested_language(req)
-    return JSONResponse(_job_view(_start(_target(req), enable_ai, language)))
+    return JSONResponse(_job_view(_start(_target(req), enable_ai, language, project_id=req.project_id)))
 
 
 _UPLOADS = "_uploads"
@@ -292,7 +302,7 @@ _UPLOADS = "_uploads"
 
 @app.post("/api/v1/scan/upload")
 def start_upload_scan(file: UploadFile = File(...), strategy: str | None = Form(None),
-                      language: str | None = Form(None)):
+                      language: str | None = Form(None), project_id: str | None = Form(None)):
     """Quét mã nguồn tải lên dưới dạng zip: lưu, giải nén an toàn rồi xếp hàng như một lượt quét thường."""
     from .upload import MAX_ZIP_BYTES, UploadError, extract_zip
 
@@ -330,7 +340,8 @@ def start_upload_scan(file: UploadFile = File(...), strategy: str | None = Form(
     ]
     enable_ai = strategy == "S1"
     job = _start(res.root, enable_ai, None if lang in {"", "auto"} else lang, name=stem,
-                 project_key=f"upload:{stem.lower()}", source=f"Uploaded: {name}", events=events)
+                 project_key=f"upload:{stem.lower()}", source=f"Uploaded: {name}", events=events,
+                 project_id=project_id)
     return JSONResponse(_job_view(job))
 
 
@@ -384,22 +395,169 @@ def list_projects():
     return {"projects": _project_history()}
 
 
+@app.post("/api/v1/projects", status_code=201)
+def create_project(req: ProjectPayload):
+    name, source_path = req.name.strip(), req.source_path.strip()
+    if not name or not source_path:
+        raise HTTPException(400, "Project name and source path are required.")
+    if req.source_type not in {"folder", "file", "repository", "upload"}:
+        raise HTTPException(400, "Unsupported project source type.")
+    project_id = f"project_{uuid.uuid4().hex[:24]}"
+    return database.create_project(project_id, name, source_path, req.source_type,
+                                   req.description.strip(), req.primary_language)
+
+
 @app.get("/api/v1/projects/{project_id}")
 def get_project(project_id: str):
     if not project_id.startswith("project_") or len(project_id) != 32 or any(
         char not in "0123456789abcdef" for char in project_id[8:]
     ):
         raise HTTPException(404, "không có dự án này")
-    project = next((item for item in _project_history() if item["id"] == project_id), None)
+    _project_history()
+    project = database.get_project(project_id)
     if project is None:
         raise HTTPException(404, "không có dự án này")
     return project
+
+
+@app.put("/api/v1/projects/{project_id}")
+def update_project(project_id: str, req: ProjectPayload):
+    _project_history()
+    if not req.name.strip() or not req.source_path.strip():
+        raise HTTPException(400, "Project name and source path are required.")
+    if req.source_type not in {"folder", "file", "repository", "upload"}:
+        raise HTTPException(400, "Unsupported project source type.")
+    project = database.update_project(project_id, req.name.strip(), req.source_path.strip(),
+                                      req.source_type, req.description.strip(), req.primary_language)
+    if project is None:
+        raise HTTPException(404, "không có dự án này")
+    return project
+
+
+@app.delete("/api/v1/projects/{project_id}")
+def remove_project(project_id: str):
+    _project_history()
+    if not database.delete_project(project_id):
+        raise HTTPException(404, "không có dự án này")
+    return {"deleted": True, "project_id": project_id}
 
 
 @app.get("/api/v1/projects/{project_id}/scans")
 def list_project_scans(project_id: str):
     project = get_project(project_id)
     return {"project_id": project_id, "scans": project["scans"]}
+
+
+@app.get("/api/v1/dashboard/overview")
+def dashboard_overview():
+    _project_history()
+    return database.dashboard_overview()
+
+
+@app.get("/api/v1/dashboard/severity-distribution")
+def severity_distribution():
+    _project_history()
+    return database.dashboard_overview()["severity_distribution"]
+
+
+@app.get("/api/v1/dashboard/findings-trend")
+def findings_trend():
+    _project_history()
+    return database.dashboard_overview()["findings_trend"]
+
+
+@app.get("/api/v1/dashboard/top-projects")
+def dashboard_top_projects():
+    _project_history()
+    return database.dashboard_overview()["top_projects"]
+
+
+@app.get("/api/v1/dashboard/cwe-distribution")
+def dashboard_cwe_distribution():
+    _project_history()
+    return database.dashboard_overview()["cwe_distribution"]
+
+
+@app.get("/api/v1/dashboard/scan-activity")
+def dashboard_scan_activity():
+    _project_history()
+    return database.dashboard_overview()["scan_activity"]
+
+
+@app.get("/api/v1/scans")
+def list_scans_api(project_id: str | None = None, status: str | None = None, search: str | None = None,
+                   started_after: str | None = None, started_before: str | None = None,
+                   limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+    _project_history()
+    if status and status not in {"queued", "running", "completed", "partial", "failed"}:
+        raise HTTPException(400, "Invalid scan status.")
+    for date_value in (started_after, started_before):
+        if date_value:
+            try:
+                time.strptime(date_value, "%Y-%m-%d")
+            except ValueError as exc:
+                raise HTTPException(400, "Dates must use YYYY-MM-DD.") from exc
+    return database.list_scans(project_id, status, search, started_after, started_before, limit, offset)
+
+
+@app.get("/api/v1/scans/compare")
+def compare_scans_api(scan_a: str, scan_b: str):
+    _project_history()
+    try:
+        comparison = database.compare_scans(scan_a, scan_b)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    if comparison is None:
+        raise HTTPException(404, "Scans must exist and belong to the same project.")
+    return comparison
+
+
+@app.get("/api/v1/scans/{scan_id}")
+def get_scan_api(scan_id: str):
+    _project_history()
+    scan = database.get_scan(scan_id)
+    if scan is None:
+        raise HTTPException(404, "không có lượt quét này")
+    return scan
+
+
+@app.get("/api/v1/scans/{scan_id}/findings")
+def list_scan_findings_api(scan_id: str):
+    _project_history()
+    scan = database.get_scan(scan_id)
+    if scan is None:
+        raise HTTPException(404, "không có lượt quét này")
+    return {"scan_id": scan_id, "findings": (scan["report"] or {}).get("findings", [])}
+
+
+@app.get("/api/v1/findings")
+def list_findings_api(project_id: str | None = None, severity: str | None = None, status: str | None = None,
+                      cwe_id: str | None = None, search: str | None = None,
+                      limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+    _project_history()
+    if status and status not in database.FINDING_STATUSES:
+        raise HTTPException(400, "Invalid finding status.")
+    return database.list_findings(project_id, severity, status, cwe_id, search, limit, offset)
+
+
+@app.get("/api/v1/findings/{fingerprint}")
+def get_finding_api(fingerprint: str):
+    _project_history()
+    finding = database.get_finding(fingerprint)
+    if finding is None:
+        raise HTTPException(404, "Finding not found.")
+    return finding
+
+
+@app.patch("/api/v1/findings/{fingerprint}/status")
+def update_finding_status_api(fingerprint: str, req: FindingStatusPayload):
+    _project_history()
+    if req.status not in database.FINDING_STATUSES:
+        raise HTTPException(400, "Invalid finding status.")
+    finding = database.update_finding_status(fingerprint, req.status, req.note)
+    if finding is None:
+        raise HTTPException(404, "Finding not found.")
+    return finding
 
 
 @app.get("/api/v1/scan/{sid}/status")
@@ -412,7 +570,13 @@ def scan_results(sid: str):
     job = _read(sid)
     if job["status"] != "completed":
         raise HTTPException(409, "Lượt quét chưa xong")
-    report = json.loads((_dir(sid) / "report.json").read_text(encoding="utf-8"))
+    _project_history()
+    report = database.scan_report(sid)
+    if report is None:
+        report_path = _dir(sid) / "report.json"
+        if not report_path.is_file():
+            raise HTTPException(404, "chưa có báo cáo")
+        report = json.loads(report_path.read_text(encoding="utf-8"))
     return {"scan_id": sid, "project_id": job.get("project_id") or _project_id(job["target"]),
             "started_at": job.get("started_at"), "finished_at": job.get("finished_at"),
             "summary": report["summary"], "findings": report["findings"], "evidence_bundles": [],
@@ -454,8 +618,17 @@ class Disposition(BaseModel):
 
 @app.post("/api/v1/findings/{fingerprint}/disposition")
 def save_disposition(fingerprint: str, req: Disposition):
-    if req.disposition not in {"confirmed", "false_positive", "needs_review", "suppressed"}:
+    _project_history()
+    aliases = {
+        "confirmed": "open", "needs_review": "open", "needs-review": "open",
+        "false_positive": "false_positive", "false-positive": "false_positive",
+        "suppressed": "false_positive",
+    }
+    if req.disposition not in aliases:
         raise HTTPException(400, "Đánh giá không hợp lệ")
+    saved = database.update_finding_status(fingerprint, aliases[req.disposition], req.note)
+    if saved is not None:
+        return {"ok": True}
     p = _store() / "reviewer_feedback.json"
     with _LOCK:
         data = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}

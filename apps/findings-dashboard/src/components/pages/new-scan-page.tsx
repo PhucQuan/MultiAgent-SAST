@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { ScanConsole } from "@/components/scan-console";
 import type { ScanEvent } from "@/lib/scan-events";
 import type { ReportSummaryCard } from "@/lib/report-types";
+import type { BackendProject } from "@/lib/aegis-api";
 
 export interface ScanProgressView {
   stage: string | null;
@@ -35,6 +36,9 @@ export interface ScanProgressView {
 export type ScanSourceMode = "zip" | "folder";
 
 interface NewScanPageProps {
+  projects: BackendProject[];
+  selectedProjectId: string | null;
+  onSelectProject: (projectId: string) => void;
   sourceMode: ScanSourceMode;
   onSourceModeChange: (mode: ScanSourceMode) => void;
   zipFile: File | null;
@@ -62,6 +66,9 @@ function formatSize(bytes: number): string {
 }
 
 export function NewScanPage({
+  projects,
+  selectedProjectId,
+  onSelectProject,
   sourceMode,
   onSourceModeChange,
   zipFile,
@@ -140,6 +147,20 @@ export function NewScanPage({
               </button>
             ))}
           </div>
+
+          <label className="mt-4 block max-w-lg text-xs font-semibold text-[#535a66]">
+            Add this scan to a project
+            <select
+              aria-label="Add this scan to a project"
+              value={selectedProjectId ?? ""}
+              disabled={scanPending}
+              onChange={(event) => onSelectProject(event.target.value)}
+              className="mt-1.5 h-9 w-full rounded-md border border-[#dfe2e7] bg-white px-2.5 text-xs font-normal text-[#343a45]"
+            >
+              <option value="">Match project from source automatically</option>
+              {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+            </select>
+          </label>
 
           {sourceMode === "zip" ? (
             <div className="mt-4">

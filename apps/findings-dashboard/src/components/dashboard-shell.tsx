@@ -23,7 +23,8 @@ import { AppRail } from "@/components/app-rail";
 import { ScanInventory, type ScannedTarget } from "@/components/scan-inventory";
 import { TopBar } from "@/components/top-bar";
 import { CopilotLayer } from "@/components/copilot/copilot-layer";
-import { DashboardOverviewPage } from "@/components/pages/dashboard-overview-page";
+import { SecurityDashboardPage } from "@/components/pages/security-dashboard-page";
+import { FindingsPage, ProjectsPage, ScanHistoryPage } from "@/components/pages/management-pages";
 import { NewScanPage, type ScanSourceMode } from "@/components/pages/new-scan-page";
 import { toScanEvents, type ScanEvent } from "@/lib/scan-events";
 import { ScanResultsPage } from "@/components/pages/scan-results-page";
@@ -408,6 +409,8 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   });
   const [selectedQuickFamily, setSelectedQuickFamily] = useState<string | null>(null);
   const [scanTargetPath, setScanTargetPath] = useState(() => searchParams.get("target") || "");
+  const [scanProjectId, setScanProjectId] = useState<string | null>(() => searchParams.get("project"));
+  const [findingsProjectId, setFindingsProjectId] = useState<string | null>(null);
   const [scanEnableAi, setScanEnableAi] = useState(() => readScanDefaults().enableAi);
   const [scanMaxDepth, setScanMaxDepth] = useState("5");
   const [scanJobId, setScanJobId] = useState<string | null>(null);
@@ -786,6 +789,19 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   function handleNavigateToNewScan() {
     if (!scanTargetPath.trim() && selectedReportSummary?.target) {
       setScanTargetPath(selectedReportSummary.target);
+    }
+    setActiveAppTab("new-scan");
+  }
+
+  function handleRunProjectScan(project: BackendProject) {
+    setScanProjectId(project.id);
+    setScanZipFile(null);
+    if (project.source_type === "folder" || !project.source_type) {
+      setScanSourceMode("folder");
+      setScanTargetPath(project.source_path ?? project.path);
+    } else {
+      setScanSourceMode("zip");
+      setScanTargetPath("");
     }
     setActiveAppTab("new-scan");
   }
@@ -1243,7 +1259,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       try {
         const backendJob = await startBackendUploadScan(
           scanZipFile,
-          { enableAi: scanEnableAi, language: readScanDefaults().language },
+          { enableAi: scanEnableAi, language: readScanDefaults().language, projectId: scanProjectId },
           setScanUploadPercent,
         );
         setScanUploadPercent(null);
@@ -1285,6 +1301,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     try {
       const backendJob = await startBackendScan({
         path: targetPath,
+        project_id: scanProjectId ?? undefined,
         language: readScanDefaults().language,
         config: {
           enable_ai_verification: scanEnableAi,
@@ -1477,7 +1494,8 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       updateReviewStore(current, findingKey, { disposition }),
     );
     if (disposition) {
-      void syncReviewerDisposition(findingKey, disposition);
+      const finding = allFindings.find((item) => item.key === findingKey);
+      void syncReviewerDisposition(finding?.fingerprint || findingKey, disposition);
     }
   }
 
@@ -1579,8 +1597,11 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         <nav className="flex gap-1 overflow-x-auto border-b border-[#e6e8ec] bg-white px-3 py-2 lg:hidden">
           {[
             ["dashboard", "Dashboard"],
+            ["projects", "Projects"],
             ["new-scan", "Scan"],
-            ["scan-results", "Findings"],
+            ["scan-history", "History"],
+            ["findings", "Findings"],
+            ["scan-results", "Results"],
             ["ai", "AI Triage"],
             ["settings", "Settings"],
           ].map(([tab, label]) => (
@@ -1619,23 +1640,36 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
 
         {/* Dynamic Page Router based on activeAppTab */}
         {activeAppTab === "dashboard" ? (
-          <DashboardOverviewPage
-            reports={reportEntries}
+          <SecurityDashboardPage onNavigate={setActiveAppTab} onRunScan={handleNavigateToNewScan} />
+        ) : activeAppTab === "projects" ? (
+          <ProjectsPage
             projects={backendProjects}
-            onOpenScan={(scanId) => handleSelectHistoryScan(scanId)}
-            activeReport={selectedReport}
-            onOpenReport={(sourcePath) => {
-              const report = reportEntries.find((item) => item.sourcePath === sourcePath || item.id === sourcePath);
-              if (report) handleSelectReport(report.id);
+            loading={loadingBackendProjects}
+            error={backendProjectsError}
+            onRefresh={() => void refreshBackendProjects()}
+            onRunScan={handleRunProjectScan}
+            onOpenScan={(scanId, projectId) => handleSelectHistoryScan(scanId, projectId)}
+            onViewFindings={(projectId) => {
+              setFindingsProjectId(projectId);
+              setActiveAppTab("findings");
             }}
-            onNavigateTab={setActiveAppTab}
-            onRunScan={handleNavigateToNewScan}
-            scanPending={scanRunning}
-            loading={loadingWorkspaceReports || loadingSelectedReport}
-            error={listError || reportError}
           />
+        ) : activeAppTab === "scan-history" ? (
+          <ScanHistoryPage projects={backendProjects} onOpenScan={(scanId, projectId) => handleSelectHistoryScan(scanId, projectId)} />
+        ) : activeAppTab === "findings" ? (
+          <FindingsPage projects={backendProjects} initialProjectId={findingsProjectId} />
         ) : activeAppTab === "new-scan" ? (
           <NewScanPage
+            projects={backendProjects}
+            selectedProjectId={scanProjectId}
+            onSelectProject={(projectId) => {
+              setScanProjectId(projectId || null);
+              const project = backendProjects.find((item) => item.id === projectId);
+              if (project?.source_type === "folder" || (project && !project.source_type)) {
+                setScanSourceMode("folder");
+                setScanTargetPath(project.source_path ?? project.path);
+              }
+            }}
             sourceMode={scanSourceMode}
             onSourceModeChange={setScanSourceMode}
             zipFile={scanZipFile}

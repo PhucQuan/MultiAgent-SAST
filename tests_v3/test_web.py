@@ -279,6 +279,111 @@ def test_abandoned_running_scan_is_reported_as_interrupted(tmp_path, monkeypatch
     assert got["status"] == "failed" and "Interrupted" in got["error"]
 
 
+def test_database_project_finding_management_and_dashboard(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    project = c.post("/api/v1/projects", json={
+        "name": "Managed app", "source_path": str(tmp_path / "managed"),
+        "source_type": "folder", "description": "test project",
+    })
+    assert project.status_code == 201, project.text
+    project_id = project.json()["id"]
+    scan_id = "managed_scan_1"
+    started = "2026-12-01T10:00:00+00:00"
+    server.database.record_scan_started(scan_id, project_id, "Managed app", str(tmp_path / "managed"), started)
+    report = {
+        "scan_metadata": {"files_scanned": 4},
+        "summary": {
+            "files_scanned": 4, "total_vulnerabilities": 1,
+            "by_severity": {"critical": 1, "high": 0, "medium": 0, "low": 0},
+        },
+        "errors": [],
+        "findings": [{
+            "id": "unstable-id", "type": "SQL_INJECTION", "rule_id": "sql.raw",
+            "severity": "critical", "confidence": 0.9, "file": "app.py", "line": 12,
+            "message": "Untrusted input reaches SQL execution",
+            "explanation": "Data flow reaches execute().", "recommendation": "Use parameters.",
+            "metadata": {"cwe": ["CWE-89: SQL Injection"], "sink_function": "execute"},
+            "evidence": {"source": {"file": "app.py", "line": 8}, "sink": {"file": "app.py", "line": 12,
+                         "snippet": "execute(query)"}, "intermediate_steps": []},
+        }],
+    }
+    server.database.record_scan_completed(scan_id, report, "2026-12-01T10:01:00+00:00")
+
+    overview = c.get("/api/v1/dashboard/overview")
+    assert overview.status_code == 200
+    assert overview.json()["total_projects"] == 1
+    assert overview.json()["total_scans"] == 1
+    assert overview.json()["critical_count"] == 1
+
+    findings = c.get("/api/v1/findings", params={"project_id": project_id, "cwe_id": "CWE-89"}).json()
+    assert findings["total"] == 1
+    fingerprint = findings["items"][0]["fingerprint"]
+    detail = c.get(f"/api/v1/findings/{fingerprint}").json()
+    assert detail["data"]["evidence"]["sink"]["snippet"] == "execute(query)"
+    updated = c.patch(f"/api/v1/findings/{fingerprint}/status",
+                      json={"status": "accepted_risk", "note": "Reviewed"}).json()
+    assert updated["status"] == "accepted_risk"
+    assert updated["status_history"][0]["old_status"] == "open"
+    legacy = c.post(f"/api/v1/findings/{fingerprint}/disposition",
+                    json={"disposition": "false-positive"})
+    assert legacy.status_code == 200
+    assert c.get(f"/api/v1/findings/{fingerprint}").json()["status"] == "false_positive"
+    scan_list = c.get("/api/v1/scans", params={"project_id": project_id, "started_after": "2026-12-01",
+                                                "started_before": "2026-12-01", "limit": 1})
+    assert scan_list.status_code == 200 and scan_list.json()["total"] == 1
+    assert scan_list.json()["items"][0]["scan_id"] == scan_id
+
+    edited = c.put(f"/api/v1/projects/{project_id}", json={
+        "name": "Renamed app", "source_path": str(tmp_path / "managed"),
+        "source_type": "folder", "description": "updated",
+    })
+    assert edited.status_code == 200 and edited.json()["name"] == "Renamed app"
+    deleted = c.delete(f"/api/v1/projects/{project_id}")
+    assert deleted.status_code == 200
+    assert c.get(f"/api/v1/findings/{fingerprint}").status_code == 404
+
+
+def test_scan_comparison_requires_complete_scans_and_tracks_fixed_findings(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    project = c.post("/api/v1/projects", json={
+        "name": "Compare app", "source_path": str(tmp_path / "compare"),
+    }).json()
+    project_id = project["id"]
+    finding = {
+        "type": "COMMAND_INJECTION", "rule_id": "command.exec", "severity": "high",
+        "file": "app.py", "line": 5, "message": "shell execution",
+        "metadata": {"cwe": ["CWE-78"], "sink_function": "system"},
+        "evidence": {"source": {}, "sink": {}, "intermediate_steps": []},
+    }
+    report = {"scan_metadata": {"files_scanned": 2}, "summary": {
+        "files_scanned": 2, "total_vulnerabilities": 1, "by_severity": {"high": 1},
+    }, "errors": [], "findings": [finding]}
+    for scan_id, started in (("compare_scan_1", "2026-12-01T10:00:00+00:00"),
+                             ("compare_scan_2", "2026-12-02T10:00:00+00:00")):
+        server.database.record_scan_started(scan_id, project_id, "Compare app", "src", started)
+        server.database.record_scan_completed(scan_id, report, started)
+    same = c.get("/api/v1/scans/compare", params={"scan_a": "compare_scan_1", "scan_b": "compare_scan_2"})
+    assert same.status_code == 200 and len(same.json()["persisting_findings"]) == 1
+
+    fixed_report = {**report, "summary": {**report["summary"], "total_vulnerabilities": 0,
+                                          "by_severity": {"critical": 0, "high": 0, "medium": 0, "low": 0}},
+                    "findings": []}
+    server.database.record_scan_started("compare_scan_3", project_id, "Compare app", "src", "2026-12-03T10:00:00+00:00")
+    server.database.record_scan_completed("compare_scan_3", fixed_report, "2026-12-03T10:01:00+00:00")
+    comparison = c.get("/api/v1/scans/compare", params={"scan_a": "compare_scan_2", "scan_b": "compare_scan_3"})
+    assert comparison.status_code == 200 and len(comparison.json()["fixed_findings"]) == 1
+    finding = c.get("/api/v1/findings").json()["items"][0]
+    assert finding["status"] == "fixed"
+
+    incomplete = {**fixed_report, "scan_metadata": {"files_scanned": 0}, "summary": {
+        **fixed_report["summary"], "files_scanned": 0,
+    }}
+    server.database.record_scan_started("compare_scan_4", project_id, "Compare app", "src", "2026-12-04T10:00:00+00:00")
+    server.database.record_scan_completed("compare_scan_4", incomplete, "2026-12-04T10:01:00+00:00")
+    rejected = c.get("/api/v1/scans/compare", params={"scan_a": "compare_scan_3", "scan_b": "compare_scan_4"})
+    assert rejected.status_code == 409
+
+
 def _chat_scan(c, tmp_path):
     proj = _project(tmp_path)
     (proj / "db.py").write_text("import sqlite3\nfrom flask import request\n\ndef q(app):\n    @app.route('/u')\n    def u():\n"

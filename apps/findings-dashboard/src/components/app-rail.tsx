@@ -6,8 +6,10 @@ import {
   Bot,
   ChevronLeft,
   ChevronRight,
+  Clock3,
   Code2,
   FileText,
+  FolderOpen,
   HelpCircle,
   LayoutDashboard,
   Layers,
@@ -42,10 +44,13 @@ export function AppRail({
 
   const primaryItems: RailItem[] = [
     { id: "dashboard", label: "Overview", icon: LayoutDashboard },
+    { id: "projects", label: "Projects", icon: FolderOpen },
     { id: "new-scan", label: "Scan", icon: Shield },
+    { id: "scan-history", label: "Scan History", icon: Clock3 },
+    { id: "findings", label: "Findings", icon: AlertTriangle },
     {
       id: "scan-results",
-      label: "Findings",
+      label: "Current Results",
       icon: AlertTriangle,
       badge: findingsCount > 0 ? String(findingsCount) : "",
       badgeColor: "bg-rose-100 text-rose-700 font-semibold",

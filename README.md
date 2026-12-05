@@ -47,6 +47,14 @@ scripts\chay_web.cmd
 
 Mở `http://localhost:3000`, bấm **New scan**, nhập thư mục dự án và bật "Enable AI triage overlay" để dùng bộ lọc có bằng chứng. Bảng điều khiển hiện cảnh báo, đường đi dữ liệu, mã nguồn, lập luận và gợi ý sửa; xuất được SARIF và Markdown. Không có Node.js thì `python -m aegis serve` mở trang gọn ở `http://localhost:8000`.
 
+### Persistent scan history and database
+
+The web backend initializes a SQLite database automatically on startup. It stores projects, scan summaries and exact per-scan reports, findings, evidence, and finding-status history. The schema is versioned in `aegis/web/database.py`; existing JSON scan jobs are imported on the first dashboard/history request.
+
+By default, the database is `<AEGIS_WORK>/web_scans/aegis.sqlite3`, or `.aegis_cache/web_scans/aegis.sqlite3` when `AEGIS_WORK` is not set. To choose another location, set `AEGIS_DATABASE_PATH` in `.env.local` (copy `.env.example`) or in the backend process environment. Keep the database on persistent local storage and back it up together with scan artifacts. SQLite is the default for this single-instance local backend; PostgreSQL is not currently supported.
+
+The dashboard API includes project CRUD, dashboard aggregates, paginated scan/finding lists, scan-specific results and comparisons, and finding-status updates under `/api/v1`. Failed and incomplete scans are excluded from automatic “fixed” transitions. Findings retain their per-scan evidence and report payload; the detection pipeline is unchanged.
+
 **Dòng lệnh:**
 
 ```powershell

@@ -28,6 +28,7 @@ export type BackendScanStatus = "queued" | "running" | "completed" | "partial" |
 
 export interface StartBackendScanRequest {
   path: string;
+  project_id?: string;
   repo_path?: string;
   language?: string;
   config?: BackendScanConfig;
@@ -94,8 +95,11 @@ export interface BackendScanResult {
 export interface BackendProjectScan {
   scan_id: string;
   project_id: string;
+  scan_name?: string;
+  source_path?: string;
   started_at: string | null;
   finished_at: string | null;
+  duration_seconds?: number | null;
   status: BackendScanStatus;
   files_scanned: number | null;
   total_findings: number | null;
@@ -106,11 +110,105 @@ export interface BackendProjectScan {
 export interface BackendProject {
   id: string;
   name: string;
+  description?: string;
   path: string;
+  source_path?: string;
+  source_type?: string;
+  primary_language?: string | null;
   created_at: string | null;
   last_scanned_at: string | null;
+  total_findings?: number;
+  open_findings?: number;
+  fixed_findings?: number;
+  by_severity?: Record<string, number>;
   languages: string[];
   scans: BackendProjectScan[];
+}
+
+export interface BackendScanRecord extends BackendProjectScan {
+  project_name: string;
+}
+
+export interface BackendPage<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface BackendProjectPayload {
+  name: string;
+  source_path: string;
+  source_type?: string;
+  description?: string;
+  primary_language?: string | null;
+}
+
+export interface BackendFinding {
+  fingerprint: string;
+  project_id: string;
+  project_name: string;
+  vulnerability_type: string;
+  title: string;
+  description: string;
+  cwe_id: string | null;
+  severity: string;
+  confidence: number | null;
+  file_path: string;
+  line_number: number | null;
+  status: "open" | "fixed" | "false_positive" | "accepted_risk";
+  first_seen_at: string;
+  last_seen_at: string;
+  data_json?: string;
+}
+
+export interface BackendFindingDetail extends BackendFinding {
+  data: Record<string, unknown>;
+  evidence_history: Array<{
+    scan_id: string;
+    started_at: string;
+    code_snippet: string | null;
+    source_location: string | null;
+    sink_location: string | null;
+    taint_trace: string | null;
+    agent_analysis: string | null;
+    remediation_suggestion: string | null;
+  }>;
+  status_history: Array<{
+    old_status: string | null;
+    new_status: string;
+    changed_at: string;
+    note: string | null;
+  }>;
+}
+
+export interface BackendDashboardOverview {
+  total_projects: number;
+  total_scans: number;
+  total_findings: number;
+  critical_count: number;
+  high_count: number;
+  medium_count: number;
+  low_count: number;
+  fixed_findings: number;
+  open_findings: number;
+  severity_distribution: Record<string, number>;
+  findings_trend: Array<{
+    scan_id: string;
+    project_id: string;
+    new_findings: number;
+    fixed_findings: number;
+    existing_findings: number;
+  }>;
+  top_projects: Array<{
+    id: string;
+    name: string;
+    open_findings: number;
+    critical_count: number;
+    high_count: number;
+  }>;
+  cwe_distribution: Array<{ cwe_id: string; count: number }>;
+  scan_activity: Array<{ date: string; scans: number }>;
 }
 
 const API_BASE_URL =
@@ -160,7 +258,7 @@ export async function startBackendScan(
  */
 export function startBackendUploadScan(
   file: File,
-  options: { enableAi: boolean; language: string },
+  options: { enableAi: boolean; language: string; projectId?: string | null },
   onProgress?: (percent: number) => void,
 ): Promise<BackendScanJob> {
   return new Promise((resolve, reject) => {
@@ -168,6 +266,7 @@ export function startBackendUploadScan(
     form.append("file", file);
     form.append("strategy", options.enableAi ? "S1" : "S0");
     form.append("language", options.language);
+    if (options.projectId) form.append("project_id", options.projectId);
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_BASE_URL}/api/v1/scan/upload`);
     xhr.timeout = 600000;
@@ -241,6 +340,104 @@ export async function listBackendProjects(): Promise<BackendProject[]> {
     { cache: "no-store" },
   );
   return response.projects;
+}
+
+export async function createBackendProject(payload: BackendProjectPayload): Promise<BackendProject> {
+  return requestJson<BackendProject>(`${API_BASE_URL}/api/v1/projects`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateBackendProject(
+  projectId: string,
+  payload: BackendProjectPayload,
+): Promise<BackendProject> {
+  return requestJson<BackendProject>(`${API_BASE_URL}/api/v1/projects/${encodeURIComponent(projectId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteBackendProject(projectId: string): Promise<void> {
+  await requestJson<{ deleted: boolean }>(`${API_BASE_URL}/api/v1/projects/${encodeURIComponent(projectId)}`, {
+    method: "DELETE",
+  });
+}
+
+export async function getBackendDashboardOverview(): Promise<BackendDashboardOverview> {
+  return requestJson<BackendDashboardOverview>(`${API_BASE_URL}/api/v1/dashboard/overview`, {
+    cache: "no-store",
+  });
+}
+
+export async function listBackendScans(params: {
+  project_id?: string;
+  status?: string;
+  search?: string;
+  started_after?: string;
+  started_before?: string;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<BackendPage<BackendScanRecord>> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  }
+  return requestJson<BackendPage<BackendScanRecord>>(`${API_BASE_URL}/api/v1/scans?${query}`, {
+    cache: "no-store",
+  });
+}
+
+export async function compareBackendScans(scanA: string, scanB: string): Promise<{
+  new_findings: string[];
+  reopened_findings: string[];
+  fixed_findings: string[];
+  persisting_findings: string[];
+}> {
+  const query = new URLSearchParams({ scan_a: scanA, scan_b: scanB });
+  return requestJson(`${API_BASE_URL}/api/v1/scans/compare?${query}`, { cache: "no-store" });
+}
+
+export async function listBackendFindings(params: {
+  project_id?: string;
+  severity?: string;
+  status?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<BackendPage<BackendFinding>> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  }
+  return requestJson<BackendPage<BackendFinding>>(`${API_BASE_URL}/api/v1/findings?${query}`, {
+    cache: "no-store",
+  });
+}
+
+export async function getBackendFinding(fingerprint: string): Promise<BackendFindingDetail> {
+  return requestJson<BackendFindingDetail>(
+    `${API_BASE_URL}/api/v1/findings/${encodeURIComponent(fingerprint)}`,
+    { cache: "no-store" },
+  );
+}
+
+export async function updateBackendFindingStatus(
+  fingerprint: string,
+  status: BackendFinding["status"],
+  note?: string,
+): Promise<BackendFindingDetail> {
+  return requestJson<BackendFindingDetail>(
+    `${API_BASE_URL}/api/v1/findings/${encodeURIComponent(fingerprint)}/status`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status, note }),
+    },
+  );
 }
 
 export async function listBackendProjectScans(
@@ -319,12 +516,6 @@ export async function getBackendSarif(scanId: string): Promise<unknown> {
   const data = await response.json();
   if (data.version !== "2.1.0" || !Array.isArray(data.runs)) throw new Error("Invalid SARIF response.");
   return data;
-}
-
-export async function listBackendScans(): Promise<BackendScanJob[]> {
-  return requestJson<BackendScanJob[]>(`${API_BASE_URL}/api/v1/scans`, {
-    cache: "no-store",
-  });
 }
 
 export interface CopilotCitation {
