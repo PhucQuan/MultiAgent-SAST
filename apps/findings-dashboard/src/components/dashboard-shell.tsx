@@ -462,6 +462,14 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
 
   useEffect(() => {
     if (!hydrated) return;
+    const intervalId = window.setInterval(() => {
+      void refreshBackendProjects();
+    }, 30_000);
+    return () => window.clearInterval(intervalId);
+  }, [hydrated, refreshBackendProjects]);
+
+  useEffect(() => {
+    if (!hydrated) return;
     let cancelled = false;
     void listBackendProjects()
       .then((projects) => {
@@ -1741,7 +1749,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       />
 
       {/* Far Left: Slim App Rail */}
-      <div className="hidden lg:flex">
+      <div className="hidden md:flex">
         <AppRail
           activeTab={activeAppTab === "finding-details" ? "scan-results" : activeAppTab}
           onTabChange={setActiveAppTab}
@@ -1751,7 +1759,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
 
       {/* Main Workspace Area */}
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
-        <nav className="flex gap-1 overflow-x-auto border-b border-border bg-surface px-3 py-2 lg:hidden">
+        <nav className="flex gap-1 overflow-x-auto border-b border-border bg-surface px-3 py-2 md:hidden">
           {[
             ["dashboard", "Dashboard"],
             ["autonomous", "Autonomous Agent"],
@@ -1803,17 +1811,12 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             reports={reportEntries}
             projects={backendProjects}
             onOpenScan={(scanId, projectId) => handleSelectHistoryScan(scanId, projectId)}
+            onOpenFinding={handleOpenFinding}
             onRescanProject={handleRescanProject}
             onDeleteProject={(projectId, projectName) => void handleDeleteProject(projectId, projectName)}
             onDeleteScan={(scanId) => void handleDeleteScan(scanId)}
             activeReport={selectedReport}
-            onOpenReport={(sourcePath) => {
-              const report = reportEntries.find((item) => item.sourcePath === sourcePath || item.id === sourcePath);
-              if (report) handleSelectReport(report.id);
-            }}
             onNavigateTab={setActiveAppTab}
-            onRunScan={handleNavigateToNewScan}
-            scanPending={scanRunning}
             loading={loadingWorkspaceReports || loadingSelectedReport}
             error={listError || reportError}
           />

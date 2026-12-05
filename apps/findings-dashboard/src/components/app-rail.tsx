@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   AlertTriangle,
   Bot,
@@ -11,6 +11,7 @@ import {
   GitBranch,
   HelpCircle,
   LayoutDashboard,
+  MessageSquare,
   ScanSearch,
   Settings,
   Shield,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useBackendStatus } from "@/lib/backend-status";
+import { toggleCopilot } from "@/components/copilot/copilot-layer";
 
 interface AppRailProps {
   activeTab?: string;
@@ -34,6 +36,18 @@ interface RailItem {
   badge?: string;
 }
 
+const compactRailQuery = "(min-width: 768px) and (max-width: 1023px)";
+
+function subscribeCompactRail(notify: () => void) {
+  const media = window.matchMedia(compactRailQuery);
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+
+function isCompactRail() {
+  return window.matchMedia(compactRailQuery).matches;
+}
+
 export function AppRail({
   activeTab = "dashboard",
   onTabChange,
@@ -42,6 +56,8 @@ export function AppRail({
   projectName,
 }: AppRailProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const compactRail = useSyncExternalStore(subscribeCompactRail, isCompactRail, () => false);
+  const railCollapsed = collapsed || compactRail;
   const backend = useBackendStatus();
   const detailLayout = variant === "details";
 
@@ -78,30 +94,30 @@ export function AppRail({
           type="button"
           onClick={() => onTabChange?.(item.id)}
           title={item.label}
-          className={`group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12.5px] font-medium transition-colors ${
+          className={`group relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             isActive
-              ? "bg-[#1a2230] text-white"
-              : "text-[#98a2b3] hover:bg-[#151c28] hover:text-[#e4e7ec]"
-          } ${collapsed ? "justify-center px-0 py-2.5" : "justify-start"}`}
+              ? "bg-surface-2 text-foreground"
+              : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+          } ${railCollapsed ? "justify-center px-0 py-2.5" : "justify-start"}`}
         >
           <Icon
             strokeWidth={1.6}
             className={`h-4 w-4 shrink-0 ${
-              isActive ? "text-[#2e90fa]" : "text-[#667085] group-hover:text-[#98a2b3]"
+              isActive ? "text-accent" : "text-muted-foreground group-hover:text-foreground"
             }`}
           />
-          {!collapsed && (
+          {!railCollapsed && (
             <>
               <span className="flex-1 truncate text-left">{item.label}</span>
               {item.badge ? (
-                <span className="rounded bg-[#262f40] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#e4e7ec]">
+                <span className="rounded-full border border-[var(--sev-critical-bg)] bg-[var(--sev-critical-bg)] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--sev-critical)]">
                   {item.badge}
                 </span>
               ) : null}
             </>
           )}
           {isActive && (
-            <span className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r bg-[#2e90fa]" />
+            <span className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r bg-accent" />
           )}
         </button>
       );
@@ -112,34 +128,34 @@ export function AppRail({
 
   return (
     <aside
-      className={`relative flex flex-col justify-between border-r border-[#1e2634] bg-[#0f141e] text-[#e4e7ec] transition-all duration-150 select-none ${
-        collapsed ? "w-[60px] px-2 py-3.5" : detailLayout ? "w-[196px] px-3 py-3.5" : "w-[220px] px-3 py-3.5"
+      className={`relative flex flex-col justify-between border-r border-border bg-[var(--sidebar)] text-foreground transition-all duration-150 select-none ${
+        railCollapsed ? "w-[60px] px-2 py-3" : detailLayout ? "w-[196px] px-3 py-3" : "w-[200px] px-3 py-3"
       }`}
     >
       <button
         type="button"
-        onClick={() => setCollapsed(!collapsed)}
-        title={collapsed ? "Expand navigation" : "Collapse navigation"}
-        className="absolute -right-3 top-5 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-[#2a3446] bg-[#141a26] text-[#98a2b3] hover:bg-[#1e2738] hover:text-white"
+        onClick={() => setCollapsed(!railCollapsed)}
+        title={railCollapsed ? "Expand navigation" : "Collapse navigation"}
+        className={`absolute -right-3 top-5 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${compactRail ? "hidden" : ""}`}
       >
-        {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+        {railCollapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
       </button>
 
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4">
         <button
           type="button"
           onClick={() => onTabChange?.("dashboard")}
           className="flex items-center gap-2.5 px-1.5 text-left"
         >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-[#0052cc] text-white">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-accent text-primary-foreground">
             <Shield strokeWidth={2} className="h-4 w-4" />
           </div>
-          {!collapsed && (
+          {!railCollapsed && (
             <div className="min-w-0">
-              <div className="truncate text-[13px] font-semibold tracking-tight text-white">
+              <div className="truncate text-[13px] font-semibold tracking-tight text-foreground">
                 AEGIS
               </div>
-              <div className="truncate font-mono text-[9.5px] tracking-wider text-[#667085] uppercase">
+              <div className="truncate font-mono text-[9.5px] tracking-wider text-muted-foreground uppercase">
                 Code Security
               </div>
             </div>
@@ -147,16 +163,16 @@ export function AppRail({
         </button>
 
         <nav className="flex flex-col gap-0.5">
-          {!collapsed && (
-            <p className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.1em] text-[#667085] uppercase">
+          {!railCollapsed && (
+            <p className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
               General
             </p>
           )}
           {renderItems(primaryItems)}
-          {!detailLayout && !collapsed && (
+          {!detailLayout && !railCollapsed && (
             <>
-              <div className="my-3 border-t border-[#1e2634]" />
-              <p className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.1em] text-[#667085] uppercase">
+              <div className="my-2 border-t border-border" />
+              <p className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
                 Config & Ops
               </p>
             </>
@@ -165,25 +181,25 @@ export function AppRail({
         </nav>
       </div>
 
-      <div className="border-t border-[#1e2634] pt-3">
-        {!collapsed && detailLayout ? (
+      <div className="border-t border-border pt-3">
+        {!railCollapsed && detailLayout ? (
           <div className="min-w-0 px-1.5">
-            <div className="truncate text-[11px] font-medium text-[#e4e7ec]" title={projectName}>
+            <div className="truncate text-[11px] font-medium text-foreground" title={projectName}>
               {projectName || "Project"}
             </div>
-            <div className="mt-0.5 font-mono text-[10px] text-[#667085]">SAST Engine v3.0</div>
+            <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">SAST Engine v3.0</div>
           </div>
-        ) : !collapsed ? (
+        ) : !railCollapsed ? (
           <div className="space-y-1.5 px-1.5">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="flex items-center gap-1.5 text-[#d0d5dd]">
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="flex items-center gap-1.5 text-muted-foreground">
                 <i
                   className={`h-1.5 w-1.5 rounded-full ${
                     backend.state === "online"
-                      ? "bg-[#12b76a]"
+                      ? "bg-[var(--sev-low)]"
                       : backend.state === "offline"
-                        ? "bg-[#f04438]"
-                        : "bg-[#f79009]"
+                        ? "bg-[var(--sev-critical)]"
+                        : "bg-[var(--sev-high)]"
                   }`}
                 />
                 {backend.state === "online"
@@ -192,9 +208,20 @@ export function AppRail({
                     ? "Engine Offline"
                     : "Connecting"}
               </span>
-              <span className="font-mono text-[10px] text-[#667085]">v3.0</span>
+              <span className="flex items-center gap-2">
+                <button
+                  type="button"
+                  title="Security Assistant (Ctrl+J)"
+                  aria-label="Toggle Assistant"
+                  onClick={toggleCopilot}
+                  className="rounded p-1 text-muted-foreground hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                </button>
+                <span className="font-mono text-[9px] text-muted-foreground">v3.0</span>
+              </span>
             </div>
-            <div className="truncate font-mono text-[10px] text-[#667085]">
+            <div className="truncate font-mono text-[10px] text-muted-foreground">
               {backend.state !== "online"
                 ? "python -m aegis serve"
                 : aiReady
@@ -206,16 +233,25 @@ export function AppRail({
           <div className="flex flex-col items-center gap-2.5">
             <button
               type="button"
+              title="Security Assistant (Ctrl+J)"
+              aria-label="Toggle Assistant"
+              onClick={toggleCopilot}
+              className="text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <MessageSquare className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               title="Settings"
               onClick={() => onTabChange?.("settings")}
-              className="text-[#667085] hover:text-white"
+              className="text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <HelpCircle className="h-4 w-4" />
             </button>
             <i
               title={backend.state === "online" ? "Engine Online" : "Engine Offline"}
               className={`h-2 w-2 rounded-full ${
-                backend.state === "online" ? "bg-[#12b76a]" : "bg-[#f04438]"
+                backend.state === "online" ? "bg-[var(--sev-low)]" : "bg-[var(--sev-critical)]"
               }`}
             />
           </div>

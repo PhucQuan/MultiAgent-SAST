@@ -4,101 +4,127 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --radius-sm: 4px;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sm: 3px;
   --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 8px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
   --color-surface: var(--surface);
-  --color-surface-muted: var(--surface-muted);
-  --color-panel-border: var(--panel-border);
+  --color-surface-muted: var(--surface-2);
+  --color-surface-2: var(--surface-2);
+  --color-panel-border: var(--border);
   --color-sev-critical: var(--sev-critical);
+  --color-sev-critical-bg: var(--sev-critical-bg);
   --color-sev-high: var(--sev-high);
+  --color-sev-high-bg: var(--sev-high-bg);
   --color-sev-medium: var(--sev-medium);
+  --color-sev-medium-bg: var(--sev-medium-bg);
   --color-sev-low: var(--sev-low);
+  --color-sev-low-bg: var(--sev-low-bg);
   --color-sev-info: var(--sev-info);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-sev-info-bg: var(--sev-info-bg);
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
+  --color-primary: var(--accent);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
+  --color-muted-foreground: var(--text-muted);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-ring-offset-background: var(--background);
+  --color-ring: var(--accent);
+  --color-ring-offset-background: var(--bg);
 }
 
 :root {
-  --radius: 0.375rem;
-  --background: #f4f5f7;
-  --foreground: #101828;
-  --surface: #ffffff;
-  --surface-muted: #f8f9fb;
-  --panel-border: #dfe3e8;
+  color-scheme: light;
+  --radius: 6px;
+  --bg: #F6F8FA;
+  --background: var(--bg);
   --card: #ffffff;
-  --card-foreground: #101828;
+  --card-foreground: #1F2328;
   --popover: #ffffff;
-  --popover-foreground: #101828;
-  --primary: #0052cc;
-  --primary-foreground: #ffffff;
-  --secondary: #f2f4f7;
-  --secondary-foreground: #101828;
-  --muted: #f2f4f7;
-  --muted-foreground: #475467;
-  --accent: #eff4ff;
-  --accent-foreground: #0052cc;
-  --destructive: #d92d20;
-  --destructive-foreground: #ffffff;
-  --border: #dfe3e8;
-  --input: #d0d5dd;
-  --ring: #0052cc;
-  --sev-critical: #d92d20;
-  --sev-high: #e86a17;
-  --sev-medium: #d97706;
-  --sev-low: #2e90fa;
-  --sev-info: #667085;
+  --popover-foreground: #1F2328;
+  --surface: #FFFFFF;
+  --surface-2: #F0F3F6;
+  --surface-muted: var(--surface-2);
+  --panel-border: var(--border);
+  --sidebar: #FFFFFF;
+  --border: #D0D7DE;
+  --text: #1F2328;
+  --foreground: var(--text);
+  --text-muted: #59636E;
+  --muted-foreground: var(--text-muted);
+  --accent: #0969DA;
+  --primary: var(--accent);
+  --primary-foreground: #FFFFFF;
+  --secondary: #F0F3F6;
+  --secondary-foreground: #1F2328;
+  --muted: #F0F3F6;
+  --accent-foreground: #0969DA;
+  --destructive: #CF222E;
+  --destructive-foreground: #FFFFFF;
+  --input: #D0D7DE;
+  --sev-critical: #CF222E;
+  --sev-critical-bg: rgb(207 34 46 / 12%);
+  --sev-high: #BC4C00;
+  --sev-high-bg: rgb(188 76 0 / 12%);
+  --sev-medium: #9A6700;
+  --sev-medium-bg: rgb(154 103 0 / 12%);
+  --sev-low: #0969DA;
+  --sev-low-bg: rgb(9 105 218 / 12%);
+  --sev-info: #59636E;
+  --sev-info-bg: rgb(89 99 110 / 12%);
 }
 
-.dark {
-  --background: #0b0e14;
-  --foreground: #f2f4f7;
-  --surface: #11161f;
-  --surface-muted: #161c27;
-  --panel-border: #222936;
-  --card: #11161f;
-  --card-foreground: #f2f4f7;
-  --popover: #11161f;
-  --popover-foreground: #f2f4f7;
-  --primary: #2e90fa;
-  --primary-foreground: #ffffff;
-  --secondary: #161c27;
-  --secondary-foreground: #f2f4f7;
-  --muted: #161c27;
-  --muted-foreground: #98a2b3;
-  --accent: #1a2230;
-  --accent-foreground: #e4e7ec;
-  --destructive: #f04438;
-  --destructive-foreground: #ffffff;
-  --border: #222936;
-  --input: #2c3545;
-  --ring: #2e90fa;
-  --sev-critical: #f04438;
-  --sev-high: #f79009;
-  --sev-medium: #eab308;
-  --sev-low: #53b1fd;
-  --sev-info: #98a2b3;
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0D1117;
+  --background: var(--bg);
+  --surface: #161B22;
+  --surface-2: #1C2128;
+  --surface-muted: var(--surface-2);
+  --panel-border: var(--border);
+  --sidebar: #010409;
+  --border: #30363D;
+  --text: #E6EDF3;
+  --foreground: var(--text);
+  --text-muted: #9DA7B3;
+  --muted-foreground: var(--text-muted);
+  --accent: #4493F8;
+  --primary: var(--accent);
+  --primary-foreground: #0D1117;
+  --secondary: #1C2128;
+  --secondary-foreground: #E6EDF3;
+  --muted: #1C2128;
+  --accent-foreground: #E6EDF3;
+  --destructive: #FF7B72;
+  --destructive-foreground: #0D1117;
+  --input: #30363D;
+  --card: #161B22;
+  --card-foreground: #E6EDF3;
+  --popover: #161B22;
+  --popover-foreground: #E6EDF3;
+  --sev-critical: #FF7B72;
+  --sev-critical-bg: rgb(255 123 114 / 12%);
+  --sev-high: #FFA657;
+  --sev-high-bg: rgb(255 166 87 / 12%);
+  --sev-medium: #E3B341;
+  --sev-medium-bg: rgb(227 179 65 / 12%);
+  --sev-low: #79C0FF;
+  --sev-low-bg: rgb(121 192 255 / 12%);
+  --sev-info: #9DA7B3;
+  --sev-info-bg: rgb(157 167 179 / 12%);
 }
 
 * {
@@ -113,7 +139,7 @@
   html,
   body {
     min-height: 100%;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
     scroll-behavior: smooth;
   }
@@ -122,7 +148,7 @@
     min-height: 100dvh;
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-size: 13.5px;
+    font-size: 12.5px;
     line-height: 1.5;
   }
 
@@ -136,7 +162,7 @@
 
 pre,
 code {
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @utility num {
@@ -153,12 +179,12 @@ code {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.28);
+  background: var(--border);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.45);
+  background: var(--text-muted);
 }
 
 .rounded-2xl {
@@ -172,12 +198,32 @@ code {
 }
 
 .dashboard-card {
-  border: 1px solid var(--panel-border);
+  border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface);
-  box-shadow: 0 1px 2px rgb(16 24 40 / 4%);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
 }
 
-.dark .dashboard-card {
+[data-theme="dark"] .dashboard-card {
   box-shadow: none;
+}
+
+body,
+header,
+aside,
+section,
+button,
+select,
+input,
+table,
+tr,
+td,
+th {
+  transition-property: background-color, border-color, color;
+  transition-duration: 150ms;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
