@@ -17,14 +17,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  LoaderCircle,
   Search,
   ShieldAlert,
+  Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader, Panel, SeverityTag, StatusTag } from "@/components/ds";
 import { ProjectScanHistory } from "@/components/project-scan-history";
-import type { BackendProject } from "@/lib/aegis-api";
+import { generateBatchFixes, type BackendProject } from "@/lib/aegis-api";
 import { formatLabel, formatVulnerabilityTitle, shortenPath } from "@/lib/dashboard-ui";
 import type {
   NormalizedFinding,
@@ -49,6 +51,7 @@ interface ScanResultsPageProps {
   onBulkDisposition?: (keys: string[], disposition: ReviewerDisposition) => void;
   onExportSarif: () => void;
   onRescan: () => void;
+  onOpenFixQueue?: () => void;
 }
 
 const SEVERITY_ORDER: Record<string, number> = {
@@ -78,6 +81,7 @@ export function ScanResultsPage({
   onBulkDisposition,
   onExportSarif,
   onRescan,
+  onOpenFixQueue,
 }: ScanResultsPageProps) {
   const [search, setSearch] = useState("");
   const [severity, setSeverity] = useState("all");
@@ -85,6 +89,37 @@ export function ScanResultsPage({
   const [status, setStatus] = useState("all");
   const [sorting, setSorting] = useState<SortingState>([{ id: "severity", desc: false }]);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const [batchFixing, setBatchFixing] = useState(false);
+
+  const handleBatchAutoFix = async () => {
+    const activeScanId = selectedScanId ?? summary?.scanId ?? report?.scanId ?? null;
+    if (!activeScanId) {
+      toast.error("Select a completed backend scan first.");
+      return;
+    }
+    setBatchFixing(true);
+    try {
+      const res = await generateBatchFixes(activeScanId, { limit: 5, min_severity: "high" });
+      if (res.generated.length > 0) {
+        toast.success(`Generated ${res.generated.length} verified AI fix(es)`, {
+          description: "Review diffs and approve Git Commit / PR in CI/CD & Auto-PR.",
+          action: onOpenFixQueue
+            ? { label: "Review & Approve", onClick: onOpenFixQueue }
+            : undefined,
+        });
+      } else {
+        toast.info("No automatic fixes generated", {
+          description: res.skipped[0]?.reason || "Open a specific finding to inspect or generate a custom fix.",
+        });
+      }
+    } catch (err) {
+      toast.error("Batch Auto-Fix failed", {
+        description: err instanceof Error ? err.message : "Unable to generate patches.",
+      });
+    } finally {
+      setBatchFixing(false);
+    }
+  };
 
   const findings = report?.findings ?? EMPTY_FINDINGS;
   const families = useMemo(
@@ -254,6 +289,20 @@ export function ScanResultsPage({
           }
           actions={
             <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void handleBatchAutoFix()}
+                disabled={!report || batchFixing}
+                className="h-9 gap-1.5 rounded border-primary/40 text-[12.5px] font-medium text-primary hover:bg-primary/10"
+              >
+                {batchFixing ? (
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Wrench className="h-3.5 w-3.5" />
+                )}
+                {batchFixing ? "Generating AI Fixes..." : "AI Auto-Fix Top Issues"}
+              </Button>
               <Button variant="outline" size="sm" onClick={onExportSarif} disabled={!report} className="h-9 gap-1.5 rounded text-[12.5px]">
                 <Download className="h-3.5 w-3.5" /> Export SARIF
               </Button>

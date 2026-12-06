@@ -334,6 +334,37 @@ export async function listScanPatches(scanId: string): Promise<RemediationPatchR
 }
 
 /**
+ * List recent AI remediation patches across all scans (for the CI/CD Approval Queue).
+ */
+export async function listAllPatches(limit = 50): Promise<RemediationPatchRecord[]> {
+  const res = await requestJson<{ patches: RemediationPatchRecord[] }>(
+    `${API_BASE_URL}/api/v1/patches?limit=${limit}`,
+    { cache: "no-store" },
+  );
+  return res.patches;
+}
+
+/**
+ * Generate & verify AI remediation patches for the top Critical/High findings in a scan.
+ */
+export async function generateBatchFixes(
+  scanId: string,
+  options: { limit?: number; min_severity?: "critical" | "high" | "medium" } = {},
+): Promise<{
+  scan_id: string;
+  generated: RemediationPatchRecord[];
+  skipped: { finding_id?: string; file?: string; reason?: string }[];
+}> {
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return requestJson(`${API_BASE_URL}/api/v1/scan/${validScanId}/auto-fix-batch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(options),
+    signal: AbortSignal.timeout(180000),
+  });
+}
+
+/**
  * Apply a verified patch onto a dedicated aegis-fix/* Git branch, commit, and optionally push & open a PR.
  */
 export async function applyPatchToGit(
@@ -397,6 +428,44 @@ export async function saveCiIntegration(payload: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+}
+
+export async function updateCiIntegration(
+  integrationId: string,
+  payload: {
+    auto_fix_enabled?: boolean;
+    auto_open_pr?: boolean;
+    auto_fix_min_severity?: "critical" | "high" | "medium";
+  },
+): Promise<CiIntegrationRecord> {
+  return requestJson<CiIntegrationRecord>(
+    `${API_BASE_URL}/api/v1/ci/integrations/${encodeURIComponent(integrationId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function testCiIntegration(integrationId: string): Promise<{
+  ok: boolean;
+  repo: string;
+  provider: string;
+  checks: Record<string, boolean>;
+  message: string;
+}> {
+  return requestJson(
+    `${API_BASE_URL}/api/v1/ci/integrations/${encodeURIComponent(integrationId)}/test`,
+    { method: "POST" },
+  );
+}
+
+export async function triggerCiScan(integrationId: string): Promise<BackendScanJob> {
+  return requestJson<BackendScanJob>(
+    `${API_BASE_URL}/api/v1/ci/integrations/${encodeURIComponent(integrationId)}/scan`,
+    { method: "POST", signal: AbortSignal.timeout(90000) },
+  );
 }
 
 export async function deleteCiIntegration(integrationId: string): Promise<void> {

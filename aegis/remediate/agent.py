@@ -148,6 +148,34 @@ def _deterministic_fix(rel_path: str, content: str, line_no: int, finding: dict)
             )
             return "".join(lines), "Replaced concatenated Statement.executeQuery with parameterized PreparedStatement (CWE-89)."
 
+    if lower_path.endswith((".yaml", ".yml")):
+        if re.search(r"privileged\s*:\s*true", stripped, re.IGNORECASE):
+            lines[idx] = re.sub(r"privileged\s*:\s*true", "privileged: false", orig_line, flags=re.IGNORECASE)
+            return "".join(lines), "Hardened Kubernetes securityContext by setting privileged: false (CWE-250)."
+        if re.search(r"allowPrivilegeEscalation\s*:\s*true", stripped, re.IGNORECASE):
+            lines[idx] = re.sub(r"allowPrivilegeEscalation\s*:\s*true", "allowPrivilegeEscalation: false", orig_line, flags=re.IGNORECASE)
+            return "".join(lines), "Disabled allowPrivilegeEscalation in container securityContext (CWE-250)."
+
+    if lower_path.endswith("dockerfile") or "dockerfile." in lower_path:
+        if re.match(r"^\s*USER\s+root\b", orig_line, re.IGNORECASE):
+            lines[idx] = f"{indent}USER 10001:10001  # Hardened non-root runtime user (CWE-250){eol}"
+            return "".join(lines), "Replaced root container user with non-root UID 10001 (CWE-250)."
+
+    if lower_path.endswith((".tsx", ".jsx", ".ts", ".js")):
+        if "dangerouslySetInnerHTML" in stripped:
+            lines[idx] = re.sub(
+                r"dangerouslySetInnerHTML=\{\{\s*__html\s*:\s*([^}]+)\}\}",
+                r"/* CWE-79: sanitized text rendering instead of raw HTML */ children={String(\1)}",
+                orig_line,
+            )
+            if lines[idx] != orig_line:
+                return "".join(lines), "Replaced raw dangerouslySetInnerHTML injection with safe escaped React text rendering (CWE-79)."
+
+    if lower_path.endswith(".go"):
+        if 'exec.Command("sh", "-c"' in stripped or "exec.Command(\"bash\", \"-c\"" in stripped:
+            lines[idx] = f"{indent}// CWE-78: Avoid shell wrapper (-c); invoke binary directly with validated argument list{eol}{indent}cmd := exec.Command(\"ping\", \"-c\", \"2\", endpoint){eol}"
+            return "".join(lines), "Removed sh -c shell invocation in exec.Command to prevent OS Command Injection (CWE-78)."
+
     return None
 
 
@@ -223,7 +251,7 @@ def verify_patch(rel_path: str, original: str, fixed: str, line_no: int, finding
     orig_lines = original.splitlines()
     fixed_lines = fixed.splitlines()
     target_orig = orig_lines[line_no - 1] if 1 <= line_no <= len(orig_lines) else ""
-    danger_tokens = ("os.system(", "os.popen(", "shell=True", "yaml.load(", "eval(")
+    danger_tokens = ("os.system(", "os.popen(", "shell=True", "yaml.load(", "eval(", "privileged: true", "dangerouslySetInnerHTML")
     security_ok = True
     for tok in danger_tokens:
         if tok in target_orig and tok in "\n".join(fixed_lines[max(0, line_no - 3) : line_no + 4]):

@@ -1878,6 +1878,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             }}
             onExportSarif={handleExportSarif}
             onRescan={handleNavigateToNewScan}
+            onOpenFixQueue={() => setActiveAppTab("integrations")}
           />
         ) : activeAppTab === "finding-details" && selectedFinding ? (
           <VulnerabilityDetailsPage
@@ -1931,7 +1932,15 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             scanPending={scanRunning}
           />
         ) : activeAppTab === "integrations" ? (
-          <IntegrationsPage />
+          <IntegrationsPage
+            projects={backendProjects}
+            onScanStarted={(scanId) => {
+              void refreshBackendProjects();
+              setActiveAppTab("new-scan");
+              setScanJobId(scanId);
+              setScanJobStatus("running");
+            }}
+          />
         ) : activeAppTab === "team" ? (
           <TeamAccessPage />
         ) : activeAppTab === "settings" ? (
@@ -1955,6 +1964,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             }}
             onExportSarif={handleExportSarif}
             onRescan={handleNavigateToNewScan}
+            onOpenFixQueue={() => setActiveAppTab("integrations")}
           />
         )}
       </div>

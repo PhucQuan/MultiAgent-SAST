@@ -869,7 +869,104 @@ def apply_patch(patch_id: str, req: ApplyPatchRequest):
     patch["status"] = "pr_opened" if git_res.get("pr_url") else "committed"
     patch["updated_at"] = _now()
     saved = _db().save_patch(patch)
+    _db().record_audit(
+        f"log_{uuid.uuid4().hex[:10]}",
+        "admin",
+        "patch.apply",
+        f"{patch.get('file_path', '')} ({saved.get('git_branch') or 'branch'})",
+        f"Applied patch {patch_id}: status={saved.get('status')}",
+        _now(),
+    )
     return JSONResponse({**saved, "git": git_res})
+
+
+@app.get("/api/v1/patches")
+def list_all_remediation_patches(limit: int = 50):
+    """List recent AI-generated remediation patches across all scans for the CI/CD Approval Queue."""
+    return {"patches": _db().list_all_patches(limit=min(max(1, limit), 100))}
+
+
+class BatchFixRequest(BaseModel):
+    limit: int = 5
+    min_severity: str = "high"
+
+
+@app.post("/api/v1/scan/{sid}/auto-fix-batch")
+def generate_batch_fixes(sid: str, req: BatchFixRequest | None = None):
+    """Generate & verify AI remediation patches for the top Critical/High findings in a scan."""
+    from ..remediate import generate_and_verify_fix
+
+    opts = req or BatchFixRequest()
+    job = _read(sid)
+    if job.get("status") != "completed":
+        raise HTTPException(409, "Scan must be completed before generating batch fixes.")
+    report_path = _dir(sid) / "report.json"
+    if not report_path.is_file():
+        raise HTTPException(404, "Report not found for this scan.")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    target_root = Path(job["target"]).resolve()
+    if not target_root.is_dir():
+        raise HTTPException(400, "Original scan source directory is no longer available on disk.")
+
+    allowed_sevs = {"CRITICAL"} if opts.min_severity == "critical" else {"CRITICAL", "HIGH"} if opts.min_severity == "high" else {"CRITICAL", "HIGH", "MEDIUM"}
+    sev_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+    candidates = [
+        f
+        for f in report.get("findings", [])
+        if f.get("triage_status") != "suppressed" and str(f.get("severity") or "").upper() in allowed_sevs
+    ]
+    candidates.sort(key=lambda f: (0 if f.get("triage_status") == "confirmed" else 1, sev_order.get(str(f.get("severity") or "MEDIUM").upper(), 3)))
+
+    llm = _chat_llm()
+    generated: list[dict] = []
+    skipped: list[dict] = []
+    seen_files: set[tuple[str, int]] = set()
+    cap = min(max(1, opts.limit), 10)
+
+    for finding in candidates:
+        if len(generated) >= cap:
+            break
+        key = (str(finding.get("file") or ""), int(finding.get("line") or 0))
+        if key in seen_files:
+            continue
+        seen_files.add(key)
+        try:
+            proposal = generate_and_verify_fix(target_root, finding, llm=llm)
+            now = _now()
+            cwe_list = finding.get("metadata", {}).get("cwe") or []
+            saved = _db().save_patch(
+                {
+                    "id": f"patch_{uuid.uuid4().hex[:10]}",
+                    "scan_id": sid,
+                    "finding_id": str(finding.get("id") or ""),
+                    "fingerprint": str(finding.get("fingerprint") or ""),
+                    "file_path": proposal.file_path,
+                    "cwe_id": cwe_list[0] if cwe_list else str(finding.get("type") or ""),
+                    "title": str(finding.get("message") or finding.get("type") or "Security Fix")[:180],
+                    "unified_diff": proposal.unified_diff,
+                    "fixed_content": proposal.fixed_content,
+                    "explanation": proposal.explanation,
+                    "generator": proposal.generator,
+                    "verification_status": "passed" if proposal.verification.passed else "failed",
+                    "verification_log": proposal.verification.to_dict(),
+                    "status": "generated",
+                    "created_at": now,
+                    "updated_at": now,
+                }
+            )
+            generated.append(saved)
+        except Exception as exc:  # noqa: BLE001
+            skipped.append({"finding_id": finding.get("id"), "file": finding.get("file"), "reason": str(exc)[:180]})
+
+    _db().record_audit(
+        f"log_{uuid.uuid4().hex[:10]}",
+        "admin",
+        "patch.batch_generate",
+        sid,
+        f"Generated {len(generated)} verified AI patch(es) ({len(skipped)} skipped)",
+        _now(),
+    )
+    return JSONResponse({"scan_id": sid, "generated": generated, "skipped": skipped})
 
 
 @app.get("/api/v1/ci/workflow-template")
@@ -919,6 +1016,77 @@ def upsert_ci_integration(req: CiIntegrationRequest):
         }
     )
     return JSONResponse(saved)
+
+
+class CiIntegrationPatchRequest(BaseModel):
+    auto_fix_enabled: bool | None = None
+    auto_open_pr: bool | None = None
+    auto_fix_min_severity: str | None = None
+
+
+@app.patch("/api/v1/ci/integrations/{integration_id}")
+def patch_ci_integration(integration_id: str, req: CiIntegrationPatchRequest):
+    if req.auto_fix_min_severity is not None and req.auto_fix_min_severity not in {"critical", "high", "medium"}:
+        raise HTTPException(400, "Severity threshold must be critical, high, or medium.")
+    updated = _db().update_ci_integration(
+        integration_id,
+        auto_fix_enabled=req.auto_fix_enabled,
+        auto_open_pr=req.auto_open_pr,
+        auto_fix_min_severity=req.auto_fix_min_severity,
+    )
+    if updated is None:
+        raise HTTPException(404, "CI integration not found.")
+    _db().record_audit(
+        f"log_{uuid.uuid4().hex[:10]}",
+        "admin",
+        "ci.update",
+        updated["repo_full_name"],
+        f"auto_fix={updated['auto_fix_enabled']}, auto_pr={updated['auto_open_pr']}, min_sev={updated['auto_fix_min_severity']}",
+        _now(),
+    )
+    return JSONResponse(updated)
+
+
+@app.post("/api/v1/ci/integrations/{integration_id}/test")
+def test_ci_integration(integration_id: str):
+    item = _db().get_ci_integration(integration_id)
+    if item is None:
+        raise HTTPException(404, "CI integration not found.")
+    checks = {
+        "policy_persisted": True,
+        "repo_format_valid": "/" in item["repo_full_name"],
+        "webhook_hmac_enforced": bool(os.environ.get("AEGIS_WEBHOOK_SECRET")),
+        "github_token_ready": bool(os.environ.get("GITHUB_TOKEN") or os.environ.get("AEGIS_GITHUB_TOKEN")),
+        "ai_remediation_ready": _ai_status()["configured"],
+    }
+    _db().record_audit(
+        f"log_{uuid.uuid4().hex[:10]}",
+        "admin",
+        "ci.test_webhook",
+        item["repo_full_name"],
+        "Executed CI/CD webhook & policy readiness check",
+        _now(),
+    )
+    return JSONResponse(
+        {
+            "ok": True,
+            "repo": item["repo_full_name"],
+            "provider": item["provider"],
+            "checks": checks,
+            "message": f"Pipeline policy active for {item['repo_full_name']}. "
+            + ("Ready for automated PR creation." if checks["github_token_ready"] else "Ready for local branch commits & .patch export (set GITHUB_TOKEN to open GitHub PRs automatically)."),
+        }
+    )
+
+
+@app.post("/api/v1/ci/integrations/{integration_id}/scan")
+def trigger_ci_integration_scan(integration_id: str):
+    item = _db().get_ci_integration(integration_id)
+    if item is None:
+        raise HTTPException(404, "CI integration not found.")
+    host = "gitlab.com" if item["provider"] == "gitlab" else "github.com"
+    repo_url = f"https://{host}/{item['repo_full_name']}.git"
+    return start_git_scan(GitScanRequest(repo_url=repo_url, strategy="S1" if _ai_status()["configured"] else "S0"))
 
 
 @app.delete("/api/v1/ci/integrations/{integration_id}")

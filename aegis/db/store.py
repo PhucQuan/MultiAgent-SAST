@@ -178,6 +178,17 @@ class AegisStore:
             )
             return [self._patch_dict(r) for r in rows]
 
+    def list_all_patches(self, limit: int = 50) -> list[dict]:
+        with self._lock, self._Session() as s:
+            rows = list(
+                s.scalars(
+                    select(RemediationPatchRow)
+                    .order_by(RemediationPatchRow.created_at.desc())
+                    .limit(limit)
+                )
+            )
+            return [self._patch_dict(r) for r in rows]
+
     @staticmethod
     def _patch_dict(row: RemediationPatchRow) -> dict:
         return {
@@ -224,6 +235,32 @@ class AegisStore:
             row.auto_fix_min_severity = data.get("auto_fix_min_severity", "high")
             row.auto_open_pr = bool(data.get("auto_open_pr", True))
             row.created_at = row.created_at or data.get("created_at") or ""
+            s.commit()
+            return self._ci_dict(row)
+
+    def get_ci_integration(self, integration_id: str) -> dict | None:
+        with self._lock, self._Session() as s:
+            row = s.get(CiIntegrationRow, integration_id)
+            return self._ci_dict(row) if row else None
+
+    def update_ci_integration(
+        self,
+        integration_id: str,
+        *,
+        auto_fix_enabled: bool | None = None,
+        auto_open_pr: bool | None = None,
+        auto_fix_min_severity: str | None = None,
+    ) -> dict | None:
+        with self._lock, self._Session() as s:
+            row = s.get(CiIntegrationRow, integration_id)
+            if row is None:
+                return None
+            if auto_fix_enabled is not None:
+                row.auto_fix_enabled = auto_fix_enabled
+            if auto_open_pr is not None:
+                row.auto_open_pr = auto_open_pr
+            if auto_fix_min_severity is not None:
+                row.auto_fix_min_severity = auto_fix_min_severity
             s.commit()
             return self._ci_dict(row)
 
