@@ -1287,17 +1287,6 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   }
 
   function handleOpenFinding(finding: NormalizedFinding) {
-    if (selectedReportSummary) {
-      const scanId = reportScanId(selectedReportSummary);
-      if (scanId) {
-        const returnHref = `/scans/${encodeURIComponent(scanId)}/findings?report=${encodeURIComponent(selectedReportSummary.id)}`;
-        router.push(
-          `/scans/${encodeURIComponent(scanId)}/findings/${encodeURIComponent(finding.id)}?return=${encodeURIComponent(returnHref)}`,
-        );
-        return;
-      }
-    }
-
     handleSelectFinding(finding.key);
     setActiveAppTab("finding-details");
   }

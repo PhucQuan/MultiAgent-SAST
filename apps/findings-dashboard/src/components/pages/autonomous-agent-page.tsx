@@ -668,7 +668,7 @@ export function AutonomousAgentPage({
               </div>
 
               {/* Full-Width Conversation & Tool Execution Stream */}
-              <div ref={feedRef} className="h-[520px] space-y-3 overflow-y-auto p-5">
+              <div ref={feedRef} className="h-[calc(100vh-370px)] min-h-[340px] max-h-[520px] space-y-3 overflow-y-auto p-5">
                 {!hasActivity ? (
                   <div className="flex h-full flex-col items-center justify-center text-center">
                     <Target strokeWidth={1.5} className="h-7 w-7 text-muted-foreground" />

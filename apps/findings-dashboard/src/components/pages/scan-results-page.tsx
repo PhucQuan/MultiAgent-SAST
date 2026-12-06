@@ -161,7 +161,7 @@ export function ScanResultsPage({
         accessorFn: (row) => formatVulnerabilityTitle(row),
         header: "Vulnerability",
         cell: ({ row }) => (
-          <div className="min-w-0 max-w-[380px]">
+          <div className="min-w-0 max-w-[290px]">
             <div className="truncate font-medium text-foreground">
               {formatVulnerabilityTitle(row.original)}
             </div>
@@ -314,11 +314,21 @@ export function ScanResultsPage({
                 className="h-9 rounded border border-input bg-surface px-2.5 text-[12.5px] text-foreground outline-none focus:border-primary"
               >
                 <option value="all">All types</option>
-                {families.map((f) => (
-                  <option key={f} value={f}>
-                    {formatLabel(f)}
-                  </option>
-                ))}
+                {families.map((f) => {
+                  const normalized = formatLabel(f)
+                    .split(" ")
+                    .map((w) =>
+                      /^(sql|xss|ssrf|xxe|rce|ldap|xpath|tls|iac|cwe|os)$/i.test(w)
+                        ? w.toUpperCase()
+                        : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(),
+                    )
+                    .join(" ");
+                  return (
+                    <option key={f} value={f}>
+                      {normalized}
+                    </option>
+                  );
+                })}
               </select>
 
               <select
@@ -336,7 +346,7 @@ export function ScanResultsPage({
             </div>
 
             {selectedKeys.size > 0 && onBulkDisposition && (
-              <div className="flex items-center gap-2 rounded border border-primary/30 bg-accent px-2.5 py-1 text-[12px]">
+              <div className="flex items-center gap-2 rounded border border-primary/30 bg-primary/10 px-2.5 py-1 text-[12px]">
                 <span className="font-mono font-semibold text-foreground">
                   {selectedKeys.size} selected
                 </span>
@@ -362,7 +372,7 @@ export function ScanResultsPage({
 
           {/* TanStack Data Grid */}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left text-[13px]">
+            <table className="w-full border-collapse text-left text-[12.5px]">
               <thead>
                 {table.getHeaderGroups().map((hg) => (
                   <tr
@@ -370,7 +380,7 @@ export function ScanResultsPage({
                     className="border-b border-border bg-surface-muted text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
                   >
                     {hg.headers.map((header) => (
-                      <th key={header.id} className="px-4 py-3">
+                      <th key={header.id} className="px-3 py-2.5">
                         {header.isPlaceholder ? null : header.column.getCanSort() ? (
                           <button
                             type="button"

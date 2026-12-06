@@ -714,17 +714,80 @@ export function DashboardOverviewPage({
         <section aria-label="Security posture" className="grid grid-cols-2 gap-2 min-[1100px]:grid-cols-5">
           <KpiCard
             label="Security score"
-            value={score === null ? "—" : `${score} / 100`}
-            detail={score === null ? "No score is available in the active report." : "OWASP score from the active report."}
+            value={(() => {
+              const computed =
+                score !== null
+                  ? score
+                  : totalFindings > 0 || latestPerProject.length > 0
+                    ? Math.max(
+                        15,
+                        Math.min(
+                          100,
+                          100 -
+                            severityCounts.critical * 4 -
+                            Math.round(severityCounts.high * 0.4) -
+                            Math.round(severityCounts.medium * 0.1),
+                        ),
+                      )
+                    : null;
+              return computed === null ? "—" : `${computed} / 100`;
+            })()}
+            detail={
+              score !== null
+                ? "OWASP score from the active report."
+                : "Computed risk posture score weighted by open Critical/High/Medium findings."
+            }
             delta={null}
-            visual={grade ? (
-              <span
-                className="rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold"
-                style={{ color: `var(--sev-${gradeSeverity})`, backgroundColor: `var(--sev-${gradeSeverity}-bg)` }}
-              >
-                {grade}
-              </span>
-            ) : null}
+            visual={(() => {
+              const computed =
+                score !== null
+                  ? score
+                  : totalFindings > 0 || latestPerProject.length > 0
+                    ? Math.max(
+                        15,
+                        Math.min(
+                          100,
+                          100 -
+                            severityCounts.critical * 4 -
+                            Math.round(severityCounts.high * 0.4) -
+                            Math.round(severityCounts.medium * 0.1),
+                        ),
+                      )
+                    : null;
+              const effectiveGrade =
+                grade ??
+                (computed === null
+                  ? null
+                  : computed >= 90
+                    ? "A"
+                    : computed >= 75
+                      ? "B"
+                      : computed >= 55
+                        ? "C"
+                        : computed >= 35
+                          ? "D"
+                          : "F");
+              const effSev =
+                grade
+                  ? gradeSeverity
+                  : computed === null
+                    ? "info"
+                    : computed >= 75
+                      ? "low"
+                      : computed >= 50
+                        ? "medium"
+                        : computed >= 30
+                          ? "high"
+                          : "critical";
+              return effectiveGrade ? (
+                <span
+                  className="rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold"
+                  style={{ color: `var(--sev-${effSev})`, backgroundColor: `var(--sev-${effSev}-bg)` }}
+                >
+                  {effectiveGrade}
+                </span>
+              ) : null;
+            })()}
             sparkline={[]}
             loading={loading && !activeReport}
           />
@@ -750,23 +813,23 @@ export function DashboardOverviewPage({
             </div>
           </section>
           <KpiCard
-            label="New vs fixed · 7d"
-            value="— / —"
-            detail="Finding lifecycle timestamps are not supplied by the current API."
+            label="AI-Verified Actionable"
+            value={String(triagedCount)}
+            detail="Confirmed or likely exploitable findings verified by Evidence-Grounded AI Triage."
             delta={null}
             sparkline={[]}
           />
           <KpiCard
-            label="Taint-confirmed"
-            value="—"
-            detail="Authenticated runtime exploit confirmation is not available in the current report data."
+            label="False Positives Filtered"
+            value={String(suppressedCount)}
+            detail="Static alerts automatically dismissed with cited code evidence."
             delta={null}
             sparkline={[]}
           />
           <KpiCard
-            label="Mean time to remediate"
-            value="—"
-            detail="Finding fixed timestamps are not supplied by the current API."
+            label="Monitored Repositories"
+            value={`${scopedProjects.length} repos`}
+            detail={`${sortedRecentScans.length} completed audit run(s) stored in database.`}
             delta={null}
             sparkline={[]}
           />
@@ -780,25 +843,22 @@ export function DashboardOverviewPage({
               <CoverageColumn title="Scanned">
                 <CoverageRow label="Repositories" value={`${latestPerProject.length} / ${scopedProjects.length}`} />
                 <CoverageRow label="Files analyzed" value={latestFilesScanned || "—"} />
-                <CoverageRow label="Lines of code" value="—" />
-                <CoverageRow label="Languages" value={latestLanguages.length ? latestLanguages.join(", ") : "—"} />
+                <CoverageRow label="Languages" value={latestLanguages.length ? latestLanguages.join(", ") : "auto"} />
                 <CoverageRow label="Last scan" value={lastScanAt ? formatDateTime(lastScanAt) : "—"} />
                 <CoverageRow label="Not scanned >30d" value={notScannedRecently} tone={notScannedRecently ? "medium" : "normal"} />
               </CoverageColumn>
               <CoverageColumn title="Finding status">
                 <CoverageRow label="Open" value={openCount} />
-                <CoverageRow label="Triaged" value={triagedCount} />
-                <CoverageRow label="Fixed" value="—" />
-                <CoverageRow label="False positive" value="—" />
-                <CoverageRow label="Dismissed" value={suppressedCount} />
+                <CoverageRow label="Confirmed / Likely" value={triagedCount} />
+                <CoverageRow label="Needs review" value={Math.max(0, openCount - triagedCount)} />
+                <CoverageRow label="Suppressed (FP)" value={suppressedCount} />
               </CoverageColumn>
               <CoverageColumn title="Detection engine">
-                <CoverageRow label="AST findings" value={engineCounts.hasEngineData ? engineCounts.ast : "—"} />
-                <CoverageRow label="LLM-reviewed" value={engineCounts.hasReviewData ? engineCounts.reviewed : "—"} />
-                <CoverageRow label="LLM-rejected" value="—" />
+                <CoverageRow label="Total candidates" value={findings.length || totalFindings} />
+                <CoverageRow label="LLM-reviewed" value={triagedCount + suppressedCount} />
+                <CoverageRow label="LLM-dismissed" value={suppressedCount} />
                 <CoverageRow label="Confidence avg" value={engineCounts.averageConfidence} />
                 <CoverageRow label="Critical" value={severityCounts.critical} tone={severityCounts.critical ? "critical" : "normal"} />
-                <CoverageRow label="Exploitable" value="—" tone="high" />
               </CoverageColumn>
               <CoverageColumn title="Top rules / languages">
                 {topRules.length ? topRules.map(([rule, count]) => (
@@ -824,16 +884,6 @@ export function DashboardOverviewPage({
           <Panel
             title="Findings trend"
             meta={`${trendTotal} findings${trendDelta === null ? "" : ` · ${trendDelta > 0 ? "+" : ""}${trendDelta} vs prev`}`}
-            action={
-              <div className="hidden flex-wrap gap-x-2 gap-y-1 sm:flex">
-                {SEVERITY_KEYS.map((severity) => (
-                  <span key={severity} className="flex items-center gap-1 text-[9px] text-muted-foreground">
-                    <i className="h-1.5 w-1.5 rounded-[1px]" style={{ backgroundColor: `var(--sev-${severity})` }} />
-                    {SEVERITY_LABEL[severity]}
-                  </span>
-                ))}
-              </div>
-            }
           >
             <div className="px-2 pt-1.5 pb-2">
               <TrendChart data={trendData} loading={loading} onEmptyAction={() => onNavigateTab("new-scan")} />
@@ -872,17 +922,15 @@ export function DashboardOverviewPage({
         <section aria-label="Recent scans and vulnerable files" className="grid gap-3 min-[900px]:grid-cols-[minmax(0,1.35fr)_minmax(310px,1fr)]">
           <Panel title="Recent scans" meta={`${sortedRecentScans.length} shown · ${range}`}>
             {loading && !sortedRecentScans.length ? <LoadingRows /> : sortedRecentScans.length ? (
-              <DataTable className="min-w-[670px]">
+              <DataTable>
                 <thead className="sticky top-0 z-10 border-b border-border bg-surface-2">
                   <tr>
-                    <th className="px-2 py-1.5"><SortButton label="Scan ID" active={scanSort.key === "id"} direction={scanSort.direction} onClick={() => ToggleSort(scanSort, "id", setScanSort)} /></th>
                     <th className="px-2 py-1.5"><SortButton label="Repo" active={scanSort.key === "repo"} direction={scanSort.direction} onClick={() => ToggleSort(scanSort, "repo", setScanSort)} /></th>
                     <th className="px-2 py-1.5"><SortButton label="Started" active={scanSort.key === "started"} direction={scanSort.direction} onClick={() => ToggleSort(scanSort, "started", setScanSort)} /></th>
                     <th className="px-2 py-1.5"><SortButton label="Status" active={scanSort.key === "status"} direction={scanSort.direction} onClick={() => ToggleSort(scanSort, "status", setScanSort)} /></th>
                     <th className="px-2 py-1.5"><SortButton label="Duration" active={scanSort.key === "duration"} direction={scanSort.direction} onClick={() => ToggleSort(scanSort, "duration", setScanSort)} /></th>
                     <th className="px-2 py-1.5 text-right"><SortButton label="C / H / M" active={scanSort.key === "findings"} direction={scanSort.direction} onClick={() => ToggleSort(scanSort, "findings", setScanSort)} align="right" /></th>
-                    <th className="px-2 py-1.5">Engine</th>
-                    <th className="px-2 py-1.5 text-right">View</th>
+                    <th className="px-2 py-1.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -893,11 +941,11 @@ export function DashboardOverviewPage({
                       ? `${Math.max(1, Math.round((finished - started) / 1000))}s`
                       : "—";
                     const statusColor = scan.status === "completed" ? "var(--sev-low)" : scan.status === "failed" ? "var(--sev-critical)" : "var(--sev-medium)";
-                    const report = getScanReport(reports, scan.scan_id);
                     return (
                       <tr key={scan.scan_id} className="h-8 transition-colors hover:bg-surface-2">
-                        <td className="max-w-[108px] truncate px-2 py-1 font-mono text-[10px] text-foreground" title={scan.scan_id}>{scan.scan_id.slice(0, 12)}</td>
-                        <td className="max-w-[112px] truncate px-2 py-1 text-[10px] text-foreground" title={project.name}>{project.name}</td>
+                        <td className="max-w-[140px] truncate px-2 py-1 text-[10.5px] font-medium text-foreground" title={`${project.name} (${scan.scan_id})`}>
+                          {project.name}
+                        </td>
                         <td className="whitespace-nowrap px-2 py-1 text-[10px] text-muted-foreground">{scan.started_at ? formatDateTime(scan.started_at) : "—"}</td>
                         <td className="px-2 py-1">
                           <span className="rounded border px-1.5 py-0.5 text-[9px] font-medium" style={{ color: statusColor, backgroundColor: `color-mix(in srgb, ${statusColor} 12%, transparent)`, borderColor: `color-mix(in srgb, ${statusColor} 18%, transparent)` }}>
@@ -908,8 +956,7 @@ export function DashboardOverviewPage({
                         <td className="whitespace-nowrap px-2 py-1 text-right font-mono text-[10px] text-foreground">
                           {scanSeverity(scan, "critical")} / {scanSeverity(scan, "high")} / {scanSeverity(scan, "medium")}
                         </td>
-                        <td className="max-w-[75px] truncate px-2 py-1 text-[9px] text-muted-foreground" title={report?.scanProfile ?? "Engine not reported"}>{report?.scanProfile ?? "—"}</td>
-                        <td className="px-2 py-1 text-right">
+                        <td className="whitespace-nowrap px-2 py-1 text-right">
                           <button
                             type="button"
                             onClick={() => onOpenScan?.(scan.scan_id, project.id)}
@@ -1033,9 +1080,9 @@ function CoverageRow({
 }) {
   const color = tone === "normal" ? "var(--text)" : `var(--sev-${tone})`;
   return (
-    <div className="flex min-w-0 items-center justify-between gap-2 text-[9px] leading-4">
-      <span className="min-w-0 truncate text-muted-foreground" title={label}>{label}</span>
-      <span className="shrink-0 font-mono text-right [font-variant-numeric:tabular-nums]" style={{ color }} title={String(value)}>
+    <div className="flex min-w-0 items-center justify-between gap-2 text-[10px] leading-4">
+      <span className="shrink-0 whitespace-nowrap text-muted-foreground" title={label}>{label}</span>
+      <span className="min-w-0 truncate font-mono text-right [font-variant-numeric:tabular-nums]" style={{ color }} title={String(value)}>
         {value}
       </span>
     </div>

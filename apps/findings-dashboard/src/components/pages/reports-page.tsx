@@ -137,15 +137,15 @@ export function ReportsPage({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-[13px]">
+            <table className="w-full text-left text-[12.5px]">
               <thead className="border-b border-border bg-surface-muted text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3">Project / Scan</th>
-                  <th className="px-3 py-3">Languages</th>
-                  <th className="px-3 py-3">Files</th>
-                  <th className="px-3 py-3">Severity Breakdown</th>
-                  <th className="px-3 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Exports &amp; Actions</th>
+                  <th className="px-3.5 py-2.5">Project / Scan</th>
+                  <th className="px-2.5 py-2.5">Languages</th>
+                  <th className="px-2.5 py-2.5">Files</th>
+                  <th className="px-2.5 py-2.5">Severity</th>
+                  <th className="px-2.5 py-2.5">Status</th>
+                  <th className="px-3.5 py-2.5 text-right">Exports &amp; Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -159,7 +159,7 @@ export function ReportsPage({
                   const isAutonomous = scan.scan_id.startsWith("auto_");
                   return (
                     <tr key={scan.scan_id} className="hover:bg-surface-muted/50">
-                      <td className="max-w-[280px] px-4 py-3">
+                      <td className="max-w-[230px] px-3.5 py-2.5">
                         <div className="flex items-center gap-2">
                           <span className="truncate font-semibold text-foreground">
                             {project.name}

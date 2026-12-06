@@ -227,3 +227,9 @@ th {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Prevent half-dark / half-light flash when toggling theme */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}

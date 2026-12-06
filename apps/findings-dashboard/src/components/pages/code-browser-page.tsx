@@ -40,7 +40,7 @@ export function CodeBrowserPage({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden bg-background">
+    <main className="flex min-h-0 flex-1 overflow-hidden bg-background">
       {/* Left Pane: Repository File Tree */}
       <aside className="flex w-[280px] shrink-0 flex-col border-r border-border bg-surface">
         <div className="border-b border-border p-3.5">
@@ -73,7 +73,7 @@ export function CodeBrowserPage({
                 onClick={() => setSelectedFile(file)}
                 className={`flex w-full items-center justify-between gap-2 rounded px-2.5 py-2 text-left font-mono text-[12px] transition-colors ${
                   isSelected
-                    ? "bg-accent font-semibold text-primary"
+                    ? "border-l-2 border-primary bg-primary/12 font-semibold text-foreground"
                     : "text-foreground hover:bg-surface-muted"
                 }`}
               >
@@ -189,6 +189,6 @@ export function CodeBrowserPage({
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

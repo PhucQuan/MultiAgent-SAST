@@ -308,7 +308,7 @@ export function NewScanPage({
                       Drop a .zip archive here, or click to select a file
                     </p>
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      Python or Java projects up to {MAX_ZIP_MB} MB. Extracted statically with zip-slip protection.
+                      Polyglot source archives (Python, Java, JS/TS, Go, PHP, C/C++, C#, Ruby, Rust, IaC) up to {MAX_ZIP_MB} MB. Extracted statically with zip-slip protection.
                     </p>
                   </div>
                 )}
@@ -430,7 +430,7 @@ export function NewScanPage({
               <div className="mt-4 flex items-center justify-between gap-3 rounded border border-border bg-surface-muted px-3.5 py-2">
                 <div className="min-w-0 text-[11px]">
                   <span className="text-muted-foreground">Last target: </span>
-                  <span className="font-mono text-foreground">{activeReport.target}</span>
+                  <span className="font-mono text-foreground">{activeReport.shortName || activeReport.target}</span>
                   <span className="text-muted-foreground">
                     {" "}
                     ({activeReport.metrics.filesScanned ?? "—"} files · {activeReport.totalFindings} findings)
