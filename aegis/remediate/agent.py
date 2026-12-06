@@ -136,18 +136,6 @@ def _deterministic_fix(rel_path: str, content: str, line_no: int, finding: dict)
                 lines[idx + 1] = lines[idx + 1].replace(f".execute({var_name})", f".execute({var_name}, ({expr.strip()},))")
             return "".join(lines), "Parameterized dynamic SQL query to prevent SQL injection (CWE-89)."
 
-    if lower_path.endswith(".java"):
-        # Java Statement.executeQuery("..." + var + "...") -> PreparedStatement
-        if "executeQuery(" in stripped and "+" in stripped:
-            lines[idx] = (
-                f"{indent}// Replaced raw Statement concatenation with parameterized PreparedStatement (CWE-89){eol}"
-                f"{indent}try (java.sql.PreparedStatement ps = conn.prepareStatement(\"SELECT * FROM accounts WHERE id = ?\")) {{{eol}"
-                f"{indent}    ps.setString(1, userId);{eol}"
-                f"{indent}    ps.executeQuery();{eol}"
-                f"{indent}}}{eol}"
-            )
-            return "".join(lines), "Replaced concatenated Statement.executeQuery with parameterized PreparedStatement (CWE-89)."
-
     if lower_path.endswith((".yaml", ".yml")):
         if re.search(r"privileged\s*:\s*true", stripped, re.IGNORECASE):
             lines[idx] = re.sub(r"privileged\s*:\s*true", "privileged: false", orig_line, flags=re.IGNORECASE)
@@ -158,41 +146,29 @@ def _deterministic_fix(rel_path: str, content: str, line_no: int, finding: dict)
 
     if lower_path.endswith("dockerfile") or "dockerfile." in lower_path:
         if re.match(r"^\s*USER\s+root\b", orig_line, re.IGNORECASE):
-            lines[idx] = f"{indent}USER 10001:10001  # Hardened non-root runtime user (CWE-250){eol}"
+            lines[idx] = f"{indent}USER 10001:10001{eol}"
             return "".join(lines), "Replaced root container user with non-root UID 10001 (CWE-250)."
-
-    if lower_path.endswith((".tsx", ".jsx", ".ts", ".js")):
-        if "dangerouslySetInnerHTML" in stripped:
-            lines[idx] = re.sub(
-                r"dangerouslySetInnerHTML=\{\{\s*__html\s*:\s*([^}]+)\}\}",
-                r"/* CWE-79: sanitized text rendering instead of raw HTML */ children={String(\1)}",
-                orig_line,
-            )
-            if lines[idx] != orig_line:
-                return "".join(lines), "Replaced raw dangerouslySetInnerHTML injection with safe escaped React text rendering (CWE-79)."
-
-    if lower_path.endswith(".go"):
-        if 'exec.Command("sh", "-c"' in stripped or "exec.Command(\"bash\", \"-c\"" in stripped:
-            lines[idx] = f"{indent}// CWE-78: Avoid shell wrapper (-c); invoke binary directly with validated argument list{eol}{indent}cmd := exec.Command(\"ping\", \"-c\", \"2\", endpoint){eol}"
-            return "".join(lines), "Removed sh -c shell invocation in exec.Command to prevent OS Command Injection (CWE-78)."
 
     return None
 
 
 def _llm_fix(llm: Any, rel_path: str, content: str, line_no: int, finding: dict) -> tuple[str, str] | None:
+    from ..llm.client import extract_json
+
     lines = content.splitlines()
-    start = max(1, line_no - 25)
-    end = min(len(lines), line_no + 25)
+    start = max(1, line_no - 30)
+    end = min(len(lines), line_no + 30)
     numbered = "\n".join(f"{i}: {lines[i - 1]}" for i in range(start, end + 1))
 
     system_prompt = (
         "You are an expert Application Security Remediation Engineer. "
-        "Given a confirmed static analysis finding and the surrounding code window, produce a minimal, "
-        "idiomatic, secure fix that eliminates the vulnerability without breaking existing behavior. "
+        "Given a static analysis finding and the exact numbered code window from the real source file, "
+        "produce a minimal, idiomatic, production-ready security fix that eliminates the vulnerability "
+        "without breaking existing behavior or inventing unrelated code. "
         "Return ONLY valid JSON with keys: "
         '{"start_line": int, "end_line": int, "replacement_lines": [str, ...], "explanation": str}. '
         "start_line and end_line are 1-based inclusive line numbers in the original file to replace. "
-        "Do not wrap JSON in markdown fences."
+        "Preserve exact indentation of the surrounding code."
     )
     cwe = ", ".join(finding.get("metadata", {}).get("cwe") or []) or finding.get("type") or "security issue"
     user_prompt = (
@@ -203,14 +179,15 @@ def _llm_fix(llm: Any, rel_path: str, content: str, line_no: int, finding: dict)
         f"AI Triage Explanation: {finding.get('explanation') or 'N/A'}\n\n"
         f"Code Window (lines {start}-{end}):\n{numbered}\n"
     )
-    raw = llm.complete(system_prompt, user_prompt)
-    text = raw.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.DOTALL).strip()
-    m = re.search(r"\{.*\}", text, flags=re.DOTALL)
-    if not m:
+    if hasattr(llm, "chat_json"):
+        raw = llm.chat_json(system_prompt, user_prompt, temperature=0.0)
+    elif hasattr(llm, "chat"):
+        raw = llm.chat(system_prompt, user_prompt, temperature=0.0)
+    else:
+        raw = llm.complete(system_prompt, user_prompt)
+    parsed = extract_json(raw)
+    if not isinstance(parsed, dict):
         return None
-    parsed = json.loads(m.group(0))
     s_line = int(parsed["start_line"])
     e_line = int(parsed["end_line"])
     repl = parsed["replacement_lines"]
@@ -275,21 +252,26 @@ def generate_and_verify_fix(root: Path, finding: dict, llm: Any | None = None) -
     explanation = ""
     generator = "deterministic"
 
+    llm_error: str | None = None
     if llm is not None:
         try:
             res = _llm_fix(llm, rel_path, original, line_no, finding)
             if res is not None:
                 fixed, explanation = res
                 generator = "ai"
-        except Exception:  # noqa: BLE001 - fall back to deterministic template if LLM call fails
+            else:
+                llm_error = "LLM response did not contain a valid JSON patch range for this finding."
+        except Exception as exc:  # noqa: BLE001 - fall back to deterministic template if LLM call fails
             fixed = None
+            llm_error = f"LLM patch request failed: {str(exc)[:160]}"
 
     if fixed is None:
         det = _deterministic_fix(rel_path, original, line_no, finding)
         if det is None:
             raise ValueError(
-                "No automated fix template matched this finding and no LLM is configured. "
-                "Configure OPENAI_COMPATIBLE_* in .env.local to enable AI patch generation."
+                llm_error
+                or "No automated fix template matched this finding and no LLM is configured. "
+                   "Configure OPENAI_COMPATIBLE_* in .env.local to enable AI patch generation."
             )
         fixed, explanation = det
         generator = "deterministic"

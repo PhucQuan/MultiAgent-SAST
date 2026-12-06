@@ -344,24 +344,47 @@ export async function listAllPatches(limit = 50): Promise<RemediationPatchRecord
   return res.patches;
 }
 
+export interface FixJobState {
+  job_id: string;
+  scan_id: string;
+  status: "queued" | "running" | "completed" | "failed";
+  total: number;
+  processed: number;
+  current_file: string;
+  generated: RemediationPatchRecord[];
+  skipped: { finding_id?: string; file?: string; reason?: string }[];
+  started_at: string;
+  finished_at: string | null;
+  error: string | null;
+}
+
 /**
- * Generate & verify AI remediation patches for the top Critical/High findings in a scan.
+ * Launch a parallel background AI Remediation job to fix ALL matching actionable findings in a scan.
  */
 export async function generateBatchFixes(
   scanId: string,
-  options: { limit?: number; min_severity?: "critical" | "high" | "medium" } = {},
-): Promise<{
-  scan_id: string;
-  generated: RemediationPatchRecord[];
-  skipped: { finding_id?: string; file?: string; reason?: string }[];
-}> {
+  options: {
+    limit?: number | null;
+    min_severity?: "all" | "critical" | "high" | "medium";
+    only_confirmed?: boolean;
+  } = {},
+): Promise<FixJobState> {
   const validScanId = encodeURIComponent(requireScanId(scanId));
-  return requestJson(`${API_BASE_URL}/api/v1/scan/${validScanId}/auto-fix-batch`, {
+  return requestJson<FixJobState>(`${API_BASE_URL}/api/v1/scan/${validScanId}/auto-fix-batch`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(options),
-    signal: AbortSignal.timeout(180000),
   });
+}
+
+/**
+ * Poll progress of a running background AI Auto-Fix job.
+ */
+export async function getFixJob(jobId: string): Promise<FixJobState> {
+  return requestJson<FixJobState>(
+    `${API_BASE_URL}/api/v1/fix-jobs/${encodeURIComponent(jobId)}`,
+    { cache: "no-store" },
+  );
 }
 
 /**

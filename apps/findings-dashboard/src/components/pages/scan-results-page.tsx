@@ -99,22 +99,21 @@ export function ScanResultsPage({
     }
     setBatchFixing(true);
     try {
-      const res = await generateBatchFixes(activeScanId, { limit: 5, min_severity: "high" });
-      if (res.generated.length > 0) {
-        toast.success(`Generated ${res.generated.length} verified AI fix(es)`, {
-          description: "Review diffs and approve Git Commit / PR in CI/CD & Auto-PR.",
+      const job = await generateBatchFixes(activeScanId, { min_severity: "all" });
+      if (job.total > 0) {
+        toast.success(`AI Auto-Fix started for all ${job.total} actionable finding(s)`, {
+          description: "Patches are being generated & verified in parallel. Review them in CI/CD & Auto-PR.",
           action: onOpenFixQueue
-            ? { label: "Review & Approve", onClick: onOpenFixQueue }
+            ? { label: "Open Fix Queue", onClick: onOpenFixQueue }
             : undefined,
         });
+        onOpenFixQueue?.();
       } else {
-        toast.info("No automatic fixes generated", {
-          description: res.skipped[0]?.reason || "Open a specific finding to inspect or generate a custom fix.",
-        });
+        toast.info("All actionable findings already have patches generated.");
       }
     } catch (err) {
-      toast.error("Batch Auto-Fix failed", {
-        description: err instanceof Error ? err.message : "Unable to generate patches.",
+      toast.error("Failed to start AI Auto-Fix", {
+        description: err instanceof Error ? err.message : "Unable to launch fix job.",
       });
     } finally {
       setBatchFixing(false);
@@ -301,7 +300,7 @@ export function ScanResultsPage({
                 ) : (
                   <Wrench className="h-3.5 w-3.5" />
                 )}
-                {batchFixing ? "Generating AI Fixes..." : "AI Auto-Fix Top Issues"}
+                {batchFixing ? "Starting AI Auto-Fix..." : "AI Auto-Fix All Issues"}
               </Button>
               <Button variant="outline" size="sm" onClick={onExportSarif} disabled={!report} className="h-9 gap-1.5 rounded text-[12.5px]">
                 <Download className="h-3.5 w-3.5" /> Export SARIF

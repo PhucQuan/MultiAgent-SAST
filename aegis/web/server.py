@@ -73,6 +73,7 @@ _ACTIVE: set[str] = set()          # lượt quét đang chạy trong tiến tr�
 _CANCELLED: set[str] = set()       # lượt quét được yêu cầu hủy
 _AUTO_RUNS: dict[str, dict] = {}   # phiên Multi-Agent tự trị (ARTEN architecture)
 _AUTO_STOP: set[str] = set()
+_FIX_JOBS: dict[str, dict] = {}    # tác vụ AI Auto-Fix toàn bộ lỗi chạy nền song song
 _DB_CACHE: dict[str, AegisStore] = {}
 _STALE_SECONDS = 1800
 _UPLOAD_TTL_SECONDS = 86400
@@ -887,49 +888,20 @@ def list_all_remediation_patches(limit: int = 50):
 
 
 class BatchFixRequest(BaseModel):
-    limit: int = 5
-    min_severity: str = "high"
+    limit: int | None = None          # None or 0 = fix ALL matching actionable findings
+    min_severity: str = "all"         # all | medium | high | critical
+    only_confirmed: bool = False
 
 
-@app.post("/api/v1/scan/{sid}/auto-fix-batch")
-def generate_batch_fixes(sid: str, req: BatchFixRequest | None = None):
-    """Generate & verify AI remediation patches for the top Critical/High findings in a scan."""
+def _run_fix_job(job_id: str, sid: str, target_root: Path, candidates: list[dict]) -> None:
+    from concurrent.futures import ThreadPoolExecutor, as_completed
     from ..remediate import generate_and_verify_fix
 
-    opts = req or BatchFixRequest()
-    job = _read(sid)
-    if job.get("status") != "completed":
-        raise HTTPException(409, "Scan must be completed before generating batch fixes.")
-    report_path = _dir(sid) / "report.json"
-    if not report_path.is_file():
-        raise HTTPException(404, "Report not found for this scan.")
-    report = json.loads(report_path.read_text(encoding="utf-8"))
-    target_root = Path(job["target"]).resolve()
-    if not target_root.is_dir():
-        raise HTTPException(400, "Original scan source directory is no longer available on disk.")
-
-    allowed_sevs = {"CRITICAL"} if opts.min_severity == "critical" else {"CRITICAL", "HIGH"} if opts.min_severity == "high" else {"CRITICAL", "HIGH", "MEDIUM"}
-    sev_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
-    candidates = [
-        f
-        for f in report.get("findings", [])
-        if f.get("triage_status") != "suppressed" and str(f.get("severity") or "").upper() in allowed_sevs
-    ]
-    candidates.sort(key=lambda f: (0 if f.get("triage_status") == "confirmed" else 1, sev_order.get(str(f.get("severity") or "MEDIUM").upper(), 3)))
-
+    state = _FIX_JOBS[job_id]
+    state["status"] = "running"
     llm = _chat_llm()
-    generated: list[dict] = []
-    skipped: list[dict] = []
-    seen_files: set[tuple[str, int]] = set()
-    cap = min(max(1, opts.limit), 10)
 
-    for finding in candidates:
-        if len(generated) >= cap:
-            break
-        key = (str(finding.get("file") or ""), int(finding.get("line") or 0))
-        if key in seen_files:
-            continue
-        seen_files.add(key)
+    def _fix_one(finding: dict) -> tuple[str, dict]:
         try:
             proposal = generate_and_verify_fix(target_root, finding, llm=llm)
             now = _now()
@@ -954,19 +926,120 @@ def generate_batch_fixes(sid: str, req: BatchFixRequest | None = None):
                     "updated_at": now,
                 }
             )
-            generated.append(saved)
+            return ("ok", saved)
         except Exception as exc:  # noqa: BLE001
-            skipped.append({"finding_id": finding.get("id"), "file": finding.get("file"), "reason": str(exc)[:180]})
+            return ("skip", {"finding_id": finding.get("id"), "file": finding.get("file"), "reason": str(exc)[:200]})
 
-    _db().record_audit(
-        f"log_{uuid.uuid4().hex[:10]}",
-        "admin",
-        "patch.batch_generate",
-        sid,
-        f"Generated {len(generated)} verified AI patch(es) ({len(skipped)} skipped)",
-        _now(),
+    try:
+        workers = min(4, max(1, len(candidates)))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = {pool.submit(_fix_one, f): f for f in candidates}
+            for fut in as_completed(futs):
+                finding = futs[fut]
+                kind, payload = fut.result()
+                with _LOCK:
+                    state["processed"] += 1
+                    state["current_file"] = str(finding.get("file") or "")
+                    if kind == "ok":
+                        state["generated"].append(payload)
+                    else:
+                        state["skipped"].append(payload)
+        state["status"] = "completed"
+    except Exception as exc:  # noqa: BLE001
+        state["status"] = "failed"
+        state["error"] = str(exc)[:400]
+    finally:
+        state["finished_at"] = _now()
+        _db().record_audit(
+            f"log_{uuid.uuid4().hex[:10]}",
+            "admin",
+            "patch.batch_generate",
+            sid,
+            f"AI Auto-Fix finished: {len(state['generated'])} patch(es) generated, {len(state['skipped'])} skipped out of {state['total']}",
+            _now(),
+        )
+
+
+@app.post("/api/v1/scan/{sid}/auto-fix-batch")
+def generate_batch_fixes(sid: str, req: BatchFixRequest | None = None):
+    """Launch a parallel background AI Remediation job to fix ALL matching actionable findings in a scan."""
+    opts = req or BatchFixRequest()
+    job = _read(sid)
+    if job.get("status") != "completed":
+        raise HTTPException(409, "Scan must be completed before generating fixes.")
+    report_path = _dir(sid) / "report.json"
+    if not report_path.is_file():
+        raise HTTPException(404, "Report not found for this scan.")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    target_root = Path(job["target"]).resolve()
+    if not target_root.is_dir():
+        raise HTTPException(400, "Original scan source directory is no longer available on disk.")
+
+    min_sev = (opts.min_severity or "all").strip().lower()
+    if min_sev == "critical":
+        allowed_sevs = {"CRITICAL"}
+    elif min_sev == "high":
+        allowed_sevs = {"CRITICAL", "HIGH"}
+    elif min_sev == "medium":
+        allowed_sevs = {"CRITICAL", "HIGH", "MEDIUM"}
+    else:
+        allowed_sevs = {"CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"}
+
+    sev_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
+    existing_ids = {p.get("finding_id") for p in _db().list_patches(sid)}
+
+    candidates: list[dict] = []
+    seen_locs: set[tuple[str, int]] = set()
+    for f in report.get("findings", []):
+        if f.get("triage_status") == "suppressed":
+            continue
+        if opts.only_confirmed and f.get("triage_status") not in ("confirmed", "likely"):
+            continue
+        if str(f.get("severity") or "MEDIUM").upper() not in allowed_sevs:
+            continue
+        if str(f.get("id") or "") in existing_ids:
+            continue
+        loc = (str(f.get("file") or ""), int(f.get("line") or 0))
+        if loc in seen_locs:
+            continue
+        seen_locs.add(loc)
+        candidates.append(f)
+
+    candidates.sort(
+        key=lambda f: (
+            0 if f.get("triage_status") == "confirmed" else 1 if f.get("triage_status") == "likely" else 2,
+            sev_order.get(str(f.get("severity") or "MEDIUM").upper(), 3),
+        )
     )
-    return JSONResponse({"scan_id": sid, "generated": generated, "skipped": skipped})
+    if opts.limit and opts.limit > 0:
+        candidates = candidates[: opts.limit]
+
+    job_id = f"fixjob_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+    state = {
+        "job_id": job_id,
+        "scan_id": sid,
+        "status": "completed" if not candidates else "queued",
+        "total": len(candidates),
+        "processed": 0,
+        "current_file": "",
+        "generated": [],
+        "skipped": [],
+        "started_at": _now(),
+        "finished_at": _now() if not candidates else None,
+        "error": None,
+    }
+    _FIX_JOBS[job_id] = state
+    if candidates:
+        threading.Thread(target=_run_fix_job, args=(job_id, sid, target_root, candidates), daemon=True).start()
+    return JSONResponse(state)
+
+
+@app.get("/api/v1/fix-jobs/{job_id}")
+def get_fix_job(job_id: str):
+    state = _FIX_JOBS.get(job_id)
+    if state is None:
+        raise HTTPException(404, "Fix job not found.")
+    return JSONResponse(state)
 
 
 @app.get("/api/v1/ci/workflow-template")

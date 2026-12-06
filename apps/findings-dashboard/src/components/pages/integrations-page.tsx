@@ -31,6 +31,7 @@ import {
   deleteCiIntegration,
   generateBatchFixes,
   getCiWorkflowTemplate,
+  getFixJob,
   listAllPatches,
   listCiIntegrations,
   saveCiIntegration,
@@ -39,6 +40,7 @@ import {
   updateCiIntegration,
   type BackendProject,
   type CiIntegrationRecord,
+  type FixJobState,
   type RemediationPatchRecord,
 } from "@/lib/aegis-api";
 
@@ -69,9 +71,13 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
     [projects],
   );
   const [targetScanId, setTargetScanId] = useState<string>("");
+  const [fixSeverity, setFixSeverity] = useState<"all" | "critical" | "high" | "medium">("all");
+  const [onlyConfirmed, setOnlyConfirmed] = useState(false);
+  const [fixJob, setFixJob] = useState<FixJobState | null>(null);
   const [generatingBatch, setGeneratingBatch] = useState(false);
   const [expandedPatchId, setExpandedPatchId] = useState<string | null>(null);
   const [applyingPatchId, setApplyingPatchId] = useState<string | null>(null);
+  const [approvingAll, setApprovingAll] = useState(false);
 
   // Form state for connecting a repository
   const [provider, setProvider] = useState<"github" | "gitlab">("github");
@@ -116,6 +122,40 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!fixJob || (fixJob.status !== "queued" && fixJob.status !== "running")) return;
+    const timer = window.setInterval(() => {
+      void getFixJob(fixJob.job_id)
+        .then((next) => {
+          setFixJob(next);
+          if (next.generated.length > 0) {
+            setPatches((curr) => {
+              const incoming = next.generated.filter((g) => !curr.some((c) => c.id === g.id));
+              return incoming.length ? [...incoming, ...curr] : curr;
+            });
+          }
+          if (next.status === "completed") {
+            setGeneratingBatch(false);
+            toast.success(
+              `AI Auto-Fix completed: ${next.generated.length} patch(es) generated`,
+              {
+                description: next.skipped.length
+                  ? `${next.skipped.length} finding(s) skipped.`
+                  : "All targeted findings have verified diffs ready for approval.",
+              },
+            );
+          } else if (next.status === "failed") {
+            setGeneratingBatch(false);
+            toast.error("AI Auto-Fix job failed", { description: next.error || "Unknown error" });
+          }
+        })
+        .catch(() => {
+          // ignore transient poll error
+        });
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [fixJob]);
+
   const handleGenerateBatch = async () => {
     if (!effectiveScanId) {
       toast.error("No completed scan available. Run a scan first.");
@@ -123,30 +163,53 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
     }
     setGeneratingBatch(true);
     try {
-      const res = await generateBatchFixes(effectiveScanId, {
-        limit: 5,
-        min_severity: minSeverity,
+      const started = await generateBatchFixes(effectiveScanId, {
+        min_severity: fixSeverity,
+        only_confirmed: onlyConfirmed,
       });
-      if (res.generated.length > 0) {
-        setPatches((curr) => [
-          ...res.generated,
-          ...curr.filter((p) => !res.generated.some((g) => g.id === p.id)),
-        ]);
-        setExpandedPatchId(res.generated[0].id);
-        toast.success(`Generated ${res.generated.length} verified AI fix(es)`, {
-          description: "Inspect the diff below and click Approve & Commit or Open PR.",
-        });
+      setFixJob(started);
+      if (started.total === 0) {
+        setGeneratingBatch(false);
+        toast.info("All matching findings already have patches generated.");
       } else {
-        toast.info("No automatic fixes generated", {
-          description: res.skipped[0]?.reason || "No matching unpatched findings found.",
+        toast.success(`Started AI Auto-Fix for all ${started.total} finding(s)`, {
+          description: "Generating & verifying real patches in parallel...",
         });
       }
     } catch (err) {
-      toast.error("Failed to generate AI fixes", {
+      setGeneratingBatch(false);
+      toast.error("Failed to start AI Auto-Fix", {
         description: err instanceof Error ? err.message : "Backend request failed.",
       });
-    } finally {
-      setGeneratingBatch(false);
+    }
+  };
+
+  const handleApproveAllVerified = async () => {
+    const targets = patches.filter(
+      (p) => p.status === "generated" && p.verification_status === "passed",
+    );
+    if (!targets.length) return;
+    setApprovingAll(true);
+    let ok = 0;
+    let failed = 0;
+    for (const patch of targets) {
+      try {
+        const res = await applyPatchToGit(patch.id, { push: false, open_pr: false });
+        setPatches((curr) => curr.map((p) => (p.id === patch.id ? res : p)));
+        ok += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    setApprovingAll(false);
+    if (ok > 0) {
+      toast.success(`Committed ${ok} verified patch(es) to aegis-fix/* branches`, {
+        description: failed ? `${failed} patch(es) require a Git repository or manual .patch download.` : undefined,
+      });
+    } else {
+      toast.error("Unable to commit patches automatically", {
+        description: "Uploaded ZIP scans do not have a .git repo — use .patch export or scan via Git URL.",
+      });
     }
   };
 
@@ -405,50 +468,103 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
           {/* TAB 1: AI Fix Approval Queue & Git Commit / PR */}
           {activeTab === "fixes" && (
             <div className="p-4 space-y-4">
-              {/* Generate AI Fixes Control Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-surface-muted/50 px-4 py-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="text-xs font-semibold text-foreground">Target Scan:</span>
-                  <select
-                    value={effectiveScanId}
-                    onChange={(e) => setTargetScanId(e.target.value)}
-                    aria-label="Select completed scan for AI Auto-Fix"
-                    className="h-8.5 min-w-[240px] rounded border border-input bg-surface px-2.5 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    {completedScans.length === 0 ? (
-                      <option value="">No completed scans yet</option>
-                    ) : (
-                      completedScans.map(({ project, scan }) => (
-                        <option key={scan.scan_id} value={scan.scan_id}>
-                          {project.name} · {scan.total_findings ?? 0} issues ({scan.scan_id.slice(-10)})
-                        </option>
-                      ))
+              {/* Generate AI Fixes Control Bar (Fixes ALL matching findings in parallel) */}
+              <div className="space-y-3 rounded border border-border bg-surface-muted/50 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="text-xs font-semibold text-foreground">Target Scan:</span>
+                    <select
+                      value={effectiveScanId}
+                      onChange={(e) => setTargetScanId(e.target.value)}
+                      aria-label="Select completed scan for AI Auto-Fix"
+                      className="h-8.5 min-w-[230px] rounded border border-input bg-surface px-2.5 text-xs text-foreground outline-none focus:border-primary"
+                    >
+                      {completedScans.length === 0 ? (
+                        <option value="">No completed scans yet</option>
+                      ) : (
+                        completedScans.map(({ project, scan }) => (
+                          <option key={scan.scan_id} value={scan.scan_id}>
+                            {project.name} · {scan.total_findings ?? 0} issues ({scan.scan_id.slice(-10)})
+                          </option>
+                        ))
+                      )}
+                    </select>
+                    <select
+                      value={fixSeverity}
+                      onChange={(e) =>
+                        setFixSeverity(e.target.value as "all" | "critical" | "high" | "medium")
+                      }
+                      aria-label="Severity scope to auto-fix"
+                      className="h-8.5 rounded border border-input bg-surface px-2.5 text-xs text-foreground outline-none focus:border-primary"
+                    >
+                      <option value="all">All Actionable Issues</option>
+                      <option value="critical">All Critical</option>
+                      <option value="high">All Critical + High</option>
+                      <option value="medium">All Medium+</option>
+                    </select>
+                    <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={onlyConfirmed}
+                        onChange={(e) => setOnlyConfirmed(e.target.checked)}
+                        className="accent-primary"
+                      />
+                      Confirmed only
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {pendingFixes > 0 && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={approvingAll}
+                        onClick={() => void handleApproveAllVerified()}
+                        className="h-8.5 gap-1.5 rounded text-xs"
+                      >
+                        <GitCommitHorizontal className="h-3.5 w-3.5" />
+                        {approvingAll ? "Committing..." : `Approve All Verified (${pendingFixes})`}
+                      </Button>
                     )}
-                  </select>
-                  <select
-                    value={minSeverity}
-                    onChange={(e) => setMinSeverity(e.target.value as "critical" | "high" | "medium")}
-                    aria-label="Minimum severity to auto-fix"
-                    className="h-8.5 rounded border border-input bg-surface px-2.5 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    <option value="critical">Critical only</option>
-                    <option value="high">Critical + High</option>
-                    <option value="medium">Medium+</option>
-                  </select>
+                    <Button
+                      size="sm"
+                      disabled={!effectiveScanId || generatingBatch}
+                      onClick={() => void handleGenerateBatch()}
+                      className="h-8.5 gap-1.5 rounded bg-primary px-3.5 text-xs font-medium text-primary-foreground"
+                    >
+                      {generatingBatch ? (
+                        <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Wrench className="h-3.5 w-3.5" />
+                      )}
+                      {generatingBatch ? "AI Fixing All..." : "AI Auto-Fix All"}
+                    </Button>
+                  </div>
                 </div>
-                <Button
-                  size="sm"
-                  disabled={!effectiveScanId || generatingBatch}
-                  onClick={() => void handleGenerateBatch()}
-                  className="h-8.5 gap-1.5 rounded bg-primary px-3.5 text-xs font-medium text-primary-foreground"
-                >
-                  {generatingBatch ? (
-                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Wrench className="h-3.5 w-3.5" />
-                  )}
-                  {generatingBatch ? "Generating Verified Fixes..." : "Generate AI Fixes (Top 5)"}
-                </Button>
+
+                {fixJob && (fixJob.status === "queued" || fixJob.status === "running") && (
+                  <div className="space-y-1.5 border-t border-border pt-2.5">
+                    <div className="flex items-center justify-between text-[11.5px]">
+                      <span className="flex items-center gap-2 font-medium text-foreground">
+                        <LoaderCircle className="h-3.5 w-3.5 animate-spin text-primary" />
+                        AI Remediation running ({fixJob.processed}/{fixJob.total}) ·{" "}
+                        <span className="font-mono text-muted-foreground">
+                          {fixJob.current_file || "analyzing..."}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {fixJob.generated.length} generated · {fixJob.skipped.length} skipped
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+                      <div
+                        className="h-full bg-primary transition-all duration-300"
+                        style={{
+                          width: `${fixJob.total > 0 ? Math.round((fixJob.processed / fixJob.total) * 100) : 0}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Patches List */}
@@ -494,6 +610,9 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
                                     {patch.cwe_id}
                                   </span>
                                 )}
+                                <span className="rounded border border-primary/25 bg-primary/8 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary">
+                                  {patch.generator === "ai" ? "LLM AI" : "Static Rule"}
+                                </span>
                                 <span
                                   className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                                     verified
