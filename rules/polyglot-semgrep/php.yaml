@@ -1,0 +1,59 @@
+rules:
+  - id: aegis-php-cmd-injection
+    languages: [php]
+    severity: ERROR
+    message: "Dynamic command execution in PHP (system/exec/shell_exec/passthru/popen); validate input and use escapeshellarg (CWE-78)."
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+    patterns:
+      - pattern-either:
+          - pattern: system($CMD, ...)
+          - pattern: exec($CMD, ...)
+          - pattern: shell_exec($CMD)
+          - pattern: passthru($CMD, ...)
+          - pattern: popen($CMD, ...)
+      - pattern-not: system("...", ...)
+      - pattern-not: exec("...", ...)
+      - pattern-not: shell_exec("...")
+
+  - id: aegis-php-eval-code-injection
+    languages: [php]
+    severity: ERROR
+    message: "Arbitrary PHP code execution via eval() or assert() (CWE-94)."
+    metadata:
+      cwe: ["CWE-94: Code Injection"]
+    pattern-either:
+      - pattern: eval($X)
+      - pattern: assert($X)
+
+  - id: aegis-php-unserialize
+    languages: [php]
+    severity: ERROR
+    message: "PHP unserialize() on untrusted input enables object injection/RCE; use json_decode() (CWE-502)."
+    metadata:
+      cwe: ["CWE-502: Deserialization of Untrusted Data"]
+    patterns:
+      - pattern: unserialize($X, ...)
+      - pattern-not: unserialize($X, ["allowed_classes" => false])
+
+  - id: aegis-php-sqli-query
+    languages: [php]
+    severity: ERROR
+    message: "SQL query built via string concatenation/interpolation; use PDO prepared statements (CWE-89)."
+    metadata:
+      cwe: ["CWE-89: SQL Injection"]
+    pattern-either:
+      - pattern: mysqli_query($CONN, $A . $B)
+      - pattern: $CONN->query($A . $B)
+      - pattern: $PDO->query($A . $B)
+
+  - id: aegis-php-xss-echo-superglobal
+    languages: [php]
+    severity: ERROR
+    message: "Direct output of superglobal ($_GET/$_POST/$_REQUEST) without htmlspecialchars() causes XSS (CWE-79)."
+    metadata:
+      cwe: ["CWE-79: Improper Neutralization of Input During Web Page Generation"]
+    pattern-either:
+      - pattern: echo $_GET[$K];
+      - pattern: echo $_POST[$K];
+      - pattern: echo $_REQUEST[$K];

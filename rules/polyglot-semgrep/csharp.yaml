@@ -1,0 +1,38 @@
+rules:
+  - id: aegis-csharp-sqli-sqlcommand
+    languages: [csharp]
+    severity: ERROR
+    message: "SQL query constructed via string concatenation in SqlCommand; use SqlParameter instead (CWE-89)."
+    metadata:
+      cwe: ["CWE-89: SQL Injection"]
+    pattern-either:
+      - pattern: new SqlCommand($A + $B, ...)
+      - pattern: $CMD.CommandText = $A + $B;
+
+  - id: aegis-csharp-binaryformatter
+    languages: [csharp]
+    severity: ERROR
+    message: "BinaryFormatter.Deserialize() is unsafe and enables RCE; migrate to System.Text.Json (CWE-502)."
+    metadata:
+      cwe: ["CWE-502: Deserialization of Untrusted Data"]
+    pattern: $BF.Deserialize(...)
+
+  - id: aegis-csharp-cmd-injection
+    languages: [csharp]
+    severity: ERROR
+    message: "Dynamic process execution via Process.Start(); validate arguments and set UseShellExecute = false (CWE-78)."
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+    patterns:
+      - pattern: Process.Start($CMD, ...)
+      - pattern-not: Process.Start("...")
+
+  - id: aegis-csharp-weak-hash
+    languages: [csharp]
+    severity: WARNING
+    message: "Weak cryptographic hash algorithm (MD5/SHA1); use SHA256 (CWE-328)."
+    metadata:
+      cwe: ["CWE-328: Use of Weak Hash"]
+    pattern-either:
+      - pattern: MD5.Create()
+      - pattern: SHA1.Create()

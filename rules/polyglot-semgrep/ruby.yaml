@@ -1,0 +1,35 @@
+rules:
+  - id: aegis-ruby-cmd-injection
+    languages: [ruby]
+    severity: ERROR
+    message: "Dynamic shell execution via system()/exec()/IO.popen(); pass explicit argument list (CWE-78)."
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+    patterns:
+      - pattern-either:
+          - pattern: system($CMD)
+          - pattern: exec($CMD)
+          - pattern: IO.popen($CMD)
+      - pattern-not: system("...")
+      - pattern-not: exec("...")
+
+  - id: aegis-ruby-eval-injection
+    languages: [ruby]
+    severity: ERROR
+    message: "Dynamic Ruby code execution via eval()/instance_eval()/class_eval() (CWE-94)."
+    metadata:
+      cwe: ["CWE-94: Code Injection"]
+    pattern-either:
+      - pattern: eval($X)
+      - pattern: $OBJ.instance_eval($X)
+      - pattern: $OBJ.class_eval($X)
+
+  - id: aegis-ruby-unsafe-deserialization
+    languages: [ruby]
+    severity: ERROR
+    message: "Unsafe deserialization via Marshal.load() or YAML.load(); use YAML.safe_load() or JSON.parse() (CWE-502)."
+    metadata:
+      cwe: ["CWE-502: Deserialization of Untrusted Data"]
+    pattern-either:
+      - pattern: Marshal.load($X)
+      - pattern: YAML.load($X)

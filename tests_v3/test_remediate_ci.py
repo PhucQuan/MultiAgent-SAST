@@ -173,6 +173,16 @@ def test_polyglot_all_languages_and_test_exclusion(tmp_path, monkeypatch):
         'package main\nimport "os/exec"\nfunc run(u string) { exec.Command("sh", "-c", u).Run() }\n',
         encoding="utf-8",
     )
+    # Express JS intra-file taint SQLi (caught by Semgrep AST taint mode, not plain regex!)
+    (repo / "services" / "users.js").write_text(
+        'function handler(req, res, db) {\n  const id = req.query.id;\n  const q = "SELECT * FROM users WHERE id = " + id;\n  db.query(q);\n}\n',
+        encoding="utf-8",
+    )
+    # PHP RCE via AST
+    (repo / "services" / "tool.php").write_text(
+        '<?php\n$c = $_GET["cmd"];\nsystem($c);\n',
+        encoding="utf-8",
+    )
     # Dockerfile running as root
     (repo / "Dockerfile").write_text("FROM python:3.12\nUSER root\nCMD [\"python\", \"app.py\"]\n", encoding="utf-8")
     # Unit test file that MUST be excluded by default
@@ -192,6 +202,11 @@ def test_polyglot_all_languages_and_test_exclusion(tmp_path, monkeypatch):
     langs = {f["language"] for f in results["findings"]}
     assert "frontend/Viewer.tsx" in files
     assert "services/runner.go" in files
+    assert "services/users.js" in files
+    assert "services/tool.php" in files
     assert "Dockerfile" in files
     assert not any("test_noise.py" in f for f in files)
-    assert {"typescript", "go", "iac"} <= langs
+    assert {"typescript", "go", "javascript", "php", "iac"} <= langs
+    # Confirm Semgrep AST engine actually fired on non-Python files
+    engines = {f.get("metadata", {}).get("engine") or f.get("engine") for f in results["findings"]}
+    assert "semgrep" in engines or any("aegis-jsts-" in (f.get("rule_id") or "") for f in results["findings"])

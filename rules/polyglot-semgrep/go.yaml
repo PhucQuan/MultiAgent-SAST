@@ -1,0 +1,80 @@
+rules:
+  - id: aegis-go-cmd-injection-shell
+    languages: [go]
+    severity: ERROR
+    message: "Shell execution via exec.Command with -c flag risks OS Command Injection; invoke binary directly with argument slice (CWE-78)."
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+    pattern-either:
+      - pattern: exec.Command("sh", "-c", $CMD, ...)
+      - pattern: exec.Command("bash", "-c", $CMD, ...)
+      - pattern: exec.Command("cmd", "/C", $CMD, ...)
+      - pattern: exec.CommandContext($CTX, "sh", "-c", $CMD, ...)
+      - pattern: exec.CommandContext($CTX, "bash", "-c", $CMD, ...)
+
+  - id: aegis-go-sqli-sprintf
+    languages: [go]
+    severity: ERROR
+    message: "SQL query constructed dynamically via fmt.Sprintf or string concatenation instead of parameterized placeholders (CWE-89)."
+    metadata:
+      cwe: ["CWE-89: SQL Injection"]
+    pattern-either:
+      - pattern: $DB.Query(fmt.Sprintf($FMT, ...), ...)
+      - pattern: $DB.QueryRow(fmt.Sprintf($FMT, ...), ...)
+      - pattern: $DB.Exec(fmt.Sprintf($FMT, ...), ...)
+      - pattern: $DB.Query($A + $B, ...)
+      - pattern: $DB.Exec($A + $B, ...)
+
+  - id: aegis-go-path-traversal-taint
+    mode: taint
+    languages: [go]
+    severity: ERROR
+    message: "HTTP request input flows into filesystem operation without filepath.Clean/root validation (CWE-22)."
+    metadata:
+      cwe: ["CWE-22: Path Traversal"]
+    pattern-sources:
+      - pattern: $R.URL.Query().Get(...)
+      - pattern: $R.FormValue(...)
+      - pattern: $C.FormValue(...)
+      - pattern: $C.Query(...)
+      - pattern: $C.Params(...)
+    pattern-sinks:
+      - pattern: os.Open($P)
+      - pattern: os.ReadFile($P)
+      - pattern: ioutil.ReadFile($P)
+      - pattern: http.ServeFile($W, $R, $P)
+
+  - id: aegis-go-ssrf-taint
+    mode: taint
+    languages: [go]
+    severity: WARNING
+    message: "HTTP request input flows into outbound HTTP client request (SSRF, CWE-918)."
+    metadata:
+      cwe: ["CWE-918: Server-Side Request Forgery"]
+    pattern-sources:
+      - pattern: $R.URL.Query().Get(...)
+      - pattern: $R.FormValue(...)
+      - pattern: $C.FormValue(...)
+      - pattern: $C.Query(...)
+    pattern-sinks:
+      - pattern: http.Get($URL)
+      - pattern: http.Post($URL, ...)
+      - pattern: http.NewRequest($M, $URL, ...)
+
+  - id: aegis-go-tls-skip-verify
+    languages: [go]
+    severity: WARNING
+    message: "TLS certificate verification disabled via InsecureSkipVerify: true (CWE-295)."
+    metadata:
+      cwe: ["CWE-295: Improper Certificate Validation"]
+    pattern: "tls.Config{..., InsecureSkipVerify: true, ...}"
+
+  - id: aegis-go-xss-template-html
+    languages: [go]
+    severity: ERROR
+    message: "Converting untrusted string to template.HTML bypasses Go html/template auto-escaping (CWE-79)."
+    metadata:
+      cwe: ["CWE-79: Improper Neutralization of Input During Web Page Generation"]
+    patterns:
+      - pattern: template.HTML($X)
+      - pattern-not: template.HTML("...")

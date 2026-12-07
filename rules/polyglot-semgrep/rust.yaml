@@ -1,0 +1,28 @@
+rules:
+  - id: aegis-rust-cmd-shell
+    languages: [rust]
+    severity: ERROR
+    message: "Shell execution via Command::new(\"sh\"/\"bash\").arg(\"-c\") risks OS Command Injection (CWE-78)."
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+    pattern-either:
+      - pattern: Command::new("sh").arg("-c").arg($CMD)
+      - pattern: Command::new("bash").arg("-c").arg($CMD)
+
+  - id: aegis-rust-tls-danger-accept
+    languages: [rust]
+    severity: WARNING
+    message: "TLS certificate validation disabled via danger_accept_invalid_certs(true) (CWE-295)."
+    metadata:
+      cwe: ["CWE-295: Improper Certificate Validation"]
+    pattern: $BUILDER.danger_accept_invalid_certs(true)
+
+  - id: aegis-rust-transmute
+    languages: [rust]
+    severity: WARNING
+    message: "std::mem::transmute bypasses Rust type safety; prefer safe TryFrom/from_ne_bytes conversions (CWE-704)."
+    metadata:
+      cwe: ["CWE-704: Incorrect Type Conversion or Cast"]
+    pattern-either:
+      - pattern: std::mem::transmute($X)
+      - pattern: mem::transmute($X)

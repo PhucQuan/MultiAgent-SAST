@@ -1,0 +1,40 @@
+rules:
+  - id: aegis-c-unsafe-string-copy
+    languages: [c, cpp]
+    severity: ERROR
+    message: "Unbounded buffer copy function (strcpy/strcat/sprintf/gets) risks stack/heap buffer overflow; use strncpy/snprintf (CWE-120)."
+    metadata:
+      cwe: ["CWE-120: Buffer Copy without Checking Size of Input"]
+    pattern-either:
+      - pattern: strcpy($DST, $SRC)
+      - pattern: strcat($DST, $SRC)
+      - pattern: sprintf($DST, ...)
+      - pattern: gets($DST)
+
+  - id: aegis-c-format-string
+    languages: [c, cpp]
+    severity: ERROR
+    message: "Non-constant format string passed to printf/fprintf/syslog risks format string vulnerability (CWE-134)."
+    metadata:
+      cwe: ["CWE-134: Use of Externally-Controlled Format String"]
+    patterns:
+      - pattern-either:
+          - pattern: printf($FMT)
+          - pattern: fprintf($F, $FMT)
+          - pattern: syslog($P, $FMT)
+      - pattern-not: printf("...")
+      - pattern-not: fprintf($F, "...")
+      - pattern-not: syslog($P, "...")
+
+  - id: aegis-c-cmd-injection
+    languages: [c, cpp]
+    severity: ERROR
+    message: "Dynamic shell invocation via system()/popen() risks OS Command Injection (CWE-78)."
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+    patterns:
+      - pattern-either:
+          - pattern: system($CMD)
+          - pattern: popen($CMD, $MODE)
+      - pattern-not: system("...")
+      - pattern-not: popen("...", $MODE)

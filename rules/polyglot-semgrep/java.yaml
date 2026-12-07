@@ -1,0 +1,50 @@
+rules:
+  - id: aegis-java-sqli-statement
+    languages: [java]
+    severity: ERROR
+    message: "SQL query built via string concatenation in Statement; use PreparedStatement with bound parameters (CWE-89)."
+    metadata:
+      cwe: ["CWE-89: SQL Injection"]
+    pattern-either:
+      - pattern: $STMT.executeQuery($A + $B)
+      - pattern: $STMT.executeUpdate($A + $B)
+      - pattern: $STMT.execute($A + $B)
+
+  - id: aegis-java-cmd-injection
+    languages: [java]
+    severity: ERROR
+    message: "Dynamic OS command passed to Runtime.exec or ProcessBuilder (CWE-78)."
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+    patterns:
+      - pattern-either:
+          - pattern: Runtime.getRuntime().exec($CMD, ...)
+          - pattern: new ProcessBuilder($CMD, ...)
+      - pattern-not: Runtime.getRuntime().exec("...")
+
+  - id: aegis-java-deserialization
+    languages: [java]
+    severity: ERROR
+    message: "ObjectInputStream.readObject() deserializes arbitrary Java objects; restrict with ObjectInputFilter or use JSON (CWE-502)."
+    metadata:
+      cwe: ["CWE-502: Deserialization of Untrusted Data"]
+    pattern: $OIS.readObject()
+
+  - id: aegis-java-xxe-documentbuilder
+    languages: [java]
+    severity: ERROR
+    message: "DocumentBuilderFactory created without disabling DOCTYPE/external entities risks XXE (CWE-611)."
+    metadata:
+      cwe: ["CWE-611: Improper Restriction of XML External Entity Reference"]
+    pattern: DocumentBuilderFactory.newInstance()
+
+  - id: aegis-java-weak-hash
+    languages: [java]
+    severity: WARNING
+    message: "Weak cryptographic hash algorithm (MD5/SHA-1); use SHA-256 or stronger (CWE-328)."
+    metadata:
+      cwe: ["CWE-328: Use of Weak Hash"]
+    pattern-either:
+      - pattern: MessageDigest.getInstance("MD5")
+      - pattern: MessageDigest.getInstance("SHA-1")
+      - pattern: MessageDigest.getInstance("SHA1")

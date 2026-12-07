@@ -1,0 +1,59 @@
+rules:
+  - id: aegis-iac-k8s-privileged-container
+    languages: [yaml]
+    severity: ERROR
+    message: "Kubernetes container configured with privileged: true grants root host access (CWE-250)."
+    metadata:
+      cwe: ["CWE-250: Execution with Unnecessary Privileges"]
+    pattern: |
+      securityContext:
+        ...
+        privileged: true
+
+  - id: aegis-iac-k8s-privilege-escalation
+    languages: [yaml]
+    severity: WARNING
+    message: "Kubernetes container allows privilege escalation (allowPrivilegeEscalation: true) (CWE-250)."
+    metadata:
+      cwe: ["CWE-250: Execution with Unnecessary Privileges"]
+    pattern: |
+      securityContext:
+        ...
+        allowPrivilegeEscalation: true
+
+  - id: aegis-iac-k8s-host-namespace
+    languages: [yaml]
+    severity: WARNING
+    message: "Kubernetes Pod shares host network or PID namespace (hostNetwork/hostPID: true) (CWE-250)."
+    metadata:
+      cwe: ["CWE-250: Execution with Unnecessary Privileges"]
+    pattern-either:
+      - pattern: |
+          spec:
+            ...
+            hostNetwork: true
+      - pattern: |
+          spec:
+            ...
+            hostPID: true
+
+  - id: aegis-iac-dockerfile-user-root
+    languages: [dockerfile]
+    severity: WARNING
+    message: "Dockerfile explicitly runs as root (USER root); switch to a dedicated non-root UID (CWE-250)."
+    metadata:
+      cwe: ["CWE-250: Execution with Unnecessary Privileges"]
+    pattern: USER root
+
+  - id: aegis-iac-terraform-public-sg
+    languages: [terraform]
+    severity: ERROR
+    message: "Terraform security group exposes ingress to 0.0.0.0/0 (CWE-284)."
+    metadata:
+      cwe: ["CWE-284: Improper Access Control"]
+    pattern: |
+      ingress {
+        ...
+        cidr_blocks = ["0.0.0.0/0"]
+        ...
+      }

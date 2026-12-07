@@ -1,0 +1,121 @@
+rules:
+  - id: aegis-jsts-dom-xss-dangerously-set-inner-html
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "React dangerouslySetInnerHTML renders unescaped HTML; sanitize with DOMPurify before rendering (CWE-79)."
+    metadata:
+      cwe: ["CWE-79: Improper Neutralization of Input During Web Page Generation"]
+    patterns:
+      - pattern: '<$EL ... dangerouslySetInnerHTML={{__html: $VAL}} ... />'
+      - pattern-not: '<$EL ... dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(...)}} ... />'
+
+  - id: aegis-jsts-innerhtml-assignment
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "Direct assignment to innerHTML/outerHTML can cause DOM-based XSS if value is attacker-controlled (CWE-79)."
+    metadata:
+      cwe: ["CWE-79: Improper Neutralization of Input During Web Page Generation"]
+    pattern-either:
+      - pattern: $EL.innerHTML = $VAL
+      - pattern: $EL.outerHTML = $VAL
+      - pattern: document.write($VAL)
+
+  - id: aegis-jsts-cmd-injection-taint
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "User-controlled data flows into child_process command execution without parameterization (CWE-78)."
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+    pattern-sources:
+      - pattern: req.query.$X
+      - pattern: req.body.$X
+      - pattern: req.params.$X
+      - pattern: req.headers.$X
+      - pattern: $REQ.url
+    pattern-sinks:
+      - pattern: exec($CMD, ...)
+      - pattern: execSync($CMD, ...)
+      - pattern: 'spawn($BIN, $ARGS, {..., shell: true, ...})'
+
+  - id: aegis-jsts-cmd-injection-exec
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "Dynamic shell command passed to child_process.exec/execSync; use execFile/spawn with an argument array (CWE-78)."
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+    patterns:
+      - pattern-either:
+          - pattern: exec($CMD, ...)
+          - pattern: execSync($CMD, ...)
+      - pattern-not: exec("...", ...)
+      - pattern-not: execSync("...", ...)
+
+  - id: aegis-jsts-code-injection-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "Dynamic code execution via eval() or new Function() enables arbitrary code execution (CWE-94)."
+    metadata:
+      cwe: ["CWE-94: Code Injection"]
+    pattern-either:
+      - pattern: eval($X)
+      - pattern: new Function(...)
+
+  - id: aegis-jsts-sqli-taint
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "Untrusted request input flows into SQL query string instead of parameterized placeholders (CWE-89)."
+    metadata:
+      cwe: ["CWE-89: SQL Injection"]
+    pattern-sources:
+      - pattern: req.query.$X
+      - pattern: req.body.$X
+      - pattern: req.params.$X
+    pattern-sinks:
+      - pattern: $DB.query($Q, ...)
+      - pattern: $DB.execute($Q, ...)
+      - pattern: $DB.raw($Q, ...)
+
+  - id: aegis-jsts-path-traversal-taint
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "Untrusted input flows into filesystem path operation; normalize and verify path stays within allowed root (CWE-22)."
+    metadata:
+      cwe: ["CWE-22: Path Traversal"]
+    pattern-sources:
+      - pattern: req.query.$X
+      - pattern: req.body.$X
+      - pattern: req.params.$X
+    pattern-sinks:
+      - pattern: fs.readFile($P, ...)
+      - pattern: fs.readFileSync($P, ...)
+      - pattern: fs.writeFile($P, ...)
+      - pattern: fs.writeFileSync($P, ...)
+      - pattern: res.sendFile($P, ...)
+
+  - id: aegis-jsts-ssrf-taint
+    mode: taint
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "Untrusted input controls outbound HTTP request URL (SSRF risk, CWE-918)."
+    metadata:
+      cwe: ["CWE-918: Server-Side Request Forgery"]
+    pattern-sources:
+      - pattern: req.query.$X
+      - pattern: req.body.$X
+      - pattern: req.params.$X
+    pattern-sinks:
+      - pattern: fetch($URL, ...)
+      - pattern: axios.get($URL, ...)
+      - pattern: axios.post($URL, ...)
+      - pattern: axios($URL, ...)
+
+  - id: aegis-jsts-tls-disabled
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "TLS certificate verification disabled via rejectUnauthorized: false (CWE-295)."
+    metadata:
+      cwe: ["CWE-295: Improper Certificate Validation"]
+    pattern: "{..., rejectUnauthorized: false, ...}"

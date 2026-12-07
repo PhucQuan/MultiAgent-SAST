@@ -21,6 +21,49 @@ from .legacy_report import build_report
 ROOT = Path(__file__).resolve().parents[2]
 _SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", "target", "build", ".next", "dist"}
 _SEV_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
+_POLYGLOT_RULE_MAP: dict[str, str] = {
+    "java": "java.yaml",
+    "javascript": "javascript.yaml",
+    "typescript": "javascript.yaml",
+    "go": "go.yaml",
+    "php": "php.yaml",
+    "c": "c_cpp.yaml",
+    "cpp": "c_cpp.yaml",
+    "csharp": "csharp.yaml",
+    "ruby": "ruby.yaml",
+    "rust": "rust.yaml",
+    "iac": "iac.yaml",
+}
+
+
+def _select_semgrep_configs(lang_profile: dict[str, int], req_lang: str) -> tuple[str, list[str]]:
+    """Select primary + extra Semgrep AST rule packs matching the detected/requested languages."""
+    poly_dir = ROOT / "rules" / "polyglot-semgrep"
+    configs: list[str] = []
+
+    active_langs = (
+        set(lang_profile.keys())
+        if req_lang in {"auto", "all"}
+        else {req_lang}
+    )
+    if "python" in active_langs:
+        py_rules = ROOT / "rules" / "semgrep-oss-full"
+        if py_rules.exists():
+            configs.append(str(py_rules))
+
+    seen_files: set[str] = set()
+    for lang in sorted(active_langs):
+        fname = _POLYGLOT_RULE_MAP.get(lang)
+        if not fname or fname in seen_files:
+            continue
+        p = poly_dir / fname
+        if p.is_file():
+            seen_files.add(fname)
+            configs.append(str(p))
+
+    if not configs:
+        configs.append(str(ROOT / "rules" / "semgrep-oss-full"))
+    return configs[0], configs[1:]
 
 
 def detect_language(target: Path) -> str:
@@ -78,25 +121,27 @@ def run_scan(
 
     strategy = "S1" if enable_ai else "S0"
     llm = OpenAICompatLLM.from_env(max_tokens=8192) if enable_ai else None
+    primary_cfg, extra_cfgs = _select_semgrep_configs(lang_profile, req_lang)
+    has_deep_lang = lang_profile.get("python", 0) > 0 or lang_profile.get("java", 0) > 0
     cfg = Config(
-        semgrep_config=str(ROOT / "rules" / "semgrep-oss-full"),
+        semgrep_config=primary_cfg,
+        extra_rules=extra_cfgs,
         mode="product",
         workers=max(1, effective_workers),
         language=deep_lang,
-        trace_routes=req_lang in {"auto", "all", "python", "java"},
+        trace_routes=req_lang in {"auto", "all", "python", "java"} and (has_deep_lang or req_lang in {"python", "java"}),
     )
     pipe = Pipeline(make_strategies([strategy], llm, target, 0.8)[0], cfg, llm=llm)
 
-    # 1. Run deep Semgrep + AST/Call-Graph detection when Python/Java or auto mode
+    # 1. Run Semgrep AST + Taint rules across ALL detected languages (+ Call-Graph Taint for Python/Java)
     findings = []
-    if req_lang in {"auto", "all", "python", "java"} and (
-        lang_profile.get("python", 0) > 0 or lang_profile.get("java", 0) > 0 or req_lang in {"python", "java"}
-    ):
-        say("detect", f"Running Semgrep rules and structural call-graph analysis ({deep_lang})...")
+    if lang_profile or req_lang not in {"auto", "all"}:
+        active_pack_count = 1 + len(extra_cfgs)
+        say("detect", f"Running Semgrep AST & taint analysis ({active_pack_count} rule pack(s): {profile_str})...")
         findings.extend(pipe.detect(target))
 
-    # 2. Run Polyglot detector (JS/TS/React, Go, PHP, C/C++, C#, Ruby, Rust, IaC/Docker/K8s, Secrets)
-    say("detect", "Running Polyglot multi-language, IaC, and Secrets engine across all detected languages...")
+    # 2. Run complementary Polyglot Secrets + IaC fallback detector
+    say("detect", "Running complementary Polyglot Secrets & IaC scanner...")
     poly_findings = scan_polyglot(
         target,
         requested_language=None if req_lang in {"auto", "all"} else req_lang,
