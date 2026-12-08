@@ -131,7 +131,7 @@ def apply_patch_and_commit(
 
 def github_actions_workflow(api_url: str = "${{ secrets.AEGIS_API_URL }}") -> str:
     """Return a ready-to-use GitHub Actions workflow for Aegis-SAST CI/CD scanning & SARIF upload."""
-    return f"""name: Aegis-SAST AI Security Audit
+    return """name: Aegis-SAST AI Security Audit
 
 on:
   push:
@@ -161,9 +161,9 @@ jobs:
 
       - name: Run Aegis-SAST + Evidence-Grounded AI Triage
         env:
-          OPENAI_COMPATIBLE_BASE_URL: ${{{{ secrets.OPENAI_COMPATIBLE_BASE_URL }}}}
-          OPENAI_COMPATIBLE_API_KEY: ${{{{ secrets.OPENAI_COMPATIBLE_API_KEY }}}}
-          OPENAI_COMPATIBLE_MODEL: ${{{{ secrets.OPENAI_COMPATIBLE_MODEL }}}}
+          OPENAI_COMPATIBLE_BASE_URL: ${{ secrets.OPENAI_COMPATIBLE_BASE_URL }}
+          OPENAI_COMPATIBLE_API_KEY: ${{ secrets.OPENAI_COMPATIBLE_API_KEY }}
+          OPENAI_COMPATIBLE_MODEL: ${{ secrets.OPENAI_COMPATIBLE_MODEL }}
         run: |
           python -m aegis scan . --strategy S1 --sarif aegis.sarif --markdown aegis-report.md
 

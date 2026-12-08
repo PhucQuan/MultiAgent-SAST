@@ -1,6 +1,6 @@
 # Aegis-SAST
 
-Aegis-SAST là công cụ phân tích mã tĩnh (SAST) cho **Python và Java**, mục tiêu là **giữ độ phủ cao nhưng giảm cảnh báo sai** so với SAST truyền thống. Hệ thống kết hợp phân tích cấu trúc mã với mô hình ngôn ngữ, và mọi kết luận "báo nhầm" đều phải dựa trên bằng chứng có thật trong mã.
+Aegis-SAST là nền tảng phân tích mã nguồn tĩnh (SAST) đa ngôn ngữ kết hợp **AI giảm báo nhầm có bằng chứng**, **Đa tác tử tự trị (Autonomous Multi-Agent)** và **Tự động vá lỗi có kiểm chứng (AI Auto-Fix + Git Auto-PR)**. Lõi phân tích chuyên sâu nhất cho **Python và Java** (có số đo OWASP Benchmark), đồng thời mở rộng **12 ngôn ngữ & hạ tầng** (`Python, Java, TypeScript/JS, Go, PHP, C, C++, C#, Ruby, Rust, Dockerfile/K8s/Terraform` + Secrets) qua **378 luật Semgrep AST/Taint**.
 
 ## Cách hoạt động
 
@@ -70,14 +70,16 @@ Kết quả trên tập held-out test (0 lỗi gọi dịch vụ): Python 887 ca
 
 | Thư mục | Nội dung |
 |---|---|
-| `aegis/` | Lõi: bộ dò, đề cử tuyến Python/Java (`trace/`), kỹ năng theo dự án (`skills/`), bộ lọc (`triage/`), tri thức (`knowledge/`), máy chủ web (`web/`) |
-| `apps/findings-dashboard/` | Bảng điều khiển web (Next.js) |
-| `rules/semgrep-oss-full/` | Bộ luật Semgrep dùng cho bộ dò |
+| `aegis/` | Lõi v3: bộ dò Semgrep + Polyglot (`detect/`), đề cử tuyến Python/Java (`trace/`), 208 kỹ năng bảo mật (`skills/`), lọc có bằng chứng (`triage/`), tự động vá lỗi & Verification Gate (`remediate/`), đa tác tử tự trị ARTEN (`autonomous/`), tích hợp Git/CI (`ci/`), CSDL SQLAlchemy (`db/`), máy chủ web FastAPI (`web/`) |
+| `apps/findings-dashboard/` | Bảng điều khiển Web Enterprise (Next.js 16, Light/Dark mode, 9 phân hệ vận hành) |
+| `rules/semgrep-oss-full/` | 335 luật Semgrep AST cho Python (dùng cho cả OWASP Benchmark & quét thực tế) |
+| `rules/polyglot-semgrep/` | 9 bộ luật Semgrep AST & Taint-mode (43 luật) cho Java, JS/TS, Go, PHP, C/C++, C#, Ruby, Rust và IaC |
+| `docker-compose.yml` | Đóng gói triển khai full-stack (PostgreSQL 15, Redis 7, FastAPI Backend, Next.js Frontend) |
 | `scripts/` | Lệnh chạy web, quét, chấm benchmark |
-| `tests_v3/` | Kiểm thử |
+| `tests_v3/` | Kiểm thử đơn vị & tích hợp (backend, remediation, CI HMAC, autonomous, polyglot) |
 | `examples/` | Mã có lỗ hổng để thử nhanh |
-| `datasets_manifest/`, `scripts/datasets/` | Danh sách và script tải tập CVE thật (Python, CWE-Bench-Java) dùng để kiểm chứng; mã nguồn tải về nằm ngoài kho |
-| `docs/thesis/` | Tài liệu khóa luận |
+| `datasets_manifest/`, `scripts/datasets/` | Danh sách và script tải tập CVE thật (Python, CWE-Bench-Java) dùng để kiểm chứng |
+| `docs/thesis/` | Tài liệu khóa luận & báo cáo tổng kết (`docs/thesis/nop-bai/Bao-cao-tong-ket-Aegis-SAST.docx`) |
 
 Mã của các phiên bản cũ (`aegis_sast`, `backend`, `ai`, tích hợp AgentGG...) đã được gỡ khỏi nhánh chính; bản lưu ở thẻ Git `legacy-truoc-don-dep`.
 

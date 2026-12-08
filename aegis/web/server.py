@@ -895,6 +895,7 @@ class BatchFixRequest(BaseModel):
 
 def _run_fix_job(job_id: str, sid: str, target_root: Path, candidates: list[dict]) -> None:
     from concurrent.futures import ThreadPoolExecutor, as_completed
+
     from ..remediate import generate_and_verify_fix
 
     state = _FIX_JOBS[job_id]
@@ -1340,6 +1341,7 @@ def _resolve_autonomous_target(req: AutonomousRunRequest) -> Path:
 def _persist_autonomous_run_as_scan(state: dict, target: Path) -> None:
     """Persist a completed Autonomous Agent run into the unified scan store & SQL DB."""
     from collections import Counter
+
     from .legacy_report import _language_of
 
     rep = state.get("report") or {}
