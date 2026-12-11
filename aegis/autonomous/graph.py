@@ -381,3 +381,36 @@ class KnowledgeGraph:
             "todo": self.todo,
             "coverage": self.coverage.to_dict(),
         }
+
+    # ---- lưu và nạp lại toàn bộ phiên (để chạy tiếp ở lần sau) -------------------------------------------
+    def state(self) -> dict[str, Any]:
+        """Toàn bộ trạng thái đủ để dựng lại đồ thị y như cũ (khác to_dict: không cắt bớt để hiển thị)."""
+        return {
+            "target": self.target, "objective": self.objective, "revision": self.revision, "todo": self.todo,
+            "completed_kinds": sorted(self.completed_kinds),
+            "goals": [g.to_dict() for g in self.goals], "assets": self.assets, "facts": self.facts,
+            "intents": [i.to_dict() for i in self.intents], "findings": self.findings, "patches": self.patches,
+            "nodes": [{"id": n.id, "kind": n.kind, "label": n.label, "attrs": n.attrs} for n in self.nodes.values()],
+            "edges": [{"src": e.src, "dst": e.dst, "kind": e.kind, "attrs": e.attrs} for e in self.edges],
+            "coverage": [e.to_dict() for e in self.coverage.rows()],
+        }
+
+    @classmethod
+    def from_state(cls, data: dict[str, Any]) -> KnowledgeGraph:
+        g = cls(target=str(data.get("target", "")), objective=str(data.get("objective", "")))
+        g.revision = int(data.get("revision", 0))
+        g.todo = [dict(t) for t in data.get("todo", [])]
+        g.completed_kinds = set(data.get("completed_kinds", []))
+        g.goals = [Goal(**{k: v for k, v in x.items() if k in Goal.__dataclass_fields__}) for x in data.get("goals", [])]
+        g.assets, g.facts = list(data.get("assets", [])), list(data.get("facts", []))
+        g.intents = [Intent(**{k: v for k, v in x.items() if k in Intent.__dataclass_fields__}) for x in data.get("intents", [])]
+        g.findings, g.patches = list(data.get("findings", [])), list(data.get("patches", []))
+        for n in data.get("nodes", []):
+            g.nodes[n["id"]] = Node(n["id"], n["kind"], n["label"], dict(n.get("attrs", {})))
+        for e in data.get("edges", []):
+            edge = Edge(e["src"], e["dst"], e["kind"], dict(e.get("attrs", {})))
+            g.edges.append(edge)
+            g._out.setdefault(edge.src, []).append(edge)
+            g._in.setdefault(edge.dst, []).append(edge)
+        g.coverage.load(data.get("coverage", []))
+        return g

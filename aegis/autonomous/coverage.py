@@ -68,5 +68,11 @@ class CoverageLedger:
     def open_items(self) -> list[CoverageEntry]:
         return [e for e in self._rows.values() if e.outcome == "needs_follow_up"]
 
+    def load(self, rows: list[dict]) -> None:
+        """Nạp lại các dòng đã lưu (không kiểm tra lại quy tắc hạ cấp vì dữ liệu vốn đã hợp lệ)."""
+        for r in rows:
+            entry = CoverageEntry(**{k: r[k] for k in CoverageEntry.__dataclass_fields__ if k in r})
+            self._rows[self._key(entry.surface, entry.risk_area)] = entry
+
     def to_dict(self, limit: int = 200) -> dict:
         return {"counts": self.counts(), "rows": [e.to_dict() for e in self.rows()[:limit]]}

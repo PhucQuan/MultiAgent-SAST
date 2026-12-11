@@ -73,6 +73,7 @@ _ACTIVE: set[str] = set()          # lượt quét đang chạy trong tiến tr�
 _CANCELLED: set[str] = set()       # lượt quét được yêu cầu hủy
 _AUTO_RUNS: dict[str, dict] = {}   # phiên Multi-Agent tự trị (ARTEN architecture)
 _AUTO_STOP: set[str] = set()
+_AUTO_ORCH: dict[str, object] = {}  # bộ điều phối còn giữ trong bộ nhớ để chạy tiếp theo chỉ dẫn của người dùng
 _FIX_JOBS: dict[str, dict] = {}    # tác vụ AI Auto-Fix toàn bộ lỗi chạy nền song song
 _DB_CACHE: dict[str, AegisStore] = {}
 _STALE_SECONDS = 1800
@@ -1530,11 +1531,14 @@ def _run_autonomous_worker(
     enable_ai: bool,
     auto_fix: bool,
     skill_packs: list[str] | None = None,
+    resume_directive: str | None = None,
 ) -> None:
     from ..autonomous import AutonomousOrchestrator
 
     state = _AUTO_RUNS[run_id]
     state["status"] = "running"
+    state["error"] = None
+    state["finished_at"] = None
 
     def on_step(step, graph) -> None:
         with _LOCK:
@@ -1542,16 +1546,30 @@ def _run_autonomous_worker(
             state["graph"] = graph.to_dict()
 
     try:
-        orch = AutonomousOrchestrator(
-            target=target,
-            prompt=prompt,
-            enable_ai=enable_ai and _ai_status()["configured"],
-            auto_fix=auto_fix,
-            skill_packs=skill_packs,
-            on_step=on_step,
-            should_stop=lambda: run_id in _AUTO_STOP,
-        )
-        out = orch.run()
+        orch = _AUTO_ORCH.get(run_id) if resume_directive else None
+        if orch is None:
+            orch = AutonomousOrchestrator(
+                target=target,
+                prompt=prompt,
+                enable_ai=enable_ai and _ai_status()["configured"],
+                auto_fix=auto_fix,
+                skill_packs=skill_packs,
+                on_step=on_step,
+                should_stop=lambda: run_id in _AUTO_STOP,
+            )
+        orch.on_step = on_step
+        orch.should_stop = lambda: run_id in _AUTO_STOP
+        _AUTO_ORCH[run_id] = orch
+        out = orch.resume(resume_directive) if resume_directive else orch.run()
+        if resume_directive:
+            lr = orch.last_resume
+            note = f" Nhận xét của tác tử khám phá: {lr['explorer']}" if lr.get("explorer") else ""
+            state.setdefault("chat", []).append({
+                "role": "assistant", "ts": _now(),
+                "content": (f"Đã chạy tiếp xong theo chỉ dẫn của bạn: thêm {lr['new_findings']} cảnh báo mới "
+                            f"({lr['confirmed']} đã xác nhận hoặc có khả năng đúng), còn {lr['unresolved']} cảnh báo chưa kết luận.{note} "
+                            "Bạn có thể hỏi chi tiết hoặc hướng dẫn mình tìm tiếp."),
+            })
         with _LOCK:
             state["graph"] = out["graph"]
             state["report"] = out["report"]
@@ -1568,14 +1586,26 @@ def _run_autonomous_worker(
     finally:
         with _LOCK:
             state["finished_at"] = _now()
-            snapshot = dict(state)
-        try:
-            d = _dir(run_id)
-            d.mkdir(parents=True, exist_ok=True)
-            (d / "autonomous_run.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=1), encoding="utf-8")
-        except Exception:  # noqa: BLE001
-            pass
+        _save_autonomous_session(run_id)
         _AUTO_STOP.discard(run_id)
+
+
+def _save_autonomous_session(run_id: str) -> None:
+    """Ghi trạng thái hiển thị (autonomous_run.json) và toàn bộ phiên (autonomous_session.json) để lần sau chạy tiếp được."""
+    state = _AUTO_RUNS.get(run_id)
+    if state is None:
+        return
+    try:
+        d = _dir(run_id)
+        d.mkdir(parents=True, exist_ok=True)
+        with _LOCK:
+            snapshot = dict(state)
+        (d / "autonomous_run.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=1), encoding="utf-8")
+        orch = _AUTO_ORCH.get(run_id)
+        if orch is not None:
+            (d / "autonomous_session.json").write_text(json.dumps(orch.export_session(), ensure_ascii=False), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 @app.post("/api/v1/autonomous/runs")
@@ -1741,6 +1771,75 @@ def stop_autonomous_run(run_id: str):
         raise HTTPException(404, "Autonomous run not found.")
     _AUTO_STOP.add(run_id)
     return JSONResponse({"ok": True, "run_id": run_id})
+
+
+class AutonomousMessage(BaseModel):
+    message: str
+
+
+def _get_orchestrator(run_id: str, state: dict):
+    """Lấy bộ điều phối của phiên: trong bộ nhớ, hoặc nạp lại từ tệp đã lưu. None nếu phiên không có dữ liệu để chạy tiếp."""
+    orch = _AUTO_ORCH.get(run_id)
+    if orch is not None:
+        return orch
+    p = _dir(run_id) / "autonomous_session.json"
+    if not p.is_file():
+        return None
+    from ..autonomous import AutonomousOrchestrator
+
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        orch = AutonomousOrchestrator.from_session(data, enable_ai=bool(state.get("enable_ai")) and _ai_status()["configured"])
+    except Exception:  # noqa: BLE001
+        return None
+    _AUTO_ORCH[run_id] = orch
+    return orch
+
+
+@app.get("/api/v1/autonomous/runs/{run_id}/messages")
+def get_autonomous_messages(run_id: str):
+    state = _load_autonomous_run(run_id)
+    if state is None:
+        raise HTTPException(404, "Autonomous run not found.")
+    return {"chat": state.get("chat") or [], "can_continue": run_id in _AUTO_ORCH or (_dir(run_id) / "autonomous_session.json").is_file()}
+
+
+@app.post("/api/v1/autonomous/runs/{run_id}/messages")
+def post_autonomous_message(run_id: str, req: AutonomousMessage):
+    """Chat với một lượt chạy đã có. Mô hình đọc đồ thị để trả lời; nếu người dùng muốn tìm tiếp thì chạy tiếp CHÍNH lượt này."""
+    from ..autonomous.run_chat import RunChat
+
+    text = (req.message or "").strip()[:2000]
+    if not text:
+        raise HTTPException(400, "Message cannot be empty.")
+    state = _AUTO_RUNS.get(run_id) or _load_autonomous_run(run_id)
+    if state is None:
+        raise HTTPException(404, "Autonomous run not found.")
+    orch = _get_orchestrator(run_id, state)
+    if orch is None:
+        raise HTTPException(409, "This run has no saved session (it was created before sessions were saved). Start a new run.")
+    _AUTO_RUNS[run_id] = state
+    busy = state.get("status") in ("queued", "running")
+    llm = orch._get_llm() if _ai_status()["configured"] else None
+    chat = state.setdefault("chat", [])
+    ts = _now()
+    out = RunChat(llm, orch.target, orch.graph).reply(text, chat, busy=busy)
+    chat.append({"role": "user", "content": text, "ts": ts})
+    resumed = False
+    if out["resume"] and llm is not None:
+        resumed = True
+        _AUTO_STOP.discard(run_id)
+        state["status"] = "running"
+        threading.Thread(
+            target=_run_autonomous_worker,
+            args=(run_id, orch.target, state["prompt"], bool(state.get("enable_ai")), bool(state.get("auto_fix")), None, out["resume"]),
+            daemon=True,
+        ).start()
+    chat.append({"role": "assistant", "content": out["reply"], "ts": _now(), "resumed": resumed, "directive": out["resume"] if resumed else None})
+    if not resumed:
+        _save_autonomous_session(run_id)
+    return {"reply": out["reply"], "resumed": resumed, "directive": out["resume"] if resumed else None, "tools_used": out["tools_used"],
+            "chat": chat, "status": state["status"]}
 
 
 @app.get("/api/v1/autonomous/runs/{run_id}/stream")

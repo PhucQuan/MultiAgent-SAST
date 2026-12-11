@@ -14,7 +14,7 @@ from ..llm.client import LLM
 from ..triage.base import ask_json
 
 # thứ tự ưu tiên khi quyết định theo luật
-RULE_ORDER = ("recon", "build_graph", "static_scan", "pattern_hunt", "sca_scan", "investigate", "remediate", "finish")
+RULE_ORDER = ("recon", "build_graph", "static_scan", "pattern_hunt", "explore", "sca_scan", "investigate", "remediate", "finish")
 
 DESCRIPTIONS = {
     "recon": "Đếm tệp, nhận diện ngôn ngữ và điểm vào web.",
@@ -22,6 +22,7 @@ DESCRIPTIONS = {
     "static_scan": "Chạy pipeline lai: Semgrep, tuyến taint, lọc bằng AI có bằng chứng.",
     "pattern_hunt": "Săn mẫu bổ sung bằng regex, chỉ sinh ứng viên chưa kết luận.",
     "sca_scan": "Đọc tệp khai báo thư viện, ghi chú rủi ro chuỗi cung ứng.",
+    "explore": "Tác tử khám phá đọc mã theo chỉ dẫn mới của người vận hành để đề xuất thêm ứng viên có căn cứ.",
     "investigate": "Tác tử điều tra dùng công cụ và đồ thị để xét các cảnh báo còn dở, ưu tiên cái dễ bị tấn công nhất.",
     "remediate": "Sinh và kiểm chứng bản vá cho cảnh báo mức cao.",
     "finish": "Kết thúc và lập báo cáo.",
@@ -31,7 +32,7 @@ SYSTEM = (
     "Bạn là tác tử lập kế hoạch của một hệ thống kiểm toán mã nguồn. Mỗi lượt bạn nhận trạng thái hiện tại và danh sách hành động "
     "được phép, rồi chọn MỘT hành động tiếp theo. Chỉ trả JSON: "
     '{"thought":"1-2 câu giải thích","action":"<một trong danh sách được phép>","todo":[{"text":"...","status":"pending|done"}]}. '
-    "Ưu tiên: hiểu bề mặt trước, quét tĩnh, rồi dùng ngân sách điều tra cho cảnh báo chưa kết luận có độ phơi bày cao. "
+    "Nếu trạng thái có chỉ dẫn mới của người vận hành (directive), ưu tiên việc phục vụ chỉ dẫn đó trước. Ưu tiên: hiểu bề mặt trước, quét tĩnh, rồi dùng ngân sách điều tra cho cảnh báo chưa kết luận có độ phơi bày cao. "
     "Mỗi lượt bạn là một phiên mới; hãy dựa vào todolist đã lưu (trường todo trong trạng thái) để nối tiếp kế hoạch nhiều vòng thay vì lập lại từ đầu: "
     "ghi kế hoạch tối đa 6 mục ở lượt đầu, các lượt sau chỉ cập nhật trạng thái (done khi trạng thái hiện tại cho thấy đã xong). "
     "Chỉ chọn finish khi không còn việc có giá trị. Không bịa kết quả; bạn chỉ chọn hành động."

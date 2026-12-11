@@ -192,3 +192,94 @@ def test_search_traces_shares_evidence_but_excludes_own(project):
                   tool={"action": "search_traces", "query": "shlex_quote"})
     out = Investigator(llm, project, g, traces=store).investigate(_item("MEDIUM"))
     assert out["investigation"]["tools_used"] == 1
+
+
+# ---- phiên, chạy tiếp theo chỉ dẫn và chat -------------------------------------------------------------------
+def _menu(user: str) -> list[str]:
+    return [ln[2:].split(":")[0] for ln in user.split("Hành động được phép:")[1].splitlines() if ln.startswith("- ")]
+
+
+def _session_handler():
+    st = {"explore_calls": 0}
+
+    def handler(system, user):
+        if "tác tử lập kế hoạch" in system:
+            allowed = _menu(user)
+            pick = next((k for k in ("recon", "build_graph", "static_scan", "explore", "investigate", "finish") if k in allowed), allowed[0])
+            return json.dumps({"thought": "ok", "action": pick, "todo": [{"text": "giữ kế hoạch", "status": "pending"}]})
+        if "tác tử khám phá" in system:
+            st["explore_calls"] += 1
+            if st["explore_calls"] == 1:
+                return json.dumps({"action": "read_file", "file": "app.py", "start": 1, "end": 14})
+            return json.dumps({"action": "final", "summary": "đã xem app.py", "candidates": [
+                {"file": "app.py", "line": 8, "cwe": "CWE-20", "severity": "MEDIUM", "reason": "tham số db lấy thẳng từ request"},
+                {"file": "service.py", "line": 2, "cwe": "CWE-78", "severity": "HIGH", "reason": "chưa đọc tệp này"},
+                {"file": "app.py", "line": 999, "cwe": "CWE-20", "severity": "LOW", "reason": "dòng không tồn tại"}]})
+        return json.dumps({"action": "final", "label": "true_positive", "confidence": 0.9, "reasoning": "dữ liệu nhiễm", "cited_refs": []})
+
+    return handler
+
+
+def _first_run(project, monkeypatch):
+    fake = {"report": {"findings": [{"id": "F1", "file": "executor.py", "line": 5, "type": "os-system", "severity": "MEDIUM",
+                                     "message": "os.system", "triage_status": "needs-review", "metadata": {"cwe": ["CWE-78"]}}]}, "files": 3}
+    monkeypatch.setattr("aegis.web.scan_service.run_scan", lambda *a, **k: fake)
+    orch = AutonomousOrchestrator(project, "audit", enable_ai=True, llm=ScriptedLLM(_session_handler()), investigate_budget=3)
+    orch.run()
+    return orch
+
+
+def test_graph_state_roundtrip(project, monkeypatch):
+    orch = _first_run(project, monkeypatch)
+    state = json.loads(json.dumps(orch.graph.state()))  # phải ghi được ra JSON
+    g2 = KnowledgeGraph.from_state(state)
+    assert set(g2.nodes) == set(orch.graph.nodes) and len(g2.edges) == len(orch.graph.edges)
+    assert g2.coverage.counts() == orch.graph.coverage.counts() and g2.todo == orch.graph.todo
+    assert [f["id"] for f in g2.findings] == [f["id"] for f in orch.graph.findings]
+    fn = g2.function_at("executor.py", 5)
+    assert fn is not None and g2.entries_reaching(fn.id)  # truy vấn đồ thị vẫn chạy sau khi nạp lại
+
+
+def test_resume_continues_same_run_without_rescanning(project, monkeypatch):
+    orch = _first_run(project, monkeypatch)
+    before = len(orch.graph.intents)
+    session = json.loads(json.dumps(orch.export_session()))
+    orch2 = AutonomousOrchestrator.from_session(session, llm=ScriptedLLM(_session_handler()))
+    assert orch2.graph.todo and orch2._seq == orch._seq
+    out = orch2.resume("tìm thêm lỗi nhận tham số từ request trong app.py")
+    new_kinds = [i["kind"] for i in out["graph"]["intents"][before:]]
+    assert "explore" in new_kinds and not {"recon", "build_graph", "static_scan"} & set(new_kinds)
+    exp = [f for f in out["report"]["findings"] if f["engine"].startswith("explorer")]
+    assert len(exp) == 1 and exp[0]["file"] == "app.py" and exp[0]["line"] == 8  # chỉ ứng viên có căn cứ được giữ
+    assert exp[0]["triage_status"] in ("confirmed", "likely")  # rồi được tác tử điều tra xét tiếp
+    assert any(g["id"] == "D1" for g in out["graph"]["goals"]) and orch2._directive is None
+    assert out["report"]["summary"]["investigated"] >= 2  # ca cũ giữ nguyên, ca mới được thêm
+
+
+def test_explorer_drops_ungrounded_and_bad_locations(project):
+    from aegis.autonomous.explorer import Explorer
+
+    g, _ = _graph(project)
+    h = _session_handler()
+    out = Explorer(ScriptedLLM(h), project, g).explore("tìm tiếp")
+    assert [(c["file"], c["line"]) for c in out["candidates"]] == [("app.py", 8)]
+    assert out["dropped"]["ungrounded"] == 1 and out["dropped"]["bad_location"] == 1
+
+
+def test_run_chat_reads_graph_and_can_request_resume(project, monkeypatch):
+    from aegis.autonomous.run_chat import RunChat
+
+    orch = _first_run(project, monkeypatch)
+    seen = {}
+
+    def handler(system, user):
+        seen["user"] = user
+        if "Kết quả công cụ" in user and "> findings" not in user:
+            return json.dumps({"action": "findings", "status": "confirmed"})
+        return json.dumps({"action": "final", "reply": "Có 1 cảnh báo đã xác nhận.", "resume": "tìm thêm SSRF trong app.py"})
+
+    chat = RunChat(ScriptedLLM(handler), project, orch.graph)
+    out = chat.reply("còn gì nữa không, tìm tiếp SSRF đi", [], busy=False)
+    assert out["tools_used"] == 1 and out["resume"] == "tìm thêm SSRF trong app.py" and "F1" in seen["user"]
+    assert chat.reply("tìm tiếp", [], busy=True)["resume"] is None  # đang chạy thì không giao thêm việc
+    assert RunChat(None, project, orch.graph).reply("hi", [])["resume"] is None  # không có AI thì chỉ tóm tắt

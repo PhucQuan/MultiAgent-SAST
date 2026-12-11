@@ -30,12 +30,14 @@ import {
   askCopilot,
   getAutonomousRun,
   getAutonomousStreamUrl,
+  sendAutonomousMessage,
   listAutonomousRuns,
   listBackendSkills,
   startAutonomousRun,
   startAutonomousUploadRun,
   stopAutonomousRun,
   type AutonomousAgentStep,
+  type AutonomousChatTurn,
   type AutonomousGraphState,
   type AutonomousRunState,
   type AutonomousRunSummary,
@@ -200,7 +202,8 @@ export function AutonomousAgentPage({
   onRunCompleted,
 }: AutonomousAgentPageProps) {
   const [prompt, setPrompt] = useState("");
-  const [chatMode, setChatMode] = useState<"hunt" | "ask">("hunt");
+  const [chatMode, setChatMode] = useState<"hunt" | "ask" | "continue">("hunt");
+  const modeInitRef = useRef(false);
   const [activeTab, setActiveTab] = useState<"chat" | "graph" | "findings" | "report">("chat");
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [zipFile, setZipFile] = useState<File | null>(null);
@@ -219,6 +222,13 @@ export function AutonomousAgentPage({
   const streamRef = useRef<EventSource | null>(null);
 
   const running = run?.status === "queued" || run?.status === "running";
+
+  useEffect(() => {
+    if (run && !modeInitRef.current) {
+      modeInitRef.current = true;
+      setChatMode("continue");
+    }
+  }, [run]);
 
   useEffect(() => {
     let cancelled = false;
@@ -267,7 +277,7 @@ export function AutonomousAgentPage({
     if (feedRef.current && activeTab === "chat") {
       feedRef.current.scrollTop = feedRef.current.scrollHeight;
     }
-  }, [run?.steps.length, chatTurns.length, activeTab]);
+  }, [run?.steps.length, run?.chat?.length, chatTurns.length, activeTab]);
 
   useEffect(() => {
     return () => {
@@ -331,6 +341,29 @@ export function AutonomousAgentPage({
       ]);
     } catch (err) {
       toast.error("Unable to query scan assistant", {
+        description: err instanceof Error ? err.message : "Backend request failed.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const continueRun = async () => {
+    const text = prompt.trim();
+    if (!text || !run) return;
+    setSubmitting(true);
+    setPrompt("");
+    const now = new Date().toISOString().slice(0, 19).replace("T", " ");
+    setRun((cur) => (cur ? { ...cur, chat: [...(cur.chat ?? []), { role: "user", content: text, ts: now }] } : cur));
+    try {
+      const res = await sendAutonomousMessage(run.run_id, text);
+      setRun((cur) => (cur ? { ...cur, chat: res.chat, status: res.status } : cur));
+      if (res.resumed) {
+        streamRef.current?.close();
+        attachStream(run.run_id);
+      }
+    } catch (err) {
+      toast.error("Unable to continue this run", {
         description: err instanceof Error ? err.message : "Backend request failed.",
       });
     } finally {
@@ -573,6 +606,19 @@ export function AutonomousAgentPage({
                 <div className="flex flex-wrap items-center gap-2">
                   {/* Mode Switch: Autonomous Hunt vs Ask Scan */}
                   <div className="inline-flex rounded border border-border bg-surface-muted p-0.5 text-[11px] font-medium">
+                    {run && (
+                      <button
+                        type="button"
+                        onClick={() => setChatMode("continue")}
+                        className={`rounded px-2.5 py-1 transition-colors ${
+                          chatMode === "continue"
+                            ? "bg-surface font-semibold text-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        Continue this run
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setChatMode("hunt")}
@@ -582,7 +628,7 @@ export function AutonomousAgentPage({
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      Autonomous Hunt
+                      New hunt
                     </button>
                     <button
                       type="button"
@@ -667,6 +713,10 @@ export function AutonomousAgentPage({
                       />
                       Auto-Fix
                     </label>
+                  </div>
+                ) : chatMode === "continue" ? (
+                  <div className="text-[11px] text-muted-foreground">
+                    Same session: graph, findings and coverage are kept. Ask, or tell the agent where to look next.
                   </div>
                 ) : (
                   <div className="text-[11px] text-muted-foreground">
@@ -762,7 +812,11 @@ export function AutonomousAgentPage({
                           <p className="mt-1 text-xs font-medium text-foreground">{run.prompt}</p>
                         </div>
 
-                        {run.steps.map((step) => {
+                        {timeline(run).map((entry) => {
+                          if (entry.kind === "chat") {
+                            return <RunChatBubble key={`c-${entry.turn.ts}-${entry.idx}`} turn={entry.turn} onCite={onOpenFinding} />;
+                          }
+                          const step = entry.step;
                           const tool = step.data?.tool as ToolCallPayload | undefined;
                           if (step.action === "tool_call" && tool) {
                             return <ToolCallRow key={step.seq} step={step} tool={tool} />;
@@ -821,6 +875,8 @@ export function AutonomousAgentPage({
                     e.preventDefault();
                     if (chatMode === "ask") {
                       void askScan();
+                    } else if (chatMode === "continue" && run) {
+                      void continueRun();
                     } else {
                       void launch();
                     }
@@ -830,15 +886,17 @@ export function AutonomousAgentPage({
                   <Input
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    disabled={running || submitting}
+                    disabled={(running && chatMode !== "continue") || submitting}
                     placeholder={
-                      chatMode === "ask"
+                      chatMode === "continue"
+                        ? "Guide the agent (e.g. 'search deeper for SSRF in api/', 'why is F3 critical?', 'investigate the unresolved ones')..."
+                        : chatMode === "ask"
                         ? "Ask about findings (e.g. 'which files are riskiest?', 'explain F1', 'summary')..."
                         : "Dispatch an autonomous hunt (e.g. 'Find all RCE, SQLi, and Secrets and generate verified patches')..."
                     }
                     className="h-9 flex-1 rounded border-input bg-surface text-xs text-foreground"
                   />
-                  {running ? (
+                  {running && (
                     <Button
                       type="button"
                       size="sm"
@@ -848,7 +906,8 @@ export function AutonomousAgentPage({
                     >
                       <Square className="h-3 w-3 fill-current" /> Stop
                     </Button>
-                  ) : (
+                  )}
+                  {running && chatMode !== "continue" ? null : (
                     <Button
                       type="submit"
                       size="sm"
@@ -860,7 +919,7 @@ export function AutonomousAgentPage({
                       ) : (
                         <Send className="h-3.5 w-3.5" />
                       )}
-                      {chatMode === "ask" ? "Ask" : "Run Agent"}
+                      {chatMode === "ask" ? "Ask" : chatMode === "continue" ? "Send" : "Run Agent"}
                     </Button>
                   )}
                 </form>
@@ -1185,6 +1244,53 @@ function LineageSection({
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+type TimelineEntry =
+  | { kind: "step"; ts: string; step: AutonomousAgentStep }
+  | { kind: "chat"; ts: string; turn: AutonomousChatTurn; idx: number };
+
+/** Trộn bước chạy của agent và hội thoại theo thời gian; cùng giây thì tin nhắn đứng trước các bước nó khởi động. */
+function timeline(run: AutonomousRunState): TimelineEntry[] {
+  const items: TimelineEntry[] = [
+    ...run.steps.map((step) => ({ kind: "step" as const, ts: step.timestamp, step })),
+    ...(run.chat ?? []).map((turn, idx) => ({ kind: "chat" as const, ts: turn.ts, turn, idx })),
+  ];
+  return items
+    .map((it, i) => ({ it, i }))
+    .sort((a, b) => (a.it.ts < b.it.ts ? -1 : a.it.ts > b.it.ts ? 1 : a.it.kind === b.it.kind ? a.i - b.i : a.it.kind === "chat" ? -1 : 1))
+    .map(({ it }) => it);
+}
+
+function RunChatBubble({ turn, onCite }: { turn: AutonomousChatTurn; onCite?: (id: string) => void }) {
+  const user = turn.role === "user";
+  return (
+    <div className={`flex gap-3 ${user ? "justify-end" : "justify-start"}`}>
+      {!user && (
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-border bg-surface-muted text-primary">
+          <Bot className="h-3.5 w-3.5" />
+        </span>
+      )}
+      <div
+        className={`max-w-[90%] rounded-lg px-4 py-2.5 text-xs ${
+          user ? "bg-primary text-primary-foreground" : "border border-border bg-surface text-foreground"
+        }`}
+      >
+        {user ? (
+          <p className="whitespace-pre-wrap text-[12.5px] font-medium">{turn.content}</p>
+        ) : (
+          <>
+            <Markdown text={turn.content} citations={[]} onCite={(c) => onCite?.(c.finding_id)} />
+            {turn.resumed && turn.directive && (
+              <p className="mt-2 border-t border-border pt-1.5 font-mono text-[10.5px] text-muted-foreground">
+                Continuing this run → {turn.directive}
+              </p>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

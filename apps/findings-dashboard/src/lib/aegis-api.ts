@@ -687,6 +687,14 @@ export interface CoverageRow {
   updated: string;
 }
 
+export interface AutonomousChatTurn {
+  role: "user" | "assistant";
+  content: string;
+  ts: string;
+  resumed?: boolean;
+  directive?: string | null;
+}
+
 export interface AutonomousRunState {
   run_id: string;
   status: "queued" | "running" | "completed" | "failed" | "stopped" | string;
@@ -698,6 +706,7 @@ export interface AutonomousRunState {
   started_at: string;
   finished_at: string | null;
   steps: AutonomousAgentStep[];
+  chat?: AutonomousChatTurn[];
   graph: AutonomousGraphState | null;
   report: {
     summary: {
@@ -758,6 +767,18 @@ export interface SkillRegistryResponse {
 export async function listBackendSkills(): Promise<SkillRegistryResponse> {
   return requestJson<SkillRegistryResponse>(`${API_BASE_URL}/api/v1/skills`, {
     cache: "no-store",
+  });
+}
+
+/** Chat với một lượt chạy đã có; nếu người dùng muốn tìm tiếp, server chạy tiếp chính lượt đó (resumed = true). */
+export async function sendAutonomousMessage(
+  runId: string,
+  message: string,
+): Promise<{ reply: string; resumed: boolean; directive: string | null; chat: AutonomousChatTurn[]; status: string }> {
+  return requestJson(`${API_BASE_URL}/api/v1/autonomous/runs/${encodeURIComponent(runId)}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message }),
   });
 }
 

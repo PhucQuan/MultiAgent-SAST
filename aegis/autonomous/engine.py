@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
+from .explorer import Explorer
 from .graph import REACHES, AgentStep, Goal, Intent, KnowledgeGraph
 from .investigator import Investigator, TraceStore
 from .kg_build import build_graph
@@ -175,6 +176,12 @@ class AutonomousOrchestrator:
         self.graph_stats: dict[str, Any] = {}
         self.planner: Planner | None = None
         self.traces = TraceStore()
+        self._directive: str | None = None  # chỉ dẫn mới của người vận hành đang được xử lý
+        self._directive_goal = ""
+        self._explored = False
+        self.hints: list[str] = []
+        self._explore_note = ""
+        self.last_resume: dict[str, Any] = {}
 
     # ---- tiện ích -----------------------------------------------------------------------------------
     def _emit(self, agent: str, action: str, message: str, level: str = "info", **data: Any) -> None:
@@ -245,12 +252,16 @@ class AutonomousOrchestrator:
             out.append("sca_scan")
         can_investigate = (self.enable_ai and {"static_scan", "build_graph"} <= done and self._rounds["investigate"] < 3
                            and bool(self._candidates()) and self._investigate_budget > 0)
+        if self._directive and not self._explored and self.enable_ai and {"static_scan", "build_graph"} <= done:
+            out.append("explore")
         if can_investigate:
             out.append("investigate")
         if self.auto_fix and "remediate" not in done and any(
                 f.get("triage_status") != "suppressed" and f.get("severity") in ("CRITICAL", "HIGH") for f in self.graph.findings):
             out.append("remediate")
-        if "static_scan" in done and "recon" in done and not (can_investigate and self._rounds["investigate"] == 0 and self._candidates()):
+        waiting_explore = bool(self._directive) and not self._explored and self.enable_ai
+        if ("static_scan" in done and "recon" in done and not waiting_explore
+                and not (can_investigate and self._rounds["investigate"] == 0 and self._candidates())):
             out.append("finish")
         return out
 
@@ -266,6 +277,8 @@ class AutonomousOrchestrator:
             "coverage": self.graph.coverage.counts(),
             "investigate_rounds_used": self._rounds["investigate"],
             "ai_enabled": self.enable_ai,
+            "directive": self._directive,
+            "operator_hints": self.hints[-5:],
         }
 
     def _plan_next_intent(self) -> Intent | None:
@@ -274,18 +287,21 @@ class AutonomousOrchestrator:
             return None
         if self.planner is None:
             self.planner = Planner(self._get_llm())
-        d = self.planner.decide(allowed, self._plan_state(), self.prompt)
+            self.planner.todo = [dict(t) for t in self.graph.todo]
+        objective = self.prompt if not self._directive else f"{self.prompt}\nChỉ dẫn mới của người vận hành: {self._directive}"
+        d = self.planner.decide(allowed, self._plan_state(), objective)
         if d.kind == "finish":
             self._emit("planner", "decide_finish", f"[PlannerAgent] {d.rationale}", level="success")
             return None
         params: dict[str, Any] = {}
         if d.kind == "pattern_hunt":
-            params["cwe_focus"] = _extract_cwe_focus(self.prompt)
+            params["cwe_focus"] = _extract_cwe_focus(self._directive or self.prompt)
         if d.kind == "investigate":
             params["budget"] = min(self._investigate_budget, len(self._candidates()))
         intent = self.graph.add_intent(d.kind, DESCRIPTIONS[d.kind], params)
         intent.decided_by, intent.rationale = d.decided_by, d.rationale
-        self.graph.link_intent_to_goal(intent, _INTENT_GOAL.get(d.kind, "G2"))
+        gid = self._directive_goal if self._directive and d.kind in ("explore", "pattern_hunt", "investigate") else _INTENT_GOAL.get(d.kind, "G2")
+        self.graph.link_intent_to_goal(intent, gid)
         self.graph.todo = [dict(t) for t in self.planner.todo]
         return intent
 
@@ -475,6 +491,32 @@ class AutonomousOrchestrator:
         self._emit_tool("investigator", "investigate.batch", skill="aegis-sast-triage", args={"budget": budget, "workers": workers},
                         output=intent.result_summary, duration_ms=int((time.time() - t0) * 1000), level="success")
 
+    def _worker_explore(self, intent: Intent) -> None:
+        intent.worker = "ExplorerAgent"
+        t0 = time.time()
+        self._explored = True  # dù lỗi hay không cũng chỉ chạy một lần cho mỗi chỉ dẫn
+        llm = self._get_llm()
+        if llm is None or not self._directive:
+            intent.result_summary = "AI unavailable or no directive; nothing explored."
+            return
+        out = Explorer(llm, self.target, self.graph, traces=self.traces).explore(self._directive)
+        added = 0
+        for c in out["candidates"]:
+            added += self.graph.merge_finding({
+                "id": f"EXP-{len(self.graph.findings) + 1}", "file": c["file"], "line": c["line"], "cwe": c["cwe"], "type": "agent-hunt",
+                "severity": c["severity"], "message": c["reason"], "triage_status": "needs-review", "confidence": None,
+                "explanation": f"Operator-directed exploration (unverified): {c['reason']}", "recommendation": "", "engine": "explorer",
+            })
+        d = out["dropped"]
+        self.graph.add_fact("explore", f"Explorer for \"{self._directive[:60]}\": {added} candidate(s) kept; dropped "
+                            f"{d['bad_location']} bad location, {d['ungrounded']} ungrounded, {d['duplicate']} duplicate.")
+        self._explore_note = out["summary"]
+        intent.result_summary = f"Explorer proposed {added} grounded candidate(s) after {out['tools_used']} tool call(s)."
+        self._emit_tool("explorer", "explore.directed_search", skill="aegis-sast-agent",
+                        args={"directive": self._directive[:120], "tools_used": out["tools_used"]},
+                        output=intent.result_summary + (f" {out['summary']}" if out["summary"] else ""),
+                        duration_ms=int((time.time() - t0) * 1000), level="success" if added else "info")
+
     def _worker_remediate(self, intent: Intent) -> None:
         from ..remediate import generate_and_verify_fix
 
@@ -587,22 +629,10 @@ class AutonomousOrchestrator:
             "findings": self.graph.findings, "patches": self.graph.patches, "coverage": self.graph.coverage.to_dict(), "markdown": markdown,
         }
 
-    # ---- vòng lặp chính -----------------------------------------------------------------------------------
-    def run(self) -> dict[str, Any]:
-        from ..skills.registry import select_skills_for_objective
-
-        started = time.time()
-        self._run_goals_agent()
-        loaded_skills = select_skills_for_objective(self.prompt, packs=self.skill_packs, limit=6)
-        if loaded_skills:
-            self.graph.add_fact("skills_loaded", "Loaded security skills: " + ", ".join(f"{s.pack_label}/{s.name}" for s in loaded_skills))
-            self._emit_tool("planner", "skills.activate_packs", skill=", ".join(s.name for s in loaded_skills[:3]),
-                            args={"packs": sorted({s.pack for s in loaded_skills}), "skills": [s.id for s in loaded_skills]},
-                            output="Activated " + ", ".join(f"{s.name} ({s.pack_label})" for s in loaded_skills), level="success")
-
+    def _loop(self) -> None:
         workers = {"recon": self._worker_recon, "build_graph": self._worker_build_graph, "static_scan": self._worker_static_scan,
                    "pattern_hunt": self._worker_pattern_hunt, "sca_scan": self._worker_sca, "investigate": self._worker_investigate,
-                   "remediate": self._worker_remediate}
+                   "remediate": self._worker_remediate, "explore": self._worker_explore}
         step_budget = 0
         while step_budget < self.max_steps:
             if self.should_stop():
@@ -633,11 +663,81 @@ class AutonomousOrchestrator:
                 intent.status = "failed"
                 intent.result_summary = str(e)[:300]
                 self.graph.completed_kinds.add(intent.kind)
+                if intent.kind == "explore":
+                    self._explored = True
                 self._emit("worker", "worker_error", f"[{intent.worker or 'Worker'}] Failed: {e}", level="error")
             finally:
                 self.graph.current_intent = None
             if intent.kind == "investigate" and self._rounds["investigate"] >= 3:
                 self.graph.completed_kinds.add("investigate")
+
+    def resume(self, directive: str) -> dict[str, Any]:
+        """Chạy tiếp trên đồ thị đã có theo một chỉ dẫn mới, không quét lại từ đầu."""
+        started = time.time()
+        directive = directive.strip()[:600]
+        k = 1 + sum(1 for g in self.graph.goals if g.id.startswith("D"))
+        goal = Goal(f"D{k}", f"Follow operator directive: {directive[:110]}", _extract_cwe_focus(directive))
+        self.graph.goals.append(goal)
+        self.graph.add_goal_node(goal)
+        self._directive, self._directive_goal, self._explored = directive, goal.id, False
+        self.hints.append(directive)
+        before = {str(f.get("id")) for f in self.graph.findings}
+        self._explore_note = ""
+        self.graph.completed_kinds -= {"pattern_hunt", "investigate"}  # cho phép săn và điều tra lại theo chỉ dẫn mới
+        self._rounds["investigate"] = 0
+        self._emit("planner", "operator_directive", f"[Operator] New directive: {directive}", level="info", goal=goal.to_dict())
+        try:
+            self._loop()
+        finally:
+            goal.status = "met" if not self._candidates() else "partial"
+            goal.evidence = f"{len(self.graph.findings)} findings in graph; {len(self._candidates())} still unresolved"
+            self._directive = None
+        self._refresh_coverage()
+        new = [f for f in self.graph.findings if str(f.get("id")) not in before]
+        self.last_resume = {
+            "directive": directive, "new_findings": len(new),
+            "confirmed": sum(1 for f in new if f.get("triage_status") in ("confirmed", "likely")),
+            "unresolved": len(self._candidates()), "explorer": self._explore_note,
+        }
+        report = self._run_reporter_agent(time.time() - started)
+        return {"graph": self.graph.to_dict(), "steps": [s.to_dict() for s in self.steps], "report": report}
+
+    # ---- lưu và nạp phiên --------------------------------------------------------------------------------
+    def export_session(self) -> dict[str, Any]:
+        return {
+            "version": 1, "prompt": self.prompt, "target": str(self.target), "enable_ai": self.enable_ai, "auto_fix": self.auto_fix,
+            "skill_packs": self.skill_packs, "graph": self.graph.state(), "investigated": sorted(self._investigated),
+            "rounds": self._rounds, "graph_stats": self.graph_stats, "hints": self.hints, "seq": self._seq,
+            "investigate_budget": self._investigate_budget,
+        }
+
+    @classmethod
+    def from_session(cls, data: dict[str, Any], **kwargs: Any) -> AutonomousOrchestrator:
+        kwargs.setdefault("enable_ai", bool(data.get("enable_ai", True)))
+        orch = cls(Path(data["target"]), data["prompt"], auto_fix=bool(data.get("auto_fix")), skill_packs=data.get("skill_packs"),
+                   investigate_budget=data.get("investigate_budget"), **kwargs)
+        orch.graph = KnowledgeGraph.from_state(data["graph"])
+        orch._investigated = set(data.get("investigated", []))
+        orch._rounds.update(data.get("rounds", {}))
+        orch.graph_stats = dict(data.get("graph_stats", {}))
+        orch.hints = list(data.get("hints", []))
+        orch._seq = int(data.get("seq", 0))
+        return orch
+
+    # ---- vòng lặp chính -----------------------------------------------------------------------------------
+    def run(self) -> dict[str, Any]:
+        from ..skills.registry import select_skills_for_objective
+
+        started = time.time()
+        self._run_goals_agent()
+        loaded_skills = select_skills_for_objective(self.prompt, packs=self.skill_packs, limit=6)
+        if loaded_skills:
+            self.graph.add_fact("skills_loaded", "Loaded security skills: " + ", ".join(f"{s.pack_label}/{s.name}" for s in loaded_skills))
+            self._emit_tool("planner", "skills.activate_packs", skill=", ".join(s.name for s in loaded_skills[:3]),
+                            args={"packs": sorted({s.pack for s in loaded_skills}), "skills": [s.id for s in loaded_skills]},
+                            output="Activated " + ", ".join(f"{s.name} ({s.pack_label})" for s in loaded_skills), level="success")
+
+        self._loop()
         self._refresh_coverage()
         report = self._run_reporter_agent(time.time() - started)
         return {"graph": self.graph.to_dict(), "steps": [s.to_dict() for s in self.steps], "report": report}
