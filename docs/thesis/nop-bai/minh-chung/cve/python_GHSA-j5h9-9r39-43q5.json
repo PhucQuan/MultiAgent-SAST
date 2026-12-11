@@ -1,0 +1,58 @@
+{
+ "key": "GHSA-j5h9-9r39-43q5",
+ "cve": "CVE-2023-52310",
+ "cwe": "CWE-78",
+ "family": "cmd",
+ "era": "old",
+ "changed_files": [
+  "python/paddle/incubate/distributed/fleet/fleet_util.py"
+ ],
+ "started": "12:12:50",
+ "status": "ok",
+ "seconds": 3508.2,
+ "alerts_kept": 2778,
+ "alerts_total": 2828,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": true,
+ "aegis_after_fix": true,
+ "aegis_after_fix_strict": true,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": [
+  {
+   "file": "python/paddle/incubate/distributed/fleet/fleet_util.py",
+   "line": 382,
+   "cwe": "CWE-78",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "python/paddle/incubate/distributed/fleet/fleet_util.py",
+   "line": 383,
+   "cwe": "CWE-78",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "python/paddle/incubate/distributed/fleet/fleet_util.py",
+   "line": 1320,
+   "cwe": "CWE-78",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "python/paddle/incubate/distributed/fleet/fleet_util.py",
+   "line": 1321,
+   "cwe": "CWE-78",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  }
+ ]
+}

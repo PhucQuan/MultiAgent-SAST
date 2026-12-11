@@ -1,0 +1,42 @@
+{
+ "key": "GHSA-5cmv-3rc4-7279",
+ "cve": "CVE-2026-44264",
+ "cwe": "CWE-79",
+ "family": "xss",
+ "era": "new",
+ "changed_files": [
+  "weblate/utils/markdown.py"
+ ],
+ "started": "11:52:03",
+ "status": "ok",
+ "seconds": 1246.8,
+ "alerts_kept": 2945,
+ "alerts_total": 2991,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": true,
+ "aegis_after_fix": true,
+ "aegis_after_fix_strict": true,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": [
+  {
+   "file": "weblate/utils/markdown.py",
+   "line": 146,
+   "cwe": "CWE-79",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "weblate/utils/markdown.py",
+   "line": 149,
+   "cwe": "CWE-79",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  }
+ ]
+}

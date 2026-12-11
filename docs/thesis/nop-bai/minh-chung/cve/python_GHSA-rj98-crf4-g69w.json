@@ -1,0 +1,154 @@
+{
+ "key": "GHSA-rj98-crf4-g69w",
+ "cve": "CVE-2024-2044",
+ "cwe": "CWE-22",
+ "family": "path",
+ "era": "old",
+ "changed_files": [
+  "web/pgadmin/utils/session.py"
+ ],
+ "started": "10:05:09",
+ "status": "ok",
+ "seconds": 586.5,
+ "alerts_kept": 1250,
+ "alerts_total": 1280,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": true,
+ "aegis_after_fix": true,
+ "aegis_after_fix_strict": true,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": [
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 289,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 190,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 191,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 196,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 200,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 201,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 207,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 217,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 230,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 232,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 270,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 387,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 391,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 404,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 405,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "web/pgadmin/utils/session.py",
+   "line": 139,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  }
+ ]
+}

@@ -1,0 +1,144 @@
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\copilot\copilot-layer.tsx
+  4:10  warning  'Sparkles' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\dashboard-shell.tsx
+    20:10  warning  'FindingQueue' is defined but never used              @typescript-eslint/no-unused-vars
+    23:10  warning  'ScanInventory' is defined but never used             @typescript-eslint/no-unused-vars
+   381:9   warning  'router' is assigned a value but never used           @typescript-eslint/no-unused-vars
+  1136:9   warning  'statusOptions' is assigned a value but never used    @typescript-eslint/no-unused-vars
+  1139:9   warning  'severityOptions' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  1142:9   warning  'languageOptions' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  1149:9   warning  'familyOptions' is assigned a value but never used    @typescript-eslint/no-unused-vars
+  1253:12  warning  'handleOpenPath' is defined but never used            @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\finding-queue.tsx
+   8:3  warning  'Filter' is defined but never used        @typescript-eslint/no-unused-vars
+  17:3  warning  'Severity' is defined but never used      @typescript-eslint/no-unused-vars
+  18:3  warning  'TriageStatus' is defined but never used  @typescript-eslint/no-unused-vars
+  57:3  warning  'error' is defined but never used         @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\ai-triage-page.tsx
+   5:3  warning  'AlertTriangle' is defined but never used  @typescript-eslint/no-unused-vars
+   6:3  warning  'Bot' is defined but never used            @typescript-eslint/no-unused-vars
+   8:3  warning  'Filter' is defined but never used         @typescript-eslint/no-unused-vars
+   9:3  warning  'RefreshCw' is defined but never used      @typescript-eslint/no-unused-vars
+  10:3  warning  'Search' is defined but never used         @typescript-eslint/no-unused-vars
+  11:3  warning  'Shield' is defined but never used         @typescript-eslint/no-unused-vars
+  14:3  warning  'XCircle' is defined but never used        @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\autonomous-agent-page.tsx
+  235:15  error  Error: Cannot access variable before it is declared
+
+`attachStream` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\autonomous-agent-page.tsx:235:15
+  233 |             setRun(latest);
+  234 |             if (latest.status === "queued" || latest.status === "running") {
+> 235 |               attachStream(latest.run_id);
+      |               ^^^^^^^^^^^^ `attachStream` accessed before it is declared
+  236 |             }
+  237 |           }
+  238 |         }
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\autonomous-agent-page.tsx:268:3
+  266 |   }, []);
+  267 |
+> 268 |   const attachStream = (runId: string) => {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 269 |     if (typeof EventSource === "undefined") return;
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 270 |     const es = new EventSource(getAutonomousStreamUrl(runId));
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 292 |     };
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 293 |   };
+      | ^^^^^ `attachStream` is declared here
+  294 |
+  295 |   const askScan = async (overridePrompt?: string) => {
+  296 |     const text = (overridePrompt ?? prompt).trim();  react-hooks/immutability
+  299:48  error  Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\autonomous-agent-page.tsx:299:48
+  297 |     if (!text) return;
+  298 |     const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+> 299 |     const userTurn: QuickChatTurn = { id: `u-${Date.now()}`, role: "user", content: text, ts };
+      |                                                ^^^^^^^^^^ Cannot call impure function
+  300 |     setChatTurns((curr) => [...curr, userTurn]);
+  301 |     setPrompt("");
+  302 |     setActiveTab("chat");                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           react-hooks/purity
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\dashboard-overview-page.tsx
+  472:10  warning  'getScanReport' is defined but never used  @typescript-eslint/no-unused-vars
+  477:3   warning  'reports' is defined but never used        @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\integrations-page.tsx
+  121:10  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\integrations-page.tsx:121:10
+  119 |
+  120 |   useEffect(() => {
+> 121 |     void loadAll();
+      |          ^^^^^^^ Avoid calling setState() directly within an effect
+  122 |     // eslint-disable-next-line react-hooks/exhaustive-deps
+  123 |   }, []);
+  124 |  react-hooks/set-state-in-effect
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\scan-results-page.tsx
+  260:17  warning  Compilation Skipped: Use of incompatible library
+
+This API returns functions which cannot be memoized without leading to stale UI. To prevent this, by default React Compiler will skip memoizing this component/hook. However, you may see issues if values from this API are passed to other components/hooks that are memoized.
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\scan-results-page.tsx:260:17
+  258 |   );
+  259 |
+> 260 |   const table = useReactTable({
+      |                 ^^^^^^^^^^^^^ TanStack Table's `useReactTable()` API returns functions that cannot be memoized safely
+  261 |     data: filtered,
+  262 |     columns,
+  263 |     state: { sorting },  react-hooks/incompatible-library
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\team-access-page.tsx
+  71:10  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\pages\team-access-page.tsx:71:10
+  69 |
+  70 |   useEffect(() => {
+> 71 |     void refresh();
+     |          ^^^^^^^ Avoid calling setState() directly within an effect
+  72 |   }, []);
+  73 |
+  74 |   const handleAddUser = async (e: React.FormEvent) => {  react-hooks/set-state-in-effect
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\scan-inventory.tsx
+   4:3   warning  'CheckCircle2' is defined but never used  @typescript-eslint/no-unused-vars
+   5:3   warning  'Clock' is defined but never used         @typescript-eslint/no-unused-vars
+   6:3   warning  'Code2' is defined but never used         @typescript-eslint/no-unused-vars
+   9:3   warning  'Layers' is defined but never used        @typescript-eslint/no-unused-vars
+  10:3   warning  'Server' is defined but never used        @typescript-eslint/no-unused-vars
+  11:3   warning  'ShieldAlert' is defined but never used   @typescript-eslint/no-unused-vars
+  14:26  warning  'shortenPath' is defined but never used   @typescript-eslint/no-unused-vars
+
+C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\src\components\vulnerability-details-page.tsx
+    8:3   warning  'Moon' is defined but never used                  @typescript-eslint/no-unused-vars
+   10:3   warning  'Sun' is defined but never used                   @typescript-eslint/no-unused-vars
+   98:10  warning  'stepColor' is defined but never used             @typescript-eslint/no-unused-vars
+  116:18  warning  'toggleTheme' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+✖ 38 problems (4 errors, 34 warnings)
+

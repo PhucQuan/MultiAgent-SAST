@@ -1,0 +1,10 @@
+id,scan_id,cwe,file,generator,verification_status,status,created_at
+patch_386794ad85,VCNAPP_1796355381_85602d,CWE-78: OS Command Injection,labs/kubernetes-goat/infrastructure/health-check/main.go,deterministic,passed,generated,2026-12-06 23:10:03
+patch_8f810888b3,VCNAPP_1796355381_85602d,CWE-250,examples/web-demo/demo.yaml,deterministic,passed,generated,2026-12-06 23:10:03
+patch_3a399ba164,VCNAPP_1796355381_85602d,CWE-250,labs/kubernetes-goat/scenarios/docker-bench-security/deployment.yaml,deterministic,passed,generated,2026-12-06 23:10:03
+patch_75d5a390b2,VCNAPP_1796355381_85602d,CWE-250,labs/kubernetes-goat/scenarios/system-monitor/deployment.yaml,ai,passed,generated,2026-12-06 23:50:05
+patch_a4f195f003,VCNAPP_1796355381_85602d,CWE-250,labs/kubernetes-goat/scenarios/health-check/deployment.yaml,deterministic,passed,generated,2026-12-06 23:50:12
+patch_81b9ab4bbb,VCNAPP_1796355381_85602d,CWE-250,scan-targets/demo/deployment.yaml,ai,passed,generated,2026-12-06 23:50:17
+patch_47ca89dc6a,VCNAPP_1796355381_85602d,CWE-915,scan-targets/shop-demo/app/server.py,ai,passed,generated,2026-12-06 23:50:18
+patch_19d0478192,VCNAPP_1796355381_85602d,CWE-250,scan-targets/shop-demo/k8s/shop.yaml,ai,passed,generated,2026-12-06 23:50:24
+patch_933d079146,VCNAPP_1796355381_85602d,UNKNOWN,backend/app/ai_api.py,ai,passed,generated,2026-12-06 23:50:27

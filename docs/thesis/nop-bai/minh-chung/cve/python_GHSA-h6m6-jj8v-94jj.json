@@ -1,0 +1,25 @@
+{
+ "key": "GHSA-h6m6-jj8v-94jj",
+ "cve": "CVE-2024-5225",
+ "cwe": "CWE-89",
+ "family": "sql",
+ "era": "old",
+ "changed_files": [
+  "litellm/proxy/proxy_server.py"
+ ],
+ "started": "15:03:19",
+ "status": "ok",
+ "seconds": 1987.7,
+ "alerts_kept": 590,
+ "alerts_total": 650,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": false,
+ "aegis_after_fix": false,
+ "aegis_after_fix_strict": false,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": []
+}

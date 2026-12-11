@@ -1,0 +1,26 @@
+{
+ "key": "GHSA-q5h6-49gg-2wfg",
+ "cve": "CVE-2020-36245",
+ "cwe": "CWE-94",
+ "family": "code",
+ "era": "old",
+ "changed_files": [
+  "GramAddict/version.py",
+  "setup.py"
+ ],
+ "started": "15:36:27",
+ "status": "ok",
+ "seconds": 748.9,
+ "alerts_kept": 157,
+ "alerts_total": 202,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": false,
+ "aegis_after_fix": false,
+ "aegis_after_fix_strict": false,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": []
+}

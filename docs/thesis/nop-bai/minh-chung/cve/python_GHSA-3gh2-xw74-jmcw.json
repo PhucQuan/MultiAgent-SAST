@@ -1,0 +1,179 @@
+{
+ "key": "GHSA-3gh2-xw74-jmcw",
+ "cve": "CVE-2020-9402",
+ "cwe": "CWE-89",
+ "family": "sql",
+ "era": "old",
+ "changed_files": [
+  "django/contrib/gis/db/models/aggregates.py",
+  "django/contrib/gis/db/models/functions.py"
+ ],
+ "started": "14:23:24",
+ "status": "ok",
+ "seconds": 2394.8,
+ "alerts_kept": 1626,
+ "alerts_total": 1695,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": true,
+ "aegis_after_fix": false,
+ "aegis_after_fix_strict": false,
+ "semgrep_hit": true,
+ "semgrep_hit_strict": true,
+ "semgrep_after_fix": true,
+ "matching_alerts": [
+  {
+   "file": "django/contrib/gis/db/models/aggregates.py",
+   "line": 22,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/aggregates.py",
+   "line": 32,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 53,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 88,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 107,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 115,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 132,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 138,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 169,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 188,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 196,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 283,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 290,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 315,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 349,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 364,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 370,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 408,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "django/contrib/gis/db/models/functions.py",
+   "line": 413,
+   "cwe": "CWE-89",
+   "engine": "semgrep",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  }
+ ]
+}

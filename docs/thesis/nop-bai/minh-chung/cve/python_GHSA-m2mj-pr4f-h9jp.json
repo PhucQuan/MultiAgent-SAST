@@ -1,0 +1,10 @@
+{
+ "key": "GHSA-m2mj-pr4f-h9jp",
+ "cve": "CVE-2023-48299",
+ "cwe": "CWE-22",
+ "family": "path",
+ "era": "old",
+ "changed_files": [],
+ "started": "10:40:09",
+ "status": "no_source_change"
+}

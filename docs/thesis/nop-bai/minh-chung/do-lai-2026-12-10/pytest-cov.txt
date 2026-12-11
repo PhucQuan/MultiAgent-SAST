@@ -1,0 +1,81 @@
+.......................................s................................ [ 79%]
+...................                                                      [100%]
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.10-final-0 _______________
+
+Name                                     Stmts   Miss  Cover
+------------------------------------------------------------
+aegis\__init__.py                            2      0   100%
+aegis\__main__.py                            2      2     0%
+aegis\autonomous\__init__.py                 3      0   100%
+aegis\autonomous\engine.py                 244     26    89%
+aegis\autonomous\graph.py                   73      0   100%
+aegis\ci\__init__.py                         2      0   100%
+aegis\ci\gitbot.py                          63     22    65%
+aegis\cli.py                                88     17    81%
+aegis\context\__init__.py                    0      0   100%
+aegis\context\sca.py                        88      5    94%
+aegis\db\__init__.py                         3      0   100%
+aegis\db\models.py                          99      0   100%
+aegis\db\store.py                          264    112    58%
+aegis\detect\__init__.py                     0      0   100%
+aegis\detect\codeql.py                      46     25    46%
+aegis\detect\polyglot.py                    83     16    81%
+aegis\detect\sarif.py                       23      0   100%
+aegis\detect\semgrep.py                     38     11    71%
+aegis\eval\__init__.py                       0      0   100%
+aegis\eval\metrics.py                       47      1    98%
+aegis\eval\owasp.py                         95     39    59%
+aegis\eval\run.py                           45      5    89%
+aegis\evidence\__init__.py                   0      0   100%
+aegis\evidence\builder.py                   89     10    89%
+aegis\evidence\slice.py                    108      9    92%
+aegis\hunt\__init__.py                       0      0   100%
+aegis\hunt\agent.py                         64      2    97%
+aegis\ir\__init__.py                         0      0   100%
+aegis\ir\models.py                          62      0   100%
+aegis\knowledge\__init__.py                  0      0   100%
+aegis\knowledge\agentgg.py                 100      8    92%
+aegis\knowledge\cwe.py                       8      0   100%
+aegis\llm\__init__.py                        0      0   100%
+aegis\llm\client.py                        175     33    81%
+aegis\pipeline.py                          233     59    75%
+aegis\remediate\__init__.py                  2      0   100%
+aegis\remediate\agent.py                   188     83    56%
+aegis\report.py                             35      0   100%
+aegis\skills\__init__.py                     2      0   100%
+aegis\skills\registry.py                   121     20    83%
+aegis\skills\synth.py                      148     24    84%
+aegis\spec\__init__.py                       0      0   100%
+aegis\spec\call_edges.py                    59     11    81%
+aegis\spec\emitter.py                       15      0   100%
+aegis\spec\taint_labeler.py                 27     14    48%
+aegis\spec\verifier.py                      36     13    64%
+aegis\trace\__init__.py                      4      0   100%
+aegis\trace\catalog.py                      41      3    93%
+aegis\trace\java_routes.py                 153     16    90%
+aegis\trace\routes.py                      166     19    89%
+aegis\trace\surface.py                     224     22    90%
+aegis\trace\verify.py                      108      6    94%
+aegis\triage\__init__.py                     0      0   100%
+aegis\triage\base.py                        50      2    96%
+aegis\triage\policy.py                      38      3    92%
+aegis\triage\strategies\__init__.py          0      0   100%
+aegis\triage\strategies\agent_tools.py     108     21    81%
+aegis\triage\strategies\cascade.py          23      0   100%
+aegis\triage\strategies\court.py            40      0   100%
+aegis\triage\strategies\pathgate.py         64      7    89%
+aegis\triage\strategies\simple.py           37      0   100%
+aegis\web\__init__.py                        0      0   100%
+aegis\web\chat.py                          221     31    86%
+aegis\web\legacy_report.py                  91      2    98%
+aegis\web\scan_service.py                  131      5    96%
+aegis\web\server.py                       1124    407    64%
+aegis\web\upload.py                         73     10    86%
+aegis\witness\__init__.py                    0      0   100%
+aegis\witness\shannon.py                    67     39    42%
+aegis\workdir.py                            32      2    94%
+------------------------------------------------------------
+TOTAL                                     5575   1162    79%
+Coverage JSON written to file docs/thesis/nop-bai/minh-chung/do-lai-2026-12-10/coverage.json
+90 passed, 1 skipped in 399.65s (0:06:39)

@@ -1,0 +1,42 @@
+{
+ "key": "GHSA-r4rv-85jg-w4mf",
+ "cve": "CVE-2026-59924",
+ "cwe": "CWE-22",
+ "family": "path",
+ "era": "new",
+ "changed_files": [
+  "src/mistune/directives/include.py"
+ ],
+ "started": "10:40:09",
+ "status": "ok",
+ "seconds": 1120.5,
+ "alerts_kept": 6,
+ "alerts_total": 6,
+ "triaged": 6,
+ "aegis_hit": true,
+ "aegis_hit_strict": true,
+ "aegis_hit_incl_unreviewed": true,
+ "aegis_after_fix": true,
+ "aegis_after_fix_strict": true,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": [
+  {
+   "file": "src/mistune/directives/include.py",
+   "line": 39,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "relpath được lấy từ parse_title(m) và có thể do người dùng kiểm soát. dest được tạo bằng os.path.join(os.path.dirname(source_file), relpath) rồi chỉ được chuẩn hóa bằng os.path.normpath, không có kiểm"
+  },
+  {
+   "file": "src/mistune/directives/include.py",
+   "line": 45,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "relpath được lấy từ directive markdown do người dùng kiểm soát, sau đó được nối với thư mục của source_file và chuẩn hóa bằng os.path.normpath. Không có kiểm tra nào đảm bảo dest nằm trong thư mục gốc"
+  }
+ ]
+}

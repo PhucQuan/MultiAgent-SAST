@@ -218,7 +218,8 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
         (d / "aegis-report.md").write_text(res["markdown"], encoding="utf-8")
         (d / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
         kept = sum(1 for _, v in items if v.label is not Label.FP)
-        job["result"] = {"summary": summary, "ai": {"requested": enable_ai, "enabled": enable_ai, "error": None},
+        job["result"] = {"summary": summary, "insights": _compute_insights(report),
+                         "ai": {"requested": enable_ai, "enabled": enable_ai, "error": None},
                          "workflow_metadata": report["workflow_summary"],
                          "counts": {"total": len(items), "kept": kept, "dropped": len(items) - kept,
                                     "traditional_alerts": sum(1 for f, _ in items if f.engine == "semgrep")}}
@@ -285,11 +286,61 @@ def _saved_jobs() -> list[dict]:
     return jobs
 
 
+_SEV_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
+
+
+def _compute_insights(report: dict) -> dict:
+    """Tóm tắt nhỏ của một báo cáo cho trang tổng quan: CWE và tệp nhiều lỗi nhất, ngôn ngữ. Bỏ cảnh báo đã loại."""
+    cwe_count: dict[str, int] = {}
+    file_rows: dict[str, dict] = {}
+    languages: dict[str, int] = {}
+    for f in report.get("findings", []):
+        if f.get("triage_status") == "suppressed":
+            continue
+        labels = (f.get("metadata") or {}).get("cwe") or []
+        cwe = str(labels[0]).split(":")[0].strip() if labels else ""
+        if cwe:
+            cwe_count[cwe] = cwe_count.get(cwe, 0) + 1
+        row = file_rows.setdefault(f.get("file") or "?", {"count": 0, "severity": "INFO"})
+        row["count"] += 1
+        sev = str(f.get("severity") or "INFO").upper()
+        if _SEV_ORDER.get(sev, 5) < _SEV_ORDER.get(row["severity"], 5):
+            row["severity"] = sev
+        lang = f.get("language")
+        if lang:
+            languages[lang] = languages.get(lang, 0) + 1
+    top_files = sorted(file_rows.items(), key=lambda kv: (_SEV_ORDER.get(kv[1]["severity"], 5), -kv[1]["count"]))[:8]
+    return {
+        "top_cwe": sorted(cwe_count.items(), key=lambda kv: -kv[1])[:6],
+        "top_files": [{"path": k, "count": v["count"], "severity": v["severity"].lower()} for k, v in top_files],
+        "languages": languages,
+    }
+
+
+def _insights_of(job: dict) -> dict | None:
+    """Đọc từ kết quả đã lưu; với lượt quét cũ chưa có thì tính một lần từ report.json rồi lưu lại."""
+    result = job.get("result")
+    if not result or job.get("status") != "completed":
+        return None
+    if "insights" not in result:
+        path = _dir(job["scan_id"]) / "report.json"
+        if not path.is_file():
+            return None
+        try:
+            result["insights"] = _compute_insights(json.loads(path.read_text(encoding="utf-8")))
+            _write(job["scan_id"], job)
+        except (OSError, ValueError):
+            return None
+    return result["insights"]
+
+
 def _scan_history_item(job: dict) -> dict:
     result = job.get("result") or {}
     summary = result.get("summary") or {}
     counts = result.get("counts") or {}
     return {
+        "by_triage": (result.get("workflow_metadata") or {}).get("triage_summary", {}),
+        "insights": _insights_of(job),
         "scan_id": job["scan_id"],
         "project_id": job.get("project_id") or _project_id(job["target"]),
         "started_at": job.get("started_at"),
@@ -707,6 +758,7 @@ def scan_results(sid: str):
         raise HTTPException(409, "Lượt quét chưa xong")
     report = json.loads((_dir(sid) / "report.json").read_text(encoding="utf-8"))
     return {"scan_id": sid, "project_id": job.get("project_id") or _project_id(job["target"]),
+            "project_name": job.get("project_name") or Path(job["target"]).name,
             "started_at": job.get("started_at"), "finished_at": job.get("finished_at"),
             "summary": report["summary"], "findings": report["findings"], "evidence_bundles": [],
             "triage_records": [], "repo_profile": {"target": job["target"], "timestamp": job["finished_at"]},

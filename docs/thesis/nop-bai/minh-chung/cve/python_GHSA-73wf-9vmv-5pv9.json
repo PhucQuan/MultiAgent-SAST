@@ -1,0 +1,25 @@
+{
+ "key": "GHSA-73wf-9vmv-5pv9",
+ "cve": "CVE-2026-62982",
+ "cwe": "CWE-78",
+ "family": "cmd",
+ "era": "new",
+ "changed_files": [
+  "glances/actions.py"
+ ],
+ "started": "13:38:21",
+ "status": "ok",
+ "seconds": 826.4,
+ "alerts_kept": 198,
+ "alerts_total": 231,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": false,
+ "aegis_after_fix": false,
+ "aegis_after_fix_strict": false,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": []
+}

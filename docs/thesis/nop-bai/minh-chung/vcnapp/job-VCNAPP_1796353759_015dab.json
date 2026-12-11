@@ -1,0 +1,1378 @@
+{
+ "scan_id": "VCNAPP_1796353759_015dab",
+ "status": "completed",
+ "started_at": "2026-12-04 10:09:19",
+ "finished_at": "2026-12-04 10:26:42",
+ "target": "D:\\aegis_work\\web_scans\\_uploads\\52e88a1026d54c4f9ba6a3120acba7bd\\src\\VCNAPP",
+ "project_id": "project_b87b990786ae1a1107a2f523",
+ "project_name": "VCNAPP",
+ "source": "Uploaded: VCNAPP.zip",
+ "enable_ai": true,
+ "language": null,
+ "progress": [
+  {
+   "stage": "upload",
+   "message": "Received VCNAPP.zip (71.5 MB).",
+   "level": "info",
+   "timestamp": "2026-12-04 10:09:19"
+  },
+  {
+   "stage": "upload",
+   "message": "Unpacked 1874 file(s), 96.3 MB in 6.4s.",
+   "level": "success",
+   "timestamp": "2026-12-04 10:09:19"
+  },
+  {
+   "stage": "queued",
+   "message": "Scan queued.",
+   "level": "info",
+   "timestamp": "2026-12-04 10:09:19"
+  },
+  {
+   "stage": "request",
+   "message": "Target: VCNAPP (1874 files). Language: python. Triage: evidence-grounded AI (S1).",
+   "level": "info",
+   "timestamp": "2026-12-04 10:09:20"
+  },
+  {
+   "stage": "detect",
+   "message": "Running Semgrep rules and the structural route proposal (call graph + taint sources).",
+   "level": "info",
+   "timestamp": "2026-12-04 10:09:20"
+  },
+  {
+   "stage": "detect",
+   "message": "Detection finished: 373 candidate(s) (58 semgrep, 315 trace).",
+   "level": "info",
+   "timestamp": "2026-12-04 10:10:02",
+   "findings": 373
+  },
+  {
+   "stage": "detect",
+   "message": "Call graph: 134 files, 919 resolved calls, 6800 unresolved. Route candidates: 323.",
+   "level": "info",
+   "timestamp": "2026-12-04 10:10:02"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-79: 131",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:10:02"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-22: 107",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:10:02"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-89: 50",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:10:02"
+  },
+  {
+   "stage": "detect",
+   "message": "  unknown: 37",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:10:02"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-918: 13",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:10:02"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-939: 12",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:10:02"
+  },
+  {
+   "stage": "evidence",
+   "message": "Building evidence packs for 373 candidate(s).",
+   "level": "info",
+   "timestamp": "2026-12-04 10:10:02"
+  },
+  {
+   "stage": "evidence",
+   "message": "Evidence packs ready: 373.",
+   "level": "info",
+   "timestamp": "2026-12-04 10:10:15"
+  },
+  {
+   "stage": "triage",
+   "message": "Triage: the model must cite real code before it may dismiss a finding.",
+   "level": "info",
+   "timestamp": "2026-12-04 10:10:15"
+  },
+  {
+   "stage": "triage",
+   "message": "[1/373] CWE-939 agent/orgsma_agent.py:95 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:10:23",
+   "triaged": 1,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[2/373] unknown backend/app/adapters/defectdojo.py:32 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:10:26",
+   "triaged": 2,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[3/373] CWE-939 agent/orgsma_agent.py:82 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:10:27",
+   "triaged": 3,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[4/373] unknown backend/app/adapters/defectdojo.py:86 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:10:31",
+   "triaged": 4,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[5/373] CWE-939 backend/app/adapters/defectdojo.py:43 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:10:37",
+   "triaged": 5,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[6/373] CWE-939 backend/app/adapters/defectdojo.py:114 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:10:42",
+   "triaged": 6,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[7/373] unknown backend/app/ai_api.py:73 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:10:46",
+   "triaged": 7,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[8/373] unknown backend/app/ai_api.py:103 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:10:53",
+   "triaged": 8,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[9/373] unknown backend/app/ai_api.py:89 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:10:55",
+   "triaged": 9,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[10/373] unknown backend/app/alerts.py:74 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:10:58",
+   "triaged": 10,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[11/373] unknown backend/app/ai_api.py:118 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:10:59",
+   "triaged": 11,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[12/373] unknown backend/app/main.py:1621 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:11:01",
+   "triaged": 12,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[13/373] CWE-327 backend/app/explorer.py:140 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:11:03",
+   "triaged": 13,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[14/373] unknown backend/app/models.py:46 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:04",
+   "triaged": 14,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[15/373] unknown backend/app/models.py:91 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:06",
+   "triaged": 15,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[16/373] unknown backend/app/models.py:116 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:08",
+   "triaged": 16,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[17/373] unknown backend/app/models.py:132 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:10",
+   "triaged": 17,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[18/373] unknown backend/app/models.py:170 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:15",
+   "triaged": 18,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[19/373] unknown backend/app/models.py:191 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:19",
+   "triaged": 19,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[20/373] unknown backend/app/models.py:217 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:28",
+   "triaged": 20,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[21/373] unknown backend/app/models.py:229 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:30",
+   "triaged": 21,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[22/373] unknown backend/app/models.py:244 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:34",
+   "triaged": 22,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[23/373] unknown backend/app/models.py:60 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:35",
+   "triaged": 23,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[24/373] unknown backend/app/models.py:263 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:38",
+   "triaged": 24,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[25/373] unknown backend/app/models.py:274 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:38",
+   "triaged": 25,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[26/373] unknown backend/app/models.py:307 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:40",
+   "triaged": 26,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[27/373] unknown backend/app/models.py:291 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:42",
+   "triaged": 27,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[28/373] unknown backend/app/models.py:334 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:42",
+   "triaged": 28,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[29/373] unknown backend/app/models.py:350 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:45",
+   "triaged": 29,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[30/373] unknown backend/app/models.py:364 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:46",
+   "triaged": 30,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[31/373] unknown backend/app/models.py:378 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:48",
+   "triaged": 31,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[32/373] unknown backend/app/models.py:414 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:48",
+   "triaged": 32,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[33/373] unknown backend/app/models.py:436 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:50",
+   "triaged": 33,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[34/373] unknown backend/app/ops_api.py:25 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:53",
+   "triaged": 34,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[35/373] unknown backend/app/models.py:454 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:53",
+   "triaged": 35,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[36/373] unknown backend/app/radar.py:51 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:11:56",
+   "triaged": 36,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[37/373] unknown backend/migrations/versions/0001_baseline.py:39 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:12:02",
+   "triaged": 37,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[38/373] CWE-706 backend/app/tasks.py:170 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:12:02",
+   "triaged": 38,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[39/373] unknown deploy/audit/collector.py:95 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:12:05",
+   "triaged": 39,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[40/373] unknown deploy/audit/collector.py:101 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:12:11",
+   "triaged": 40,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[41/373] CWE-352 labs/kubernetes-goat/infrastructure/health-check/views/index.html:31 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:12:15",
+   "triaged": 41,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[42/373] CWE-939 deploy/audit/collector.py:88 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:12:16",
+   "triaged": 42,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[43/373] CWE-489 labs/kubernetes-goat/infrastructure/info-app/app.py:11 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:12:18",
+   "triaged": 43,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[44/373] unknown labs/kubernetes-goat/infrastructure/users-repo/app.py:16 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:12:20",
+   "triaged": 44,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[45/373] CWE-668 labs/kubernetes-goat/infrastructure/info-app/app.py:11 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:12:24",
+   "triaged": 45,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[46/373] unknown labs/kubernetes-goat/platforms/aws-setup/aws-kind-ec2-cdk/aws_kind_ec2_cdk/aws_kind_ec2_cdk_stack.py:12 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:12:26",
+   "triaged": 46,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[47/373] unknown labs/kubernetes-goat/infrastructure/users-repo/app.py:16 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:12:27",
+   "triaged": 47,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[48/373] CWE-915 scan-targets/shop-demo/app/server.py:24 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:12:28",
+   "triaged": 48,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[49/373] CWE-704 scan-targets/shop-demo/app/server.py:24 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:12:30",
+   "triaged": 49,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[50/373] CWE-489 scan-targets/shop-demo/app/server.py:34 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:12:31",
+   "triaged": 50,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[51/373] CWE-668 scan-targets/shop-demo/app/server.py:34 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:12:34",
+   "triaged": 51,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[52/373] CWE-939 scripts/load_wazuh_sample.py:30 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:12:42",
+   "triaged": 52,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[53/373] CWE-939 scripts/hubble_to_orgsma.py:112 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:12:45",
+   "triaged": 53,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[54/373] CWE-939 scripts/load_wazuh_sample.py:37 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:12:50",
+   "triaged": 54,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[55/373] CWE-939 scripts/sync-wazuh-to-defectdojo.py:32 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:13:33",
+   "triaged": 55,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[56/373] CWE-939 scripts/sync-wazuh-to-defectdojo.py:51 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:14:04",
+   "triaged": 56,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[57/373] CWE-939 test_endpoints.py:9 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 57,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[58/373] CWE-22 backend/app/main.py:1132 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 58,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[59/373] CWE-79 backend/app/ai_api.py:71 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 59,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[60/373] CWE-79 backend/app/ai_api.py:81 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 60,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[61/373] CWE-79 backend/app/ai_api.py:97 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 61,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[62/373] CWE-79 backend/app/ai_api.py:112 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 62,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[63/373] CWE-79 backend/app/cluster_api.py:163 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 63,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[64/373] CWE-79 backend/app/cluster_api.py:185 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 64,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[65/373] CWE-22 backend/app/cluster_api.py:198 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 65,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[66/373] CWE-79 backend/app/cluster_api.py:203 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 66,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[67/373] CWE-79 backend/app/cluster_api.py:217 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 67,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[68/373] CWE-79 backend/app/cluster_results_api.py:113 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 68,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[69/373] CWE-79 backend/app/cluster_results_api.py:171 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 69,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[70/373] CWE-79 backend/app/control_scan.py:57 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 70,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[71/373] CWE-79 backend/app/control_scan.py:66 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 71,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[72/373] CWE-79 backend/app/control_scan.py:117 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 72,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[73/373] CWE-79 backend/app/control_scan.py:143 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 73,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[74/373] CWE-79 backend/app/control_scan.py:149 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 74,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[75/373] CWE-79 backend/app/control_scan.py:171 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 75,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[76/373] CWE-79 backend/app/findings_api.py:56 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 76,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[77/373] CWE-79 backend/app/findings_api.py:76 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 77,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[78/373] CWE-79 backend/app/governance_api.py:51 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 78,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[79/373] CWE-79 backend/app/governance_api.py:65 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 79,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[80/373] CWE-79 backend/app/governance_api.py:93 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 80,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[81/373] CWE-79 backend/app/governance_api.py:120 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 81,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[82/373] CWE-79 backend/app/governance_api.py:139 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 82,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[83/373] CWE-79 backend/app/governance_api.py:149 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 83,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[84/373] CWE-79 backend/app/governance_api.py:178 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 84,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[85/373] CWE-79 backend/app/governance_api.py:203 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 85,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[86/373] CWE-79 backend/app/main.py:236 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 86,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[87/373] CWE-79 backend/app/main.py:245 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 87,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[88/373] CWE-79 backend/app/main.py:253 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 88,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[89/373] CWE-22 backend/app/main.py:290 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 89,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[90/373] CWE-79 backend/app/main.py:306 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 90,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[91/373] CWE-22 backend/app/main.py:344 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 91,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[92/373] CWE-79 backend/app/main.py:360 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 92,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[93/373] CWE-22 backend/app/main.py:397 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 93,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[94/373] CWE-79 backend/app/main.py:413 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 94,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[95/373] CWE-22 backend/app/main.py:450 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 95,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[96/373] CWE-79 backend/app/main.py:466 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 96,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[97/373] CWE-22 backend/app/main.py:503 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 97,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[98/373] CWE-79 backend/app/main.py:519 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 98,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[99/373] CWE-79 backend/app/main.py:549 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 99,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[100/373] CWE-79 backend/app/main.py:558 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 100,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[101/373] CWE-79 backend/app/main.py:566 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 101,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[102/373] CWE-79 backend/app/main.py:588 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 102,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[103/373] CWE-79 backend/app/main.py:606 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 103,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[104/373] CWE-79 backend/app/main.py:616 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 104,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[105/373] CWE-79 backend/app/main.py:646 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 105,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[106/373] CWE-79 backend/app/main.py:855 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 106,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[107/373] CWE-79 backend/app/main.py:887 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 107,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[108/373] CWE-79 backend/app/main.py:924 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 108,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[109/373] CWE-79 backend/app/main.py:939 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 109,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[110/373] CWE-22 backend/app/main.py:1133 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 110,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[111/373] CWE-22 backend/app/main.py:1134 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 111,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[112/373] CWE-79 backend/app/main.py:1291 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 112,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[113/373] CWE-79 backend/app/main.py:1330 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 113,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[114/373] CWE-79 backend/app/main.py:1338 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 114,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[115/373] CWE-79 backend/app/main.py:1345 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 115,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[116/373] CWE-79 backend/app/main.py:1382 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 116,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[117/373] CWE-79 backend/app/main.py:1403 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 117,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[118/373] CWE-79 backend/app/main.py:1460 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 118,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[119/373] CWE-79 backend/app/main.py:1532 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 119,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[120/373] CWE-79 backend/app/main.py:1554 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 120,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[121/373] CWE-79 backend/app/main.py:1686 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 121,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[122/373] CWE-79 backend/app/main.py:1696 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 122,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[123/373] CWE-79 backend/app/main.py:1727 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 123,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[124/373] CWE-79 backend/app/main.py:1769 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 124,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[125/373] CWE-79 backend/app/main.py:1848 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 125,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[126/373] CWE-79 backend/app/ops_api.py:57 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 126,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[127/373] CWE-79 backend/app/ops_api.py:75 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 127,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[128/373] CWE-79 backend/app/ops_api.py:105 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 128,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[129/373] CWE-79 backend/app/ops_api.py:115 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:09",
+   "triaged": 129,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[130/373] CWE-79 backend/app/pipeline_api.py:97 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:10",
+   "triaged": 130,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[131/373] CWE-79 backend/app/pipeline_api.py:103 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:10",
+   "triaged": 131,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[132/373] CWE-79 backend/app/pipeline_api.py:111 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:10",
+   "triaged": 132,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[133/373] CWE-79 backend/app/pipeline_api.py:444 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:10",
+   "triaged": 133,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[134/373] CWE-79 backend/app/pipeline_api.py:514 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:10",
+   "triaged": 134,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[135/373] CWE-79 backend/app/pipeline_api.py:557 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:14:10",
+   "triaged": 135,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[136/373] CWE-79 backend/tests/test_alerts.py:102 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:10",
+   "triaged": 136,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[137/373] CWE-79 backend/tests/test_defectdojo_sync.py:32 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:13",
+   "triaged": 137,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[138/373] CWE-79 backend/tests/test_defectdojo_sync.py:47 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:13",
+   "triaged": 138,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[139/373] CWE-939 scripts/sync-wazuh-to-defectdojo.py:105 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:14:15",
+   "triaged": 139,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[140/373] CWE-79 backend/tests/test_defectdojo_sync.py:62 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:16",
+   "triaged": 140,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[141/373] CWE-79 backend/tests/test_defectdojo_sync.py:54 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:17",
+   "triaged": 141,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[142/373] CWE-79 backend/tests/test_defectdojo_sync.py:63 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:21",
+   "triaged": 142,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[143/373] CWE-79 backend/tests/test_wazuh_sync.py:52 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:22",
+   "triaged": 143,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[144/373] CWE-79 backend/tests/test_wazuh_sync.py:65 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:26",
+   "triaged": 144,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[145/373] CWE-79 backend/tests/test_wazuh_sync.py:71 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:31",
+   "triaged": 145,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[146/373] CWE-79 backend/tests/test_wazuh_sync.py:68 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:32",
+   "triaged": 146,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[147/373] CWE-79 backend/tests/test_wazuh_sync.py:75 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:34",
+   "triaged": 147,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[148/373] CWE-79 backend/tests/test_wazuh_sync.py:74 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:36",
+   "triaged": 148,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[149/373] CWE-89 scan-targets/shop-demo/app/server.py:24 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:14:39",
+   "triaged": 149,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[150/373] CWE-79 scan-targets/shop-demo/app/server.py:25 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:14:52",
+   "triaged": 150,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "[373/373] CWE-22 scripts/load_wazuh_sample.py:72 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:26:41",
+   "triaged": 373,
+   "total": 373
+  },
+  {
+   "stage": "triage",
+   "message": "Triage finished: 93 kept, 280 dismissed.",
+   "level": "info",
+   "timestamp": "2026-12-04 10:26:41",
+   "triaged": 373,
+   "total": 373
+  },
+  {
+   "stage": "complete",
+   "message": "Done: 373 finding(s), 93 kept, 280 dismissed. Reports written (SARIF, Markdown, JSON).",
+   "level": "success",
+   "timestamp": "2026-12-04 10:26:42"
+  }
+ ],
+ "result": {
+  "summary": {
+   "target": "D:\\aegis_work\\web_scans\\_uploads\\52e88a1026d54c4f9ba6a3120acba7bd\\src\\VCNAPP",
+   "duration_seconds": 1042.03,
+   "files_scanned": 134,
+   "total_vulnerabilities": 93,
+   "by_severity": {
+    "critical": 3,
+    "high": 67,
+    "medium": 23,
+    "low": 0
+   },
+   "errors": []
+  },
+  "ai": {
+   "requested": true,
+   "enabled": true,
+   "error": null
+  },
+  "workflow_metadata": {
+   "scan_profile": "aegis-v3",
+   "framework_hints": [],
+   "triage_summary": {
+    "confirmed": 15,
+    "needs-review": 75,
+    "likely": 3,
+    "suppressed": 280
+   },
+   "route_summary": {
+    "evidence-grounded-triage": 373
+   },
+   "scan_engine_requested": "semgrep",
+   "scan_engine_used": "semgrep+trace-routes",
+   "scan_fallback": false,
+   "rule_profile": "semgrep-oss-full",
+   "skipped": {}
+  },
+  "counts": {
+   "total": 373,
+   "kept": 93,
+   "dropped": 280,
+   "traditional_alerts": 58
+  }
+ },
+ "error": null
+}

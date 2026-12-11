@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { Markdown } from "@/components/copilot/markdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { KnowledgeGraphView } from "@/components/pages/knowledge-graph-view";
 import {
   askCopilot,
   getAutonomousRun,
@@ -35,12 +36,17 @@ import {
   startAutonomousUploadRun,
   stopAutonomousRun,
   type AutonomousAgentStep,
+  type AutonomousGraphState,
   type AutonomousRunState,
   type AutonomousRunSummary,
   type BackendProject,
   type CopilotCitation,
+  type KgNode,
   type SkillPackSummary,
 } from "@/lib/aegis-api";
+
+/** Thời gian hiện tại tính bằng mili giây; để ở mức module cho các hàm xử lý sự kiện dùng. */
+const stamp = () => Date.now();
 
 interface AutonomousAgentPageProps {
   projects: BackendProject[];
@@ -96,6 +102,10 @@ const AGENT_TAG: Record<string, { label: string; tone: string }> = {
   graph: {
     label: "GRAPH",
     tone: "border-[#d97706]/30 bg-[#d97706]/10 text-[#b45309] dark:text-[#fbbf24]",
+  },
+  investigator: {
+    label: "INVESTIGATOR",
+    tone: "border-[#7a5af8]/30 bg-[#7a5af8]/10 text-[#5925dc] dark:text-[#a48afb]",
   },
   stop: { label: "STOP", tone: "border-[#079455]/30 bg-[#079455]/10 text-[#079455]" },
   reporter: { label: "REPORT", tone: "border-[#079455]/30 bg-[#079455]/10 text-[#079455]" },
@@ -265,7 +275,7 @@ export function AutonomousAgentPage({
     };
   }, []);
 
-  const attachStream = (runId: string) => {
+  function attachStream(runId: string) {
     if (typeof EventSource === "undefined") return;
     const es = new EventSource(getAutonomousStreamUrl(runId));
     streamRef.current = es;
@@ -290,13 +300,13 @@ export function AutonomousAgentPage({
     es.onerror = () => {
       es.close();
     };
-  };
+  }
 
   const askScan = async (overridePrompt?: string) => {
     const text = (overridePrompt ?? prompt).trim();
     if (!text) return;
     const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const userTurn: QuickChatTurn = { id: `u-${Date.now()}`, role: "user", content: text, ts };
+    const userTurn: QuickChatTurn = { id: `u-${stamp()}`, role: "user", content: text, ts };
     setChatTurns((curr) => [...curr, userTurn]);
     setPrompt("");
     setActiveTab("chat");
@@ -312,7 +322,7 @@ export function AutonomousAgentPage({
       setChatTurns((curr) => [
         ...curr,
         {
-          id: `a-${Date.now()}`,
+          id: `a-${stamp()}`,
           role: "assistant",
           content: reply.reply,
           citations: reply.citations,
@@ -863,12 +873,69 @@ export function AutonomousAgentPage({
             <div className="min-h-[540px] p-5">
               {graph ? (
                 <div className="mx-auto max-w-4xl space-y-4">
-                  <div className="grid grid-cols-4 divide-x divide-border rounded border border-border bg-surface-muted/50 text-center">
+                  <div className="grid grid-cols-3 divide-x divide-border rounded border border-border bg-surface-muted/50 text-center sm:grid-cols-6">
                     <Stat label="Goals" value={`${graph.counts.goals_met}/${graph.counts.goals}`} />
-                    <Stat label="Assets" value={graph.counts.assets} />
+                    <Stat label="Graph nodes" value={graph.counts.nodes ?? 0} />
+                    <Stat label="Graph edges" value={graph.counts.edges ?? 0} />
                     <Stat label="Intents" value={graph.counts.intents} />
                     <Stat label="Findings" value={graph.counts.findings} />
+                    <Stat label="Coverage rows" value={graph.coverage?.counts.total ?? 0} />
                   </div>
+
+                  <div>
+                    <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Knowledge Graph
+                    </h3>
+                    <KnowledgeGraphView
+                      nodes={graph.graph?.nodes ?? []}
+                      edges={graph.graph?.edges ?? []}
+                      truncated={graph.graph?.truncated}
+                    />
+                  </div>
+
+                  {graph.lineage && graph.lineage.nodes.length > 0 && <LineageSection lineage={graph.lineage} todo={graph.todo ?? []} />}
+
+                  {graph.coverage && graph.coverage.rows.length > 0 && (
+                    <div>
+                      <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Coverage Ledger
+                      </h3>
+                      <div className="mb-2 flex flex-wrap gap-1.5 text-[10.5px]">
+                        {Object.entries(graph.coverage.counts)
+                          .filter(([k, v]) => k !== "total" && v > 0)
+                          .map(([k, v]) => (
+                            <span key={k} className="rounded border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-muted-foreground">
+                              {k.replaceAll("_", " ")}: {v}
+                            </span>
+                          ))}
+                      </div>
+                      <div className="max-h-72 divide-y divide-border overflow-y-auto rounded border border-border">
+                        {graph.coverage.rows.slice(0, 60).map((row) => (
+                          <div key={`${row.surface}-${row.risk_area}`} className="px-3.5 py-2 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate font-mono text-[11px] font-semibold text-foreground">
+                                {row.surface} <span className="text-muted-foreground">· {row.risk_area}</span>
+                              </span>
+                              <span
+                                className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase ${
+                                  row.outcome === "needs_follow_up"
+                                    ? "border-[#d97706]/30 bg-[#d97706]/10 text-[#b45309]"
+                                    : row.outcome === "reported"
+                                      ? "border-[#d92d20]/30 bg-[#d92d20]/10 text-[#d92d20]"
+                                      : "border-[#079455]/30 bg-[#079455]/10 text-[#079455]"
+                                }`}
+                              >
+                                {row.outcome.replaceAll("_", " ")}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11.5px] text-muted-foreground">
+                              {row.evidence} <span className="font-mono text-[10px]">({row.source})</span>
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div>
                     <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -910,6 +977,11 @@ export function AutonomousAgentPage({
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-mono text-[11px] font-semibold text-foreground">
                               {i.kind} {i.worker ? `· ${i.worker}` : ""}
+                              {i.decided_by && (
+                                <span className="ml-1.5 rounded border border-border bg-surface-muted px-1 py-0.5 text-[9px] font-normal uppercase text-muted-foreground">
+                                  {i.decided_by === "llm" ? "chosen by LLM" : "rule order"}
+                                </span>
+                              )}
                             </span>
                             <span className="font-mono text-[10px] uppercase text-muted-foreground">
                               {i.status}
@@ -918,6 +990,9 @@ export function AutonomousAgentPage({
                           <p className="mt-0.5 text-[11.5px] text-muted-foreground">
                             {i.result_summary || i.description}
                           </p>
+                          {i.rationale && (
+                            <p className="mt-0.5 text-[11px] italic text-muted-foreground">Why: {i.rationale}</p>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -1058,6 +1133,59 @@ function EmptyPane({ text }: { text: string }) {
     <div className="flex h-[460px] flex-col items-center justify-center text-center text-muted-foreground">
       <Terminal strokeWidth={1.5} className="h-6 w-6 opacity-60" />
       <p className="mt-2 max-w-sm text-xs">{text}</p>
+    </div>
+  );
+}
+
+/** Chuỗi tiến trình của đợt chạy: mục tiêu sinh ra intent, intent sinh ra sự kiện và cảnh báo; kèm todolist nhiều vòng của planner. */
+function LineageSection({
+  lineage,
+  todo,
+}: {
+  lineage: NonNullable<AutonomousGraphState["lineage"]>;
+  todo: NonNullable<AutonomousGraphState["todo"]>;
+}) {
+  const byId = new Map(lineage.nodes.map((n) => [n.id, n]));
+  const out = (src: string, kind: string) =>
+    lineage.edges.filter((e) => e.src === src && e.kind === kind).map((e) => byId.get(e.dst)).filter((n): n is KgNode => !!n);
+  const goals = lineage.nodes.filter((n) => n.kind === "goal");
+  return (
+    <div>
+      <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Exploration lineage</h3>
+      {todo.length > 0 && (
+        <ul className="mb-2 space-y-0.5 rounded border border-border bg-surface-muted/50 px-3 py-2 text-[11.5px]">
+          <li className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Planner todolist (kept across wake-ups)</li>
+          {todo.map((t, i) => (
+            <li key={i} className={t.status === "done" ? "text-muted-foreground line-through" : "text-foreground"}>
+              {t.status === "done" ? "✓" : "○"} {t.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="divide-y divide-border rounded border border-border text-xs">
+        {goals.map((g) => {
+          const intents = out(g.id, "spawns");
+          return (
+            <div key={g.id} className="px-3.5 py-2">
+              <p className="font-semibold text-foreground">{g.label}</p>
+              {intents.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground">No intent issued for this goal.</p>
+              ) : (
+                intents.map((it) => {
+                  const yielded = out(it.id, "yields");
+                  const facts = yielded.filter((n) => n.kind === "fact").length;
+                  const finds = yielded.filter((n) => n.kind === "finding").length;
+                  return (
+                    <p key={it.id} className="ml-3 mt-0.5 font-mono text-[11px] text-muted-foreground">
+                      └ {it.label} → {facts} fact(s), {finds} finding(s)
+                    </p>
+                  );
+                })
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

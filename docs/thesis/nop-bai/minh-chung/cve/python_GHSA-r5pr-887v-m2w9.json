@@ -1,0 +1,10 @@
+{
+ "key": "GHSA-r5pr-887v-m2w9",
+ "cve": "CVE-2026-32722",
+ "cwe": "CWE-79",
+ "family": "xss",
+ "era": "new",
+ "changed_files": [],
+ "started": "11:52:03",
+ "status": "no_source_change"
+}

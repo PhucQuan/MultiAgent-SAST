@@ -1,0 +1,2 @@
+docker compose config exit 0
+Docker version 29.8.0, build 88096ef

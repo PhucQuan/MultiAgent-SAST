@@ -1,0 +1,10 @@
+{
+ "key": "GHSA-59g6-v3vg-f7wc",
+ "cve": "CVE-2026-28438",
+ "cwe": "CWE-89",
+ "family": "sql",
+ "era": "new",
+ "changed_files": [],
+ "started": "15:36:27",
+ "status": "no_source_change"
+}

@@ -1,5 +1,8 @@
 # BÁO CÁO TỔNG KẾT ĐỒ ÁN
 
+> **Ghi chú đối chiếu (10/12/2026):** số liệu trong tệp này đã được đối chiếu với minh chứng ở `docs/thesis/nop-bai/minh-chung/` (xem `so-lieu/BANG-DOI-CHIEU.md`). Bản nộp chính thức là tệp `.docx` cùng tên.
+
+
 ## ĐỀ TÀI: AEGIS-SAST — HỆ THỐNG PHÂN TÍCH MÃ NGUỒN TĨNH ĐA NGÔN NGỮ KẾT HỢP ĐA TÁC TỬ AI GIẢM BÁO NHẦM VÀ TỰ ĐỘNG ĐỀ XUẤT BẢN VÁ BẢO MẬT
 
 **Nhóm thực hiện:** [Họ tên thành viên 1], [Họ tên thành viên 2], [Họ tên thành viên 3]  
@@ -15,7 +18,7 @@ Phân tích mã nguồn tĩnh (Static Application Security Testing — SAST) là
 
 Đề tài xây dựng **Aegis-SAST** — một nền tảng phân tích mã nguồn tĩnh lai đa tầng kết hợp phân tích cấu trúc chương trình (cây cú pháp trừu tượng AST và đồ thị lời gọi liên tệp) với mô hình ngôn ngữ lớn (LLM) có kiểm chứng bằng chứng thực tế. Hệ thống đạt được bốn kết quả chính:
 1. **Giảm mạnh báo nhầm và nâng cao độ phủ có kiểm chứng định lượng:** Trên tập kiểm thử độc lập của **OWASP Benchmark Python (887 tình huống)**, Aegis-SAST đạt **Precision 85,9%**, **Recall 98,1%**, **F1 0,916** (chạy tái lập **0,917**) và **OWASP Score +88,9%** — giảm **65,3%** báo nhầm so với Semgrep dùng cùng bộ luật (từ 150 xuống 52 ca) trong khi tăng Recall từ 32,3% lên 98,1%. Trên **OWASP Benchmark Java (1.931 tình huống)**, hệ thống đạt **F1 0,840** và **OWASP Score +60,2%**.
-2. **Mở rộng phân tích đa ngôn ngữ bằng Semgrep AST & Taint-mode:** Bên cạnh lõi phân tích sâu cho Python và Java, hệ thống mở rộng hỗ trợ **12 nhóm ngôn ngữ & hạ tầng** (Python, Java/Kotlin, TypeScript/React, JavaScript/Node.js, Go, PHP, C, C++, C#, Ruby, Rust, Dockerfile/Kubernetes/Terraform cùng bộ dò khóa bí mật) với tổng cộng **378 luật AST/Taint** tự động chọn lọc theo thành phần ngôn ngữ của từng dự án.
+2. **Mở rộng phân tích đa ngôn ngữ bằng Semgrep AST & Taint-mode:** Bên cạnh lõi phân tích sâu cho Python và Java, hệ thống mở rộng hỗ trợ **12 nhóm ngôn ngữ & hạ tầng** (Python, Java/Kotlin, TypeScript/React, JavaScript/Node.js, Go, PHP, C, C++, C#, Ruby, Rust, Dockerfile/Kubernetes/Terraform cùng bộ dò khóa bí mật) với tổng cộng **447 luật AST/Taint** tự động chọn lọc theo thành phần ngôn ngữ của từng dự án.
 3. **Vòng lặp tự động vá lỗi có kiểm chứng (Verified Human-in-the-Loop Remediation):** Mô hình LLM sinh bản vá tối giản có cấu trúc, đi qua **Cổng kiểm chứng hai lớp** (kiểm tra cú pháp AST và xác minh loại bỏ mẫu lỗ hổng) trước khi cho phép người dùng duyệt để tự động tạo nhánh Git riêng (`aegis-fix/*`), ghi nhận commit hoặc mở Pull Request trên GitHub.
 4. **Nền tảng Web Enterprise hoàn chỉnh tích hợp Đa tác tử tự trị:** Tích hợp kiến trúc đa tác tử điều phối bằng Đồ thị tri thức chia sẻ (Knowledge Graph) cùng **208 bộ kỹ năng bảo mật**, cơ sở dữ liệu quan hệ tập trung và giao diện Web 9 phân hệ hỗ trợ đầy đủ chế độ Sáng/Tối.
 
@@ -78,7 +81,7 @@ Thay vì chạy một chuỗi lệnh cố định hoặc hỏi đáp AI một l�
 | Tầng kiến trúc | Vai trò và các thành phần chính |
 |---|---|
 | **Tầng 1 — Tiếp nhận & Định hình (Ingestion & Profiling)** | Tiếp nhận mã nguồn từ 4 kênh: tải tệp nén `.zip` (có bảo vệ chống zip-slip và giới hạn dung lượng), sao chép nông kho Git công khai (`https://`, tắt hook thực thi), dán đoạn mã nhanh, hoặc thư mục cục bộ / Webhook CI/CD. Tự động định hình 12 nhóm ngôn ngữ và lọc sớm thư mục kiểm thử. |
-| **Tầng 2 — Lõi Phân tích lai đa tầng (Hybrid Analysis Engine)** | Kết hợp **378 luật Semgrep AST & Taint-mode** (335 luật Python + 43 luật đa ngôn ngữ cho Java, JS/TS/React, Go, PHP, C/C++, C#, Ruby, Rust, Dockerfile/K8s/Terraform), bộ đề cử tuyến đồ thị lời gọi Python/Tree-sitter Java, bộ dò khóa bí mật, và tầng **Evidence-Grounded AI Triage** chạy song song 6 luồng ưu tiên lỗi Nghiêm trọng/Cao. |
+| **Tầng 2 — Lõi Phân tích lai đa tầng (Hybrid Analysis Engine)** | Kết hợp **447 luật Semgrep AST & Taint-mode** (335 luật Python + 43 luật đa ngôn ngữ cho Java, JS/TS/React, Go, PHP, C/C++, C#, Ruby, Rust, Dockerfile/K8s/Terraform), bộ đề cử tuyến đồ thị lời gọi Python/Tree-sitter Java, bộ dò khóa bí mật, và tầng **Evidence-Grounded AI Triage** chạy song song 6 luồng ưu tiên lỗi Nghiêm trọng/Cao. |
 | **Tầng 3 — Lõi Khắc phục, Đa tác tử & Lưu trữ (Remediation, Agent & DB)** | Bộ sinh bản vá LLM chạy nền song song (hỗ trợ sửa toàn bộ lỗi có thanh tiến độ trực tiếp), Cổng kiểm chứng hai lớp, Git/PR Automation Bot, Hệ đa tác tử Đồ thị tri thức, và **CSDL quan hệ SQLAlchemy (8 bảng)** dùng chung (SQLite mặc định, chuyển đổi sang PostgreSQL khi chạy Docker Compose) xuất đủ chuẩn **SARIF 2.1.0, Markdown, JSON và `.patch`**. |
 | **Tầng 4 — Giao diện Web Enterprise (Next.js Dashboard)** | Gồm 9 phân hệ đồng bộ: Tổng quan an ninh (Security Overview), Tác tử tự trị (Autonomous Agent), Quản trị lỗ hổng (Issues & Triage), Quét mã nguồn (Code Scanner), Trình duyệt mã nguồn (Source Explorer), Trung tâm CI/CD & Duyệt bản vá AI (CI/CD & Auto-Fix PR), Báo cáo kiểm toán (Audit Reports), Quản lý thành viên & phân quyền RBAC (Team & Access), và Cài đặt (Settings). |
 
@@ -160,7 +163,7 @@ Thử nghiệm quét dự án thực tế đa ngôn ngữ **VCNAPP** (71,5 MB, 1
 | Tiêu chí đo thực tế trên VCNAPP | Trước mở rộng Polyglot (chỉ Python, 2 luồng) | Bản hoàn thiện cuối (Polyglot 12 ngôn ngữ, 6 luồng) | Cải thiện |
 |---|---:|---:|---|
 | Số tệp mã nguồn phân tích được | 134 tệp | **287 tệp** (134 Python, 80 TS, 58 IaC, 13 JS, 2 Go) | **+114,2% độ phủ** |
-| Thời gian quét toàn trình + AI Triage | Hơn 600 giây | **73,7 giây** | **Nhanh hơn ~8 lần** |
+| Thời gian quét toàn trình + AI Triage | 1.042 đến 1.302 giây (134 tệp Python, 373 ứng viên) | **69,26 giây** (lõi quét) | **Khối lượng khác nhau, không so trực tiếp** (hai lượt trước: 1.042 và 1.302 giây trên 134 tệp Python, 373 ứng viên) |
 | Nhiễu unit-test loại bỏ tự động | 0 | **54 cảnh báo nhiễu** | Giảm tải tức thì |
 | Báo nhầm được AI loại bỏ có bằng chứng | Chưa tách rõ | **41 cảnh báo** (`Suppressed`) | Giảm công sức rà soát |
 | Số lỗ hổng actionable phát hiện được | 93 (3 Nghiêm trọng) | **300 (39 Nghiêm trọng, 201 Cao, 57 Trung bình, 3 Thấp)** | Bắt thêm **36 lỗi Nghiêm trọng** ở Go, React, K8s, Docker |

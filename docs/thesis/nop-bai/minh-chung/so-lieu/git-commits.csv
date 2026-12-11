@@ -1,0 +1,155 @@
+hash,date,author,subject
+b107f86,2026-12-10,test,docs(thesis): preserve exact HCM-UTE university Word template formatting
+edb9fb4,2026-12-10,test,docs(thesis): complete 9-chapter HCM-UTE thesis draft and DOCX export
+35f13c2,2026-12-08,test,"chore(release): 0 Ruff lint warnings, update README, and add complete Final Thesis Report (MD + DOCX)"
+a8ad13e,2026-12-07,test,feat(polyglot): add 9 validated Semgrep AST & taint-mode rule packs (43 rules) across all 12 languages and wire dynamic per-language execution
+d8bf026,2026-12-07,test,"docs(thesis): enrich Week 9 report with formal technical theory, hybrid SAST architecture, two-stage patch verification & KG multi-agent design"
+e1e8ba5,2026-12-07,test,docs(thesis): rewrite Week 9 report (MD + DOCX) in clear academic Vietnamese without raw code jargon
+c36b6d7,2026-12-07,test,"docs(thesis): add Week 9 progress report (MD + DOCX) with Polyglot telemetry, OWASP benchmark scorecard & 5 web UI screenshots"
+0f6069a,2026-12-06,test,"fix(remediate): call real OpenAICompatLLM.chat_json, remove hardcoded Go/Java templates, and upgrade to parallel Fix-All with live progress"
+5a753ec,2026-12-06,test,"feat(remediate,ci): closed-loop AI Auto-Fix batch queue, human Approve-to-Git/PR & 3-tab CI/CD Ops Center"
+e991a24,2026-12-06,test,"polish(ui): complete Ánh's enterprise dashboard redesign — real KPIs, zero-overflow tables, unified Vulnerability Details, readable Source Explorer & instant theme switch"
+7cf3b36,2026-12-06,Anhhvann,redesign dashboard
+229c229,2026-12-04,test,fix(autonomous): persist agent runs to disk and auto-restore history on tab switch or refresh
+4ff21fe,2026-12-04,test,"feat(platform): polyglot 12-lang SAST, autonomous multi-agent DB persistence, enterprise ZeroPath UI & unified Reports"
+177670a,2026-12-03,test,"feat(web): Veritrace Copilot chat, command palette (Ctrl+K), top-bar search; clean legacy scan list"
+c509c6a,2026-12-02,test,feat(web): zip upload scans and a live scan console; fix Windows job-file race that froze scans
+c785d2f,2026-12-02,test,Merge integrate/anh-ui: enterprise web UI (Veritrace) with Anh's redesign
+af6251c,2026-12-02,test,feat: mutation benchmark builder (L0/L1/L2) for the robustness test
+943651d,2026-12-02,test,"fix(web): English finding messages and remediation text, real sink function, scan duration, drop placeholder branch/commit rows and fake patch text"
+61449dd,2026-12-02,test,feat(web): enterprise navigation and a dashboard that works from the first scan
+2642621,2026-12-02,test,"fix(web): correct taint source file, honest triage status, Java scans in the web UI, dashboard fixes"
+52f53fb,2026-12-02,test,Merge feature/ui-redesign (Anhhvann) into integration branch
+a08d9d0,2026-11-30,Anhhvann,redesign ui
+bb5c801,2026-11-28,Anhhvann,Merge latest main into fix/detection-engine-tuning
+22cb0b0,2026-11-28,test,"docs: architecture, feature-status and code-map diagrams (Archify, Floorplan); new defects D15-D17"
+98200fd,2026-11-28,test,"feat: one-command benchmark grading script, grader guide, result summaries for comparison"
+5605df0,2026-11-28,test,"feat: Java route proposal in the Pipeline (aegis scan --language java), ruff clean, ESLint report, Dockerfile; docs updated"
+dc18f19,2026-11-26,test,"docs: submission texts 05-13 (repo, AI log, SRS/SDD, static analysis, tests, CI, user study, references); style: ruff rules and safe fixes"
+88c26fe,2026-11-26,test,"docs: paste-ready submission texts (goals, scope, assignment, commitment and metrics)"
+709b838,2026-11-26,test,"docs: scope, goals, commitment, metrics, assignment in the original docx layout"
+1cc6136,2026-11-26,test,"ci: GitHub Actions (tests, coverage, gitleaks, self-scan); docs: scope, goals and development directions (doc 134)"
+b5fddb2,2026-11-26,test,"docs: final product commitment, measurable metrics and work assignment (doc 133)"
+0d1a1f2,2026-11-26,test,docs: reproducibility rerun of OWASP test sets (differences within 2 cases)
+57e10c2,2026-11-26,test,docs: OWASP scorecard tables (TPR/FPR/Score per category) in doc 129 and README
+b3f3082,2026-11-26,test,docs: OWASP scorecard (TPR/FPR/Score per category) for Python and Java test sets
+bd04240,2026-11-26,test,feat: real-CVE evaluation script and preliminary Python pilot results (16 CVEs)
+95b0866,2026-11-26,test,"docs: held-out test results (Python F1 0.916, Java F1 0.840), research plans, real-CVE pilot datasets"
+a539be1,2026-11-24,test,"refactor!: one Aegis v3 product — Python and Java, project skills, single web server; remove legacy code"
+e35fc69,2026-11-24,test,feat: connect the Next.js dashboard to Aegis v3 and add a one-command web launcher
+8c4363d,2026-11-24,test,docs: acceptance summary with leakage-free ablation vs Semgrep on dev
+665b453,2026-11-24,test,feat(aegis): per-CWE route option for benchmark; relative finding paths so duplicates merge
+7d916c5,2026-11-23,test,fix(benchmark): keep run artifacts outside repository
+547fe9a,2026-11-23,test,fix(benchmark): remove CWE leakage and unify report
+91ba515,2026-11-23,test,docs: cập nhật kiến trúc và kết quả benchmark Aegis
+e538fd5,2026-11-22,test,Make architecture diagram implementation-specific
+4dbe77d,2026-11-22,test,Add integrated Aegis architecture diagram
+8f83abd,2026-11-22,Anhhvann,Merge branch 'main' of https://github.com/PhucQuan/MultiAgent-SAST into fix/detection-engine-tuning
+470132d,2026-11-22,test,Integrate selective multi-agent triage with path verification
+50f469d,2026-11-22,test,Lam ro kien truc nghien cuu va pham vi S1
+86b6a1c,2026-11-22,test,Cham diem benchmark theo CWE chinh xac
+3da5d3f,2026-11-22,test,Them lenh cham OWASP cho toan luong mac dinh
+d8e4bc4,2026-11-22,test,Gop scorecard OWASP cho lan nghien cuu
+b64538c,2026-11-21,test,Bo sung F1 cho bang OWASP
+9dcac80,2026-11-21,test,Cap nhat scorecard OWASP day du
+4f8867c,2026-11-21,test,Them bang benchmark va kien truc tong the
+d275ef7,2026-11-21,Anhhvann,Merge branch 'main' of https://github.com/PhucQuan/MultiAgent-SAST into fix/detection-engine-tuning
+db37c8f,2026-11-21,test,Huong dan clone nhanh main de cham
+311766d,2026-11-21,test,Them huong dan cham tren may moi
+7450b79,2026-11-21,test,Ghi diem OWASP gop va huong dan cham
+2f690e5,2026-11-21,test,Ghi nhận lượt chấm OWASP Python cuối
+3bc842d,2026-11-21,test,Hoàn thiện lệnh chấm benchmark OWASP Python
+2df1053,2026-11-21,test,Cải thiện cổng đường đi và bộ lọc cảnh báo
+050a1d8,2026-11-20,test,"feat(aegis): add v3 package with trace-based route proposal, LLM filter, and test-set results"
+d7d07ac,2026-11-12,Anhhvann,Merge branch 'main' of https://github.com/PhucQuan/MultiAgent-SAST into fix/detection-engine-tuning
+31d7bfa,2026-11-12,Anhhvann,test repo intake
+467a62a,2026-11-11,test,docs: add macOS setup and scanning guide
+6a04110,2026-11-11,test,docs: add macOS setup guide and fix Docker install
+90e629a,2026-11-09,Anhhvann,test api integrity
+0493295,2026-11-07,test,"docs(thesis): add report on full taxonomy expansion, multi-agent unification, and anti-sycophancy (docx & md)"
+ee7dbf2,2026-11-07,test,feat(multiagent): implement evidence-first precommitment and anti-sycophancy AST grounding
+856bac8,2026-11-07,test,"fix(dashboard): remove aegis prefixes from titles, fix encoding, eliminate fake data slop, and streamline topbar"
+33e1b86,2026-11-07,test,"feat(core): unify enterprise backend (Aegis+AgentGG+Shannon), full-family taxonomy, and enterprise dark/light UI"
+af27c85,2026-11-07,test,chore: sync findings-dashboard lockfile after npm install
+1312c16,2026-11-07,test,feat(web): enterprise design skill + de-slop dashboard UI
+1dd04d5,2026-11-07,test,fix(web): allow dashboard origin :3000 in backend CORS (UI actions were browser-blocked)
+67c8d35,2026-11-07,test,"feat: promote core-v2 runtimes to first-party (AgentGG, Shannon, SkillSpector in-repo)"
+b3fec16,2026-11-07,test,feat: core v2 (AgentGG agentic detection) + enterprise web API + OWASP triage/benchmark scripts
+ca50cf0,2026-10-23,Anhhvann,feat: improve vulnerability investigation UI and scan navigation
+8f519b7,2026-10-11,test,docs(thesis): add Excalidraw architecture design spec with ready-to-import Mermaid
+88968f6,2026-10-11,test,docs(thesis): update October progress report focusing on Multi-Agent Hybrid SAST with pure black typography
+b01c9d1,2026-10-11,test,docs(thesis): rewrite weekly report in natural academic prose without code snippets
+fcd679c,2026-10-11,test,docs(thesis): finalize weekly progress report for Oct 2026 with academic rigor
+0d7ccda,2026-10-11,test,docs(thesis): refine weekly report with standard CodeQL and VulAgent specifications
+c2a9592,2026-10-11,test,docs(thesis): add weekly progress report for Oct 2026 in markdown and docx
+4054ff2,2026-10-10,test,"feat(benchmark): add dynamic ablation study, fresh OWASP benchmark evaluation and thesis docs"
+cd5979b,2026-10-05,test,"feat(core): enhance generic DFG taint reachability, expand sanitizers and suppress false positives"
+6e01b66,2026-10-04,test,feat(benchmark): integrate TaintBridge and rule synthesis into fresh OWASP benchmark runner
+9b6e6b4,2026-10-04,Pham Thi Van Anh,Merge pull request #5 from PhucQuan/fix/detection-engine-tuning
+a8fb673,2026-10-04,Anhhvann,Merge branch 'main' of https://github.com/PhucQuan/MultiAgent-SAST into fix/detection-engine-tuning
+0d3ecc6,2026-10-04,Anhhvann,fix: use Semgrep for web vulnerability scanning
+086adc9,2026-10-04,test,feat(benchmark): add automated fresh OWASP Benchmark scanner & scorer script
+a60fd06,2026-10-04,Anhhvann,fix: configure Semgrep for web scanning
+bf472d5,2026-10-04,test,fix(benchmark): enable full Semgrep OSS engine in score_pysastbench and add adapter properties
+2130c70,2026-10-04,test,fix(benchmark): bundle full 371 Semgrep OSS rules in rules/semgrep-oss-full and fix rule forwarding in service pipeline
+f471aa8,2026-10-04,Anhhvann,update dashboard
+10c3035,2026-10-04,Nguyen Le Duc Tue,Merge pull request #4 from PhucQuan/feat/ai-evidence-grounded-triage
+b7ea0c0,2026-10-04,tuenguyen,Merge origin/main vào feat/ai-evidence-grounded-triage
+c2aebc9,2026-10-04,tuenguyen,"feat(ai): benchmark đi qua AITriageService, khoá ngân sách LLM, gỡ adapter Gemini legacy"
+8a49c07,2026-10-03,test,"fix(ui): make all 6 detail tabs (Overview, Taint Flow, Code, AI Analysis, Remediation, References) fully interactive and fix topbar metrics fallback"
+10d0c57,2026-10-03,test,docs(thesis): add comprehensive 5-blocks architecture presentation script and live demo workflow
+d5306e2,2026-10-03,test,"docs(thesis): add comprehensive presentation slide deck, speaking script, and professor defense guide"
+0a99271,2026-10-03,test,test(playwright): add comprehensive end-to-end verification suite across all 8 UI modules and backend APIs
+b83d3e4,2026-10-03,test,feat: complete Phase 3 Multi-Agent Triage (Auditor/Skeptic/Judge + AI Patch) and Phase 4 Empirical Benchmark
+5b51e1a,2026-10-03,test,test(api): add automated integration test for cross-file scan over REST API
+a1a94a2,2026-10-03,test,feat(core): implement Phase 2 Inter-procedural Cross-File Taint Engine with parameter propagation
+e333ab8,2026-10-02,test,feat(core): implement Phase 1 Semgrep OSS Taint Bridge with 3-step DFG trace and sanitizer detection
+ba67606,2026-10-02,test,fix(ui): refine desktop finding selection & scan backdrop; add Playwright E2E tests and core engine roadmap
+ec57142,2026-10-02,test,feat(api): add aegis-api client and fix gitignore for dashboard lib
+004fbb7,2026-10-02,test,chore: untrack .venv-312 and update .gitignore
+2861bfb,2026-10-02,test,Merge remote-tracking branch 'origin/feature/connect-frontend-backend'
+a7a8121,2026-10-02,Anhhvann,connect frontend n bacnkend
+c0f09d8,2026-09-27,Pham Thi Van Anh,Merge pull request #2 from PhucQuan/anh/frontend
+8784719,2026-09-27,Anhhvann,overhaul UI/UX to functional SAST review workbench
+9c8e6c7,2026-09-27,Anhhvann,Merge branch 'main' of https://github.com/PhucQuan/MultiAgent-SAST into anh/benchmark/owasp-scoring-update
+23711cc,2026-09-26,test,feat(rules): replace self-written default rules with official Semgrep OSS community ruleset
+d3fce21,2026-09-26,test,feat(rules): adopt Semgrep OSS Community Registry baseline with benchmark suite and thesis methodology
+77812c9,2026-09-26,test,feat(dashboard): implement full multi-page security workbench with theme switching and finding deep dive
+6b511bf,2026-09-18,Anhhvann,Merge branch 'main' of https://github.com/PhucQuan/SAST_tool4pentester into anh/benchmark/owasp-scoring-update
+0132422,2026-09-16,Pham Thi Van Anh,Merge pull request #1 from PhucQuan/anh/benchmark/owasp-scoring-update
+f659336,2026-09-16,Anhhvann,	:wq Merge branch 'main' of https://github.com/PhucQuan/SAST_tool4pentester into anh/benchmark/owasp-scoring-update necessar:wq
+7f21901,2026-09-16,Anhhvann,scoring benchmark
+3c05af8,2026-09-16,tuenguyen,feat(bench): chấm PySASTBench theo đúng quy tắc của nhóm tác giả
+ed8e585,2026-09-16,tuenguyen,feat(bench): thêm scorer cho PySASTBench SyntheticDataset
+2a85a35,2026-09-16,tuenguyen,feat(bench): thêm scorer cho benchmark RealVuln (mã Python người viết)
+48c3d77,2026-09-16,tuenguyen,"fix(ai): validator bỏ sót gán cộng dồn, lời gọi mutating và guard thoát sớm"
+d331bff,2026-09-16,tuenguyen,docs(ai): cập nhật README và .env.example theo kiến trúc mới
+2483356,2026-09-16,tuenguyen,feat(ai): hợp nhất hai tầng LLM sau façade AITriageService
+cb5de7e,2026-09-16,tuenguyen,"feat(ai): cache theo provenance, telemetry quỹ đạo và mock provider"
+148b637,2026-09-16,tuenguyen,"feat(ai): evidence ledger, validator tất định và vòng lặp evidence-seeking"
+808d4f0,2026-09-16,tuenguyen,"feat(ai): thêm ai.mode, eligibility gate và semantic static tools"
+c8fa97d,2026-09-16,tuenguyen,"Revert ""feat(ai): add multi-agent LLM triage layer"""
+bb17e50,2026-09-16,tuenguyen,feat(ai): add multi-agent LLM triage layer
+eba1e7e,2026-08-17,test,"feat: update triage workflow, benchmark fixes, and thesis docs"
+88a2dba,2026-08-06,test,Add semgrep benchmark flow and dashboard updates
+8747b79,2026-08-05,test,scanner: add benchmark tooling and dashboard workflow
+35ea4ef,2026-08-04,test,dashboard: replace scan sheet with fixed overlay
+f151fa5,2026-08-04,test,dashboard: restore clone-like layout and refresh gemini config
+d16cc8d,2026-08-04,test,triage: integrate ai overlay and dashboard scan api
+ac31a99,2026-08-04,test,dashboard: polish findings review console
+1728ea1,2026-08-04,test,scanner: harden python cross-file flow and CLI progress
+d186a8a,2026-08-04,test,Add findings dashboard and decouple scan orchestration
+62eff24,2026-07-30,test,scanner: stabilize python core and add terminal benchmark workflow
+8cf9ee2,2026-07-29,test,rules: add ssrf reviewed bundle extension
+67d1f3d,2026-07-28,test,workbench: add reviewed bundle flow and SQLi benchmark coverage
+ba45234,2026-07-24,test,triage: add evidence summary and graph-slice metadata
+3eeb1fe,2026-07-24,test,docs and plugins: update polyglot parity planning
+17c6930,2026-07-24,test,rules: add normalized schema and semgrep subset importer
+bc521bc,2026-07-24,test,triage: add evidence summary and graph-slice metadata
+d9bd683,2026-07-17,test,Add thesis roadmap and analyzer availability status
+1ac07b4,2026-07-16,test,"Add thesis workflow, Python graph core, and benchmark foundation"
+64aed3e,2026-07-15,test,"feat: add triage workflow, knowledge layer, and repo intake"
+7137751,2026-02-23,PhucQuan,remove debug
+2bdb54c,2026-02-23,PhucQuan," crossfile taint,comprehensive readme,unit test suite"
+dd58b2d,2026-02-21,PhucQuan,"feat: Add multi-language support (JS, Java, PHP) + OWASP Top 10 rules expansion"
+0ed0b02,2026-02-06,PhucQuan,sast_toolai part1

@@ -1,0 +1,25 @@
+{
+ "key": "GHSA-j28r-j54m-gpc4",
+ "cve": "CVE-2021-22557",
+ "cwe": "CWE-78",
+ "family": "cmd",
+ "era": "old",
+ "changed_files": [
+  "slo_generator/migrations/migrator.py"
+ ],
+ "started": "13:11:19",
+ "status": "ok",
+ "seconds": 296.5,
+ "alerts_kept": 14,
+ "alerts_total": 20,
+ "triaged": 20,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": false,
+ "aegis_after_fix": false,
+ "aegis_after_fix_strict": false,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": []
+}

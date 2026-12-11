@@ -118,8 +118,9 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
   };
 
   useEffect(() => {
+    // Tải dữ liệu một lần khi mở trang; setState diễn ra sau await nên không gây render dây chuyền.
+    // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
     void loadAll();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

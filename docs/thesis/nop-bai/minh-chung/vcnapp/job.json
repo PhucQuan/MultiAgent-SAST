@@ -1,0 +1,566 @@
+{
+ "scan_id": "VCNAPP_1796355381_85602d",
+ "status": "completed",
+ "started_at": "2026-12-04 10:36:21",
+ "finished_at": "2026-12-04 10:37:31",
+ "target": "D:\\aegis_work\\web_scans\\_uploads\\86d1d0fdf04c4e4f9df96e57412e437e\\src\\VCNAPP",
+ "project_id": "project_b87b990786ae1a1107a2f523",
+ "project_name": "VCNAPP",
+ "source": "Uploaded: VCNAPP.zip",
+ "enable_ai": true,
+ "language": null,
+ "progress": [
+  {
+   "stage": "upload",
+   "message": "Received VCNAPP.zip (71.5 MB).",
+   "level": "info",
+   "timestamp": "2026-12-04 10:36:21"
+  },
+  {
+   "stage": "upload",
+   "message": "Unpacked 1874 file(s), 96.3 MB in 2.1s.",
+   "level": "success",
+   "timestamp": "2026-12-04 10:36:21"
+  },
+  {
+   "stage": "queued",
+   "message": "Scan queued.",
+   "level": "info",
+   "timestamp": "2026-12-04 10:36:21"
+  },
+  {
+   "stage": "request",
+   "message": "Target: VCNAPP (287 source files). Detected: python (134), typescript (80), iac (58), javascript (13), go (2). Triage: Evidence-Grounded AI (S1, parallel x6).",
+   "level": "info",
+   "timestamp": "2026-12-04 10:36:21"
+  },
+  {
+   "stage": "detect",
+   "message": "Running Semgrep rules and structural call-graph analysis (python)...",
+   "level": "info",
+   "timestamp": "2026-12-04 10:36:23"
+  },
+  {
+   "stage": "detect",
+   "message": "Running Polyglot multi-language, IaC, and Secrets engine across all detected languages...",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:03"
+  },
+  {
+   "stage": "detect",
+   "message": "Detection finished: 341 candidate(s) (1 polyglot-go, 17 polyglot-iac, 1 polyglot-secrets, 3 polyglot-typescript, 57 semgrep, 262 trace) (excluded 54 unit-test candidate(s) for speed).",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:03",
+   "findings": 341
+  },
+  {
+   "stage": "detect",
+   "message": "Call graph: 134 files, 919 resolved calls, 6800 unresolved. Route candidates: 323.",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:03"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-79: 112",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:37:03"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-22: 87",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:37:03"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-89: 41",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:37:03"
+  },
+  {
+   "stage": "detect",
+   "message": "  unknown: 37",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:37:03"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-918: 12",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:37:03"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-939: 11",
+   "level": "debug",
+   "timestamp": "2026-12-04 10:37:03"
+  },
+  {
+   "stage": "triage",
+   "message": "Prioritizing top 80 Critical/High candidate(s) for AI triage; 261 lower-priority candidate(s) queued for manual review.",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:03"
+  },
+  {
+   "stage": "evidence",
+   "message": "Building evidence packs for 80 candidate(s)...",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:03"
+  },
+  {
+   "stage": "evidence",
+   "message": "Evidence packs ready: 80.",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:06"
+  },
+  {
+   "stage": "triage",
+   "message": "AI Triage: verifying exploitability with real code citations.",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:06"
+  },
+  {
+   "stage": "triage",
+   "message": "[1/80] CWE-78 labs/kubernetes-goat/infrastructure/health-check/main.go:29 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 1,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[2/80] CWE-250 examples/web-demo/demo.yaml:67 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 2,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[3/80] CWE-798 labs/kubernetes-goat/infrastructure/users-repo/Dockerfile:4 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 3,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[4/80] CWE-250 labs/kubernetes-goat/scenarios/docker-bench-security/deployment.yaml:45 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 4,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[5/80] CWE-250 labs/kubernetes-goat/scenarios/health-check/deployment.yaml:25 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 5,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[6/80] CWE-250 labs/kubernetes-goat/scenarios/system-monitor/deployment.yaml:41 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 6,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[7/80] CWE-79 portal/src/app/layout.tsx:26 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 7,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[8/80] CWE-79 portal/src/components/ai/secops-copilot.tsx:201 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 8,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[9/80] CWE-79 portal/src/components/ai/secops-copilot.tsx:212 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 9,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[10/80] CWE-250 scan-targets/demo/deployment.yaml:19 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 10,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[11/80] CWE-250 scan-targets/shop-demo/k8s/shop.yaml:96 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 11,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[12/80] CWE-22 agent/orgsma_agent.py:68 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 12,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[13/80] CWE-918 agent/orgsma_agent.py:82 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:06",
+   "triaged": 13,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[14/80] unknown deploy/audit/collector.py:95 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:09",
+   "triaged": 14,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[15/80] unknown deploy/audit/collector.py:101 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:09",
+   "triaged": 15,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[16/80] CWE-918 agent/orgsma_agent.py:95 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:09",
+   "triaged": 16,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[17/80] CWE-22 agent/orgsma_agent.py:120 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:09",
+   "triaged": 17,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[18/80] CWE-330 agent/orgsma_agent.py:153 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:09",
+   "triaged": 18,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[19/80] CWE-22 analyze_prisma_pages.py:6 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:09",
+   "triaged": 19,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[20/80] CWE-22 analyze_prisma_pages.py:9 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:09",
+   "triaged": 20,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[21/80] CWE-22 analyze_prisma_pages.py:25 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:09",
+   "triaged": 21,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[22/80] CWE-915 scan-targets/shop-demo/app/server.py:24 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:11",
+   "triaged": 22,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[23/80] CWE-918 backend/app/adapters/defectdojo.py:43 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:11",
+   "triaged": 23,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[24/80] CWE-704 scan-targets/shop-demo/app/server.py:24 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:11",
+   "triaged": 24,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[25/80] unknown backend/app/adapters/defectdojo.py:32 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:13",
+   "triaged": 25,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[26/80] CWE-918 backend/app/adapters/defectdojo.py:114 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:13",
+   "triaged": 26,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[27/80] CWE-22 backend/app/adapters/kubescape.py:194 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:13",
+   "triaged": 27,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[28/80] CWE-22 backend/app/adapters/kubescape.py:213 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 28,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[29/80] CWE-78 backend/app/adapters/kubescape.py:219 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 29,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[30/80] CWE-22 backend/app/adapters/kubescape.py:226 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 30,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[31/80] CWE-22 backend/app/adapters/kubescape.py:228 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 31,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[32/80] CWE-22 backend/app/adapters/kubescape.py:231 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 32,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[33/80] CWE-22 backend/app/adapters/kubescape.py:232 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 33,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[34/80] CWE-22 backend/app/adapters/kubescape.py:233 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 34,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[35/80] CWE-78 backend/app/adapters/prowler_runner.py:109 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 35,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[36/80] CWE-22 backend/app/adapters/prowler_runner.py:121 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 36,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[37/80] CWE-78 backend/app/adapters/sourcecode.py:24 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 37,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[38/80] CWE-22 backend/app/adapters/sourcecode.py:30 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 38,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[39/80] CWE-22 backend/app/adapters/sourcecode.py:32 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 39,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[40/80] CWE-939 agent/orgsma_agent.py:82 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 40,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[45/80] CWE-22 backend/app/adapters/sourcecode.py:73 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 45,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[50/80] CWE-78 backend/app/adapters/trivy.py:81 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 50,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[55/80] CWE-79 backend/app/ai_api.py:81 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:14",
+   "triaged": 55,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[60/80] unknown backend/app/ai_api.py:89 -> kept",
+   "level": "warning",
+   "timestamp": "2026-12-04 10:37:20",
+   "triaged": 60,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[65/80] CWE-79 backend/app/cluster_api.py:156 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:20",
+   "triaged": 65,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[70/80] CWE-79 backend/app/cluster_api.py:217 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:20",
+   "triaged": 70,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[75/80] CWE-79 backend/app/cluster_results_api.py:171 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:20",
+   "triaged": 75,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "[80/80] unknown backend/app/ai_api.py:103 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:30",
+   "triaged": 80,
+   "total": 80
+  },
+  {
+   "stage": "triage",
+   "message": "Triage finished: 300 kept, 41 dismissed.",
+   "level": "info",
+   "timestamp": "2026-12-04 10:37:30",
+   "triaged": 80,
+   "total": 80
+  },
+  {
+   "stage": "complete",
+   "message": "Done: 341 finding(s), 300 kept, 41 dismissed. Reports written (SARIF, Markdown, JSON).",
+   "level": "success",
+   "timestamp": "2026-12-04 10:37:31"
+  }
+ ],
+ "result": {
+  "summary": {
+   "target": "D:\\aegis_work\\web_scans\\_uploads\\86d1d0fdf04c4e4f9df96e57412e437e\\src\\VCNAPP",
+   "duration_seconds": 69.26,
+   "files_scanned": 287,
+   "total_vulnerabilities": 300,
+   "by_severity": {
+    "critical": 39,
+    "high": 201,
+    "medium": 57,
+    "low": 3
+   },
+   "errors": []
+  },
+  "ai": {
+   "requested": true,
+   "enabled": true,
+   "error": null
+  },
+  "workflow_metadata": {
+   "scan_profile": "aegis-v3",
+   "framework_hints": [],
+   "triage_summary": {
+    "confirmed": 13,
+    "needs-review": 285,
+    "likely": 2,
+    "suppressed": 41
+   },
+   "route_summary": {
+    "evidence-grounded-triage": 341
+   },
+   "scan_engine_requested": "semgrep",
+   "scan_engine_used": "semgrep+trace-routes",
+   "scan_fallback": false,
+   "rule_profile": "semgrep-oss-full",
+   "skipped": {}
+  },
+  "counts": {
+   "total": 341,
+   "kept": 300,
+   "dropped": 41,
+   "traditional_alerts": 57
+  }
+ },
+ "error": null
+}

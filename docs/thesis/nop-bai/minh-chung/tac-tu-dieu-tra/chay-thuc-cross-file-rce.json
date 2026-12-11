@@ -1,0 +1,147 @@
+{
+ "run_id": "auto_1796961442_1ff7d2",
+ "status": "completed",
+ "prompt": "Audit command injection and RCE",
+ "target_name": "cross_file_rce",
+ "enable_ai": true,
+ "started_at": "2026-12-11 10:57:22",
+ "finished_at": "2026-12-11 10:59:13",
+ "graph_counts": {
+  "goals": 4,
+  "goals_met": 2,
+  "assets": 4,
+  "facts": 4,
+  "intents": 4,
+  "findings": 1,
+  "confirmed": 1,
+  "suppressed": 0,
+  "patches": 0,
+  "nodes": 20,
+  "edges": 16,
+  "n_goal": 4,
+  "n_fact": 4,
+  "n_intent": 4,
+  "n_file": 3,
+  "n_function": 3,
+  "n_sink": 1,
+  "n_finding": 1,
+  "e_spawns": 4,
+  "e_yields": 4,
+  "e_contains": 3,
+  "e_calls": 2,
+  "e_has_sink": 1,
+  "e_reaches": 1,
+  "e_flags": 1
+ },
+ "planner_todo": [
+  {
+   "text": "Nhận diện ngôn ngữ, framework và các điểm vào web/CLI",
+   "status": "done"
+  },
+  {
+   "text": "Xác định các vị trí có thể gọi shell, exec, subprocess, eval",
+   "status": "done"
+  },
+  {
+   "text": "Chạy static scan tập trung command injection/RCE",
+   "status": "done"
+  },
+  {
+   "text": "Rà soát các cảnh báo chưa kết luận có độ phơi bày cao",
+   "status": "done"
+  },
+  {
+   "text": "Kiểm tra chuỗi cung ứng nếu có thư viện liên quan đến exec/shell",
+   "status": "pending"
+  },
+  {
+   "text": "Tổng hợp kết quả và kết thúc khi không còn việc giá trị",
+   "status": "pending"
+  }
+ ],
+ "intents": [
+  {
+   "id": "int_1",
+   "kind": "recon",
+   "status": "done",
+   "decided_by": "llm",
+   "rationale": "Cần hiểu bề mặt mã nguồn và điểm vào trước khi quét tĩnh cho command injection/RCE.",
+   "result_summary": "Mapped 3 files and 1 entrypoints."
+  },
+  {
+   "id": "int_2",
+   "kind": "build_graph",
+   "status": "done",
+   "decided_by": "llm",
+   "rationale": "Đã hoàn thành recon nhưng đồ thị mới có 7 nút và chưa có điểm vào, nên cần dựng đồ thị tri thức để xác định bề mặt và các đường gọi trước khi quét tĩnh.",
+   "result_summary": "Graph: 3 functions, 1 sinks, 1 entry-to-sink routes."
+  },
+  {
+   "id": "int_3",
+   "kind": "static_scan",
+   "status": "done",
+   "decided_by": "llm",
+   "rationale": "Đã có bản đồ và điểm vào, nên chạy quét tĩnh tập trung vào command injection/RCE để tạo cảnh báo có bằng chứng.",
+   "result_summary": "Hybrid SAST completed: 1 finding(s); 0 still need a verdict."
+  },
+  {
+   "id": "int_4",
+   "kind": "sca_scan",
+   "status": "done",
+   "decided_by": "llm",
+   "rationale": "Static scan đã hoàn tất với 1 finding và không còn ứng viên chưa kết luận; cần kiểm tra khai báo thư viện để loại trừ rủi ro chuỗi cung ứng trước khi kết thúc.",
+   "result_summary": "Inspected 0 dependency manifest(s); recorded 0 advisory note(s) (names only, no version/CVE lookup)."
+  }
+ ],
+ "coverage": {
+  "counts": {
+   "reported": 1,
+   "no_issue_found": 0,
+   "ruled_out": 0,
+   "not_applicable": 0,
+   "needs_follow_up": 0,
+   "total": 1
+  },
+  "rows": [
+   {
+    "surface": "app.py::backup_route",
+    "risk_area": "CWE-78",
+    "outcome": "reported",
+    "evidence": "Cảnh báo 5dabf98c-569e-4863-b5af-6ecc3a2e6ba2 tại executor.py:5, trạng thái confirmed.",
+    "source": "static_trace",
+    "updated": "2026-12-11 10:59:13"
+   }
+  ]
+ },
+ "summary": {
+  "target": "C:\\Users\\DELL\\codecuaquan\\Project_CV2026\\SAST_toolAI\\examples\\cross_file_rce",
+  "actionable": 1,
+  "suppressed": 0,
+  "by_severity": {
+   "critical": 1
+  },
+  "patches": 0,
+  "duration_seconds": 110.97,
+  "investigated": 0,
+  "coverage": {
+   "reported": 1,
+   "no_issue_found": 0,
+   "ruled_out": 0,
+   "not_applicable": 0,
+   "needs_follow_up": 0,
+   "total": 1
+  },
+  "planner_decisions": {
+   "llm": 4
+  }
+ },
+ "findings": [
+  {
+   "file": "executor.py",
+   "line": 5,
+   "cwe": "CWE-78",
+   "severity": "CRITICAL",
+   "triage_status": "confirmed"
+  }
+ ]
+}

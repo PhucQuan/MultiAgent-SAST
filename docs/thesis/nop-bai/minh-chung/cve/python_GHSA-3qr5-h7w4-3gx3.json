@@ -1,0 +1,25 @@
+{
+ "key": "GHSA-3qr5-h7w4-3gx3",
+ "cve": "CVE-2019-7537",
+ "cwe": "CWE-77",
+ "family": "cmd",
+ "era": "old",
+ "changed_files": [
+  "donfig/config_obj.py"
+ ],
+ "started": "13:52:08",
+ "status": "ok",
+ "seconds": 348.0,
+ "alerts_kept": 51,
+ "alerts_total": 65,
+ "triaged": 65,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": false,
+ "aegis_after_fix": false,
+ "aegis_after_fix_strict": false,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": []
+}

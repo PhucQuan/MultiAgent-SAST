@@ -1,0 +1,25 @@
+{
+ "key": "GHSA-vf8g-m3vq-6p4p",
+ "cve": "CVE-2015-7316",
+ "cwe": "CWE-79",
+ "family": "xss",
+ "era": "old",
+ "changed_files": [
+  "Products/CMFPlone/URLTool.py"
+ ],
+ "started": "11:06:16",
+ "status": "ok",
+ "seconds": 1837.8,
+ "alerts_kept": 129,
+ "alerts_total": 168,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": false,
+ "aegis_after_fix": false,
+ "aegis_after_fix_strict": false,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": []
+}

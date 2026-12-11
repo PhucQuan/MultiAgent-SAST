@@ -1,0 +1,52 @@
+⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of C:\Users\DELL\package-lock.json as the root directory.
+ To silence this warning, set `turbopack.root` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory for more information.
+ Detected additional lockfiles: 
+   * C:\Users\DELL\codecuaquan\Project_CV2026\SAST_toolAI\apps\findings-dashboard\package-lock.json
+
+▲ Next.js 16.2.12 (Turbopack)
+
+  Creating an optimized production build ...
+Turbopack build encountered 1 warnings:
+./codecuaquan/Project_CV2026/SAST_toolAI/apps/findings-dashboard/next.config.ts
+Encountered unexpected file in NFT list
+A file was traced that indicates that the whole project was traced unintentionally. Somewhere in the import trace below, there are:
+- filesystem operations (like path.join, path.resolve or fs.readFile), or
+- very dynamic requires (like require('./' + foo)).
+To resolve this, you can
+- remove them if possible, or
+- only use them in development, or
+- make sure they are statically scoped to some subfolder: path.join(process.cwd(), 'data', bar), or
+- add ignore comments: path.join(/*turbopackIgnore: true*/ process.cwd(), bar)
+
+Import trace:
+  App Route:
+    ./codecuaquan/Project_CV2026/SAST_toolAI/apps/findings-dashboard/next.config.ts
+    ./codecuaquan/Project_CV2026/SAST_toolAI/apps/findings-dashboard/src/app/api/scan/route.ts
+
+
+✓ Compiled successfully in 6.2s
+  Running TypeScript ...
+  Finished TypeScript in 9.0s ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/4) ...
+  Generating static pages using 9 workers (1/4) 
+  Generating static pages using 9 workers (2/4) 
+  Generating static pages using 9 workers (3/4) 
+✓ Generating static pages using 9 workers (4/4) in 800ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/reports
+├ ƒ /api/scan
+├ ƒ /scans/[scanId]/findings
+└ ƒ /scans/[scanId]/findings/[findingId]
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+next build exit 0

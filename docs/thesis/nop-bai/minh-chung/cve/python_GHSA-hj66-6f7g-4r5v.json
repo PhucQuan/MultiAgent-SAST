@@ -1,0 +1,27 @@
+{
+ "key": "GHSA-hj66-6f7g-4r5v",
+ "cve": "CVE-2026-49264",
+ "cwe": "CWE-79",
+ "family": "xss",
+ "era": "new",
+ "changed_files": [
+  "oauthlib/oauth2/rfc6749/clients/base.py",
+  "oauthlib/oauth2/rfc6749/endpoints/revocation.py",
+  "oauthlib/oauth2/rfc6749/parameters.py"
+ ],
+ "started": "11:36:54",
+ "status": "ok",
+ "seconds": 909.6,
+ "alerts_kept": 19,
+ "alerts_total": 89,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": false,
+ "aegis_after_fix": false,
+ "aegis_after_fix_strict": false,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": []
+}

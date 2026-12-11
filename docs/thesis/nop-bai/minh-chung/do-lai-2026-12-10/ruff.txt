@@ -1,0 +1,378 @@
+I001 [*] Import block is un-sorted or un-formatted
+ --> docs\thesis\export_docx.py:1:1
+  |
+1 | / from __future__ import annotations
+2 | |
+3 | | import argparse
+4 | | import re
+5 | | from pathlib import Path
+6 | |
+7 | | from docx import Document
+8 | | from docx.text.paragraph import Paragraph
+  | |_________________________________________^
+help: Organize imports
+   |
+9  |
+   -
+10 | TABLE_SEPARATOR_RE = re.compile(r"^\|(?:\s*:?-{3,}:?\s*\|)+\s*$")
+   |
+
+E402 Module level import not at top of file
+  --> docs\thesis\export_docx.py:17:1
+   |
+17 | from docx.shared import Pt, RGBColor
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: Move module level imports to top of file
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> docs\thesis\export_docx.py:17:1
+   |
+17 | from docx.shared import Pt, RGBColor
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: Organize imports
+   |
+18 |
+   -
+19 | BLACK = RGBColor(0, 0, 0)
+   |
+
+F401 [*] `docx.shared.Pt` imported but unused
+  --> docs\thesis\export_docx.py:17:25
+   |
+17 | from docx.shared import Pt, RGBColor
+   |                         ^^
+help: Remove unused import: `docx.shared.Pt`
+   |
+16 |
+   - from docx.shared import Pt, RGBColor
+17 + from docx.shared import RGBColor
+18 |
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> examples\cross_file_rce\executor.py:1:1
+  |
+1 | import os
+  | ^^^^^^^^^
+2 |
+3 | def execute_shell(cmd):
+  |
+help: Organize imports
+  |
+2 |
+3 +
+4 | def execute_shell(cmd):
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> examples\cross_file_rce\service.py:1:1
+  |
+1 | from executor import execute_shell
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2 |
+3 | def process_backup(db_name):
+  |
+help: Organize imports
+  |
+2 |
+3 +
+4 | def process_backup(db_name):
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> examples\vulnerable_deserialization.py:10:1
+   |
+ 8 |   """
+ 9 |
+10 | / from flask import Flask, request
+11 | | import pickle
+12 | | import yaml
+   | |___________^
+13 |
+14 |   app = Flask(__name__)
+   |
+help: Organize imports
+   |
+9  |
+   - from flask import Flask, request
+10 | import pickle
+11 +
+12 | import yaml
+13 + from flask import Flask, request
+14 |
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> examples\vulnerable_owasp_top10.py:4:1
+   |
+ 2 |   # A mock script containing multiple OWASP vulnerabilities for Aegis-SAST testing.
+ 3 |
+ 4 | / from flask import Flask, request, render_template_string, redirect, Markup
+ 5 | | import requests
+ 6 | | import urllib.request
+ 7 | | import sqlite3
+ 8 | | import xml.etree.ElementTree as ET
+ 9 | | import pickle
+10 | | import yaml
+11 | | from jinja2 import Template
+   | |___________________________^
+12 |
+13 |   app = Flask(__name__)
+   |
+help: Organize imports
+   |
+3  |
+   - from flask import Flask, request, render_template_string, redirect, Markup
+   - import requests
+   - import urllib.request
+4  + import pickle
+5  | import sqlite3
+6  + import urllib.request
+7  | import xml.etree.ElementTree as ET
+   - import pickle
+8  +
+9  + import requests
+10 | import yaml
+11 + from flask import Flask, Markup, redirect, render_template_string, request
+12 | from jinja2 import Template
+   |
+
+F401 [*] `flask.Markup` imported but unused
+ --> examples\vulnerable_owasp_top10.py:4:69
+  |
+2 | # A mock script containing multiple OWASP vulnerabilities for Aegis-SAST testing.
+3 |
+4 | from flask import Flask, request, render_template_string, redirect, Markup
+  |                                                                     ^^^^^^
+5 | import requests
+6 | import urllib.request
+  |
+help: Remove unused import: `flask.Markup`
+  |
+3 |
+  - from flask import Flask, request, render_template_string, redirect, Markup
+4 + from flask import Flask, request, render_template_string, redirect
+5 | import requests
+  |
+
+F401 [*] `urllib.request` imported but unused
+ --> examples\vulnerable_owasp_top10.py:6:8
+  |
+4 | from flask import Flask, request, render_template_string, redirect, Markup
+5 | import requests
+6 | import urllib.request
+  |        ^^^^^^^^^^^^^^
+7 | import sqlite3
+8 | import xml.etree.ElementTree as ET
+  |
+help: Remove unused import: `urllib.request`
+  |
+5 | import requests
+  - import urllib.request
+6 | import sqlite3
+  |
+
+F401 [*] `sqlite3` imported but unused
+ --> examples\vulnerable_owasp_top10.py:7:8
+  |
+5 | import requests
+6 | import urllib.request
+7 | import sqlite3
+  |        ^^^^^^^
+8 | import xml.etree.ElementTree as ET
+9 | import pickle
+  |
+help: Remove unused import: `sqlite3`
+  |
+6 | import urllib.request
+  - import sqlite3
+7 | import xml.etree.ElementTree as ET
+  |
+
+F841 Local variable `tree` is assigned to but never used
+  --> examples\vulnerable_owasp_top10.py:52:5
+   |
+50 |     xml_data = request.data
+51 |     # SINK: ElementTree.parse
+52 |     tree = ET.parse(xml_data)
+   |     ^^^^
+53 |     return "XML Parsed"
+   |
+help: Remove assignment to unused variable `tree`
+   |
+51 |     # SINK: ElementTree.parse
+   -     tree = ET.parse(xml_data)
+52 +     ET.parse(xml_data)
+53 |     return "XML Parsed"
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+F841 Local variable `account` is assigned to but never used
+  --> examples\vulnerable_owasp_top10.py:66:5
+   |
+64 |     user_id = request.args.get('user_id')
+65 |     # SINK: User.query.get
+66 |     account = User.query.get(user_id)
+   |     ^^^^^^^
+67 |     return "Account details here"
+   |
+help: Remove assignment to unused variable `account`
+   |
+65 |     # SINK: User.query.get
+   -     account = User.query.get(user_id)
+66 +     User.query.get(user_id)
+67 |     return "Account details here"
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+F841 Local variable `obj` is assigned to but never used
+  --> examples\vulnerable_owasp_top10.py:84:5
+   |
+82 |     data = request.data
+83 |     # SINK: pickle.loads
+84 |     obj = pickle.loads(data)
+   |     ^^^
+85 |     
+86 |     yaml_data = request.args.get('config')
+   |
+help: Remove assignment to unused variable `obj`
+   |
+83 |     # SINK: pickle.loads
+   -     obj = pickle.loads(data)
+84 +     pickle.loads(data)
+85 |     
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+F841 Local variable `cfg` is assigned to but never used
+  --> examples\vulnerable_owasp_top10.py:88:5
+   |
+86 |     yaml_data = request.args.get('config')
+87 |     # SINK: yaml.unsafe_load
+88 |     cfg = yaml.unsafe_load(yaml_data)
+   |     ^^^
+89 |     
+90 |     return "Deserialized"
+   |
+help: Remove assignment to unused variable `cfg`
+   |
+87 |     # SINK: yaml.unsafe_load
+   -     cfg = yaml.unsafe_load(yaml_data)
+88 +     yaml.unsafe_load(yaml_data)
+89 |     
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> examples\vulnerable_path_traversal.py:10:1
+   |
+ 8 |   """
+ 9 |
+10 | / import os
+11 | | from pathlib import Path
+12 | | from flask import Flask, request, send_file
+   | |___________________________________________^
+13 |
+14 |   app = Flask(__name__)
+   |
+help: Organize imports
+   |
+11 | from pathlib import Path
+12 +
+13 | from flask import Flask, request, send_file
+   |
+
+UP015 [*] Unnecessary mode argument
+  --> examples\vulnerable_path_traversal.py:36:26
+   |
+34 |     file_path = os.path.join('/var/www/files', filename)
+35 |     
+36 |     with open(file_path, 'r') as f:
+   |                          ^^^
+37 |         content = f.read()
+   |
+help: Remove mode argument
+   |
+35 |     
+   -     with open(file_path, 'r') as f:
+36 +     with open(file_path) as f:
+37 |         content = f.read()
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> examples\vulnerable_rce.py:10:1
+   |
+ 8 |   """
+ 9 |
+10 | / import os
+11 | | import subprocess
+12 | | from flask import Flask, request
+   | |________________________________^
+13 |
+14 |   app = Flask(__name__)
+   |
+help: Organize imports
+   |
+11 | import subprocess
+12 +
+13 | from flask import Flask, request
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> examples\vulnerable_sqli.py:10:1
+   |
+ 8 |   """
+ 9 |
+10 | / import sqlite3
+11 | | from flask import Flask, request
+   | |________________________________^
+12 |
+13 |   app = Flask(__name__)
+   |
+help: Organize imports
+   |
+10 | import sqlite3
+11 +
+12 | from flask import Flask, request
+   |
+
+UP032 [*] Use f-string instead of `format` call
+  --> examples\vulnerable_sqli.py:60:13
+   |
+59 |       # Vulnerable: .format() with user input
+60 |       query = "SELECT * FROM users WHERE username='{}' AND password='{}'".format(
+   |  _____________^
+61 | |         username, password
+62 | |     )
+   | |_____^
+63 |       cursor.execute(query)
+   |
+help: Convert to f-string
+   |
+59 |     # Vulnerable: .format() with user input
+   -     query = "SELECT * FROM users WHERE username='{}' AND password='{}'".format(
+   -         username, password
+   -     )
+60 +     query = f"SELECT * FROM users WHERE username='{username}' AND password='{password}'"
+61 |     cursor.execute(query)
+   |
+
+UP031 Use format specifiers instead of percent format
+  --> examples\vulnerable_sqli.py:82:13
+   |
+81 |     # Vulnerable: % operator with user input
+82 |     query = "DELETE FROM users WHERE id = %s" % user_id
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+83 |     cursor.execute(query)
+   |
+help: Replace with format specifiers
+   |
+81 |     # Vulnerable: % operator with user input
+   -     query = "DELETE FROM users WHERE id = %s" % user_id
+82 +     query = "DELETE FROM users WHERE id = {}".format(user_id)
+83 |     cursor.execute(query)
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+Found 21 errors.
+[*] 15 fixable with `--fix` (5 unsafe fixes available with `--fix --unsafe-fixes`).

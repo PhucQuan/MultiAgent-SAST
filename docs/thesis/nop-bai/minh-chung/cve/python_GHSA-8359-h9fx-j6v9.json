@@ -1,0 +1,13 @@
+{
+ "key": "GHSA-8359-h9fx-j6v9",
+ "cve": "CVE-2026-55389",
+ "cwe": "CWE-22",
+ "family": "path",
+ "era": "new",
+ "changed_files": [
+  "src/datamodel_code_generator/parser/jsonschema.py"
+ ],
+ "started": "10:58:49",
+ "status": "error",
+ "error": "LLM từ chối yêu cầu: Error code: 400 - {'error': {'message': '/chat/completions: Invalid model name passed in model=Qwen/Qwen3.8-27B-FP8. Call `/v1/models` to view available models for your key.', 'type': 'None', 'param': 'None', 'code': '400', 'provider_specific_fields': {'error': '/chat/completion"
+}

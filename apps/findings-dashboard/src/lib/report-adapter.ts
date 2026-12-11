@@ -1183,6 +1183,7 @@ export function normalizeReport(rawReport: unknown, sourcePath: string): Normali
     findings,
   );
   const shortName =
+    firstString([getPath(rawReport, ["project_name"])]) ||
     stripExtension(fileNameFromPath(target)) ||
     stripExtension(fileNameFromPath(sourcePath)) ||
     "aegis-report";
@@ -1225,6 +1226,7 @@ export function normalizeBackendScanResult(
   result: {
     scan_id: string;
     project_id?: string;
+    project_name?: string;
     started_at?: string;
     summary: {
       target: string;
@@ -1249,6 +1251,7 @@ export function normalizeBackendScanResult(
         .filter((finding): finding is JsonRecord => isRecord(finding));
   const rawReport = {
     id: result.scan_id,
+    project_name: result.project_name,
     target: result.summary.target,
     findings,
     errors: result.summary.errors,
@@ -1276,7 +1279,7 @@ export function normalizeBackendScanResult(
     sourceKind: "api",
     projectId: result.project_id ?? null,
     scanId: result.scan_id,
-    shortName: result.summary.target.split(/[\\/]/).pop() || "API scan",
+    shortName: result.project_name || result.summary.target.split(/[\\/]/).pop() || "API scan",
     target: result.summary.target,
     timestamp: result.started_at ?? null,
     scanProfile: "api",

@@ -1,5 +1,8 @@
 # BÁO CÁO TUẦN 9: CƠ SỞ LÝ THUYẾT, KIẾN TRÚC TRIỂN KHAI ĐA NGÔN NGỮ, TỰ ĐỘNG VÁ LỖI VÀ KẾT QUẢ THỰC NGHIỆM
 
+> **Ghi chú đối chiếu (10/12/2026):** số liệu trong tệp này đã được đối chiếu với minh chứng ở `docs/thesis/nop-bai/minh-chung/` (xem `so-lieu/BANG-DOI-CHIEU.md`). Bản nộp chính thức là tệp `.docx` cùng tên.
+
+
 **Đề tài:** Aegis-SAST — Hệ thống phân tích mã nguồn tĩnh kết hợp đa tác tử AI giảm báo nhầm và tự động đề xuất bản vá bảo mật  
 **Thời gian thực hiện:** 01/12/2026 đến 07/12/2026  
 **Nhóm thực hiện:** [Họ tên 1], [Họ tên 2], [Họ tên 3]  
@@ -85,7 +88,7 @@ Nhóm em kiểm chứng hệ thống trên một dự án ứng dụng thực t�
 | Tiêu chí đo thực tế trên VCNAPP (71,5 MB · 1.874 tệp) | Trước nâng cấp (chỉ quét Python, 2 luồng) | Sau nâng cấp tuần 9 (Đa ngôn ngữ, 6 luồng) | Mức cải thiện |
 |---|---:|---:|---|
 | Số tệp mã nguồn phân tích được | 134 tệp | **287 tệp** (134 Python, 80 TypeScript, 58 cấu hình hạ tầng, 13 JS, 2 Go) | **Tăng 114,2% độ phủ** |
-| Tổng thời gian quét toàn trình và lọc AI | Hơn 600 giây | **73,7 giây** (lõi quét 69,26 giây) | **Nhanh hơn khoảng 8 lần** |
+| Tổng thời gian quét toàn trình và lọc AI | 1.042 đến 1.302 giây (134 tệp Python, 373 ứng viên) | **69,26 giây** (lõi quét) | **Khối lượng khác nhau, không so trực tiếp** |
 | Số cảnh báo nhiễu từ tệp kiểm thử được loại sớm | 0 | **54 cảnh báo** | Giảm nhiễu ngay trước bước AI |
 | Số báo nhầm được AI tự động loại bỏ có bằng chứng | Chưa tách rõ | **41 cảnh báo** | Giảm tải rà soát thủ công |
 | Số lỗ hổng cần xử lý phát hiện được | 93 lỗi (3 Nghiêm trọng) | **300 lỗi (39 Nghiêm trọng, 201 Cao, 57 Trung bình, 3 Thấp)** | Phát hiện thêm **36 lỗi Nghiêm trọng** đa ngôn ngữ |

@@ -1,0 +1,264 @@
+{
+ "git": {
+  "total": 154,
+  "per_month": {
+   "2026-02": 4,
+   "2026-07": 10,
+   "2026-08": 9,
+   "2026-09": 21,
+   "2026-10": 34,
+   "2026-11": 55,
+   "2026-12": 21
+  },
+  "first": "2026-02-06",
+  "last": "2026-12-10",
+  "authors": {
+   "test": 114,
+   "Anhhvann": 19,
+   "Pham Thi Van Anh": 3,
+   "Nguyen Le Duc Tue": 1,
+   "tuenguyen": 13,
+   "PhucQuan": 4
+  },
+  "merged_pull_requests": [
+   "Merge pull request #5",
+   "Merge pull request #4",
+   "Merge pull request #2",
+   "Merge pull request #1"
+  ]
+ },
+ "repo": {
+  "skills": 208,
+  "skill_packs": {
+   "aegis-core": 1,
+   "anthropic-security-review": 1,
+   "claude-bughunter": 85,
+   "cloudflare-security-audit": 1,
+   "find-cve-agent": 21,
+   "trailofbits-skills": 99
+  },
+  "db_tables": [
+   "api_tokens",
+   "audit_logs",
+   "ci_integrations",
+   "projects",
+   "remediation_patches",
+   "review_dispositions",
+   "scans",
+   "users"
+  ],
+  "semgrep_rules_validated": [
+   404,
+   43,
+   447
+  ],
+  "ci_jobs": [
+   "lint",
+   "frontend",
+   "docker-config",
+   "test",
+   "secret-scan",
+   "self-scan"
+  ],
+  "compose_services": [
+   "db",
+   "redis",
+   "backend",
+   "frontend"
+  ],
+  "python": "3.12.10",
+  "node": "v24.11.0",
+  "ai_prompts_logged": 106,
+  "polyglot_rule_packs": [
+   "c_cpp.yaml",
+   "csharp.yaml",
+   "go.yaml",
+   "iac.yaml",
+   "java.yaml",
+   "javascript.yaml",
+   "php.yaml",
+   "ruby.yaml",
+   "rust.yaml"
+  ],
+  "nav_items": 9,
+  "next_build_exit": 0,
+  "compose_config_exit": 0,
+  "secret_scan": {
+   "matches": 25,
+   "outside_examples": []
+  },
+  "fix_commits": 16
+ },
+ "tests": {
+  "tests": 91,
+  "failures": 0,
+  "skipped": 1,
+  "seconds": 399.64,
+  "when": "2026-12-10T21:43:00.624804+07:00",
+  "per_file": {
+   "test_aegis_v3": 37,
+   "test_integration": 11,
+   "test_remediate_ci": 4,
+   "test_skills": 2,
+   "test_trace": 16,
+   "test_web": 21
+  },
+  "module_coverage": {
+   "ir": 100.0,
+   "db.models": 100.0,
+   "report (SARIF, JSON, Markdown)": 100.0,
+   "hunt": 96.9,
+   "triage": 90.8,
+   "evidence": 90.4,
+   "trace": 90.5,
+   "web.server": 63.8
+  },
+  "coverage_percent": 79.2,
+  "statements": 5575,
+  "eslint": {
+   "problems": 38,
+   "errors": 4,
+   "warnings": 34
+  },
+  "tsc_bytes_of_output": 0,
+  "ruff_scope_aegis_tests_scripts": "All checks passed!"
+ },
+ "owasp": {
+  "python-test-summary": {
+   "tp": 316,
+   "fp": 52,
+   "fn": 6,
+   "tn": 513,
+   "cases": 887,
+   "precision": 0.8587,
+   "recall": 0.9814,
+   "f1": 0.9159,
+   "owasp_score_recomputed": 88.93,
+   "owasp_score_in_file": 88.93,
+   "sha256_file": "5a1b5f6dece53f2325508b6b91eeffc55beeb2ae9d4e1f3c7558f0233e63e1a5"
+  },
+  "python-test-rerun-summary": {
+   "tp": 316,
+   "fp": 51,
+   "fn": 6,
+   "tn": 514,
+   "cases": 887,
+   "precision": 0.861,
+   "recall": 0.9814,
+   "f1": 0.9173,
+   "owasp_score_recomputed": 89.11,
+   "owasp_score_in_file": 89.11,
+   "sha256_file": "4848439d5b8d01c1cfa11df87bc15215785c75ca0a27996d362c60122e1db572"
+  },
+  "java-test-summary": {
+   "tp": 976,
+   "fp": 342,
+   "fn": 29,
+   "tn": 584,
+   "cases": 1931,
+   "precision": 0.7405,
+   "recall": 0.9711,
+   "f1": 0.8403,
+   "owasp_score_recomputed": 60.18,
+   "owasp_score_in_file": 60.18,
+   "sha256_file": "98a1fea2ee1e7f8e033aaf1e2b2201c3c44d17132bc909121975ae64e9c0bff6"
+  },
+  "java-test-rerun-summary": {
+   "tp": 975,
+   "fp": 340,
+   "fn": 30,
+   "tn": 586,
+   "cases": 1931,
+   "precision": 0.7414,
+   "recall": 0.9701,
+   "f1": 0.8405,
+   "owasp_score_recomputed": 60.3,
+   "owasp_score_in_file": 60.3,
+   "sha256_file": "9c6d369bbc38c2cd07eb55864fe20a364ca4b59da4fd8ba230e9949feeb45d8e"
+  },
+  "semgrep_baseline": {
+   "name": "Semgrep, không lọc (SAST truyền thống)",
+   "tp": 104,
+   "fp": 150,
+   "fn": 218,
+   "precision": 0.409,
+   "recall": 0.323,
+   "f1": 0.361
+  },
+  "fp_reduction_percent": 65.3,
+  "recall_gain_points": 65.8
+ },
+ "mutation": {
+  "L0": {
+   "tp": 36,
+   "fp": 5,
+   "fn": 0,
+   "tn": 59,
+   "f1": 0.935
+  },
+  "L1": {
+   "tp": 36,
+   "fp": 4,
+   "fn": 0,
+   "tn": 60,
+   "f1": 0.947
+  },
+  "L2": {
+   "tp": 36,
+   "fp": 4,
+   "fn": 0,
+   "tn": 60,
+   "f1": 0.947
+  }
+ },
+ "cve": {
+  "tried": 24,
+  "valid": 16,
+  "error": 4,
+  "no_source_change": 4,
+  "aegis_candidate_present": 9,
+  "aegis_after_triage": 2,
+  "semgrep": 1
+ },
+ "vcnapp": {
+  "zip_mb": 71.5,
+  "files_unpacked": 1874,
+  "source_files": 287,
+  "core_seconds": 69.26,
+  "wall_seconds_from_timestamps": 70,
+  "kept": 300,
+  "by_severity": {
+   "critical": 39,
+   "high": 201,
+   "medium": 57,
+   "low": 3
+  },
+  "dismissed": 41,
+  "test_candidates_excluded": 54,
+  "candidates": 341,
+  "triaged_by_model": 80,
+  "languages": "python (134), typescript (80), iac (58), javascript (13), go (2)",
+  "started": "2026-12-04 10:36:21",
+  "finished": "2026-12-04 10:37:31"
+ },
+ "vcnapp_earlier_runs": {
+  "VCNAPP_1796353501_3316b3": {
+   "seconds": 1302.01,
+   "files": 134,
+   "candidates": 373
+  },
+  "VCNAPP_1796353759_015dab": {
+   "seconds": 1042.03,
+   "files": 134,
+   "candidates": 373
+  }
+ },
+ "vcnapp_patches": {
+  "total": 9,
+  "passed": 9,
+  "by_generator": {
+   "deterministic": 4,
+   "ai": 5
+  }
+ }
+}

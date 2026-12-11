@@ -1,0 +1,42 @@
+{
+ "key": "GHSA-r3jc-3qmm-w3pw",
+ "cve": "CVE-2024-24811",
+ "cwe": "CWE-89",
+ "family": "sql",
+ "era": "old",
+ "changed_files": [
+  "src/Products/SQLAlchemyDA/da.py"
+ ],
+ "started": "14:20:57",
+ "status": "ok",
+ "seconds": 147.0,
+ "alerts_kept": 3,
+ "alerts_total": 8,
+ "triaged": 8,
+ "aegis_hit": true,
+ "aegis_hit_strict": true,
+ "aegis_hit_incl_unreviewed": true,
+ "aegis_after_fix": true,
+ "aegis_after_fix_strict": true,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": [
+  {
+   "file": "src/Products/SQLAlchemyDA/da.py",
+   "line": 367,
+   "cwe": "CWE-89",
+   "engine": "trace",
+   "label": "false_positive",
+   "reason": "Cảnh báo CWE-89 tại cursor.execute(qs) có thể bị bác bỏ vì: (1) query() là phương thức nội bộ của ZSQL machinery, query_string có thể đến từ ZSQL Method do quản trị viên cấu hình chứ không nhất thiết "
+  },
+  {
+   "file": "src/Products/SQLAlchemyDA/da.py",
+   "line": 369,
+   "cwe": "CWE-89",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "cursor.execute(qs) tại dòng 369 thực thi câu truy vấn SQL được xây dựng trực tiếp từ query_string mà không có tham số hóa. Call path cho thấy manage_doQuery(self, query) nhận query từ request và truyề"
+  }
+ ]
+}

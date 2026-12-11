@@ -1,0 +1,38 @@
+{
+ "L0": {
+  "desc": "Bản gốc",
+  "tp": 36,
+  "fp": 5,
+  "fn": 0,
+  "tn": 59,
+  "f1": 0.935,
+  "precision": 0.878,
+  "recall": 1.0,
+  "api_errors": 0
+ },
+ "L1": {
+  "desc": "Bỏ chú thích, đổi tên chuỗi chứa tên ca và nhóm lỗi",
+  "tp": 36,
+  "fp": 4,
+  "fn": 0,
+  "tn": 60,
+  "f1": 0.947,
+  "precision": 0.9,
+  "recall": 1.0,
+  "api_errors": 0
+ },
+ "L2": {
+  "desc": "L1 cộng đổi tên mọi biến cục bộ và thêm câu lệnh thừa",
+  "tp": 36,
+  "fp": 4,
+  "fn": 0,
+  "tn": 60,
+  "f1": 0.947,
+  "precision": 0.9,
+  "recall": 1.0,
+  "api_errors": 0
+ },
+ "_note": {
+  "text": "Kết quả: F1 của L0, L1, L2 lần lượt là 0,935, 0,947, 0,947. Cả ba mức đều có 36 ca báo đúng và 0 ca bỏ sót; số ca an toàn bị báo nhầm là 5, 4 và 4. Không có mức nào tụt điểm. Nghĩa là điểm không dựa vào chú thích, tên biến hay tên nhóm lỗi trong đường dẫn. Nhưng phép đo này còn nông: mẫu chỉ 100 ca (khoảng tin cậy 95% của F1 khoảng 0,87 đến 0,99 nên chênh lệch nhỏ không có ý nghĩa), và các biến đổi chưa động tới cấu trúc mã. Những kiểu mã mà lời nhắc đã được chỉnh theo (nhánh toàn hằng số, phép cắt chuỗi, thao tác trên danh sách) vẫn còn nguyên sau biến đổi, nên phép thử này chưa trả lời được câu hỏi hệ thống có dựa vào các kiểu mã đặc trưng của benchmark hay không. Muốn trả lời cần thử biến đổi sâu hơn (bọc hàm, viết lại nhánh điều kiện) hoặc thử trên mã thật."
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "key": "GHSA-x8q7-6c7m-52gw",
+ "cve": "CVE-2026-128138",
+ "cwe": "CWE-77",
+ "family": "cmd",
+ "era": "new",
+ "changed_files": [
+  "nltk/internals.py"
+ ],
+ "started": "13:57:56",
+ "status": "ok",
+ "seconds": 1380.6,
+ "alerts_kept": 496,
+ "alerts_total": 538,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": true,
+ "aegis_after_fix": true,
+ "aegis_after_fix_strict": true,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": [
+  {
+   "file": "nltk/internals.py",
+   "line": 355,
+   "cwe": "CWE-78",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "nltk/internals.py",
+   "line": 818,
+   "cwe": "CWE-78",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  }
+ ]
+}

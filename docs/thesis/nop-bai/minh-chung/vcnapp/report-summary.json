@@ -1,0 +1,33 @@
+{
+ "summary": {
+  "target": "D:\\aegis_work\\web_scans\\_uploads\\86d1d0fdf04c4e4f9df96e57412e437e\\src\\VCNAPP",
+  "duration_seconds": 69.26,
+  "files_scanned": 287,
+  "total_vulnerabilities": 300,
+  "by_severity": {
+   "critical": 39,
+   "high": 201,
+   "medium": 57,
+   "low": 3
+  },
+  "errors": []
+ },
+ "workflow_summary": {
+  "scan_profile": "aegis-v3",
+  "framework_hints": [],
+  "triage_summary": {
+   "confirmed": 13,
+   "needs-review": 285,
+   "likely": 2,
+   "suppressed": 41
+  },
+  "route_summary": {
+   "evidence-grounded-triage": 341
+  },
+  "scan_engine_requested": "semgrep",
+  "scan_engine_used": "semgrep+trace-routes",
+  "scan_fallback": false,
+  "rule_profile": "semgrep-oss-full",
+  "skipped": {}
+ }
+}

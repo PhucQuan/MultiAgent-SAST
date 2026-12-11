@@ -1,0 +1,10 @@
+{
+ "key": "GHSA-wf65-4jjx-q444",
+ "cve": "CVE-2026-60090",
+ "cwe": "CWE-89",
+ "family": "sql",
+ "era": "new",
+ "changed_files": [],
+ "started": "15:36:27",
+ "status": "no_source_change"
+}

@@ -67,6 +67,7 @@ export interface BackendScanJob {
 export interface BackendScanResult {
   scan_id: string;
   project_id?: string;
+  project_name?: string;
   started_at?: string;
   finished_at?: string | null;
   scanned_files?: string[];
@@ -91,7 +92,15 @@ export interface BackendScanResult {
   };
 }
 
+export interface ScanInsights {
+  top_cwe: Array<[string, number]>;
+  top_files: Array<{ path: string; count: number; severity: string }>;
+  languages: Record<string, number>;
+}
+
 export interface BackendProjectScan {
+  by_triage?: Record<string, number>;
+  insights?: ScanInsights | null;
   scan_id: string;
   project_id: string;
   started_at: string | null;
@@ -627,7 +636,13 @@ export interface AutonomousGraphState {
     confirmed: number;
     suppressed: number;
     patches: number;
+    nodes?: number;
+    edges?: number;
   };
+  graph?: { nodes: KgNode[]; edges: KgEdge[]; truncated?: boolean };
+  coverage?: { counts: Record<string, number>; rows: CoverageRow[] };
+  lineage?: { nodes: KgNode[]; edges: KgEdge[] };
+  todo?: Array<{ text: string; status: "pending" | "done" | string }>;
   goals: Array<{ id: string; title: string; cwe_focus: string[]; status: string; evidence: string }>;
   assets: Array<{ kind: string; name: string; path: string; line?: number }>;
   facts: Array<{ category: string; summary: string; file?: string | null; line?: number | null }>;
@@ -638,7 +653,38 @@ export interface AutonomousGraphState {
     status: string;
     worker: string;
     result_summary: string;
+    decided_by?: "rules" | "llm" | string;
+    rationale?: string;
   }>;
+}
+
+export interface KgNode {
+  id: string;
+  kind: "file" | "function" | "sink" | "finding" | "dependency" | string;
+  label: string;
+  entry?: string | null;
+  severity?: string;
+  status?: string;
+  cwe?: string;
+  file?: string;
+  line?: number;
+}
+
+export interface KgEdge {
+  src: string;
+  dst: string;
+  kind: "contains" | "calls" | "reaches" | "has_sink" | "flags" | string;
+  hops?: number;
+  tainted?: boolean;
+}
+
+export interface CoverageRow {
+  surface: string;
+  risk_area: string;
+  outcome: "reported" | "no_issue_found" | "ruled_out" | "not_applicable" | "needs_follow_up" | string;
+  evidence: string;
+  source: "static_trace" | "investigator" | string;
+  updated: string;
 }
 
 export interface AutonomousRunState {

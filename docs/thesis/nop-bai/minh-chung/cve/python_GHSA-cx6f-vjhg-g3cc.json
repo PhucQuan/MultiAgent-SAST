@@ -1,0 +1,56 @@
+{
+ "key": "GHSA-cx6f-vjhg-g3cc",
+ "cve": "CVE-2026-115586",
+ "cwe": "CWE-78",
+ "family": "cmd",
+ "era": "new",
+ "changed_files": [
+  "src/virtualenv/create/creator.py",
+  "src/virtualenv/seed/embed/pip_invoke.py",
+  "src/virtualenv/util/path/_sync.py",
+  "tasks/fetch_url.py",
+  "tasks/make_zipapp.py",
+  "tasks/run_graalpy_tests.py",
+  "tasks/upgrade_ci_tools.py"
+ ],
+ "started": "13:16:15",
+ "status": "ok",
+ "seconds": 1325.9,
+ "alerts_kept": 266,
+ "alerts_total": 315,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": true,
+ "aegis_after_fix": false,
+ "aegis_after_fix_strict": false,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": [
+  {
+   "file": "src/virtualenv/seed/embed/pip_invoke.py",
+   "line": 179,
+   "cwe": "CWE-78",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "tasks/make_zipapp.py",
+   "line": 85,
+   "cwe": "CWE-78",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  },
+  {
+   "file": "tasks/run_graalpy_tests.py",
+   "line": 57,
+   "cwe": "CWE-78",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  }
+ ]
+}

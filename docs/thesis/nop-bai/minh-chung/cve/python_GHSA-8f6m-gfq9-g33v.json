@@ -1,0 +1,13 @@
+{
+ "key": "GHSA-8f6m-gfq9-g33v",
+ "cve": "CVE-2016-9910",
+ "cwe": "CWE-79",
+ "family": "xss",
+ "era": "old",
+ "changed_files": [
+  "html5lib/serializer/htmlserializer.py"
+ ],
+ "started": "11:04:37",
+ "status": "error",
+ "error": "LLM từ chối yêu cầu: Error code: 400 - {'error': {'message': '/chat/completions: Invalid model name passed in model=Qwen/Qwen3.8-27B-FP8. Call `/v1/models` to view available models for your key.', 'type': 'None', 'param': 'None', 'code': '400', 'provider_specific_fields': {'error': '/chat/completion"
+}

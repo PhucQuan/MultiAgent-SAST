@@ -1,0 +1,35 @@
+{
+ "key": "GHSA-r25m-cr6v-p9hq",
+ "cve": "CVE-2023-36827",
+ "cwe": "CWE-22",
+ "family": "path",
+ "era": "old",
+ "changed_files": [
+  "src/fides/api/common_exceptions.py",
+  "src/fides/api/main.py"
+ ],
+ "started": "10:14:55",
+ "status": "ok",
+ "seconds": 1513.3,
+ "alerts_kept": 916,
+ "alerts_total": 992,
+ "triaged": 80,
+ "aegis_hit": false,
+ "aegis_hit_strict": false,
+ "aegis_hit_incl_unreviewed": true,
+ "aegis_after_fix": true,
+ "aegis_after_fix_strict": true,
+ "semgrep_hit": false,
+ "semgrep_hit_strict": false,
+ "semgrep_after_fix": false,
+ "matching_alerts": [
+  {
+   "file": "src/fides/api/main.py",
+   "line": 170,
+   "cwe": "CWE-22",
+   "engine": "trace",
+   "label": "true_positive",
+   "reason": "Vượt ngân sách triage, giữ theo fail-open"
+  }
+ ]
+}

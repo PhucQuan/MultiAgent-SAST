@@ -1,0 +1,5 @@
+== rules/semgrep-oss-full
+Configuration is valid - found 0 configuration error(s), and 404 rule(s).
+== rules/polyglot-semgrep
+Configuration is valid - found 0 configuration error(s), and 43 rule(s).
+Configuration is valid - found 0 configuration error(s), and 447 rule(s).

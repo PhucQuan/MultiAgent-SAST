@@ -2,19 +2,22 @@
 
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
+  Activity,
   ArrowDownRight,
-  ArrowUpDown,
   ArrowUpRight,
   CalendarClock,
   FileWarning,
+  Layers,
   Minus,
   RefreshCw,
   ScanLine,
+  ShieldAlert,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import {
-  Bar,
-  BarChart,
+  Area,
+  AreaChart,
   CartesianGrid,
   Cell,
   Pie,
@@ -24,7 +27,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatDateTime } from "@/lib/dashboard-ui";
 import type { BackendProject, BackendProjectScan } from "@/lib/aegis-api";
 import type { NormalizedFinding, NormalizedReport, ReportSummaryCard } from "@/lib/report-types";
 
@@ -44,948 +46,553 @@ interface DashboardOverviewPageProps {
 
 const SEVERITY_KEYS = ["critical", "high", "medium", "low", "info"] as const;
 export type SeverityKey = (typeof SEVERITY_KEYS)[number];
-const SEVERITY_LABEL: Record<SeverityKey, string> = {
-  critical: "Critical",
-  high: "High",
-  medium: "Medium",
-  low: "Low",
-  info: "Info",
-};
-const SEVERITY_RANK: Record<SeverityKey, number> = {
-  critical: 5,
-  high: 4,
-  medium: 3,
-  low: 2,
-  info: 1,
-};
+const SEVERITY_LABEL: Record<SeverityKey, string> = { critical: "Critical", high: "High", medium: "Medium", low: "Low", info: "Info" };
+const SEVERITY_RANK: Record<SeverityKey, number> = { critical: 5, high: 4, medium: 3, low: 2, info: 1 };
 const RANGE_OPTIONS = [
-  { value: "24h", label: "24h", ms: 24 * 60 * 60 * 1000 },
-  { value: "7d", label: "7d", ms: 7 * 24 * 60 * 60 * 1000 },
-  { value: "30d", label: "30d", ms: 30 * 24 * 60 * 60 * 1000 },
+  { value: "24h", label: "24 hours", ms: 24 * 60 * 60 * 1000 },
+  { value: "7d", label: "7 days", ms: 7 * 24 * 60 * 60 * 1000 },
+  { value: "30d", label: "30 days", ms: 30 * 24 * 60 * 60 * 1000 },
 ] as const;
 type RangeKey = (typeof RANGE_OPTIONS)[number]["value"];
-type SortDirection = "asc" | "desc";
+
+const CWE_NAMES: Record<string, string> = {
+  "CWE-20": "Improper input validation",
+  "CWE-22": "Path traversal",
+  "CWE-78": "OS command injection",
+  "CWE-79": "Cross-site scripting (XSS)",
+  "CWE-89": "SQL injection",
+  "CWE-94": "Code injection",
+  "CWE-200": "Information exposure",
+  "CWE-250": "Excessive privileges",
+  "CWE-284": "Improper access control",
+  "CWE-287": "Improper authentication",
+  "CWE-327": "Weak cryptographic algorithm",
+  "CWE-328": "Weak hash",
+  "CWE-330": "Weak random values",
+  "CWE-489": "Debug code left enabled",
+  "CWE-502": "Insecure deserialization",
+  "CWE-601": "Open redirect",
+  "CWE-611": "XML external entity (XXE)",
+  "CWE-614": "Cookie without Secure flag",
+  "CWE-798": "Hard-coded credentials",
+  "CWE-915": "Mass assignment",
+  "CWE-918": "Server-side request forgery (SSRF)",
+  "CWE-939": "Missing URL scheme validation",
+};
+
+const TRIAGE_SEGMENTS = [
+  { key: "confirmed", label: "Confirmed", color: "var(--sev-critical)" },
+  { key: "likely", label: "Likely", color: "var(--sev-high)" },
+  { key: "needs-review", label: "Needs review", color: "var(--sev-medium)" },
+  { key: "suppressed", label: "Dismissed by AI", color: "var(--sev-low)" },
+] as const;
 
 function isSeverity(value: string): value is SeverityKey {
   return SEVERITY_KEYS.some((severity) => severity === value);
-}
-
-function getFindingSeverity(findings: NormalizedFinding[]): SeverityKey {
-  return findings.reduce<SeverityKey>(
-    (highest, finding) =>
-      isSeverity(finding.severity) && SEVERITY_RANK[finding.severity] > SEVERITY_RANK[highest]
-        ? finding.severity
-        : highest,
-    "info",
-  );
-}
-
-function Panel({
-  title,
-  meta,
-  action,
-  children,
-  className = "",
-}: {
-  title: string;
-  meta?: string;
-  action?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={`dashboard-card min-w-0 overflow-hidden ${className}`}>
-      <header className="flex min-h-9 items-center justify-between gap-2 border-b border-border px-3 py-1.5">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="truncate text-[13px] font-semibold text-foreground">{title}</h2>
-          {meta && <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{meta}</span>}
-        </div>
-        {action}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-export function DataTable({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <div className="max-h-[238px] overflow-auto">
-      <table className={`w-full border-collapse text-left text-[11px] ${className}`}>{children}</table>
-    </div>
-  );
-}
-
-export function SeverityBadge({ severity }: { severity: SeverityKey }) {
-  const vars = {
-    color: `var(--sev-${severity})`,
-    backgroundColor: `var(--sev-${severity}-bg)`,
-    borderColor: `var(--sev-${severity}-bg)`,
-  } satisfies CSSProperties;
-  return (
-    <span
-      className="inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-medium"
-      style={vars}
-    >
-      <i className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: `var(--sev-${severity})` }} />
-      {SEVERITY_LABEL[severity]}
-    </span>
-  );
-}
-
-function MiniSparkline({ values }: { values: number[] }) {
-  if (values.length < 5) return null;
-  const max = Math.max(...values, 1);
-  const points = values
-    .map((value, index) => `${(index / Math.max(values.length - 1, 1)) * 100},${27 - (value / max) * 21}`)
-    .join(" ");
-  return (
-    <svg aria-hidden="true" viewBox="0 0 100 30" className="h-6 w-[66px] shrink-0">
-      <polyline
-        points={points}
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  );
-}
-
-export function KpiCard({
-  label,
-  value,
-  delta,
-  deltaTone = "neutral",
-  detail,
-  sparkline = [],
-  visual,
-  loading = false,
-}: {
-  label: string;
-  value: string;
-  delta?: string | null;
-  deltaTone?: "good" | "bad" | "neutral";
-  detail?: string;
-  sparkline?: number[];
-  visual?: ReactNode;
-  loading?: boolean;
-}) {
-  const DeltaIcon = deltaTone === "good" ? ArrowDownRight : deltaTone === "bad" ? ArrowUpRight : Minus;
-  const deltaColor =
-    deltaTone === "good" ? "var(--sev-low)" : deltaTone === "bad" ? "var(--sev-critical)" : "var(--text-muted)";
-  return (
-    <section className="dashboard-card min-w-0 p-3" title={detail}>
-      <div className="flex min-h-[15px] items-center justify-between gap-2">
-        <h2 className="truncate text-[10px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{label}</h2>
-        <MiniSparkline values={sparkline} />
-      </div>
-      {loading ? (
-        <div className="mt-2 h-6 w-20 animate-pulse rounded bg-surface-2" aria-label="Loading metric" />
-      ) : (
-        <div className="mt-1.5 flex min-h-7 items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate font-mono text-[22px] font-semibold leading-none text-foreground [font-variant-numeric:tabular-nums]">
-              {value}
-            </span>
-            {visual}
-          </div>
-          {delta && (
-            <span className="flex shrink-0 items-center gap-0.5 font-mono text-[10px]" style={{ color: deltaColor }}>
-              <DeltaIcon className="h-3 w-3" />
-              {delta}
-            </span>
-          )}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function SeverityCells({ counts }: { counts: Record<SeverityKey, number> }) {
-  const shortLabels: Record<SeverityKey, string> = {
-    critical: "CRIT",
-    high: "HIGH",
-    medium: "MED",
-    low: "LOW",
-    info: "INFO",
-  };
-  return (
-    <div className="grid w-full grid-cols-4 gap-1">
-      {(["critical", "high", "medium", "low"] as const).map((severity) => (
-        <div
-          key={severity}
-          className="min-w-0 rounded px-1.5 py-1"
-          style={{
-            color: `var(--sev-${severity})`,
-            backgroundColor: `var(--sev-${severity}-bg)`,
-          }}
-        >
-          <div className="text-[8px] font-semibold tracking-wide">{shortLabels[severity]}</div>
-          <div className="font-mono text-[12px] font-semibold leading-4 [font-variant-numeric:tabular-nums]">{counts[severity]}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ChartTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{ dataKey?: string; value?: number; payload?: Record<string, string | number> }>;
-  label?: string;
-}) {
-  if (!active || !payload?.length) return null;
-  const row = payload[0]?.payload ?? {};
-  const total = Number(row.total ?? 0);
-  const delta = Number(row.delta ?? 0);
-  return (
-    <div className="rounded border border-border bg-surface px-2.5 py-2 shadow-sm">
-      <p className="mb-1.5 text-[10px] font-medium text-foreground">{label}</p>
-      {SEVERITY_KEYS.map((severity) => (
-        <div key={severity} className="flex items-center justify-between gap-5 text-[10px]">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <i className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: `var(--sev-${severity})` }} />
-            {SEVERITY_LABEL[severity]}
-          </span>
-          <span className="font-mono text-foreground">{Number(row[severity] ?? 0)}</span>
-        </div>
-      ))}
-      <div className="mt-1.5 flex justify-between border-t border-border pt-1.5 text-[10px]">
-        <span className="text-muted-foreground">Total · Δ vs prev</span>
-        <span className="font-mono text-foreground">{total} · {delta > 0 ? "+" : ""}{delta}</span>
-      </div>
-    </div>
-  );
-}
-
-export function TrendChart({
-  data,
-  loading,
-  onEmptyAction,
-}: {
-  data: Array<Record<string, string | number>>;
-  loading: boolean;
-  onEmptyAction?: () => void;
-}) {
-  if (!data.length) {
-    return loading ? (
-      <div className="h-[210px] animate-pulse rounded bg-surface-2" />
-    ) : (
-      <EmptyState
-        icon={ScanLine}
-        title="No scans in this period"
-        description="Run your first scan to see findings over time."
-        onAction={onEmptyAction}
-      />
-    );
-  }
-  return (
-    <>
-      <div className="h-[208px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 14, right: 8, bottom: 0, left: 3 }} barCategoryGap="28%" barGap={1}>
-            <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="2 4" />
-            <XAxis
-              dataKey="name"
-              tick={{ fill: "var(--text-muted)", fontSize: 9 }}
-              axisLine={{ stroke: "var(--border)" }}
-              tickLine={false}
-              interval="preserveStartEnd"
-              minTickGap={8}
-            />
-            <YAxis
-              allowDecimals={false}
-              tick={{ fill: "var(--text-muted)", fontSize: 9 }}
-              axisLine={false}
-              tickLine={false}
-              width={28}
-            />
-            <Tooltip content={<ChartTooltip />} cursor={{ fill: "var(--surface-2)" }} />
-            {SEVERITY_KEYS.map((severity, index) => (
-              <Bar
-                key={severity}
-                dataKey={severity}
-                stackId="severity"
-                fill={`var(--sev-${severity})`}
-                fillOpacity={0.88}
-                radius={index === SEVERITY_KEYS.length - 1 ? [2, 2, 0, 0] : 0}
-                isAnimationActive={false}
-              />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border pt-2">
-        {SEVERITY_KEYS.map((severity) => (
-          <span key={severity} className="flex items-center gap-1 text-[9px] text-muted-foreground">
-            <i className="h-1.5 w-1.5 rounded-[1px]" style={{ backgroundColor: `var(--sev-${severity})` }} />
-            {SEVERITY_LABEL[severity]}
-          </span>
-        ))}
-      </div>
-    </>
-  );
-}
-
-export function SeverityDonut({ counts, total }: { counts: Record<SeverityKey, number>; total: number }) {
-  const data = SEVERITY_KEYS.filter((key) => counts[key] > 0).map((key) => ({ key, value: counts[key] }));
-  return (
-    <div className="flex items-center gap-3">
-      <div className="relative h-[102px] w-[102px] shrink-0">
-        {data.length ? (
-          <>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={data} dataKey="value" nameKey="key" innerRadius={34} outerRadius={47} paddingAngle={1} stroke="none">
-                  {data.map(({ key }) => <Cell key={key} fill={`var(--sev-${key})`} opacity={0.88} />)}
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--surface)",
-                    borderColor: "var(--border)",
-                    borderRadius: 4,
-                    color: "var(--text)",
-                    fontSize: 10,
-                  }}
-                  formatter={(value, name) => [value, SEVERITY_LABEL[String(name) as SeverityKey] ?? String(name)]}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="font-mono text-[18px] font-semibold text-foreground [font-variant-numeric:tabular-nums]">{total}</span>
-              <span className="text-[9px] text-muted-foreground">findings</span>
-            </div>
-          </>
-        ) : (
-          <div className="flex h-full items-center justify-center rounded-full border border-dashed border-border text-[10px] text-muted-foreground">
-            No findings
-          </div>
-        )}
-      </div>
-      <div className="grid min-w-0 flex-1 grid-cols-1 gap-y-1">
-        {SEVERITY_KEYS.map((key) => (
-          <div key={key} className="flex items-center justify-between gap-2 text-[10px]">
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <i className="h-1.5 w-1.5 rounded-[1px]" style={{ backgroundColor: `var(--sev-${key})` }} />
-              {SEVERITY_LABEL[key]}
-            </span>
-            <span className="font-mono text-foreground [font-variant-numeric:tabular-nums]">{counts[key]}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function EmptyState({
-  icon: Icon,
-  title,
-  description,
-  onAction,
-}: {
-  icon: typeof ScanLine;
-  title: string;
-  description: string;
-  onAction?: () => void;
-}) {
-  return (
-    <div className="flex min-h-[122px] flex-col items-center justify-center px-4 py-5 text-center">
-      <Icon className="mb-1.5 h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
-      <p className="text-[12px] font-semibold text-foreground">{title}</p>
-      <p className="mt-0.5 max-w-xs text-[10px] text-muted-foreground">{description}</p>
-      {onAction && (
-        <button
-          type="button"
-          onClick={onAction}
-          className="mt-2 rounded px-2 py-1 text-[10px] font-medium text-accent hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          Run your first scan
-        </button>
-      )}
-    </div>
-  );
-}
-
-function LoadingRows() {
-  return (
-    <div className="space-y-2 p-3">
-      {[0, 1, 2].map((row) => <div key={row} className="h-5 animate-pulse rounded bg-surface-2" />)}
-    </div>
-  );
-}
-
-function SortButton({
-  label,
-  active,
-  direction,
-  onClick,
-  align = "left",
-}: {
-  label: string;
-  active: boolean;
-  direction: SortDirection;
-  onClick: () => void;
-  align?: "left" | "right";
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex items-center gap-1 text-[9px] font-semibold tracking-[0.04em] text-muted-foreground uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-        align === "right" ? "justify-end" : ""
-      }`}
-    >
-      {label}
-      <ArrowUpDown className={`h-3 w-3 ${active ? "text-accent" : "opacity-50"}`} />
-      {active && <span className="sr-only">{direction === "asc" ? "ascending" : "descending"}</span>}
-    </button>
-  );
-}
-
-function ToggleSort<T extends string>(
-  current: { key: T; direction: SortDirection },
-  key: T,
-  setter: (next: { key: T; direction: SortDirection }) => void,
-) {
-  setter({
-    key,
-    direction: current.key === key && current.direction === "desc" ? "asc" : "desc",
-  });
-}
-
-function formatShortDate(value: string | null) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "—";
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 function scanSeverity(scan: BackendProjectScan, severity: SeverityKey) {
   return Number(scan.by_severity[severity] ?? 0);
 }
 
-function getScanReport(reports: ReportSummaryCard[], scanId: string) {
-  return reports.find((report) => report.scanId === scanId);
+function relativeTime(value: string | null, now: number): string {
+  if (!value) return "—";
+  const then = Date.parse(value.replace(" ", "T"));
+  if (!Number.isFinite(then)) return "—";
+  const minutes = Math.round((now - then) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 31) return `${days} d ago`;
+  return new Date(then).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+function shortDate(value: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value.replace(" ", "T"));
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
+    : "—";
+}
+
+function durationOf(scan: BackendProjectScan): string {
+  const a = scan.started_at ? Date.parse(scan.started_at.replace(" ", "T")) : NaN;
+  const b = scan.finished_at ? Date.parse(scan.finished_at.replace(" ", "T")) : NaN;
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return "—";
+  const s = Math.max(1, Math.round((b - a) / 1000));
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+}
+
+// ------------------------------------------------------------------------------------------ building blocks
+function Card({ title, hint, action, children, className = "" }: { title?: string; hint?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={`min-w-0 rounded-xl border border-border bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.12)] ${className}`}>
+      {title && (
+        <header className="flex items-center justify-between gap-3 px-5 pt-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-[14px] font-semibold text-foreground">{title}</h2>
+            {hint && <p className="mt-0.5 truncate text-[12px] text-muted-foreground">{hint}</p>}
+          </div>
+          {action}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+function Stat({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <section className="min-w-0 rounded-xl border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(0,0,0,0.12)]" title={hint}>
+      <h2 className="text-[12px] font-medium text-muted-foreground">{label}</h2>
+      {children}
+    </section>
+  );
+}
+
+function SeverityBar({ counts, total }: { counts: Record<SeverityKey, number>; total: number }) {
+  return (
+    <div className="flex h-2 w-full overflow-hidden rounded-full bg-surface-2" role="img" aria-label="Severity breakdown">
+      {total > 0 && SEVERITY_KEYS.filter((k) => counts[k] > 0).map((k) => (
+        <div key={k} style={{ width: `${(counts[k] / total) * 100}%`, backgroundColor: `var(--sev-${k})` }} title={`${SEVERITY_LABEL[k]}: ${counts[k]}`} />
+      ))}
+    </div>
+  );
+}
+
+function RiskRing({ score, color }: { score: number; color: string }) {
+  const r = 30;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg viewBox="0 0 80 80" className="h-[78px] w-[78px] shrink-0 -rotate-90" aria-hidden="true">
+      <circle cx="40" cy="40" r={r} fill="none" stroke="var(--surface-2)" strokeWidth="8" />
+      <circle cx="40" cy="40" r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(score / 100) * c} ${c}`} />
+    </svg>
+  );
+}
+
+function Delta({ value, label }: { value: number | null; label?: string }) {
+  if (value === null) return null;
+  const Icon = value < 0 ? ArrowDownRight : value > 0 ? ArrowUpRight : Minus;
+  const color = value < 0 ? "var(--sev-low)" : value > 0 ? "var(--sev-critical)" : "var(--text-muted)";
+  return (
+    <span className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ color, backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)` }}>
+      <Icon className="h-3 w-3" />
+      {value > 0 ? "+" : ""}{value} vs previous scan{label ? ` (${label})` : ""}
+    </span>
+  );
+}
+
+function SeverityBadge({ severity }: { severity: SeverityKey }) {
+  const vars = { color: `var(--sev-${severity})`, backgroundColor: `var(--sev-${severity}-bg)`, borderColor: `var(--sev-${severity}-bg)` } satisfies CSSProperties;
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium" style={vars}>
+      <i className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: `var(--sev-${severity})` }} />
+      {SEVERITY_LABEL[severity]}
+    </span>
+  );
+}
+
+function TrendTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ payload?: Record<string, string | number> }>; label?: string }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload ?? {};
+  return (
+    <div className="rounded-lg border border-border bg-surface px-3 py-2.5 text-[12px] shadow-lg">
+      <p className="mb-1.5 font-medium text-foreground">{label}</p>
+      {SEVERITY_KEYS.filter((s) => Number(row[s] ?? 0) > 0).map((s) => (
+        <div key={s} className="flex items-center justify-between gap-6">
+          <span className="flex items-center gap-1.5 text-muted-foreground"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: `var(--sev-${s})` }} />{SEVERITY_LABEL[s]}</span>
+          <span className="font-mono text-foreground">{Number(row[s])}</span>
+        </div>
+      ))}
+      <div className="mt-1.5 flex justify-between border-t border-border pt-1.5 text-muted-foreground"><span>Total</span><span className="font-mono text-foreground">{Number(row.total ?? 0)}</span></div>
+    </div>
+  );
+}
+
+function EmptyBlock({ icon: Icon, title, text, action, onAction }: { icon: typeof ScanLine; title: string; text: string; action?: string; onAction?: () => void }) {
+  return (
+    <div className="flex min-h-[160px] flex-col items-center justify-center px-6 py-8 text-center">
+      <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-surface-2 text-muted-foreground"><Icon className="h-5 w-5" strokeWidth={1.6} /></span>
+      <p className="text-[14px] font-semibold text-foreground">{title}</p>
+      <p className="mt-1 max-w-sm text-[12.5px] leading-5 text-muted-foreground">{text}</p>
+      {action && onAction && (
+        <button type="button" onClick={onAction} className="mt-4 rounded-lg bg-accent px-3.5 py-2 text-[12.5px] font-semibold text-accent-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          {action}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------ page
 export function DashboardOverviewPage({
-  reports,
   projects = [],
   onOpenScan,
-  onOpenFinding,
   onRescanProject,
   onDeleteProject,
   onDeleteScan,
-  activeReport,
   onNavigateTab,
   loading = false,
   error = null,
 }: DashboardOverviewPageProps) {
   const [scopeProjectId, setScopeProjectId] = useState("all");
   const [range, setRange] = useState<RangeKey>("30d");
-  const [scanSort, setScanSort] = useState<{ key: "id" | "started" | "repo" | "status" | "duration" | "findings"; direction: SortDirection }>({
-    key: "started",
-    direction: "desc",
-  });
-  const [fileSort, setFileSort] = useState<{ key: "path" | "count" | "severity"; direction: SortDirection }>({
-    key: "count",
-    direction: "desc",
-  });
+  const [now] = useState(() => Date.now());
 
   const scopedProjects = useMemo(
-    () => scopeProjectId === "all" ? projects : projects.filter((project) => project.id === scopeProjectId),
+    () => (scopeProjectId === "all" ? projects : projects.filter((p) => p.id === scopeProjectId)),
     [projects, scopeProjectId],
   );
-  const [now] = useState(() => Date.now());
-  const rangeMs = RANGE_OPTIONS.find((option) => option.value === range)?.ms ?? RANGE_OPTIONS[2].ms;
-  const cutoff = now - rangeMs;
-  const allScans = useMemo(
-    () => scopedProjects.flatMap((project) => project.scans.map((scan) => ({ project, scan }))),
-    [scopedProjects],
-  );
+  const cutoff = now - (RANGE_OPTIONS.find((o) => o.value === range)?.ms ?? RANGE_OPTIONS[2].ms);
   const rangeScans = useMemo(
-    () => allScans
+    () => scopedProjects
+      .flatMap((project) => project.scans.map((scan) => ({ project, scan })))
       .filter(({ scan }) => {
-        const startedAt = scan.started_at ? Date.parse(scan.started_at) : NaN;
-        return !Number.isFinite(startedAt) || startedAt >= cutoff;
+        const t = scan.started_at ? Date.parse(scan.started_at.replace(" ", "T")) : NaN;
+        return !Number.isFinite(t) || t >= cutoff;
       })
       .sort((a, b) => (b.scan.started_at ?? "").localeCompare(a.scan.started_at ?? "")),
-    [allScans, cutoff],
+    [scopedProjects, cutoff],
   );
-  const latestPerProject = useMemo(
+  const latest = useMemo(
     () => scopedProjects.map((project) => {
-      const completed = [...project.scans]
-        .filter((scan) => scan.status === "completed")
-        .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""));
-      return { project, latest: completed[0], previous: completed[1] };
-    }).filter((entry) => Boolean(entry.latest)),
+      const done = project.scans.filter((s) => s.status === "completed").sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""));
+      return { project, latest: done[0], previous: done[1] };
+    }).filter((e) => Boolean(e.latest)),
     [scopedProjects],
   );
-  const severityCounts = useMemo(() => {
-    const counts: Record<SeverityKey, number> = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
-    for (const { latest } of latestPerProject) {
-      for (const severity of SEVERITY_KEYS) counts[severity] += latest ? scanSeverity(latest, severity) : 0;
-    }
-    if (!latestPerProject.length && activeReport) {
-      for (const severity of SEVERITY_KEYS) counts[severity] = activeReport.severitySummary[severity] ?? 0;
-    }
-    return counts;
-  }, [latestPerProject, activeReport]);
-  const previousSeverityCounts = useMemo(() => {
-    const counts: Record<SeverityKey, number> = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
-    for (const { previous } of latestPerProject) {
-      for (const severity of SEVERITY_KEYS) counts[severity] += previous ? scanSeverity(previous, severity) : 0;
-    }
-    return counts;
-  }, [latestPerProject]);
-  const totalFindings = SEVERITY_KEYS.reduce((sum, severity) => sum + severityCounts[severity], 0);
-  const previousTotal = SEVERITY_KEYS.reduce((sum, severity) => sum + previousSeverityCounts[severity], 0);
-  const totalScans = scopedProjects.reduce((sum, project) => sum + project.scans.length, 0);
-  const scoreRaw = activeReport?.metrics.owaspScore;
-  const score = scoreRaw === null || scoreRaw === undefined
-    ? null
-    : Math.round(scoreRaw <= 1 ? scoreRaw * 100 : scoreRaw);
-  const grade = score === null ? null : score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : score >= 50 ? "E" : "F";
-  const gradeSeverity: SeverityKey = score === null ? "info" : score >= 80 ? "low" : score >= 60 ? "medium" : "critical";
 
-  const trendData = useMemo(() => {
-    const sorted = rangeScans
-      .filter(({ scan }) => scan.status === "completed")
-      .slice()
-      .reverse()
-      .slice(-12);
-    return sorted.map(({ scan }, index) => {
-      const values = Object.fromEntries(SEVERITY_KEYS.map((severity) => [severity, scanSeverity(scan, severity)])) as Record<SeverityKey, number>;
-      const total = SEVERITY_KEYS.reduce((sum, severity) => sum + values[severity], 0);
-      const previous = sorted[index - 1];
-      const previousTotal = previous
-        ? SEVERITY_KEYS.reduce((sum, severity) => sum + scanSeverity(previous.scan, severity), 0)
-        : 0;
-      return {
-        name: `${formatShortDate(scan.started_at)} · #${index + 1}${total === 0 ? " · 0" : ""}`,
-        ...values,
-        total,
-        delta: total - previousTotal,
-      };
+  const counts = useMemo(() => {
+    const c: Record<SeverityKey, number> = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+    for (const { latest: l } of latest) for (const k of SEVERITY_KEYS) c[k] += l ? scanSeverity(l, k) : 0;
+    return c;
+  }, [latest]);
+  const total = SEVERITY_KEYS.reduce((n, k) => n + counts[k], 0);
+  // Chỉ so sánh những kho có lượt quét trước đó, để con số chênh lệch không lẫn kho mới quét lần đầu.
+  const comparable = latest.filter((e) => Boolean(e.previous));
+  const hasPrevious = comparable.length > 0;
+  const deltaTotal = comparable.reduce(
+    (n, { latest: l, previous }) => n + SEVERITY_KEYS.reduce((m, k) => m + (l ? scanSeverity(l, k) : 0) - (previous ? scanSeverity(previous, k) : 0), 0),
+    0,
+  );
+
+  const triage = useMemo(() => {
+    const t: Record<string, number> = { confirmed: 0, likely: 0, "needs-review": 0, suppressed: 0 };
+    for (const { latest: l } of latest) for (const seg of TRIAGE_SEGMENTS) t[seg.key] += Number(l?.by_triage?.[seg.key] ?? 0);
+    return t;
+  }, [latest]);
+  const triageTotal = TRIAGE_SEGMENTS.reduce((n, s) => n + triage[s.key], 0);
+  const aiVerdicts = triage.confirmed + triage.likely + triage.suppressed;
+
+  const insights = useMemo(() => {
+    const cwe = new Map<string, number>();
+    const langs = new Map<string, number>();
+    const files: Array<{ path: string; count: number; severity: SeverityKey; repo: string }> = [];
+    for (const { project, latest: l } of latest) {
+      const ins = l?.insights;
+      if (!ins) continue;
+      for (const [k, n] of ins.top_cwe) cwe.set(k, (cwe.get(k) ?? 0) + n);
+      for (const [k, n] of Object.entries(ins.languages)) langs.set(k, (langs.get(k) ?? 0) + n);
+      for (const f of ins.top_files) files.push({ path: f.path, count: f.count, severity: isSeverity(f.severity) ? f.severity : "info", repo: project.name });
+    }
+    files.sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || b.count - a.count);
+    return {
+      cwe: [...cwe.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
+      langs: [...langs.entries()].sort((a, b) => b[1] - a[1]),
+      files: files.slice(0, 6),
+    };
+  }, [latest]);
+
+  const weighted = counts.critical * 4 + counts.high * 0.4 + counts.medium * 0.1;
+  const risk = Math.round(100 / (1 + weighted / 50));
+  const grade = risk >= 90 ? "A" : risk >= 75 ? "B" : risk >= 55 ? "C" : risk >= 35 ? "D" : "F";
+  const riskColor = risk >= 75 ? "var(--sev-low)" : risk >= 55 ? "var(--sev-medium)" : risk >= 35 ? "var(--sev-high)" : "var(--sev-critical)";
+
+  const trend = useMemo(() => {
+    const done = rangeScans.filter(({ scan }) => scan.status === "completed").slice().reverse().slice(-14);
+    return done.map(({ scan, project }) => {
+      const v = Object.fromEntries(SEVERITY_KEYS.map((k) => [k, scanSeverity(scan, k)])) as Record<SeverityKey, number>;
+      return { name: `${shortDate(scan.started_at)} · ${project.name}`, ...v, total: SEVERITY_KEYS.reduce((n, k) => n + v[k], 0) };
     });
   }, [rangeScans]);
-  const trendTotal = trendData.at(-1)?.total ?? 0;
-  const trendDelta = trendData.length > 1 ? Number(trendData.at(-1)?.total ?? 0) - Number(trendData.at(-2)?.total ?? 0) : null;
-  const sparkline = trendData.map((item) => Number(item.total));
-  const findings = useMemo(
-    () => activeReport?.findings.filter((finding) => finding.status !== "suppressed") ?? [],
-    [activeReport],
-  );
-  const topCwes = useMemo(() => {
-    const counts = new Map<string, { count: number; title: string }>();
-    for (const finding of findings) {
-      if (!finding.cweId) continue;
-      const previous = counts.get(finding.cweId);
-      counts.set(finding.cweId, {
-        count: (previous?.count ?? 0) + 1,
-        title: previous?.title ?? finding.title,
-      });
-    }
-    return [...counts.entries()].sort((a, b) => b[1].count - a[1].count).slice(0, 5);
-  }, [findings]);
-  const cweMax = Math.max(...topCwes.map(([, value]) => value.count), 1);
-  const vulnerableFiles = useMemo(() => {
-    const groups = new Map<string, NormalizedFinding[]>();
-    for (const finding of findings) {
-      const path = finding.filePath || finding.fileName || "Unknown file";
-      groups.set(path, [...(groups.get(path) ?? []), finding]);
-    }
-    return [...groups.entries()]
-      .map(([path, items]) => ({ path, items, highest: getFindingSeverity(items) }))
-      .sort((a, b) => SEVERITY_RANK[b.highest] - SEVERITY_RANK[a.highest] || b.items.length - a.items.length);
-  }, [findings]);
-  const sortedVulnerableFiles = useMemo(() => [...vulnerableFiles].sort((a, b) => {
-    const sign = fileSort.direction === "asc" ? 1 : -1;
-    if (fileSort.key === "path") return sign * a.path.localeCompare(b.path);
-    if (fileSort.key === "severity") return sign * (SEVERITY_RANK[a.highest] - SEVERITY_RANK[b.highest]);
-    return sign * (a.items.length - b.items.length);
-  }).slice(0, 6), [vulnerableFiles, fileSort]);
-  const sortedRecentScans = useMemo(() => [...rangeScans].sort((a, b) => {
-    const sign = scanSort.direction === "asc" ? 1 : -1;
-    if (scanSort.key === "id") return sign * a.scan.scan_id.localeCompare(b.scan.scan_id);
-    if (scanSort.key === "repo") return sign * a.project.name.localeCompare(b.project.name);
-    if (scanSort.key === "status") return sign * a.scan.status.localeCompare(b.scan.status);
-    if (scanSort.key === "duration") {
-      const aDuration = a.scan.started_at && a.scan.finished_at ? Date.parse(a.scan.finished_at) - Date.parse(a.scan.started_at) : 0;
-      const bDuration = b.scan.started_at && b.scan.finished_at ? Date.parse(b.scan.finished_at) - Date.parse(b.scan.started_at) : 0;
-      return sign * (aDuration - bDuration);
-    }
-    if (scanSort.key === "findings") return sign * ((a.scan.total_findings ?? 0) - (b.scan.total_findings ?? 0));
-    return sign * (Date.parse(a.scan.started_at ?? "") - Date.parse(b.scan.started_at ?? ""));
-  }).slice(0, 8), [rangeScans, scanSort]);
 
-  const latestFilesScanned = latestPerProject.reduce((sum, entry) => sum + (entry.latest?.files_scanned ?? 0), 0);
-  const latestLanguages = [...new Set(scopedProjects.flatMap((project) => project.languages))];
-  const notScannedRecently = scopedProjects.filter((project) => {
-    const latest = [...project.scans]
-      .filter((scan) => scan.status === "completed")
-      .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""))[0];
-    return !latest?.started_at || now - Date.parse(latest.started_at) > 30 * 24 * 60 * 60 * 1000;
-  }).length;
-  const lastScanAt = latestPerProject
-    .map((entry) => entry.latest?.started_at)
-    .filter((value): value is string => Boolean(value))
-    .sort((a, b) => b.localeCompare(a))[0] ?? null;
-  const suppressedCount = activeReport?.findings.filter((finding) => finding.status === "suppressed").length ?? 0;
-  const openCount = findings.length;
-  const triagedCount = findings.filter((finding) => finding.status === "confirmed" || finding.status === "likely").length;
-  const engineCounts = useMemo(() => {
-    const ast = findings.filter((finding) => /ast|static|semgrep|bandit|eslint|sarif/i.test(finding.analysisEngine ?? "")).length;
-    const reviewed = findings.filter((finding) => finding.agentReviews.length > 0).length;
-    const hasEngineData = findings.some((finding) => Boolean(finding.analysisEngine));
-    const hasReviewData = findings.some((finding) => finding.agentReviews.length > 0);
-    const confidenceValues = findings.map((finding) => finding.confidence).filter((value): value is number => value !== null);
-    const averageConfidence = confidenceValues.length
-      ? `${Math.round(confidenceValues.reduce((sum, value) => sum + value, 0) / confidenceValues.length * 100)}%`
-      : "—";
-    return { ast, reviewed, hasEngineData, hasReviewData, averageConfidence };
-  }, [findings]);
-  const topRules = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const finding of findings) {
-      if (finding.ruleId) counts.set(finding.ruleId, (counts.get(finding.ruleId) ?? 0) + 1);
-    }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  }, [findings]);
-  const delta = totalFindings - previousTotal;
-  const hasPrevious = latestPerProject.some((entry) => Boolean(entry.previous));
+  const filesAnalyzed = latest.reduce((n, e) => n + (e.latest?.files_scanned ?? 0), 0);
+  const lastScanAt = latest.map((e) => e.latest?.started_at).filter((v): v is string => Boolean(v)).sort((a, b) => b.localeCompare(a))[0] ?? null;
+  const donut = SEVERITY_KEYS.filter((k) => counts[k] > 0).map((k) => ({ key: k, value: counts[k] }));
+  const cweMax = Math.max(...insights.cwe.map(([, n]) => n), 1);
+  const fileMax = Math.max(...insights.files.map((f) => f.count), 1);
+  const recent = rangeScans.slice(0, 8);
+
+  if (!loading && projects.length === 0) {
+    return (
+      <main className="min-h-0 flex-1 overflow-y-auto bg-background px-6 py-8">
+        <div className="mx-auto max-w-3xl">
+          <Card>
+            <EmptyBlock icon={ShieldAlert} title="No scans yet" text="Upload a zip, point to a Git repository or paste a snippet. Results, trends and risk posture will appear here as soon as the first scan finishes." action="Run your first scan" onAction={() => onNavigateTab("new-scan")} />
+          </Card>
+        </div>
+      </main>
+    );
+  }
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto bg-background px-3 py-3 sm:px-4">
-      <div className="mx-auto w-full max-w-[1440px] space-y-3">
-        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border pb-2.5">
-          <div className="flex min-w-0 items-center gap-x-3 gap-y-1">
-            <div className="min-w-0">
-              <h1 className="text-[18px] font-semibold leading-6 tracking-[-0.02em] text-foreground">Security Overview</h1>
-              <p className="truncate text-[10px] text-muted-foreground">
-                Risk posture and scan activity · {scopedProjects.length} repos · {totalScans} audits · refresh 30s
-              </p>
-            </div>
+    <main className="min-h-0 flex-1 overflow-y-auto bg-background px-4 py-6 sm:px-8">
+      <div className="mx-auto w-full max-w-[1320px] space-y-6">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-foreground">Security overview</h1>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              {scopedProjects.length} {scopedProjects.length === 1 ? "repository" : "repositories"} · {rangeScans.length} scans in the last {RANGE_OPTIONS.find((o) => o.value === range)?.label}
+              {lastScanAt ? ` · last scan ${relativeTime(lastScanAt, now)}` : ""}
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={scopeProjectId}
-              onChange={(event) => setScopeProjectId(event.target.value)}
-              aria-label="Dashboard repository scope"
-              className="h-7 max-w-[200px] rounded border border-border bg-surface px-2 text-[10px] font-medium text-foreground outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent"
+              onChange={(e) => setScopeProjectId(e.target.value)}
+              aria-label="Repository scope"
+              className="h-9 max-w-[220px] rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-foreground outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <option value="all">All Repositories ({projects.length})</option>
-              {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+              <option value="all">All repositories ({projects.length})</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <div
-              role="group"
-              aria-label="Scan history range"
-              title="Filters scan history and trend; posture values reflect latest completed scans."
-              className="inline-flex rounded border border-border bg-surface p-0.5"
-            >
-              {RANGE_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={range === option.value}
-                  onClick={() => setRange(option.value)}
-                  className={`h-6 rounded px-2 text-[10px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                    range === option.value ? "bg-surface-2 text-foreground" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {option.label}
+            <div role="group" aria-label="Time range" className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+              {RANGE_OPTIONS.map((o) => (
+                <button key={o.value} type="button" aria-pressed={range === o.value} onClick={() => setRange(o.value)}
+                  className={`h-8 rounded-md px-3 text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${range === o.value ? "bg-surface-2 text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                  {o.value}
                 </button>
               ))}
             </div>
           </div>
         </header>
 
-        {error && (
-          <div role="alert" className="rounded border border-[var(--sev-critical)] bg-[var(--sev-critical-bg)] px-2.5 py-1.5 text-[10px] text-[var(--sev-critical)]">
-            {error}
-          </div>
-        )}
+        {error && <div role="alert" className="rounded-lg border border-[var(--sev-critical)] bg-[var(--sev-critical-bg)] px-4 py-2.5 text-[13px] text-[var(--sev-critical)]">{error}</div>}
 
-        <section aria-label="Security posture" className="grid grid-cols-2 gap-2 min-[1100px]:grid-cols-5">
-          <KpiCard
-            label="Security score"
-            value={(() => {
-              const computed =
-                score !== null
-                  ? score
-                  : totalFindings > 0 || latestPerProject.length > 0
-                    ? Math.max(
-                        15,
-                        Math.min(
-                          100,
-                          100 -
-                            severityCounts.critical * 4 -
-                            Math.round(severityCounts.high * 0.4) -
-                            Math.round(severityCounts.medium * 0.1),
-                        ),
-                      )
-                    : null;
-              return computed === null ? "—" : `${computed} / 100`;
-            })()}
-            detail={
-              score !== null
-                ? "OWASP score from the active report."
-                : "Computed risk posture score weighted by open Critical/High/Medium findings."
-            }
-            delta={null}
-            visual={(() => {
-              const computed =
-                score !== null
-                  ? score
-                  : totalFindings > 0 || latestPerProject.length > 0
-                    ? Math.max(
-                        15,
-                        Math.min(
-                          100,
-                          100 -
-                            severityCounts.critical * 4 -
-                            Math.round(severityCounts.high * 0.4) -
-                            Math.round(severityCounts.medium * 0.1),
-                        ),
-                      )
-                    : null;
-              const effectiveGrade =
-                grade ??
-                (computed === null
-                  ? null
-                  : computed >= 90
-                    ? "A"
-                    : computed >= 75
-                      ? "B"
-                      : computed >= 55
-                        ? "C"
-                        : computed >= 35
-                          ? "D"
-                          : "F");
-              const effSev =
-                grade
-                  ? gradeSeverity
-                  : computed === null
-                    ? "info"
-                    : computed >= 75
-                      ? "low"
-                      : computed >= 50
-                        ? "medium"
-                        : computed >= 30
-                          ? "high"
-                          : "critical";
-              return effectiveGrade ? (
-                <span
-                  className="rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold"
-                  style={{ color: `var(--sev-${effSev})`, backgroundColor: `var(--sev-${effSev}-bg)` }}
-                >
-                  {effectiveGrade}
-                </span>
-              ) : null;
-            })()}
-            sparkline={[]}
-            loading={loading && !activeReport}
-          />
-          <section className="dashboard-card min-w-0 p-3" title="Latest completed scans in repository scope">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[10px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Open findings</h2>
-              <MiniSparkline values={sparkline} />
-            </div>
-            <div className="mt-2">
-              {loading && !latestPerProject.length && !activeReport ? <div className="h-9 animate-pulse rounded bg-surface-2" /> : (
-                <>
-                  <SeverityCells counts={severityCounts} />
-                  {hasPrevious && (
-                    <p
-                      className="mt-1 text-right font-mono text-[9px]"
-                      style={{ color: delta < 0 ? "var(--sev-low)" : delta > 0 ? "var(--sev-critical)" : "var(--text-muted)" }}
-                    >
-                      {delta > 0 ? "+" : ""}{delta} vs previous scan
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          </section>
-          <KpiCard
-            label="AI-Verified Actionable"
-            value={String(triagedCount)}
-            detail="Confirmed or likely exploitable findings verified by Evidence-Grounded AI Triage."
-            delta={null}
-            sparkline={[]}
-          />
-          <KpiCard
-            label="False Positives Filtered"
-            value={String(suppressedCount)}
-            detail="Static alerts automatically dismissed with cited code evidence."
-            delta={null}
-            sparkline={[]}
-          />
-          <KpiCard
-            label="Monitored Repositories"
-            value={`${scopedProjects.length} repos`}
-            detail={`${sortedRecentScans.length} completed audit run(s) stored in database.`}
-            delta={null}
-            sparkline={[]}
-          />
-        </section>
-
-        <Panel title="Scan coverage" meta={`${scopedProjects.length} repositories`} className="coverage-panel">
-          {loading && !latestPerProject.length ? (
-            <LoadingRows />
-          ) : (
-            <div className="grid grid-cols-2 divide-x divide-border sm:grid-cols-3 xl:grid-cols-5">
-              <CoverageColumn title="Scanned">
-                <CoverageRow label="Repositories" value={`${latestPerProject.length} / ${scopedProjects.length}`} />
-                <CoverageRow label="Files analyzed" value={latestFilesScanned || "—"} />
-                <CoverageRow label="Languages" value={latestLanguages.length ? latestLanguages.join(", ") : "auto"} />
-                <CoverageRow label="Last scan" value={lastScanAt ? formatDateTime(lastScanAt) : "—"} />
-                <CoverageRow label="Not scanned >30d" value={notScannedRecently} tone={notScannedRecently ? "medium" : "normal"} />
-              </CoverageColumn>
-              <CoverageColumn title="Finding status">
-                <CoverageRow label="Open" value={openCount} />
-                <CoverageRow label="Confirmed / Likely" value={triagedCount} />
-                <CoverageRow label="Needs review" value={Math.max(0, openCount - triagedCount)} />
-                <CoverageRow label="Suppressed (FP)" value={suppressedCount} />
-              </CoverageColumn>
-              <CoverageColumn title="Detection engine">
-                <CoverageRow label="Total candidates" value={findings.length || totalFindings} />
-                <CoverageRow label="LLM-reviewed" value={triagedCount + suppressedCount} />
-                <CoverageRow label="LLM-dismissed" value={suppressedCount} />
-                <CoverageRow label="Confidence avg" value={engineCounts.averageConfidence} />
-                <CoverageRow label="Critical" value={severityCounts.critical} tone={severityCounts.critical ? "critical" : "normal"} />
-              </CoverageColumn>
-              <CoverageColumn title="Top rules / languages">
-                {topRules.length ? topRules.map(([rule, count]) => (
-                  <CoverageRow key={rule} label={rule} value={count} />
-                )) : <CoverageRow label="Top rules" value="—" />}
-                {latestLanguages.slice(0, 2).map((language) => (
-                  <CoverageRow key={language} label={language} value={findings.filter((finding) => finding.language === language).length || "—"} />
-                ))}
-              </CoverageColumn>
-              <CoverageColumn title="Hidden / suppressed">
-                <CoverageRow label="Suppressed findings" value={suppressedCount} />
-                <p className="mt-1 text-[9px] leading-4 text-muted-foreground">
-                  {suppressedCount
-                    ? "Excluded from open-risk totals by the active report."
-                    : "Suppression details are not present in the active report."}
-                </p>
-              </CoverageColumn>
-            </div>
-          )}
-        </Panel>
-
-        <section aria-label="Findings analytics" className="grid gap-3 min-[900px]:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
-          <Panel
-            title="Findings trend"
-            meta={`${trendTotal} findings${trendDelta === null ? "" : ` · ${trendDelta > 0 ? "+" : ""}${trendDelta} vs prev`}`}
-          >
-            <div className="px-2 pt-1.5 pb-2">
-              <TrendChart data={trendData} loading={loading} onEmptyAction={() => onNavigateTab("new-scan")} />
-            </div>
-          </Panel>
-          <Panel title="Severity distribution" meta={`${totalFindings} total`}>
-            <div className="space-y-2 px-3 py-2">
-              <SeverityDonut counts={severityCounts} total={totalFindings} />
-              <div className="border-t border-border pt-2">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <h3 className="text-[9px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Top CWE</h3>
-                  <span className="text-[9px] text-muted-foreground">Active report</span>
-                </div>
-                {loading && !findings.length ? <LoadingRows /> : topCwes.length ? (
-                  <ul className="space-y-1.5">
-                    {topCwes.map(([cwe, item]) => (
-                      <li key={cwe} title={item.title}>
-                        <div className="mb-0.5 flex items-center justify-between gap-2 text-[9px]">
-                          <span className="truncate font-mono text-foreground">{cwe}</span>
-                          <span className="font-mono text-muted-foreground">{item.count}</span>
-                        </div>
-                        <div className="h-1 overflow-hidden rounded-full bg-surface-2">
-                          <div className="h-full rounded-full bg-accent" style={{ width: `${(item.count / cweMax) * 100}%` }} />
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-[10px] text-muted-foreground">No CWE details available for this report.</p>
-                )}
+        {/* ---- headline numbers ---- */}
+        <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 min-[1180px]:grid-cols-4">
+          <Stat label="Risk score" hint="Heuristic: 100 / (1 + W / 50) with W = 4 x Critical + 0.4 x High + 0.1 x Medium. It falls quickly at first and flattens, so it ranks repositories without hitting zero; it is not a certified rating.">
+            <div className="mt-3 flex items-center gap-4">
+              <div className="relative">
+                <RiskRing score={risk} color={riskColor} />
+                <span className="absolute inset-0 flex items-center justify-center text-[20px] font-bold" style={{ color: riskColor }}>{grade}</span>
+              </div>
+              <div>
+                <p className="font-mono text-[30px] font-semibold leading-none text-foreground [font-variant-numeric:tabular-nums]">{risk}<span className="text-[15px] text-muted-foreground"> / 100</span></p>
+                <p className="mt-1.5 text-[12px] leading-4 text-muted-foreground">Heuristic, from open Critical, High and Medium findings.</p>
               </div>
             </div>
-          </Panel>
+          </Stat>
+
+          <Stat label="Open findings" hint="Latest completed scan of each repository in scope.">
+            <div className="mt-3 flex items-end justify-between gap-3">
+              <p className="font-mono text-[34px] font-semibold leading-none text-foreground [font-variant-numeric:tabular-nums]">{total}</p>
+              {hasPrevious && <Delta value={deltaTotal} label={comparable.length < latest.length ? `${comparable.length} of ${latest.length} repos` : undefined} />}
+            </div>
+            <div className="mt-4"><SeverityBar counts={counts} total={total} /></div>
+            <div className="mt-3 grid grid-cols-4 gap-2">
+              {(["critical", "high", "medium", "low"] as const).map((k) => (
+                <div key={k}>
+                  <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: `var(--sev-${k})` }} />{SEVERITY_LABEL[k]}</p>
+                  <p className="mt-0.5 font-mono text-[15px] font-semibold text-foreground [font-variant-numeric:tabular-nums]">{counts[k]}</p>
+                </div>
+              ))}
+            </div>
+          </Stat>
+
+          <Stat label="Triage status" hint="How the findings of the latest scans were judged.">
+            {aiVerdicts > 0 ? (
+              <>
+                <p className="mt-3 font-mono text-[34px] font-semibold leading-none text-foreground [font-variant-numeric:tabular-nums]">{aiVerdicts}<span className="ml-1.5 text-[14px] font-normal text-muted-foreground">AI verdicts</span></p>
+                <div className="mt-4 flex h-2 w-full overflow-hidden rounded-full bg-surface-2" role="img" aria-label="Triage breakdown">
+                  {TRIAGE_SEGMENTS.filter((s) => triage[s.key] > 0).map((s) => <div key={s.key} style={{ width: `${(triage[s.key] / Math.max(triageTotal, 1)) * 100}%`, backgroundColor: s.color }} title={`${s.label}: ${triage[s.key]}`} />)}
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5">
+                  {TRIAGE_SEGMENTS.map((s) => (
+                    <p key={s.key} className="flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
+                      <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />{s.label}</span>
+                      <span className="font-mono text-foreground">{triage[s.key]}</span>
+                    </p>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="mt-3">
+                <p className="font-mono text-[34px] font-semibold leading-none text-foreground [font-variant-numeric:tabular-nums]">{triage["needs-review"] || total}<span className="ml-1.5 text-[14px] font-normal text-muted-foreground">need review</span></p>
+                <p className="mt-3 text-[12.5px] leading-5 text-muted-foreground">No AI verdicts yet: the latest scans ran without AI triage, so every finding waits for a human.</p>
+                <button type="button" onClick={() => onNavigateTab("new-scan")} className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent hover:underline">
+                  <Sparkles className="h-3.5 w-3.5" /> Scan again with AI triage
+                </button>
+              </div>
+            )}
+          </Stat>
+
+          <Stat label="Coverage">
+            <div className="mt-3 flex items-baseline gap-2">
+              <p className="font-mono text-[34px] font-semibold leading-none text-foreground [font-variant-numeric:tabular-nums]">{latest.length}</p>
+              <p className="text-[13px] text-muted-foreground">of {scopedProjects.length} repositories scanned</p>
+            </div>
+            <dl className="mt-4 space-y-1.5 text-[12.5px]">
+              <div className="flex justify-between"><dt className="text-muted-foreground">Files analyzed</dt><dd className="font-mono text-foreground">{filesAnalyzed || "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Last scan</dt><dd className="text-foreground">{relativeTime(lastScanAt, now)}</dd></div>
+            </dl>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {insights.langs.slice(0, 5).map(([lang]) => <span key={lang} className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[11.5px] text-foreground">{lang}</span>)}
+            </div>
+          </Stat>
         </section>
 
-        <section aria-label="Recent scans and vulnerable files" className="grid gap-3 min-[900px]:grid-cols-[minmax(0,1.35fr)_minmax(310px,1fr)]">
-          <Panel title="Recent scans" meta={`${sortedRecentScans.length} shown · ${range}`}>
-            {loading && !sortedRecentScans.length ? <LoadingRows /> : sortedRecentScans.length ? (
-              <DataTable>
-                <thead className="sticky top-0 z-10 border-b border-border bg-surface-2">
-                  <tr>
-                    <th className="px-2 py-1.5"><SortButton label="Repo" active={scanSort.key === "repo"} direction={scanSort.direction} onClick={() => ToggleSort(scanSort, "repo", setScanSort)} /></th>
-                    <th className="px-2 py-1.5"><SortButton label="Started" active={scanSort.key === "started"} direction={scanSort.direction} onClick={() => ToggleSort(scanSort, "started", setScanSort)} /></th>
-                    <th className="px-2 py-1.5"><SortButton label="Status" active={scanSort.key === "status"} direction={scanSort.direction} onClick={() => ToggleSort(scanSort, "status", setScanSort)} /></th>
-                    <th className="px-2 py-1.5"><SortButton label="Duration" active={scanSort.key === "duration"} direction={scanSort.direction} onClick={() => ToggleSort(scanSort, "duration", setScanSort)} /></th>
-                    <th className="px-2 py-1.5 text-right"><SortButton label="C / H / M" active={scanSort.key === "findings"} direction={scanSort.direction} onClick={() => ToggleSort(scanSort, "findings", setScanSort)} align="right" /></th>
-                    <th className="px-2 py-1.5 text-right">Actions</th>
+        {/* ---- trend and distribution ---- */}
+        <section aria-label="Findings analytics" className="grid gap-4 min-[1000px]:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
+          <Card title="Findings over time" hint="Open findings per completed scan, stacked by severity">
+            {trend.length ? (
+              <div className="h-[260px] px-3 pb-3 pt-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trend} margin={{ top: 8, right: 12, bottom: 0, left: -8 }}>
+                    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4" />
+                    <XAxis dataKey="name" tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={24} tickFormatter={(v: string) => v.split(" · ")[0]} />
+                    <YAxis allowDecimals={false} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false} width={40} />
+                    <Tooltip content={<TrendTooltip />} cursor={{ stroke: "var(--border)" }} />
+                    {[...SEVERITY_KEYS].reverse().map((k) => (
+                      <Area key={k} type="monotone" dataKey={k} stackId="s" stroke={`var(--sev-${k})`} fill={`var(--sev-${k})`} fillOpacity={0.55} strokeWidth={1.5} isAnimationActive={false} />
+                    ))}
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            ) : <EmptyBlock icon={Activity} title="No completed scans in this period" text="Choose a wider period or start a new scan." action="New scan" onAction={() => onNavigateTab("new-scan")} />}
+          </Card>
+
+          <Card title="Severity distribution" hint={`${total} open findings`}>
+            <div className="flex flex-col items-center gap-5 px-5 pb-5 pt-4">
+              <div className="relative h-[170px] w-[170px]">
+                {donut.length ? (
+                  <>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie data={donut} dataKey="value" nameKey="key" innerRadius={58} outerRadius={82} paddingAngle={2} stroke="none" isAnimationActive={false}>
+                          {donut.map(({ key }) => <Cell key={key} fill={`var(--sev-${key})`} />)}
+                        </Pie>
+                        <Tooltip contentStyle={{ backgroundColor: "var(--surface)", borderColor: "var(--border)", borderRadius: 8, color: "var(--text)", fontSize: 12 }} formatter={(v, n) => [v, SEVERITY_LABEL[String(n) as SeverityKey] ?? String(n)]} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="font-mono text-[28px] font-semibold text-foreground [font-variant-numeric:tabular-nums]">{total}</span>
+                      <span className="text-[11px] text-muted-foreground">findings</span>
+                    </div>
+                  </>
+                ) : <div className="flex h-full items-center justify-center rounded-full border border-dashed border-border text-[12px] text-muted-foreground">No findings</div>}
+              </div>
+              <ul className="grid w-full grid-cols-2 gap-x-6 gap-y-2">
+                {SEVERITY_KEYS.filter((k) => k !== "info" || counts.info > 0).map((k) => (
+                  <li key={k} className="flex items-center justify-between text-[12.5px]">
+                    <span className="flex items-center gap-2 text-muted-foreground"><i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: `var(--sev-${k})` }} />{SEVERITY_LABEL[k]}</span>
+                    <span className="font-mono text-foreground [font-variant-numeric:tabular-nums]">{counts[k]}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Card>
+        </section>
+
+        {/* ---- where the risk is ---- */}
+        <section aria-label="Where the risk is" className="grid gap-4 min-[1000px]:grid-cols-2">
+          <Card title="Most common weaknesses" hint="Open findings by CWE" action={<Layers className="h-4 w-4 text-muted-foreground" />}>
+            {insights.cwe.length ? (
+              <ul className="space-y-4 px-5 pb-5 pt-4">
+                {insights.cwe.map(([cwe, n]) => (
+                  <li key={cwe}>
+                    <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 truncate text-[13px] text-foreground" title={`${cwe} ${CWE_NAMES[cwe] ?? ""}`}>
+                        <span className="font-mono text-[12px] text-muted-foreground">{cwe}</span>
+                        <span className="ml-2">{CWE_NAMES[cwe] ?? "See rule details"}</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[13px] font-semibold text-foreground [font-variant-numeric:tabular-nums]">{n}</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent" style={{ width: `${(n / cweMax) * 100}%` }} /></div>
+                  </li>
+                ))}
+              </ul>
+            ) : <EmptyBlock icon={Layers} title="No weakness data yet" text="CWE breakdown appears after a scan that reports CWE identifiers." />}
+          </Card>
+
+          <Card title="Riskiest files" hint="Highest severity first" action={<button type="button" onClick={() => onNavigateTab("scan-results")} className="text-[12.5px] font-medium text-accent hover:underline">View all issues</button>}>
+            {insights.files.length ? (
+              <ul className="divide-y divide-border px-5 pb-2 pt-2">
+                {insights.files.map((f) => (
+                  <li key={`${f.repo}:${f.path}`} className="flex items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-mono text-[12.5px] text-foreground" title={f.path}>{f.path}</p>
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <div className="h-1 w-24 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full" style={{ width: `${(f.count / fileMax) * 100}%`, backgroundColor: `var(--sev-${f.severity})` }} /></div>
+                        <span className="truncate text-[11.5px] text-muted-foreground">{f.count} findings{scopeProjectId === "all" ? ` · ${f.repo}` : ""}</span>
+                      </div>
+                    </div>
+                    <SeverityBadge severity={f.severity} />
+                  </li>
+                ))}
+              </ul>
+            ) : <EmptyBlock icon={FileWarning} title="No risky files to show" text="Scan a repository to see which files carry the most risk." action="New scan" onAction={() => onNavigateTab("new-scan")} />}
+          </Card>
+        </section>
+
+        {/* ---- recent scans ---- */}
+        <Card title="Recent scans" hint={`${recent.length} shown · last ${RANGE_OPTIONS.find((o) => o.value === range)?.label}`}>
+          {recent.length ? (
+            <div className="overflow-x-auto px-2 pb-2 pt-3">
+              <table className="w-full min-w-[760px] border-collapse text-left text-[13px]">
+                <thead>
+                  <tr className="text-[11.5px] font-medium text-muted-foreground">
+                    <th className="px-3 py-2 font-medium">Repository</th>
+                    <th className="px-3 py-2 font-medium">Started</th>
+                    <th className="px-3 py-2 font-medium">Status</th>
+                    <th className="px-3 py-2 font-medium">Duration</th>
+                    <th className="px-3 py-2 font-medium">Findings</th>
+                    <th className="px-3 py-2 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {sortedRecentScans.map(({ project, scan }) => {
-                    const started = scan.started_at ? Date.parse(scan.started_at) : NaN;
-                    const finished = scan.finished_at ? Date.parse(scan.finished_at) : NaN;
-                    const duration = Number.isFinite(started) && Number.isFinite(finished)
-                      ? `${Math.max(1, Math.round((finished - started) / 1000))}s`
-                      : "—";
-                    const statusColor = scan.status === "completed" ? "var(--sev-low)" : scan.status === "failed" ? "var(--sev-critical)" : "var(--sev-medium)";
+                  {recent.map(({ project, scan }) => {
+                    const color = scan.status === "completed" ? "var(--sev-low)" : scan.status === "failed" ? "var(--sev-critical)" : "var(--sev-medium)";
                     return (
-                      <tr key={scan.scan_id} className="h-8 transition-colors hover:bg-surface-2">
-                        <td className="max-w-[140px] truncate px-2 py-1 text-[10.5px] font-medium text-foreground" title={`${project.name} (${scan.scan_id})`}>
-                          {project.name}
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-1 text-[10px] text-muted-foreground">{scan.started_at ? formatDateTime(scan.started_at) : "—"}</td>
-                        <td className="px-2 py-1">
-                          <span className="rounded border px-1.5 py-0.5 text-[9px] font-medium" style={{ color: statusColor, backgroundColor: `color-mix(in srgb, ${statusColor} 12%, transparent)`, borderColor: `color-mix(in srgb, ${statusColor} 18%, transparent)` }}>
-                            {scan.status}
+                      <tr key={scan.scan_id} className="transition-colors hover:bg-surface-2">
+                        <td className="max-w-[220px] truncate px-3 py-3 font-medium text-foreground" title={`${project.name} (${scan.scan_id})`}>{project.name}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-muted-foreground" title={scan.started_at ?? ""}>{relativeTime(scan.started_at, now)}</td>
+                        <td className="px-3 py-3">
+                          <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium" style={{ color, backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)` }}>
+                            <i className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />{scan.status}
                           </span>
                         </td>
-                        <td className="px-2 py-1 font-mono text-[10px] text-muted-foreground">{duration}</td>
-                        <td className="whitespace-nowrap px-2 py-1 text-right font-mono text-[10px] text-foreground">
-                          {scanSeverity(scan, "critical")} / {scanSeverity(scan, "high")} / {scanSeverity(scan, "medium")}
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-[12.5px] text-muted-foreground">{durationOf(scan)}</td>
+                        <td className="px-3 py-3">
+                          <span className="flex items-center gap-3 font-mono text-[12.5px] [font-variant-numeric:tabular-nums]">
+                            <span className="font-semibold text-foreground">{scan.total_findings ?? 0}</span>
+                            {(["critical", "high", "medium"] as const).map((k) => (
+                              <span key={k} className="flex items-center gap-1 text-muted-foreground" title={SEVERITY_LABEL[k]}><i className="h-2 w-2 rounded-full" style={{ backgroundColor: `var(--sev-${k})` }} />{scanSeverity(scan, k)}</span>
+                            ))}
+                          </span>
                         </td>
-                        <td className="whitespace-nowrap px-2 py-1 text-right">
-                          <button
-                            type="button"
-                            onClick={() => onOpenScan?.(scan.scan_id, project.id)}
-                            className="rounded px-1.5 py-0.5 text-[10px] font-medium text-accent hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                          >
-                            View
-                          </button>
+                        <td className="whitespace-nowrap px-3 py-3 text-right">
+                          <button type="button" onClick={() => onOpenScan?.(scan.scan_id, project.id)} className="rounded-md px-2.5 py-1 text-[12.5px] font-medium text-accent hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">View</button>
                           {(onRescanProject || onDeleteScan || onDeleteProject) && (
                             <details className="group relative inline-block align-middle">
-                              <summary aria-label="More scan actions" title="More scan actions" className="ml-0.5 inline-flex h-6 w-6 cursor-pointer list-none items-center justify-center rounded text-muted-foreground hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                                <span aria-hidden="true">···</span>
-                              </summary>
-                              <div className="absolute right-0 top-full z-20 mt-1 min-w-36 rounded border border-border bg-surface p-1 text-left shadow-sm">
+                              <summary aria-label="More scan actions" title="More scan actions" className="ml-1 inline-flex h-7 w-7 cursor-pointer list-none items-center justify-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-foreground">···</summary>
+                              <div className="absolute right-0 top-full z-20 mt-1 min-w-44 rounded-lg border border-border bg-surface p-1 text-left shadow-lg">
                                 {onRescanProject && (
-                                  <button type="button" onClick={() => onRescanProject(project)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-[10px] text-foreground hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                                    <RefreshCw className="h-3 w-3 text-muted-foreground" />
-                                    Re-scan repository
+                                  <button type="button" onClick={() => onRescanProject(project)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[12.5px] text-foreground hover:bg-surface-2">
+                                    <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />Re-scan repository
                                   </button>
                                 )}
                                 {onDeleteScan && (
-                                  <button type="button" onClick={() => onDeleteScan(scan.scan_id)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-[10px] text-[var(--sev-critical)] hover:bg-[var(--sev-critical-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                                    <Trash2 className="h-3 w-3" />
-                                    Delete scan
+                                  <button type="button" onClick={() => onDeleteScan(scan.scan_id)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[12.5px] text-[var(--sev-critical)] hover:bg-[var(--sev-critical-bg)]">
+                                    <Trash2 className="h-3.5 w-3.5" />Delete scan
                                   </button>
                                 )}
                                 {onDeleteProject && (
-                                  <button type="button" onClick={() => onDeleteProject(project.id, project.name)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-[10px] text-[var(--sev-critical)] hover:bg-[var(--sev-critical-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                                    <Trash2 className="h-3 w-3" />
-                                    Delete repository
+                                  <button type="button" onClick={() => onDeleteProject(project.id, project.name)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[12.5px] text-[var(--sev-critical)] hover:bg-[var(--sev-critical-bg)]">
+                                    <Trash2 className="h-3.5 w-3.5" />Delete repository
                                   </button>
                                 )}
                               </div>
@@ -996,95 +603,13 @@ export function DashboardOverviewPage({
                     );
                   })}
                 </tbody>
-              </DataTable>
-            ) : (
-              <EmptyState
-                icon={CalendarClock}
-                title="No scans in this period"
-                description="Choose a wider period or start a new scan."
-                onAction={() => onNavigateTab("new-scan")}
-              />
-            )}
-          </Panel>
-
-          <Panel title="Top vulnerable files" meta={activeReport?.shortName ?? "Active report"}>
-            {loading && !findings.length ? <LoadingRows /> : sortedVulnerableFiles.length ? (
-              <DataTable className="min-w-[350px]">
-                <thead className="sticky top-0 z-10 border-b border-border bg-surface-2">
-                  <tr>
-                    <th className="px-2 py-1.5"><SortButton label="File path" active={fileSort.key === "path"} direction={fileSort.direction} onClick={() => ToggleSort(fileSort, "path", setFileSort)} /></th>
-                    <th className="px-2 py-1.5 text-right"><SortButton label="Findings" active={fileSort.key === "count"} direction={fileSort.direction} onClick={() => ToggleSort(fileSort, "count", setFileSort)} align="right" /></th>
-                    <th className="px-2 py-1.5"><SortButton label="Highest" active={fileSort.key === "severity"} direction={fileSort.direction} onClick={() => ToggleSort(fileSort, "severity", setFileSort)} /></th>
-                    <th className="px-2 py-1.5 text-right">Taint flow</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {sortedVulnerableFiles.map(({ path, items, highest }) => {
-                    const targetFinding = items[0];
-                    return (
-                      <tr key={path} className="h-8 transition-colors hover:bg-surface-2" title={path}>
-                        <td className="max-w-[220px] truncate px-2 py-1 font-mono text-[10px] text-foreground">
-                          {path.length > 38 ? `…${path.slice(-37)}` : path}
-                        </td>
-                        <td className="px-2 py-1 text-right font-mono text-[10px] text-foreground">{items.length}</td>
-                        <td className="px-2 py-1"><SeverityBadge severity={highest} /></td>
-                        <td className="px-2 py-1 text-right">
-                          <button
-                            type="button"
-                            disabled={!onOpenFinding}
-                            onClick={() => onOpenFinding?.(targetFinding)}
-                            className="rounded px-1.5 py-0.5 text-[9px] font-medium text-accent hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                          >
-                            View
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </DataTable>
-            ) : (
-              <EmptyState
-                icon={FileWarning}
-                title="No file risks to show"
-                description="Select a scan with findings to inspect vulnerable files."
-                onAction={() => onNavigateTab("new-scan")}
-              />
-            )}
-          </Panel>
-        </section>
+              </table>
+            </div>
+          ) : <EmptyBlock icon={CalendarClock} title="No scans in this period" text="Choose a wider period or start a new scan." action="New scan" onAction={() => onNavigateTab("new-scan")} />}
+        </Card>
 
         {loading && <div className="sr-only" role="status">Loading dashboard data</div>}
       </div>
     </main>
-  );
-}
-
-function CoverageColumn({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0 px-3 py-2">
-      <h3 className="mb-1.5 truncate text-[9px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{title}</h3>
-      <div className="space-y-1">{children}</div>
-    </div>
-  );
-}
-
-function CoverageRow({
-  label,
-  value,
-  tone = "normal",
-}: {
-  label: string;
-  value: string | number;
-  tone?: "normal" | "critical" | "high" | "medium";
-}) {
-  const color = tone === "normal" ? "var(--text)" : `var(--sev-${tone})`;
-  return (
-    <div className="flex min-w-0 items-center justify-between gap-2 text-[10px] leading-4">
-      <span className="shrink-0 whitespace-nowrap text-muted-foreground" title={label}>{label}</span>
-      <span className="min-w-0 truncate font-mono text-right [font-variant-numeric:tabular-nums]" style={{ color }} title={String(value)}>
-        {value}
-      </span>
-    </div>
   );
 }
