@@ -6,7 +6,7 @@
 
 ## Files in This Folder
 
-- `main.tex`: Complete double-blind Springer LNICST draft with verified experimental tables (`RQ1` OWASP Python+Java vs Semgrep/ReAct/Codex CLI, `RQ2` 4 Real CVEs vulnerable vs fixed, `RQ3` 48-case controlled Patch-Delta ablation).
+- `main.tex`: Complete double-blind Springer LNICST draft with verified experimental tables (`RQ1` OWASP Python+Java vs Semgrep/ReAct/Codex CLI + held-out `seed=99`, `RQ2` 10 Real CVEs vulnerable vs fixed, `RQ3` 48-case controlled Patch-Delta ablation).
 - `references.bib`: BibTeX references (please double-check exact author lists for `vulagent2026`, `ni2025jitvul`, and `vlocbench2026` from the original PDFs before camera-ready/submission).
 
 ## How to Compile on Overleaf

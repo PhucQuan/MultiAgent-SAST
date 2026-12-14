@@ -26,7 +26,8 @@
           ],
           "elapsed_seconds": 31.48,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         },
         "aegis_autonomous": {
           "total_findings": 7,
@@ -53,7 +54,8 @@
           "elapsed_seconds": 159.75,
           "tokens": 51674,
           "llm_calls": 15,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         },
         "generic_react_agent": {
           "total_findings": 0,
@@ -65,7 +67,8 @@
           "tokens": 38658,
           "input_tokens": 21009,
           "output_tokens": 17649,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_variant_patch_informed": {
           "total_findings": 10,
@@ -84,7 +87,8 @@
           "suppressed_guarded": 0,
           "elapsed_seconds": 0.87,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         }
       },
       "fixed": {
@@ -104,7 +108,8 @@
           ],
           "elapsed_seconds": 41.03,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         },
         "aegis_autonomous": {
           "total_findings": 6,
@@ -131,7 +136,8 @@
           "elapsed_seconds": 135.66,
           "tokens": 51689,
           "llm_calls": 15,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         },
         "generic_react_agent": {
           "total_findings": 0,
@@ -143,7 +149,8 @@
           "tokens": 26673,
           "input_tokens": 20347,
           "output_tokens": 6326,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_variant_patch_informed": {
           "total_findings": 13,
@@ -154,7 +161,8 @@
           "suppressed_guarded": 1,
           "elapsed_seconds": 0.62,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         }
       }
     },
@@ -203,7 +211,8 @@
           ],
           "elapsed_seconds": 31.12,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         },
         "aegis_autonomous": {
           "total_findings": 12,
@@ -251,7 +260,8 @@
           "elapsed_seconds": 150.7,
           "tokens": 53189,
           "llm_calls": 15,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         },
         "generic_react_agent": {
           "total_findings": 0,
@@ -263,7 +273,8 @@
           "tokens": 24562,
           "input_tokens": 19148,
           "output_tokens": 5414,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_variant_patch_informed": {
           "total_findings": 4,
@@ -296,7 +307,8 @@
           "suppressed_guarded": 0,
           "elapsed_seconds": 0.78,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         }
       },
       "fixed": {
@@ -323,7 +335,8 @@
           ],
           "elapsed_seconds": 23.57,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         },
         "aegis_autonomous": {
           "total_findings": 10,
@@ -364,7 +377,8 @@
           "elapsed_seconds": 770.49,
           "tokens": 52476,
           "llm_calls": 16,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         },
         "generic_react_agent": {
           "total_findings": 0,
@@ -376,7 +390,8 @@
           "tokens": 24562,
           "input_tokens": 19148,
           "output_tokens": 5414,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_variant_patch_informed": {
           "total_findings": 4,
@@ -409,7 +424,8 @@
           "suppressed_guarded": 0,
           "elapsed_seconds": 0.28,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         }
       }
     },
@@ -435,7 +451,8 @@
           "matched": [],
           "elapsed_seconds": 11.86,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_autonomous": {
           "total_findings": 1,
@@ -455,7 +472,8 @@
           "elapsed_seconds": 77.75,
           "tokens": 61431,
           "llm_calls": 14,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         },
         "generic_react_agent": {
           "total_findings": 0,
@@ -467,7 +485,8 @@
           "tokens": 41275,
           "input_tokens": 16405,
           "output_tokens": 24870,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_variant_patch_informed": {
           "total_findings": 101,
@@ -514,7 +533,8 @@
           "suppressed_guarded": 0,
           "elapsed_seconds": 0.41,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         }
       },
       "fixed": {
@@ -526,7 +546,8 @@
           "matched": [],
           "elapsed_seconds": 7.77,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_autonomous": {
           "total_findings": 0,
@@ -538,7 +559,8 @@
           "elapsed_seconds": 43.51,
           "tokens": 29522,
           "llm_calls": 9,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "generic_react_agent": {
           "total_findings": 0,
@@ -550,7 +572,8 @@
           "tokens": 39906,
           "input_tokens": 19255,
           "output_tokens": 20651,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_variant_patch_informed": {
           "total_findings": 110,
@@ -597,7 +620,8 @@
           "suppressed_guarded": 1,
           "elapsed_seconds": 0.67,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         }
       }
     },
@@ -630,7 +654,8 @@
           "matched": [],
           "elapsed_seconds": 3.75,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_autonomous": {
           "total_findings": 1,
@@ -650,7 +675,8 @@
           "elapsed_seconds": 47.24,
           "tokens": 46874,
           "llm_calls": 14,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "generic_react_agent": {
           "total_findings": 1,
@@ -670,7 +696,8 @@
           "tokens": 35395,
           "input_tokens": 17525,
           "output_tokens": 17870,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_variant_patch_informed": {
           "total_findings": 24,
@@ -717,7 +744,8 @@
           "suppressed_guarded": 1,
           "elapsed_seconds": 0.2,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": true
         }
       },
       "fixed": {
@@ -729,7 +757,8 @@
           "matched": [],
           "elapsed_seconds": 3.07,
           "tokens": 0,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_autonomous": {
           "total_findings": 1,
@@ -749,7 +778,8 @@
           "elapsed_seconds": 67.66,
           "tokens": 54034,
           "llm_calls": 16,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "generic_react_agent": {
           "total_findings": 0,
@@ -761,7 +791,8 @@
           "tokens": 34114,
           "input_tokens": 17521,
           "output_tokens": 16593,
-          "error": ""
+          "error": "",
+          "line_hit_any_cwe": false
         },
         "aegis_variant_patch_informed": {
           "total_findings": 28,
@@ -807,6 +838,1119 @@
           ],
           "suppressed_guarded": 2,
           "elapsed_seconds": 0.39,
+          "tokens": 0,
+          "error": "",
+          "line_hit_any_cwe": true
+        }
+      }
+    },
+    {
+      "id": "py_donfig_GHSA-3qr5-h7w4-3gx3",
+      "lang": "python",
+      "cwe": "CWE-77",
+      "patched_files": [
+        "donfig/config_obj.py"
+      ],
+      "vulnerable": {
+        "semgrep": {
+          "total_findings": 50,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "donfig/config_obj.py",
+              "line": 188,
+              "cwe": "",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 188,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 189,
+              "cwe": "CWE-502",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 624,
+              "cwe": "",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 624,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            }
+          ],
+          "elapsed_seconds": 31.39,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 46,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "donfig/config_obj.py",
+              "line": 49,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 51,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 169,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 170,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 174,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 68,
+          "elapsed_seconds": 361.14,
+          "tokens": 57252,
+          "llm_calls": 18,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 1,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "donfig/config_obj.py",
+              "line": 189,
+              "cwe": "CWE-502",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "elapsed_seconds": 26.78,
+          "tokens": 12978,
+          "input_tokens": 7726,
+          "output_tokens": 5252,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 20,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "donfig/config_obj.py",
+              "line": 188,
+              "cwe": "CWE-77",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 624,
+              "cwe": "CWE-77",
+              "cwe_ok": true,
+              "line_ok": false
+            }
+          ],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 0.4,
+          "tokens": 0,
+          "error": ""
+        }
+      },
+      "fixed": {
+        "semgrep": {
+          "total_findings": 49,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "donfig/config_obj.py",
+              "line": 188,
+              "cwe": "",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 188,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 624,
+              "cwe": "",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 624,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 633,
+              "cwe": "",
+              "cwe_ok": false,
+              "line_ok": false
+            }
+          ],
+          "elapsed_seconds": 28.1,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 42,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "donfig/config_obj.py",
+              "line": 49,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 51,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 169,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 170,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 174,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 64,
+          "elapsed_seconds": 432.81,
+          "tokens": 49838,
+          "llm_calls": 17,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 32.13,
+          "tokens": 26070,
+          "input_tokens": 19602,
+          "output_tokens": 6468,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 20,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "donfig/config_obj.py",
+              "line": 188,
+              "cwe": "CWE-77",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "donfig/config_obj.py",
+              "line": 624,
+              "cwe": "CWE-77",
+              "cwe_ok": true,
+              "line_ok": false
+            }
+          ],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 0.12,
+          "tokens": 0,
+          "error": ""
+        }
+      }
+    },
+    {
+      "id": "py_sqlda_GHSA-r3jc-3qmm-w3pw",
+      "lang": "python",
+      "cwe": "CWE-89",
+      "patched_files": [
+        "src/Products/SQLAlchemyDA/da.py"
+      ],
+      "vulnerable": {
+        "semgrep": {
+          "total_findings": 4,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 24.39,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 3,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 369,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 8,
+          "elapsed_seconds": 83.89,
+          "tokens": 48529,
+          "llm_calls": 14,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 27.34,
+          "tokens": 24169,
+          "input_tokens": 18554,
+          "output_tokens": 5615,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 14,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 349,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 295,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 298,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 331,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 447,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": false
+            }
+          ],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 0.35,
+          "tokens": 0,
+          "error": ""
+        }
+      },
+      "fixed": {
+        "semgrep": {
+          "total_findings": 4,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 27.75,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 5,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 177,
+              "cwe": "CWE-330",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 370,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 372,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 8,
+          "elapsed_seconds": 97.85,
+          "tokens": 40395,
+          "llm_calls": 13,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 41.11,
+          "tokens": 38442,
+          "input_tokens": 18705,
+          "output_tokens": 19737,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 14,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 352,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 296,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 300,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 333,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/Products/SQLAlchemyDA/da.py",
+              "line": 450,
+              "cwe": "CWE-89",
+              "cwe_ok": true,
+              "line_ok": false
+            }
+          ],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 0.03,
+          "tokens": 0,
+          "error": ""
+        }
+      }
+    },
+    {
+      "id": "py_gramaddict_GHSA-q5h6-49gg-2wfg",
+      "lang": "python",
+      "cwe": "CWE-94",
+      "patched_files": [
+        "GramAddict/version.py",
+        "setup.py"
+      ],
+      "vulnerable": {
+        "semgrep": {
+          "total_findings": 73,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "setup.py",
+              "line": 3,
+              "cwe": "",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "setup.py",
+              "line": 3,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "elapsed_seconds": 19.48,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 166,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "setup.py",
+              "line": 3,
+              "cwe": "UNKNOWN",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "setup.py",
+              "line": 3,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 202,
+          "elapsed_seconds": 334.54,
+          "tokens": 58273,
+          "llm_calls": 17,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 12.86,
+          "tokens": 21008,
+          "input_tokens": 5653,
+          "output_tokens": 15355,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 11,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 0.98,
+          "tokens": 0,
+          "error": ""
+        }
+      },
+      "fixed": {
+        "semgrep": {
+          "total_findings": 73,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "setup.py",
+              "line": 3,
+              "cwe": "",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "setup.py",
+              "line": 3,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "elapsed_seconds": 33.76,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 165,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "setup.py",
+              "line": 3,
+              "cwe": "UNKNOWN",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "setup.py",
+              "line": 3,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 202,
+          "elapsed_seconds": 216.03,
+          "tokens": 57670,
+          "llm_calls": 17,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 0.03,
+          "tokens": 21008,
+          "input_tokens": 5653,
+          "output_tokens": 15355,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 11,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 1.18,
+          "tokens": 0,
+          "error": ""
+        }
+      }
+    },
+    {
+      "id": "py_html5lib_GHSA-8f6m-gfq9-g33v",
+      "lang": "python",
+      "cwe": "CWE-79",
+      "patched_files": [
+        "html5lib/serializer/htmlserializer.py"
+      ],
+      "vulnerable": {
+        "semgrep": {
+          "total_findings": 26,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "html5lib/serializer/htmlserializer.py",
+              "line": 9,
+              "cwe": "CWE-611",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "elapsed_seconds": 56.07,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 19,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "html5lib/serializer/htmlserializer.py",
+              "line": 9,
+              "cwe": "CWE-611",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 36,
+          "elapsed_seconds": 159.99,
+          "tokens": 29608,
+          "llm_calls": 16,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 41.37,
+          "tokens": 40581,
+          "input_tokens": 19472,
+          "output_tokens": 21109,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 0.97,
+          "tokens": 0,
+          "error": ""
+        }
+      },
+      "fixed": {
+        "semgrep": {
+          "total_findings": 26,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "html5lib/serializer/htmlserializer.py",
+              "line": 9,
+              "cwe": "CWE-611",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "elapsed_seconds": 33.99,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 19,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "html5lib/serializer/htmlserializer.py",
+              "line": 9,
+              "cwe": "CWE-611",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 36,
+          "elapsed_seconds": 147.21,
+          "tokens": 29361,
+          "llm_calls": 16,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 36.32,
+          "tokens": 40581,
+          "input_tokens": 19472,
+          "output_tokens": 21109,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 1.92,
+          "tokens": 0,
+          "error": ""
+        }
+      }
+    },
+    {
+      "id": "java_antisamy_CVE-2022-28367",
+      "lang": "java",
+      "cwe": "CWE-79",
+      "patched_files": [
+        "src/main/java/org/owasp/validator/css/CssHandler.java",
+        "src/main/java/org/owasp/validator/html/scan/AntiSamyDOMScanner.java",
+        "src/main/java/org/owasp/validator/html/scan/AntiSamySAXScanner.java",
+        "src/main/java/org/owasp/validator/html/scan/MagicSAXFilter.java"
+      ],
+      "vulnerable": {
+        "semgrep": {
+          "total_findings": 2,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 8.04,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 3,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "raw_findings": 7,
+          "elapsed_seconds": 80.41,
+          "tokens": 51098,
+          "llm_calls": 16,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 40.1,
+          "tokens": 36818,
+          "input_tokens": 19330,
+          "output_tokens": 17488,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 8,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 0.71,
+          "tokens": 0,
+          "error": ""
+        }
+      },
+      "fixed": {
+        "semgrep": {
+          "total_findings": 2,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 7.88,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 3,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "raw_findings": 7,
+          "elapsed_seconds": 53.99,
+          "tokens": 50994,
+          "llm_calls": 16,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 23.33,
+          "tokens": 30416,
+          "input_tokens": 19664,
+          "output_tokens": 10752,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 8,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "suppressed_guarded": 1,
+          "elapsed_seconds": 0.72,
+          "tokens": 0,
+          "error": ""
+        }
+      }
+    },
+    {
+      "id": "java_gitclient_CVE-2019-10392",
+      "lang": "java",
+      "cwe": "CWE-78",
+      "patched_files": [
+        "src/main/java/org/jenkinsci/plugins/gitclient/CliGitAPIImpl.java"
+      ],
+      "vulnerable": {
+        "semgrep": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 8.37,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 1,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "raw_findings": 53,
+          "elapsed_seconds": 60.11,
+          "tokens": 32417,
+          "llm_calls": 15,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 43.39,
+          "tokens": 37253,
+          "input_tokens": 16454,
+          "output_tokens": 20799,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 109,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/gitclient/CliGitAPIImpl.java",
+              "line": 825,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/gitclient/CliGitAPIImpl.java",
+              "line": 1609,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/gitclient/CliGitAPIImpl.java",
+              "line": 306,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/gitclient/CliGitAPIImpl.java",
+              "line": 350,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/gitclient/CliGitAPIImpl.java",
+              "line": 647,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            }
+          ],
+          "suppressed_guarded": 1,
+          "elapsed_seconds": 1.18,
+          "tokens": 0,
+          "error": ""
+        }
+      },
+      "fixed": {
+        "semgrep": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 5.69,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 1,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "raw_findings": 53,
+          "elapsed_seconds": 52.77,
+          "tokens": 41329,
+          "llm_calls": 15,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "line_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 26.36,
+          "tokens": 21724,
+          "input_tokens": 16482,
+          "output_tokens": 5242,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 111,
+          "file_hit_any_cwe": true,
+          "line_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/gitclient/CliGitAPIImpl.java",
+              "line": 885,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/gitclient/CliGitAPIImpl.java",
+              "line": 1669,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/gitclient/CliGitAPIImpl.java",
+              "line": 305,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/gitclient/CliGitAPIImpl.java",
+              "line": 349,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/gitclient/CliGitAPIImpl.java",
+              "line": 707,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            }
+          ],
+          "suppressed_guarded": 1,
+          "elapsed_seconds": 1.14,
           "tokens": 0,
           "error": ""
         }

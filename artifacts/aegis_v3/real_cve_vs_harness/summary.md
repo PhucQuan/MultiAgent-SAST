@@ -1,8 +1,8 @@
-# Real-World CVE Head-to-Head Evaluation (Model=Qwen/Qwen3.8-27B-FP8, 4 Real CVEs: 2 Python + 2 Java)
+# Real-World CVE Head-to-Head Evaluation (Model=Qwen/Qwen3.8-27B-FP8, 10 Real CVEs)
 
-| System | Mode | Vuln File Hit (CWE) | Vuln Line Hit (±30) | Vuln File Hit (Any CWE) | Fixed Still Flagged (↓ better) | Avg Findings/Repo | Total Time (s) | Total Tokens | Errors |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `semgrep` | Blind audit | 1/4 | 1/4 | 2/4 | 1/4 | 3.0 | 153.7 | 0 | 0 |
-| `aegis_autonomous` | Blind audit | 2/4 | 2/4 | 4/4 | 1/4 | 5.2 | 1452.8 | 400889 | 0 |
-| `generic_react_agent` | Blind audit | 0/4 | 0/4 | 1/4 | 0/4 | 0.2 | 293.2 | 265145 | 0 |
-| `aegis_variant_patch_informed` | Patch-informed | 4/4 | 4/4 | 4/4 | 3/4 | 34.8 | 4.2 | 0 | 0 |
+| System | Mode | Vuln File (CWE) | Vuln Line (±30, CWE) | Vuln Line (±30, Any CWE) | Vuln File (Any CWE) | Fixed Still Flagged (↓) | Avg Findings | Total Time (s) | Total Tokens | Errors |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `semgrep` | Blind audit | 1/10 | 1/10 | 5/10 | 5/10 | 1/10 | 16.7 | 438.6 | 0 | 0 |
+| `aegis_autonomous` | Blind audit | 3/10 | 3/10 | 7/10 | 8/10 | 2/10 | 25.9 | 3533.5 | 947653 | 0 |
+| `generic_react_agent` | Blind audit | 0/10 | 0/10 | 1/10 | 2/10 | 0/10 | 0.2 | 644.3 | 616193 | 0 |
+| `aegis_variant_patch_informed` | Patch-informed | 7/10 | 7/10 | 7/10 | 7/10 | 6/10 | 30.1 | 13.9 | 0 | 0 |

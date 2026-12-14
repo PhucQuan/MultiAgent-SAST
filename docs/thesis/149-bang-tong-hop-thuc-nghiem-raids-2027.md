@@ -28,29 +28,36 @@ Ngày ghi nhận: 14/12/2026. Toàn bộ số liệu dưới đây được ch�
 
 ---
 
-## Bảng 2 — 4 Kho Mã CVE Mở Thật (2 Python + 2 Java, bản `vulnerable` vs `fixed`)
+## Bảng 2 — 10 Kho Mã CVE Mở Thật (6 Python + 4 Java, bản `vulnerable` vs `fixed`)
 
-- **Các kho mã thật:**
-  1. `mistune` (`GHSA-r4rv-85jg-w4mf`, Python, CWE-22, 49 tệp)
-  2. `slo-generator` (`GHSA-j28r-j54m-gpc4`, Python, CWE-78, 39 tệp)
-  3. `codehaus-plexus/plexus-archiver` (`CVE-2018-1002200`, Java, CWE-22 Zip Slip, 135 tệp)
-  4. `jenkinsci/workflow-cps-global-lib-plugin` (`CVE-2022-25174`, Java, CWE-78, 45 tệp)
-- **Artifact:** `artifacts/aegis_v3/real_cve_vs_harness/summary.json`.
+- **Các kho mã thật (không rò rỉ nhãn, kiểm toán mù):**
+  1. `mistune` (`GHSA-r4rv-85jg-w4mf`, Python, CWE-22)
+  2. `slo-generator` (`GHSA-j28r-j54m-gpc4`, Python, CWE-78 — nguyên nhân gốc `yaml.load` CWE-502)
+  3. `codehaus-plexus/plexus-archiver` (`CVE-2018-1002200`, Java, CWE-22 Zip Slip)
+  4. `jenkinsci/workflow-cps-global-lib-plugin` (`CVE-2022-25174`, Java, CWE-78)
+  5. `donfig` (`GHSA-3qr5-h7w4-3gx3`, Python, CWE-77)
+  6. `SQLAlchemyDA` (`GHSA-r3jc-3qmm-w3pw`, Python, CWE-89)
+  7. `GramAddict` (`GHSA-q5h6-49gg-2wfg`, Python, CWE-94)
+  8. `html5lib` (`GHSA-8f6m-gfq9-g33v`, Python, CWE-79)
+  9. `nahsra/antisamy` (`CVE-2022-28367`, Java, CWE-79)
+  10. `jenkinsci/git-client-plugin` (`CVE-2019-10392`, Java, CWE-78)
+- **Artifact:** `artifacts/aegis_v3/real_cve_vs_harness/summary.json` (0 lỗi API).
 
-| Hệ thống | Chế độ | Trúng tệp CVE (đúng CWE) | Trúng dòng (±30) | Trúng tệp CVE (mọi CWE) | Bản `fixed` còn báo (↓ tốt hơn) | TB finding / repo | Tổng thời gian (s) | Tổng Token | Lỗi |
+| Hệ thống | Chế độ | Trúng dòng (±30, đúng CWE) | Trúng dòng (±30, mọi CWE) | Trúng tệp (mọi CWE) | `fixed` còn báo (↓ tốt hơn) | TB finding / repo | Tổng thời gian (s) | Tổng Token | Lỗi |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `semgrep` (`1.168.0`) | Kiểm toán mù | 1/4 | 1/4 | 2/4 | 1/4 | 3.0 | 153.7 | 0 | 0 |
-| `generic_react_agent` (`Qwen3.8-27B-FP8`) | Kiểm toán mù | **0/4** | **0/4** | **1/4** | 0/4 | 0.2 | 293.2 | 265,145 | 0 |
-| **`aegis_autonomous` (`Qwen3.8-27B-FP8`)** | **Kiểm toán mù** | **2/4** | **2/4** | **4/4** | **1/4** | **5.2** | 1,452.8 | 400,889 | 0 |
-| `aegis_variant` (tĩnh 0 token) | Có `git diff` vá | 4/4 | 4/4 | 4/4 | 3/4 | 34.8 | 4.2 | 0 | 0 |
+| `semgrep` (`1.168.0`) | Kiểm toán mù | 1/10 | 5/10 | 5/10 | 1/10 | 16.7 | 438.6 | 0 | 0 |
+| `generic_react_agent` (`Qwen3.8-27B-FP8`) | Kiểm toán mù | **0/10** | **1/10** | **2/10** | 0/10 | 0.2 | 644.3 | 616,193 | 0 |
+| **`aegis_autonomous` (`Qwen3.8-27B-FP8`)** | **Kiểm toán mù** | **3/10** | **7/10** | **8/10** | **2/10** | 25.9 | 3,533.5 | 947,653 | 0 |
+| `aegis_variant` (tĩnh 0 token) | Có `git diff` vá | **7/10** | **7/10** | **7/10** | 6/10 | 30.1 | **13.9** | **0** | 0 |
 
-**Phân tích trung thực Bảng 2:**
-- **Điểm sáng cốt lõi (Blind Audit trên repo thật, cùng 1 model `Qwen/Qwen3.8-27B-FP8`):**
-  - `generic_react_agent` (không có SAST/KnowledgeGraph) **mất mục tiêu hoàn toàn trên kho mã nhiều tệp**: **0/4** đúng CWE, chỉ **1/4** chạm tệp vá dù tốn 265,145 token.
-  - **`aegis_autonomous` (đa tác tử đầy đủ)** chạm đúng tệp vá trên **4/4 CVE thật**, đạt đúng CWE và khoảng ±30 dòng trên **2/4** (`mistune` CWE-22 và `plexus-archiver` Zip Slip CWE-22) với trung bình chỉ **5.2 cảnh báo/repo**. Đặc biệt trên `plexus-archiver` (135 tệp Java), `aegis_autonomous` giữ đúng **1 cảnh báo duy nhất** trúng CVE ở bản `vulnerable` và hạ về **0 cảnh báo** ở bản `fixed`!
-- **Giới hạn thật được ghi nhận:**
-  - Trên `slo-generator` và `jenkins`, `aegis_autonomous` tìm trúng đúng tệp vá (`4/4 any CWE`) nhưng gắn nhãn CWE sang họ gần (không trùng chính xác CWE advisory).
-  - Nhánh `aegis_variant` thuần tĩnh (0 token) đạt **4/4** tốc độ 4.2s và phân biệt sạch bản trước/sau vá trên `mistune` (`guarded=1`), nhưng trên các bản vá dùng hàm tự viết đặc thù của dự án (`slo-generator`, `plexus-archiver`, `jenkins`) vẫn còn báo ở bản `fixed` (3/4) — chứng minh cần kết hợp thêm tầng xác minh ngữ nghĩa hoặc suy diễn guard theo dự án.
+**Phân tích trung thực Bảng 2 (N=10):**
+- **Điểm sáng cốt lõi (Blind Audit trên 10 repo thật, cùng 1 model `Qwen/Qwen3.8-27B-FP8`):**
+  - `generic_react_agent` (không có SAST/KnowledgeGraph) **lạc đường gần như hoàn toàn**: **0/10** đúng CWE, **1/10** trúng dòng ±30 và chỉ **2/10** chạm tệp vá dù tiêu 616,193 token.
+  - **`aegis_autonomous` (đa tác tử đầy đủ)** chạm đúng tệp vá trên **8/10 CVE thật** và bắt trúng vùng sửa **±30 dòng trên 7/10 CVE** (`3/10` trùng đúng nhãn CWE: `mistune`, `plexus-archiver`, `SQLAlchemyDA`). Trên `plexus-archiver` (135 tệp Java), bản `vulnerable` giữ đúng **1 finding duy nhất** trúng Zip Slip và bản `fixed` về **0**!
+- **Rà thủ công nguyên nhân chênh giữa `7/10` trúng dòng và `3/10` đúng CWE:**
+  - Trên `slo-generator`, `aegis_autonomous` bắt đúng dòng `yaml.load(conf, Loader=yaml.Loader)` tại `migrator.py:229` với nhãn nguyên nhân gốc `CWE-502` (trong khi advisory GHSA gắn nhãn tác động `CWE-78`).
+  - Trên `antisamy` (lỗi logic sanitizer CSS/HTML đặc thù), cả 3 hệ thống kiểm toán mù và `aegis_variant` đều bỏ sót (`0/3`); còn trên `git-client-plugin` (CVE-2019-10392), mọi hệ kiểm toán mù đều trượt nhưng **`aegis_variant` (có `git diff`) bắt trúng trong 1.18s với 0 token**.
+  - `aegis_variant` tĩnh vẫn còn báo trên 6/10 bản `fixed` khi bản vá dùng hàm tự viết đặc thù của dự án -> tiếp tục là hướng mở rộng với kiểm chứng ngữ nghĩa.
 
 ---
 

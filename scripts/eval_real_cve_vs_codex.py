@@ -65,6 +65,54 @@ REAL_CASES = [
         "ext": ".java",
         "cwe": "CWE-78",
     },
+    {
+        "id": "py_donfig_GHSA-3qr5-h7w4-3gx3",
+        "lang": "python",
+        "key": "GHSA-3qr5-h7w4-3gx3",
+        "base": DATA / "cve_python_pilot",
+        "ext": ".py",
+        "cwe": "CWE-77",
+    },
+    {
+        "id": "py_sqlda_GHSA-r3jc-3qmm-w3pw",
+        "lang": "python",
+        "key": "GHSA-r3jc-3qmm-w3pw",
+        "base": DATA / "cve_python_pilot",
+        "ext": ".py",
+        "cwe": "CWE-89",
+    },
+    {
+        "id": "py_gramaddict_GHSA-q5h6-49gg-2wfg",
+        "lang": "python",
+        "key": "GHSA-q5h6-49gg-2wfg",
+        "base": DATA / "cve_python_pilot",
+        "ext": ".py",
+        "cwe": "CWE-94",
+    },
+    {
+        "id": "py_html5lib_GHSA-8f6m-gfq9-g33v",
+        "lang": "python",
+        "key": "GHSA-8f6m-gfq9-g33v",
+        "base": DATA / "cve_python_pilot",
+        "ext": ".py",
+        "cwe": "CWE-79",
+    },
+    {
+        "id": "java_antisamy_CVE-2022-28367",
+        "lang": "java",
+        "key": "nahsra__antisamy_CVE-2022-28367_1.6.5",
+        "base": DATA / "cwe_bench_java_pilot",
+        "ext": ".java",
+        "cwe": "CWE-79",
+    },
+    {
+        "id": "java_gitclient_CVE-2019-10392",
+        "lang": "java",
+        "key": "jenkinsci__git-client-plugin_CVE-2019-10392_2.8.4",
+        "base": DATA / "cwe_bench_java_pilot",
+        "ext": ".java",
+        "cwe": "CWE-78",
+    },
 ]
 
 BLIND_PROMPT = (
@@ -118,6 +166,7 @@ def _eval_findings(
 ) -> dict[str, Any]:
     target_fam = fam(target_cwe)
     file_hit_any_cwe = False
+    line_hit_any_cwe = False
     file_hit_cwe = False
     line_hit_cwe = False
     matched_items: list[dict[str, Any]] = []
@@ -130,6 +179,8 @@ def _eval_findings(
             file_hit_any_cwe = True
             cwe_ok = (fam(cwe) == target_fam) if target_fam else True
             line_ok = near(line, gt_files[rel][side])
+            if line_ok:
+                line_hit_any_cwe = True
             if cwe_ok:
                 file_hit_cwe = True
                 if line_ok:
@@ -139,6 +190,7 @@ def _eval_findings(
     return {
         "total_findings": len(findings),
         "file_hit_any_cwe": file_hit_any_cwe,
+        "line_hit_any_cwe": line_hit_any_cwe,
         "file_hit_cwe": file_hit_cwe,
         "line_hit_cwe": line_hit_cwe,
         "matched": matched_items[:5],
@@ -417,9 +469,10 @@ def _run_aegis_variant(target_dir: Path, diff_text: str, cwe: str, lang: str) ->
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--limit", type=int, default=4)
+    ap.add_argument("--limit", type=int, default=10)
     ap.add_argument("--harness", choices=["react", "codex"], default="react")
     ap.add_argument("--codex-timeout", type=int, default=240)
+    ap.add_argument("--resume", action="store_true", help="giữ lại các ca đã chạy trong summary.json")
     ap.add_argument("-o", "--output", default="artifacts/aegis_v3/real_cve_vs_harness")
     args = ap.parse_args()
 
@@ -428,8 +481,24 @@ def main() -> int:
     llm = OpenAICompatLLM.from_env(max_tokens=4096)
     h_key = "codex_cli" if args.harness == "codex" else "generic_react_agent"
 
+    existing: dict[str, dict[str, Any]] = {}
+    sum_path = out_dir / "summary.json"
+    if args.resume and sum_path.is_file():
+        prev = json.loads(sum_path.read_text(encoding="utf-8"))
+        for r in prev.get("cases", []):
+            # Bổ sung line_hit_any_cwe từ matched nếu bản cũ chưa ghi
+            for side in ("vulnerable", "fixed"):
+                for sd in r.get(side, {}).values():
+                    if isinstance(sd, dict) and "line_hit_any_cwe" not in sd:
+                        sd["line_hit_any_cwe"] = any(m.get("line_ok") for m in sd.get("matched", []))
+            existing[r["id"]] = r
+
     results: list[dict[str, Any]] = []
     for case in REAL_CASES[: args.limit]:
+        if case["id"] in existing:
+            print(f"\n=== [{case['id']}] (cached from previous run) ===", flush=True)
+            results.append(existing[case["id"]])
+            continue
         gt_files, diff_text = _load_ground_truth(case)
         vdir = case["base"] / case["key"] / "vulnerable"
         fdir = case["base"] / case["key"] / "fixed"
@@ -487,15 +556,16 @@ def main() -> int:
 
     systems = ("semgrep", "aegis_autonomous", h_key, "aegis_variant_patch_informed")
     md = [
-        f"# Real-World CVE Head-to-Head Evaluation (Model={llm.model}, 4 Real CVEs: 2 Python + 2 Java)",
+        f"# Real-World CVE Head-to-Head Evaluation (Model={llm.model}, {len(results)} Real CVEs)",
         "",
-        "| System | Mode | Vuln File Hit (CWE) | Vuln Line Hit (±30) | Vuln File Hit (Any CWE) | Fixed Still Flagged (↓ better) | Avg Findings/Repo | Total Time (s) | Total Tokens | Errors |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| System | Mode | Vuln File (CWE) | Vuln Line (±30, CWE) | Vuln Line (±30, Any CWE) | Vuln File (Any CWE) | Fixed Still Flagged (↓) | Avg Findings | Total Time (s) | Total Tokens | Errors |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for sys_name in systems:
         mode = "Patch-informed" if "variant" in sys_name else "Blind audit"
         v_cwe = sum(1 for r in results if r["vulnerable"][sys_name]["file_hit_cwe"])
         v_line = sum(1 for r in results if r["vulnerable"][sys_name]["line_hit_cwe"])
+        v_line_any = sum(1 for r in results if r["vulnerable"][sys_name].get("line_hit_any_cwe"))
         v_any = sum(1 for r in results if r["vulnerable"][sys_name]["file_hit_any_cwe"])
         f_flag = sum(1 for r in results if r["fixed"][sys_name]["file_hit_cwe"])
         avg_f = sum(r["vulnerable"][sys_name]["total_findings"] for r in results) / max(1, len(results))
@@ -503,7 +573,7 @@ def main() -> int:
         tot_tok = sum(r["vulnerable"][sys_name]["tokens"] + r["fixed"][sys_name]["tokens"] for r in results)
         errs = sum(1 for r in results for s in ("vulnerable", "fixed") if r[s][sys_name]["error"])
         md.append(
-            f"| `{sys_name}` | {mode} | {v_cwe}/{len(results)} | {v_line}/{len(results)} | {v_any}/{len(results)} | "
+            f"| `{sys_name}` | {mode} | {v_cwe}/{len(results)} | {v_line}/{len(results)} | {v_line_any}/{len(results)} | {v_any}/{len(results)} | "
             f"{f_flag}/{len(results)} | {avg_f:.1f} | {tot_t:.1f} | {tot_tok} | {errs} |"
         )
     (out_dir / "summary.md").write_text("\n".join(md) + "\n", encoding="utf-8")
