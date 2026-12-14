@@ -43,6 +43,7 @@ from aegis.triage.strategies.simple import SingleLLM  # noqa: E402
 
 DATA = Path(r"D:\aegis_work\datasets")
 OUT = Path(r"D:\aegis_work\cve_eval")
+EVAL_VERSION = 2  # kết quả cũ thiếu phân rã và kiểm tra lỗi dịch vụ; không tái sử dụng
 K = 80
 NEAR = 30
 FAMILY = {}
@@ -111,7 +112,7 @@ def scan_python(code: Path, llm, budget_files: set[str] | None):
 
 
 def scan_java(code: Path, llm, budget_files: set[str] | None):
-    from aegis.trace.java_routes import generate_java_routes, method_span
+    from aegis.trace.java_routes import generate_java_routes, method_with_callees_spans
 
     routes = [r for r in generate_java_routes(code, props_root=code) if not SKIP.search(r.file)]
     best = {}
@@ -139,9 +140,10 @@ def scan_java(code: Path, llm, budget_files: set[str] | None):
     from concurrent.futures import ThreadPoolExecutor
 
     def one(f):
-        a, b, lines = method_span(code / f.file, f.line)
+        spans = method_with_callees_spans(code / f.file, f.line)
         pack = EvidencePack(finding_id=f.id)
-        pack.items.append(Evidence(kind="code_slice", ref=f"{f.file}:{a}-{b}", content="\n".join(f"{a + i}: {t}" for i, t in enumerate(lines[:150]))))
+        for a, b, lines in spans:
+            pack.items.append(Evidence(kind="code_slice", ref=f"{f.file}:{a}-{b}", content="\n".join(f"{a + i}: {t}" for i, t in enumerate(lines[:150]))))
         pack.items.extend(skills.for_file((code / f.file).read_text(encoding="utf-8", errors="replace")))
         pack.items.extend(kb.evidence(f, k=1, language="java"))
         try:
@@ -176,6 +178,19 @@ def score(items, target: str, files: dict, side: str, only_engine: str | None = 
     return hit, strict
 
 
+def loss_stage(items, target: str, files: dict) -> str:
+    """Xác định khâu làm mất CVE theo cùng tiêu chí ghép cảnh báo của phép chấm."""
+    matched = [(f, v) for f, v in items if fam(f.cwe) == target and f.file in files]
+    if not matched:
+        return "no_candidate"
+    reviewed = [(f, v) for f, v in matched if v.strategy != "untriaged_budget"]
+    if not reviewed:
+        return "outside_triage_budget"
+    if any(v.label is not Label.FP for _, v in reviewed):
+        return "found_after_triage"
+    return "suppressed_by_triage"
+
+
 def main(lang: str, limit: int = 0, diag: bool = False) -> int:
     llm = OpenAICompatLLM.from_env(max_tokens=8192)
     if lang == "python":
@@ -184,15 +199,19 @@ def main(lang: str, limit: int = 0, diag: bool = False) -> int:
     else:
         man = json.loads((ROOT / "datasets_manifest" / "cwe_bench_java_pilot.json").read_text(encoding="utf-8"))["picked"]
         base, ext, scan = DATA / "cwe_bench_java_pilot", ".java", scan_java
-    OUT.mkdir(parents=True, exist_ok=True)
+    run_out = OUT / f"v{EVAL_VERSION}"
+    run_out.mkdir(parents=True, exist_ok=True)
     results = []
     for r in (man[:limit] if limit else man):
         key = r.get("ghsa") or r["project_slug"]
         cwe = r.get("target_cwe") or "CWE-" + str(int(r["cwe_id"].replace("CWE-", "")))
         target = fam(cwe)
-        out_file = OUT / (("diag_" if diag else "") + f"{lang}_{key}.json")
+        out_file = run_out / (("diag_" if diag else "") + f"{lang}_{key}.json")
         if out_file.is_file():
-            results.append(json.loads(out_file.read_text(encoding="utf-8"))); continue
+            cached = json.loads(out_file.read_text(encoding="utf-8"))
+            if cached.get("status") in {"ok", "no_source_change"}:
+                results.append(cached)
+                continue
         d = base / key
         repo = d / "repo"
         if lang == "python":
@@ -200,7 +219,7 @@ def main(lang: str, limit: int = 0, diag: bool = False) -> int:
         else:
             a, b = r["buggy_commit_id"], r["fix_commit_ids"].split(";")[-1]
         files = changed(repo, a, b, ext)
-        res = {"key": key, "cve": r.get("cve") or r.get("cve_id"), "cwe": cwe, "family": target, "era": r.get("era"),
+        res = {"eval_version": EVAL_VERSION, "key": key, "cve": r.get("cve") or r.get("cve_id"), "cwe": cwe, "family": target, "era": r.get("era"),
                "changed_files": sorted(files), "started": time.strftime("%H:%M:%S")}
         if not files:
             res["status"] = "no_source_change"
@@ -209,15 +228,20 @@ def main(lang: str, limit: int = 0, diag: bool = False) -> int:
             try:
                 vitems, vstats = scan(d / "vulnerable", llm, set(files) if diag else None)
                 fitems, _ = scan(d / "fixed", llm, set(files))
+                api_errors = sum(v.reasoning.startswith("error:") for _, v in [*vitems, *fitems])
+                if api_errors:
+                    raise RuntimeError(f"{api_errors} lỗi dịch vụ trong kết luận triage; lượt CVE không hợp lệ")
                 res.update(status="ok", seconds=round(time.time() - t0, 1), alerts_kept=sum(v.label is not Label.FP for _, v in vitems),
                            alerts_total=len(vitems), triaged=sum(v.strategy not in ("untriaged_budget",) for _, v in vitems))
                 res["aegis_hit"], res["aegis_hit_strict"] = score(vitems, target, files, "old")
+                res["loss_stage"] = loss_stage(vitems, target, files)
                 res["aegis_hit_incl_unreviewed"], _ = score(vitems, target, files, "old", reviewed_only=False)
                 res["aegis_after_fix"], res["aegis_after_fix_strict"] = score(fitems, target, files, "new")
                 if lang == "python":
                     res["semgrep_hit"], res["semgrep_hit_strict"] = score(vitems, target, files, "old", "semgrep", kept_only=False)
                     res["semgrep_after_fix"], _ = score(fitems, target, files, "new", "semgrep", kept_only=False)
                 res["matching_alerts"] = [{"file": f.file, "line": f.line, "cwe": f.cwe, "engine": f.engine, "label": v.label.value,
+                                           "strategy": v.strategy, "policy_events": v.policy_events,
                                            "reason": (v.reasoning or "")[:200]}
                                           for f, v in vitems if fam(f.cwe) == target and f.file in files]
             except Exception as e:  # noqa: BLE001 - ghi lỗi, chạy tiếp CVE khác
@@ -228,6 +252,7 @@ def main(lang: str, limit: int = 0, diag: bool = False) -> int:
               "after_fix", res.get("aegis_after_fix_strict"), "semgrep", res.get("semgrep_hit"), flush=True)
     ok = [x for x in results if x["status"] == "ok"]
     summ = {"lang": lang, "total": len(results), "ok": len(ok), "status": Counter(x["status"] for x in results)}
+    summ["loss_stages"] = dict(Counter(x.get("loss_stage", "not_recorded") for x in ok))
     for k in ("aegis_hit", "aegis_hit_incl_unreviewed", "aegis_hit_strict", "aegis_after_fix_strict", "semgrep_hit", "semgrep_hit_strict"):
         if ok and k in ok[0]:
             summ[k] = sum(bool(x.get(k)) for x in ok)
@@ -235,7 +260,7 @@ def main(lang: str, limit: int = 0, diag: bool = False) -> int:
                       for e in ("old", "new")} if lang == "python" else None
     summ["by_family"] = {fm: {"n": sum(x["family"] == fm for x in ok), "aegis_hit": sum(bool(x.get("aegis_hit")) and x["family"] == fm for x in ok)}
                          for fm in sorted({x["family"] for x in ok})}
-    (OUT / (("summary_diag_" if diag else "summary_") + f"{lang}.json")).write_text(json.dumps(summ, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    (run_out / (("summary_diag_" if diag else "summary_") + f"{lang}.json")).write_text(json.dumps(summ, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     print(json.dumps(summ, ensure_ascii=False, default=str))
     return 0
 

@@ -444,6 +444,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   const missingLinkedReportRef = useRef<string | null>(null);
   const scannedTargetsLoadedRef = useRef(false);
   const historyLoadRequestRef = useRef(0);
+  const pendingFindingIdRef = useRef<string | null>(null);
   const deferredSearch = useDeferredValue(filters.search);
   const scanRunning = scanJobStatus === "queued" || scanJobStatus === "running";
 
@@ -1133,6 +1134,17 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
 
   const allFindings = selectedReport?.findings ?? [];
 
+  useEffect(() => {
+    const wanted = pendingFindingIdRef.current;
+    if (!wanted) return;
+    const target = allFindings.find((f) => f.id === wanted);
+    if (target) {
+      pendingFindingIdRef.current = null;
+      handleOpenFinding(target);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allFindings]);
+
   const statusOptions = Array.from(
     new Set(allFindings.map((finding) => finding.status).filter(isKnownStatus)),
   ).sort((left, right) => triageRank(left) - triageRank(right));
@@ -1815,12 +1827,17 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             defaultTargetPath={selectedReportSummary?.target || ""}
             scanId={copilotScanId}
             scanLabel={copilotScanLabel}
-            onOpenFinding={(findingId) => {
-              const target = allFindings.find((f) => f.id === findingId);
-              if (target) {
-                handleOpenFinding(target);
+            onOpenFinding={(findingId, runId) => {
+              if (allFindings.some((f) => f.id === findingId)) {
+                handleOpenFindingById(findingId);
+                return;
+              }
+              if (runId) {
+                // Cảnh báo thuộc lượt chạy tự trị khác lượt quét đang mở: nạp lượt quét của run đó rồi mở cảnh báo.
+                pendingFindingIdRef.current = findingId;
+                handleSelectHistoryScan(runId);
               } else {
-                setActiveAppTab("scan-results");
+                handleOpenFindingById(findingId);
               }
             }}
             onRunCompleted={() => {

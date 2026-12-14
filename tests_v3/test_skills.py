@@ -1,6 +1,7 @@
 """Tự sinh kỹ năng theo dự án: chỉ nhận định danh có thật, kiểm chứng bằng mã, đưa vào bằng chứng đúng tệp."""
 import json
 
+from aegis.skills.runtime import skill_context
 from aegis.skills.synth import shared_helpers, synthesize
 
 
@@ -10,6 +11,18 @@ class _LLM:
 
     def chat(self, system, user, **kw):
         return json.dumps(self.reply)
+
+
+def test_skill_runtime_loads_body_and_records_revision(tmp_path):
+    path = tmp_path / "skills" / "audit" / "SKILL.md"
+    path.parent.mkdir(parents=True)
+    path.write_text("---\nname: fp-check\ndescription: taint audit\n---\nĐọc guard trước sink.", encoding="utf-8")
+    text, manifest = skill_context("taint audit", root=tmp_path, max_chars=2000)
+    assert "Đọc guard trước sink." in text
+    assert len(manifest) == 1 and len(manifest[0]["sha256"]) == 64
+    limited, revision = skill_context("taint audit", root=tmp_path, max_chars=12)
+    assert len(limited) == 12 and revision[0]["truncated"]
+    assert skill_context("audit", packs=["missing"], root=tmp_path) == ("", [])
 
 
 def _proj(tmp_path):

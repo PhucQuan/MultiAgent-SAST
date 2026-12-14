@@ -55,7 +55,7 @@ interface AutonomousAgentPageProps {
   defaultTargetPath?: string;
   scanId?: string | null;
   scanLabel?: string | null;
-  onOpenFinding?: (findingId: string) => void;
+  onOpenFinding?: (findingId: string, runId?: string) => void;
   onRunCompleted?: () => void;
 }
 
@@ -814,7 +814,7 @@ export function AutonomousAgentPage({
 
                         {timeline(run).map((entry) => {
                           if (entry.kind === "chat") {
-                            return <RunChatBubble key={`c-${entry.turn.ts}-${entry.idx}`} turn={entry.turn} onCite={onOpenFinding} />;
+                            return <RunChatBubble key={`c-${entry.turn.ts}-${entry.idx}`} turn={entry.turn} onCite={(id) => onOpenFinding?.(id, run?.run_id)} />;
                           }
                           const step = entry.step;
                           const tool = step.data?.tool as ToolCallPayload | undefined;
@@ -1085,25 +1085,11 @@ export function AutonomousAgentPage({
               {findings.length > 0 ? (
                 <div className="mx-auto max-w-5xl divide-y divide-border rounded border border-border">
                   {findings.map((f) => (
-                    <div key={`${f.id}-${f.file}-${f.line}`} className="p-3.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="rounded border border-[#d92d20]/30 bg-[#d92d20]/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#d92d20]">
-                            {f.severity}
-                          </span>
-                          <span className="font-semibold text-foreground">{f.cwe || f.type}</span>
-                        </div>
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                          {f.file}:{f.line}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-[12px] text-foreground">{f.message}</p>
-                      {f.explanation && (
-                        <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap rounded bg-surface-muted p-2.5 font-mono text-[11px] text-muted-foreground">
-                          {f.explanation}
-                        </pre>
-                      )}
-                    </div>
+                    <AutonomousFindingRow
+                      key={`${f.id}-${f.file}-${f.line}`}
+                      f={f}
+                      onOpen={onOpenFinding ? () => onOpenFinding(f.id, run?.run_id) : undefined}
+                    />
                   ))}
                 </div>
               ) : (
@@ -1263,6 +1249,77 @@ function timeline(run: AutonomousRunState): TimelineEntry[] {
     .map((it, i) => ({ it, i }))
     .sort((a, b) => (a.it.ts < b.it.ts ? -1 : a.it.ts > b.it.ts ? 1 : a.it.kind === b.it.kind ? a.i - b.i : a.it.kind === "chat" ? -1 : 1))
     .map(({ it }) => it);
+}
+
+type AutonomousFinding = NonNullable<AutonomousRunState["report"]>["findings"][number];
+
+const SEVERITY_TONE: Record<string, string> = {
+  CRITICAL: "border-[#d92d20]/30 bg-[#d92d20]/10 text-[#d92d20]",
+  HIGH: "border-[#f79009]/30 bg-[#f79009]/10 text-[#f79009]",
+  MEDIUM: "border-[#eab308]/30 bg-[#eab308]/10 text-[#eab308]",
+  LOW: "border-border bg-surface-muted text-muted-foreground",
+};
+
+/** Một dòng cảnh báo: bấm để mở rộng xem giải thích, khuyến nghị, độ tin cậy; có nút mở trang chi tiết nếu cảnh báo có trong lượt quét đang mở. */
+function AutonomousFindingRow({ f, onOpen }: { f: AutonomousFinding; onOpen?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const tone = SEVERITY_TONE[String(f.severity).toUpperCase()] ?? SEVERITY_TONE.LOW;
+  return (
+    <div className="text-xs">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full cursor-pointer p-3.5 text-left transition-colors hover:bg-surface-muted/50"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {open ? (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            )}
+            <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${tone}`}>{f.severity}</span>
+            <span className="font-semibold text-foreground">{f.cwe || f.type}</span>
+            <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{f.triage_status}</span>
+          </div>
+          <span className="font-mono text-[11px] text-muted-foreground">
+            {f.file}:{f.line}
+          </span>
+        </div>
+        <p className="mt-1.5 text-[12px] text-foreground">{f.message}</p>
+      </button>
+      {open && (
+        <div className="space-y-2 border-t border-border bg-surface-muted/30 px-3.5 pb-3.5 pt-2.5">
+          <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1 text-[11px]">
+            <dt className="text-muted-foreground">ID</dt>
+            <dd className="font-mono text-foreground">{f.id}</dd>
+            <dt className="text-muted-foreground">Engine</dt>
+            <dd className="text-foreground">{f.engine || "-"}</dd>
+            <dt className="text-muted-foreground">Confidence</dt>
+            <dd className="text-foreground">{typeof f.confidence === "number" ? f.confidence.toFixed(2) : "not rated"}</dd>
+          </dl>
+          {f.explanation && (
+            <div>
+              <div className="mb-1 text-[11px] font-semibold text-foreground">Evidence and reasoning</div>
+              <pre className="overflow-x-auto whitespace-pre-wrap rounded bg-surface-muted p-2.5 font-mono text-[11px] text-muted-foreground">{f.explanation}</pre>
+            </div>
+          )}
+          {f.recommendation && (
+            <div>
+              <div className="mb-1 text-[11px] font-semibold text-foreground">Recommendation</div>
+              <p className="text-[12px] text-muted-foreground">{f.recommendation}</p>
+            </div>
+          )}
+          {onOpen && (
+            <Button type="button" size="sm" variant="outline" onClick={onOpen}>
+              Open full detail
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function RunChatBubble({ turn, onCite }: { turn: AutonomousChatTurn; onCite?: (id: string) => void }) {

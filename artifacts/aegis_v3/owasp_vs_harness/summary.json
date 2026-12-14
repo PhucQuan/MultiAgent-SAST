@@ -1,0 +1,569 @@
+{
+  "total_cases": 20,
+  "seed": 42,
+  "model": "Qwen/Qwen3.8-27B-FP8",
+  "harness": "generic_react_agent",
+  "methods": {
+    "semgrep": {
+      "tp": 5,
+      "fp": 5,
+      "tn": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5,
+      "f1": 0.5,
+      "elapsed_seconds": 38.95,
+      "tokens": 0,
+      "llm_calls": 0,
+      "errors": 0
+    },
+    "aegis_grounded": {
+      "tp": 9,
+      "fp": 3,
+      "tn": 7,
+      "fn": 1,
+      "precision": 0.75,
+      "recall": 0.9,
+      "f1": 0.818,
+      "elapsed_seconds": 100.51,
+      "tokens": 0,
+      "llm_calls": 0,
+      "errors": 0
+    },
+    "generic_react_agent": {
+      "tp": 10,
+      "fp": 1,
+      "tn": 9,
+      "fn": 0,
+      "precision": 0.909,
+      "recall": 1.0,
+      "f1": 0.952,
+      "elapsed_seconds": 182.21,
+      "tokens": 53285,
+      "llm_calls": 65,
+      "errors": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "python_BenchmarkTest00742",
+      "lang": "python",
+      "cwe": "CWE-22",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": true,
+        "generic_react_agent": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.04,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": true,
+        "elapsed": 10.47,
+        "tokens": 3197,
+        "llm_calls": 4,
+        "tool_calls": 3,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00183",
+      "lang": "python",
+      "cwe": "CWE-22",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": false,
+        "generic_react_agent": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 2.27,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": false,
+        "elapsed": 7.4,
+        "tokens": 3536,
+        "llm_calls": 4,
+        "tool_calls": 3,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00431",
+      "lang": "python",
+      "cwe": "CWE-78",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": true,
+        "generic_react_agent": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 2.58,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": true,
+        "elapsed": 2.93,
+        "tokens": 1739,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00736",
+      "lang": "python",
+      "cwe": "CWE-78",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": false,
+        "generic_react_agent": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 2.95,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": false,
+        "elapsed": 5.7,
+        "tokens": 2130,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00925",
+      "lang": "python",
+      "cwe": "CWE-79",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": true,
+        "generic_react_agent": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 2.79,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": true,
+        "elapsed": 3.79,
+        "tokens": 1889,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest01015",
+      "lang": "python",
+      "cwe": "CWE-79",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": false,
+        "generic_react_agent": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 4.44,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": false,
+        "elapsed": 64.0,
+        "tokens": 1809,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00283",
+      "lang": "python",
+      "cwe": "CWE-89",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": true,
+        "generic_react_agent": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 2.58,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": true,
+        "elapsed": 3.27,
+        "tokens": 1556,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest01229",
+      "lang": "python",
+      "cwe": "CWE-89",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": false,
+        "generic_react_agent": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 1.69,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": false,
+        "elapsed": 2.93,
+        "tokens": 1623,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00296",
+      "lang": "python",
+      "cwe": "CWE-643",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": true,
+        "generic_react_agent": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 21.04,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": true,
+        "elapsed": 6.82,
+        "tokens": 3587,
+        "llm_calls": 4,
+        "tool_calls": 3,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest01198",
+      "lang": "python",
+      "cwe": "CWE-643",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": false,
+        "generic_react_agent": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 6.9,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": false,
+        "elapsed": 33.33,
+        "tokens": 9215,
+        "llm_calls": 5,
+        "tool_calls": 4,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest00457",
+      "lang": "java",
+      "cwe": "CWE-22",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "generic_react_agent": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 2.48,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": true,
+        "elapsed": 3.72,
+        "tokens": 2154,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest02301",
+      "lang": "java",
+      "cwe": "CWE-22",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "generic_react_agent": false
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 2.95,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": false,
+        "elapsed": 3.22,
+        "tokens": 2187,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest01928",
+      "lang": "java",
+      "cwe": "CWE-78",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": false,
+        "generic_react_agent": true
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": true,
+        "elapsed": 2.92,
+        "tokens": 2262,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest01791",
+      "lang": "java",
+      "cwe": "CWE-78",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "generic_react_agent": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 7.99,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": true,
+        "elapsed": 4.47,
+        "tokens": 2094,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest00802",
+      "lang": "java",
+      "cwe": "CWE-79",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "generic_react_agent": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 2.43,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": true,
+        "elapsed": 4.26,
+        "tokens": 2033,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest01767",
+      "lang": "java",
+      "cwe": "CWE-79",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "generic_react_agent": false
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 18.66,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": false,
+        "elapsed": 5.1,
+        "tokens": 2213,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest01890",
+      "lang": "java",
+      "cwe": "CWE-89",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "generic_react_agent": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 8.51,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": true,
+        "elapsed": 2.54,
+        "tokens": 2014,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest00114",
+      "lang": "java",
+      "cwe": "CWE-89",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": false,
+        "generic_react_agent": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 2.95,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": false,
+        "elapsed": 4.02,
+        "tokens": 2359,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest00607",
+      "lang": "java",
+      "cwe": "CWE-643",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "generic_react_agent": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 5.29,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": true,
+        "elapsed": 7.21,
+        "tokens": 2979,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest00117",
+      "lang": "java",
+      "cwe": "CWE-643",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": false,
+        "generic_react_agent": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 1.96,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "generic_react_agent": {
+        "pred": false,
+        "elapsed": 4.11,
+        "tokens": 2709,
+        "llm_calls": 3,
+        "tool_calls": 2,
+        "error": ""
+      }
+    }
+  ]
+}

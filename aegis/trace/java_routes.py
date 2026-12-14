@@ -61,6 +61,8 @@ def _sinks(root: Node, props: dict[str, str]):
             mtext = _text(method)
             if name == "exec" and obj:
                 yield "CWE-78", "chạy lệnh hệ điều hành", full, n, True, True
+            elif name == "command" and obj and args and "ProcessBuilder" in mtext:
+                yield "CWE-78", "chạy lệnh hệ điều hành", full, n, True, True
             elif name in SQL_NAMES and args and _non_literal(args[:1]) and (name not in ("update", "query") or "jdbc" in obj.lower() or "template" in obj.lower()):
                 yield "CWE-89", "truy vấn SQL", full, n, True, True
             elif name in ("print", "println", "write", "printf", "format", "append") and ("getWriter" in obj or "getOutputStream" in obj) and _non_literal(args):
@@ -201,3 +203,38 @@ def method_span(path: str | Path, line: int) -> tuple[int, int, list[str]]:
     if best is None:
         return 1, len(lines), lines
     return best.start_point[0] + 1, best.end_point[0] + 1, lines[best.start_point[0]:best.end_point[0] + 1]
+
+
+def method_with_callees_spans(path: str | Path, line: int, max_callees: int = 4) -> list[tuple[int, int, list[str]]]:
+    """Trích phương thức Java chứa `line` cùng các phương thức phụ cùng tệp mà nó gọi (ngữ cảnh liên hàm)."""
+    src = Path(path).read_bytes()
+    lines = src.decode("utf-8", "replace").splitlines()
+    root = _PARSER.parse(src).root_node
+    methods: list[Node] = []
+    best = None
+    for n in _walk(root):
+        if n.type in ("method_declaration", "constructor_declaration"):
+            methods.append(n)
+            if n.start_point[0] + 1 <= line <= n.end_point[0] + 1:
+                if best is None or (n.end_point[0] - n.start_point[0]) < (best.end_point[0] - best.start_point[0]):
+                    best = n
+    if best is None:
+        return [(1, len(lines), lines)]
+
+    spans: list[tuple[int, int, list[str]]] = [
+        (best.start_point[0] + 1, best.end_point[0] + 1, lines[best.start_point[0]:best.end_point[0] + 1])
+    ]
+    called_names = {
+        _text(x.child_by_field_name("name"))
+        for x in _walk(best)
+        if x.type == "method_invocation"
+    }
+    added = 0
+    for m in methods:
+        if m is best or added >= max_callees:
+            continue
+        mname = _text(m.child_by_field_name("name"))
+        if mname in called_names:
+            spans.append((m.start_point[0] + 1, m.end_point[0] + 1, lines[m.start_point[0]:m.end_point[0] + 1]))
+            added += 1
+    return spans

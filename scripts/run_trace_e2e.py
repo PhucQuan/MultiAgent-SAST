@@ -1,7 +1,7 @@
-"""Chấm cấu hình chuẩn duy nhất: Aegis + Semgrep + tuyến Python + S1.
+"""Chấm Aegis + Semgrep + tuyến Python, mặc định hội đồng nhiều vai chọn lọc.
 
 Việc chọn tuyến không đọc nhãn CWE. Nhãn chuẩn chỉ được dùng sau khi quét để tính
-ma trận nhầm lẫn. Cổng đường đi và hội đồng nhiều vai không thuộc cấu hình này.
+ma trận nhầm lẫn. S1 riêng được giữ làm cấu hình đối chứng.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
+from threading import Lock
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,6 +34,8 @@ from aegis.ir.models import Finding, Label, Verdict  # noqa: E402
 from aegis.llm.client import OpenAICompatLLM  # noqa: E402
 from aegis.pipeline import Config, Pipeline  # noqa: E402
 from aegis.trace import Surface, generate_routes  # noqa: E402
+from aegis.triage.strategies.cascade import Cascade  # noqa: E402
+from aegis.triage.strategies.court import Court  # noqa: E402
 from aegis.triage.strategies.simple import SingleLLM  # noqa: E402
 
 BENCH = Path("D:/BenchmarkPython")
@@ -46,6 +49,24 @@ CATEGORY_LABELS = {
     "xss": "XSS", "xxe": "XXE",
 }
 CASE_RE = re.compile(r"(BenchmarkTest\d+)", re.IGNORECASE)
+
+
+class CaptureRawTriage:
+    """Giữ kết luận trước chính sách để so sánh theo cặp, không gọi LLM lần hai."""
+
+    name = "S1_single"
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.name = getattr(inner, "name", type(inner).__name__)
+        self.raw: dict[str, Verdict] = {}
+        self.lock = Lock()
+
+    def triage(self, finding, pack):
+        verdict = self.inner.triage(finding, pack)
+        with self.lock:
+            self.raw[finding.id] = verdict.model_copy(deep=True)
+        return verdict
 
 
 def select_best_routes(routes, names, per_cwe=False):
@@ -150,7 +171,7 @@ def _semgrep_version() -> str:
 
 
 def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, workers: int = 1, per_cwe: bool = False,
-         skills: bool = False) -> int:
+         skills: bool = False, limit: int | None = None, triage: str = "multiagent") -> int:
     expected_file = bench / "expectedresults-0.1.csv"
     code_root = bench / "testcode"
     if not expected_file.is_file() or not code_root.is_dir():
@@ -158,6 +179,10 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
     expected = load_expected(expected_file)
     dev, test = split(sorted(expected))
     names = sorted(dev if which == "dev" else test)
+    if limit is not None:
+        if which != "dev" or limit < 1:
+            raise ValueError("--limit chỉ dùng cho tập dev và phải lớn hơn 0")
+        names = names[:limit]
     print(f"{which}: {len(names)} ca; thật={sum(expected[n]['real'] for n in names)}", flush=True)
 
     llm = OpenAICompatLLM.from_env(max_tokens=8192)
@@ -165,8 +190,13 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
                     mode="research", workers=workers, language="python",
                     agentgg_playbooks=True, trace_routes=False, verify_paths=False,
                     project_skills=skills, skills_root=str(bench))
-    pipeline = Pipeline(SingleLLM(llm), config, llm=llm)
+    strategy = (Cascade(SingleLLM(llm), Court(llm), theta=0.9)
+                if triage == "multiagent" else SingleLLM(llm))
+    capture = CaptureRawTriage(strategy)
+    pipeline = Pipeline(capture, config, llm=llm)
+    print("Bắt đầu phát hiện tĩnh trên mã nguồn benchmark…", flush=True)
     detected = pipeline.detect(code_root)
+    print(f"Phát hiện tĩnh xong: {len(detected)} ứng viên trước lọc tập.", flush=True)
     if "semgrep" in pipeline.stats.get("skipped", {}):
         print("KHÔNG HỢP LỆ: Semgrep không chạy được.", file=sys.stderr)
         return 2
@@ -184,6 +214,7 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
             seen.add(key)
             findings.append(finding)
 
+    print("Bắt đầu dựng bề mặt mã và đề cử tuyến…", flush=True)
     surface = Surface(bench)
     best_routes = select_best_routes(generate_routes(surface), selected_ids, per_cwe)
     route_flow = {}
@@ -203,7 +234,9 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
                 if (finding.file, finding.line, finding.cwe or finding.rule_id) in route_flow
                 and not route_flow[(finding.file, finding.line, finding.cwe or finding.rule_id)]}
     to_triage = [finding for finding in findings if finding.id not in flowless]
+    print(f"Đề cử xong: {len(findings)} ứng viên, {len(to_triage)} cần triage. Đang dựng bằng chứng…", flush=True)
     packs = pipeline.evidence(code_root, to_triage)
+    print("Bắt đầu triage bằng mô hình…", flush=True)
     triaged = pipeline.triage_all(to_triage, packs)
     verdicts = {finding.id: verdict for finding, verdict in triaged}
 
@@ -211,6 +244,8 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
     api_errors = 0
     unparsable = 0
     alerts_by_case = defaultdict(set)
+    raw_alerts_by_case = defaultdict(set)
+    detector_alerts_by_case = defaultdict(set)
     for finding in findings:
         if finding.id in flowless:
             verdict = Verdict(finding_id=finding.id, label=Label.TP,
@@ -221,13 +256,21 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
             api_errors += verdict.reasoning.startswith("error:")
             unparsable += verdict.reasoning.startswith(FAILED)
         case = _case_id(finding.file)
+        if case:
+            detector_alerts_by_case[case].add(finding.cwe)
+            raw_verdict = capture.raw.get(finding.id)
+            if finding.id in flowless or raw_verdict is None or raw_verdict.label is not Label.FP:
+                raw_alerts_by_case[case].add(finding.cwe)
         if case and verdict.label is not Label.FP:
             alerts_by_case[case].add(finding.cwe)
         all_items.append({"finding": finding.model_dump(mode="json"),
-                          "verdict": verdict.model_dump(mode="json")})
+                          "verdict": verdict.model_dump(mode="json"),
+                          "raw_verdict": capture.raw[finding.id].model_dump(mode="json") if finding.id in capture.raw else None})
 
     # Chỉ ở bước chấm mới đối chiếu loại lỗi dự đoán với nhãn chuẩn.
     predicted = {name: expected[name]["cwe"] in alerts_by_case[name] for name in names}
+    predicted_raw = {name: expected[name]["cwe"] in raw_alerts_by_case[name] for name in names}
+    predicted_detector = {name: expected[name]["cwe"] in detector_alerts_by_case[name] for name in names}
     score = _binary_metrics(names, expected, predicted)
     category_scores = _per_category(names, expected, predicted)
     score.update(candidates=len(findings), routes=len(best_routes),
@@ -238,11 +281,14 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
     out.mkdir(parents=True, exist_ok=True)
     (out / "findings.json").write_text(json.dumps(all_items, ensure_ascii=False, indent=1), encoding="utf-8")
     result = {
-        "profile": "aegis-python-full-s1-v1", "split": which,
+        "profile": f"aegis-python-{triage}-v2", "split": which, "dev_limit": limit,
         "benchmark": {"cases": len(names), "expected_sha256": hashlib.sha256(expected_file.read_bytes()).hexdigest(),
                       "dataset_sha256": _fingerprint(bench, expected_file)},
         "configuration": {"engines": ["aegis-semgrep", "python-trace"],
-                          "triage": "S1", "project_skills": skills, "path_gate": False, "multiagent": False,
+                          "triage": strategy.name, "project_skills": skills, "path_gate": False,
+                          "multiagent": triage == "multiagent",
+                          "multiagent_scope": "selective_court" if triage == "multiagent" else "none",
+                          "court_escalated": sum("cascade:escalated" in v.policy_events for v in verdicts.values()),
                           "route_selection": ("highest-ranked route per case and CWE" if per_cwe else "highest-ranked route per case") + ", independent of expected CWE",
                           "workers": workers, "temperature": 0.0, "max_tokens": 8192,
                           "min_request_interval_seconds": llm._min_request_interval,
@@ -251,13 +297,20 @@ def main(which: str, bench: Path = BENCH, output_dir: Path | None = None, worker
                           "source_revision": _revision(),
                           "prompt_sha256": hashlib.sha256((ROOT / "aegis/triage/strategies/simple.py").read_bytes()).hexdigest()},
         "score": score, "by_category": category_scores,
+        "paired_ablation": {
+            "detector_no_triage": _binary_metrics(names, expected, predicted_detector),
+            "llm_without_code_policy": _binary_metrics(names, expected, predicted_raw),
+            "llm_with_code_policy": _binary_metrics(names, expected, predicted),
+            "policy_downgraded_fp": sum("ungrounded_fp_downgraded" in v.policy_events for v in verdicts.values()),
+            "note": "Cùng ứng viên và cùng lượt gọi LLM; chỉ bỏ chính sách trong biến thể thứ hai. Lời nhắc vẫn yêu cầu trích dẫn.",
+        },
         "owasp_score": sum(row["owasp_score"] for row in category_scores.values()) / max(1, len(category_scores)),
         "unparsable": {"count": unparsable, "denominator": len(to_triage),
                        "rate": unparsable / max(1, len(to_triage))},
     }
     (out / "summary.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    print(f"Cấu hình chuẩn Aegis + Semgrep + tuyến Python + S1 | API lỗi={api_errors}")
+    print(f"Aegis + Semgrep + tuyến Python + {strategy.name} | API lỗi={api_errors}")
     print(f"TP={score['tp']} FP={score['fp']} FN={score['fn']} TN={score['tn']} | "
           f"Precision={score['precision']:.3f} Recall={score['recall']:.3f} "
           f"F1={score['f1']:.3f} OWASP={result['owasp_score']:.2f}/100")
@@ -281,6 +334,9 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--benchmark-root", type=Path, default=BENCH)
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--triage", choices=("multiagent", "s1"), default="multiagent",
+                        help="Mặc định S1 + hội đồng chọn lọc; s1 dùng làm đối chứng.")
+    parser.add_argument("--limit", type=int, help="Chạy thử N ca đầu của dev; không đại diện toàn bộ benchmark.")
     parser.add_argument("--routes-per-cwe", action="store_true",
                         help="Thử nghiệm: giữ tuyến điểm cao nhất cho từng loại lỗi trong mỗi ca (mặc định: một tuyến mỗi ca).")
     parser.add_argument("--project-skills", action="store_true",
@@ -290,4 +346,4 @@ def parse_args(argv: list[str] | None = None):
 
 if __name__ == "__main__":
     args = parse_args()
-    raise SystemExit(main(args.split, args.benchmark_root, args.output_dir, args.workers, args.routes_per_cwe, args.project_skills))
+    raise SystemExit(main(args.split, args.benchmark_root, args.output_dir, args.workers, args.routes_per_cwe, args.project_skills, args.limit, args.triage))

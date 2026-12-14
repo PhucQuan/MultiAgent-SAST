@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -65,6 +66,35 @@ def cmd_serve(a) -> int:
     return 0
 
 
+def cmd_variant(a) -> int:
+    from .variant import VariantEngine, write_variant_report
+
+    root = Path(a.path).resolve()
+    if not root.is_dir():
+        print(f"Lỗi: thư mục cần quét không tồn tại: {root}", file=sys.stderr)
+        return 2
+    llm = _llm(a) if (a.enrich or a.verify) else None
+    engine = VariantEngine(llm=llm, verify_with_llm=a.verify)
+    if a.patch:
+        diff_text = Path(a.patch).read_text(encoding="utf-8", errors="replace")
+        report = engine.run_from_diff(
+            root, diff_text, name=a.name or "", cwe=a.cwe or "",
+            language=a.language, enrich_signature=a.enrich, max_depth=a.max_depth,
+        )
+    else:
+        seed = json.loads(Path(a.seed).read_text(encoding="utf-8"))
+        report = engine.run_from_seed(root, seed, max_depth=a.max_depth)
+    paths = write_variant_report(report, a.output)
+    st = report.stats
+    print(
+        f"Variant sweep ({report.signature.name} | {report.signature.cwe or 'N/A'}): "
+        f"{st['functions_scanned']} hàm -> {st['active_variants']} biến thể nghi ngờ "
+        f"({st['new_sibling_variants']} tệp mới), {st['suppressed_guarded']} vị trí đã có guard"
+    )
+    print(*paths.values(), sep="\n")
+    return 0
+
+
 def main(argv=None) -> int:
     for st in (sys.stdout, sys.stderr):
         if hasattr(st, "reconfigure"):
@@ -112,6 +142,20 @@ def main(argv=None) -> int:
     w.add_argument("--host", default="127.0.0.1")
     w.add_argument("--port", type=int, default=8000)
     w.set_defaults(fn=cmd_serve)
+
+    v = sub.add_parser("variant", help="săn biến thể lỗ hổng từ bản vá (diff) hoặc đặc tả seed cho Python/Java/PHP")
+    v.add_argument("path", help="thư mục kho mã mục tiêu")
+    src_grp = v.add_mutually_exclusive_group(required=True)
+    src_grp.add_argument("--patch", help="tệp unified diff của bản vá gốc")
+    src_grp.add_argument("--seed", help="tệp JSON đặc tả seed biến thể")
+    v.add_argument("--name", default="", help="tên chiến dịch săn biến thể")
+    v.add_argument("--cwe", default="", help="ghi đè mã CWE (vd CWE-22, CWE-502)")
+    v.add_argument("--language", default="auto", choices=["auto", "python", "java", "php"])
+    v.add_argument("--max-depth", type=int, default=6, help="độ sâu tối đa truy ngược đồ thị lời gọi")
+    v.add_argument("--enrich", action="store_true", help="dùng LLM mở rộng đặc trưng biến thể từ diff")
+    v.add_argument("--verify", action="store_true", help="dùng LLM xác minh ứng viên có trích dẫn mã")
+    v.add_argument("-o", "--output", default="aegis-variant-out")
+    v.set_defaults(fn=cmd_variant)
 
     a = p.parse_args(argv)
     return a.fn(a)

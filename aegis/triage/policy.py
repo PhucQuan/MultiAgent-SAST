@@ -27,9 +27,13 @@ def ref_grounded(ref: str, valid: set[str]) -> bool:
     """Ref hợp lệ nếu trùng một ref của evidence, hoặc là khoảng dòng NẰM TRONG một khoảng của evidence
     (LLM thường trích dòng cụ thể trong slice; trích dòng ngoài slice hoặc file lạ thì không hợp lệ)."""
     ref = ref.strip()
+    if not ref:
+        return False
+    p = _parse_ref(ref)
+    if p and not (1 <= p[1] <= p[2]):
+        return False
     if ref in valid:
         return True
-    p = _parse_ref(ref)
     if not p:
         return False
     for v in valid:
@@ -44,7 +48,9 @@ def apply_policy(v: Verdict, f: Finding, pack: EvidencePack, mode: Literal["rese
     v = v.model_copy(deep=True)
     if v.label is Label.FP:
         # 1. Lập luận FP phải trích evidence thật, nếu không thì không được tin.
-        refs = pack.refs() | set(v.extra_refs)
+        # Chỉ bằng chứng do hệ thống thu thập mới có thể xác thực trích dẫn.
+        # extra_refs là dữ liệu trong verdict, nên không được tự xác thực chính nó.
+        refs = pack.refs()
         if not v.cited_refs or not all(ref_grounded(r, refs) for r in v.cited_refs):
             v.label = Label.ABSTAIN
             v.policy_events.append("ungrounded_fp_downgraded")

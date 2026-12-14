@@ -252,14 +252,14 @@ class AutonomousOrchestrator:
             out.append("sca_scan")
         can_investigate = (self.enable_ai and {"static_scan", "build_graph"} <= done and self._rounds["investigate"] < 3
                            and bool(self._candidates()) and self._investigate_budget > 0)
-        if self._directive and not self._explored and self.enable_ai and {"static_scan", "build_graph"} <= done:
+        if not self._explored and self.enable_ai and {"static_scan", "build_graph"} <= done:
             out.append("explore")
         if can_investigate:
             out.append("investigate")
         if self.auto_fix and "remediate" not in done and any(
                 f.get("triage_status") != "suppressed" and f.get("severity") in ("CRITICAL", "HIGH") for f in self.graph.findings):
             out.append("remediate")
-        waiting_explore = bool(self._directive) and not self._explored and self.enable_ai
+        waiting_explore = not self._explored and self.enable_ai
         if ("static_scan" in done and "recon" in done and not waiting_explore
                 and not (can_investigate and self._rounds["investigate"] == 0 and self._candidates())):
             out.append("finish")
@@ -417,6 +417,7 @@ class AutonomousOrchestrator:
         t0 = time.time()
         manifests: list[str] = []
         risky_deps = 0
+        dependency_names: set[str] = set()
         known_risky = {
             "pyyaml": ("CWE-502", "Verify yaml.safe_load() is used everywhere with PyYAML."),
             "pickle5": ("CWE-502", "Avoid untrusted pickle deserialization."),
@@ -435,8 +436,22 @@ class AutonomousOrchestrator:
                 for pkg, (cwe, note) in known_risky.items():
                     if pkg in text:
                         risky_deps += 1
+                        dependency_names.add(pkg)
                         self.graph.add_fact("sca_advisory", f"Manifest {rel} references `{pkg}` ({cwe}): {note}", rel, 1)
-        intent.result_summary = f"Inspected {len(manifests)} dependency manifest(s); recorded {risky_deps} advisory note(s) (names only, no version/CVE lookup)."
+        cve_notes = 0
+        mcp_url = os.environ.get("AEGIS_MCP_URL", "").strip()
+        if mcp_url and dependency_names:
+            from ..research.mcp import McpClient, McpError
+            client = McpClient(mcp_url)
+            for package in sorted(dependency_names)[:8]:
+                try:
+                    result = client.research_cve(package)
+                    self.graph.add_fact("cve_research", f"MCP CVE research for `{package}`: {str(result)[:700]}")
+                    cve_notes += 1
+                except McpError as exc:
+                    self.graph.add_fact("cve_research_error", f"MCP lookup `{package}` failed safely: {exc}")
+        lookup = f"; MCP CVE lookups={cve_notes}" if mcp_url else "; MCP CVE lookup disabled (AEGIS_MCP_URL chưa cấu hình)"
+        intent.result_summary = f"Inspected {len(manifests)} dependency manifest(s); recorded {risky_deps} advisory note(s){lookup}."
         self._emit_tool("worker", "sca.inspect_manifests", skill="insecure-defaults", args={"manifests": manifests[:10]},
                         output=intent.result_summary, duration_ms=int((time.time() - t0) * 1000),
                         level="success" if manifests else "info")
@@ -451,7 +466,7 @@ class AutonomousOrchestrator:
         budget = int(intent.params.get("budget") or self._investigate_budget)
         batch = self._candidates()[:budget]
         self._rounds["investigate"] += 1
-        inv = Investigator(llm, self.target, self.graph, traces=self.traces)
+        inv = Investigator(llm, self.target, self.graph, traces=self.traces, skill_packs=self.skill_packs)
         workers = max(1, min(int(os.environ.get("AEGIS_TRIAGE_WORKERS", "4")), 6, len(batch) or 1))
         outcomes: Counter[str] = Counter()
         self._emit("investigator", "dispatch", f"[Investigators] {len(batch)} candidate(s) queued, highest exposure first (workers={workers}).",
@@ -496,10 +511,15 @@ class AutonomousOrchestrator:
         t0 = time.time()
         self._explored = True  # dù lỗi hay không cũng chỉ chạy một lần cho mỗi chỉ dẫn
         llm = self._get_llm()
-        if llm is None or not self._directive:
-            intent.result_summary = "AI unavailable or no directive; nothing explored."
+        if llm is None:
+            intent.result_summary = "AI unavailable; exploration skipped."
             return
-        out = Explorer(llm, self.target, self.graph, traces=self.traces).explore(self._directive)
+        objective = self._directive or (
+            "Tự động rà toàn bộ mã để tìm source-to-sink, lỗi kiểm soát truy cập, injection, SSRF, "
+            "secret, cấu hình không an toàn và biến thể CVE; chỉ giữ giả thuyết có bằng chứng đọc được."
+        )
+        out = Explorer(llm, self.target, self.graph, traces=self.traces,
+                       skill_packs=self.skill_packs).explore(objective)
         added = 0
         for c in out["candidates"]:
             added += self.graph.merge_finding({
@@ -508,12 +528,12 @@ class AutonomousOrchestrator:
                 "explanation": f"Operator-directed exploration (unverified): {c['reason']}", "recommendation": "", "engine": "explorer",
             })
         d = out["dropped"]
-        self.graph.add_fact("explore", f"Explorer for \"{self._directive[:60]}\": {added} candidate(s) kept; dropped "
+        self.graph.add_fact("explore", f"Explorer for \"{objective[:60]}\": {added} candidate(s) kept; dropped "
                             f"{d['bad_location']} bad location, {d['ungrounded']} ungrounded, {d['duplicate']} duplicate.")
         self._explore_note = out["summary"]
         intent.result_summary = f"Explorer proposed {added} grounded candidate(s) after {out['tools_used']} tool call(s)."
-        self._emit_tool("explorer", "explore.directed_search", skill="aegis-sast-agent",
-                        args={"directive": self._directive[:120], "tools_used": out["tools_used"]},
+        self._emit_tool("explorer", "explore.autonomous_search", skill="aegis-sast-agent",
+                        args={"directive": objective[:120], "tools_used": out["tools_used"]},
                         output=intent.result_summary + (f" {out['summary']}" if out["summary"] else ""),
                         duration_ms=int((time.time() - t0) * 1000), level="success" if added else "info")
 

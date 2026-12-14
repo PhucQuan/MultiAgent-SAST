@@ -1,0 +1,529 @@
+{
+  "total_cases": 20,
+  "seed": 42,
+  "model": "Qwen/Qwen3.8-27B-FP8",
+  "harness": "codex_cli",
+  "methods": {
+    "semgrep": {
+      "tp": 5,
+      "fp": 5,
+      "tn": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5,
+      "f1": 0.5,
+      "elapsed_seconds": 30.75,
+      "tokens": 0,
+      "llm_calls": 0,
+      "errors": 0
+    },
+    "aegis_grounded": {
+      "tp": 9,
+      "fp": 3,
+      "tn": 7,
+      "fn": 1,
+      "precision": 0.75,
+      "recall": 0.9,
+      "f1": 0.818,
+      "elapsed_seconds": 23.11,
+      "tokens": 0,
+      "llm_calls": 0,
+      "errors": 0
+    },
+    "codex_cli": {
+      "tp": 8,
+      "fp": 1,
+      "tn": 9,
+      "fn": 2,
+      "precision": 0.889,
+      "recall": 0.8,
+      "f1": 0.842,
+      "elapsed_seconds": 996.16,
+      "tokens": 1155938,
+      "llm_calls": 0,
+      "errors": 4
+    }
+  },
+  "cases": [
+    {
+      "id": "python_BenchmarkTest00742",
+      "lang": "python",
+      "cwe": "CWE-22",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": true,
+        "codex_cli": false
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": false,
+        "elapsed": 120.04,
+        "tokens": 0,
+        "error": "timeout>120s"
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00183",
+      "lang": "python",
+      "cwe": "CWE-22",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": false,
+        "codex_cli": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": false,
+        "elapsed": 120.04,
+        "tokens": 0,
+        "error": "timeout>120s"
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00431",
+      "lang": "python",
+      "cwe": "CWE-78",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": true,
+        "codex_cli": false
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.0,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": false,
+        "elapsed": 120.04,
+        "tokens": 0,
+        "error": "timeout>120s"
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00736",
+      "lang": "python",
+      "cwe": "CWE-78",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": false,
+        "codex_cli": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": false,
+        "elapsed": 120.04,
+        "tokens": 0,
+        "error": "timeout>120s"
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00925",
+      "lang": "python",
+      "cwe": "CWE-79",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": true,
+        "codex_cli": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": true,
+        "elapsed": 119.71,
+        "tokens": 65507,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest01015",
+      "lang": "python",
+      "cwe": "CWE-79",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": false,
+        "codex_cli": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": false,
+        "elapsed": 23.79,
+        "tokens": 67837,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00283",
+      "lang": "python",
+      "cwe": "CWE-89",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": true,
+        "codex_cli": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": true,
+        "elapsed": 23.68,
+        "tokens": 67804,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest01229",
+      "lang": "python",
+      "cwe": "CWE-89",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": false,
+        "codex_cli": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 0.0,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": false,
+        "elapsed": 25.7,
+        "tokens": 67854,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest00296",
+      "lang": "python",
+      "cwe": "CWE-643",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": true,
+        "codex_cli": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 22.94,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": true,
+        "elapsed": 27.84,
+        "tokens": 68381,
+        "error": ""
+      }
+    },
+    {
+      "id": "python_BenchmarkTest01198",
+      "lang": "python",
+      "cwe": "CWE-643",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": true,
+        "aegis_grounded": false,
+        "codex_cli": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": false,
+        "elapsed": 26.37,
+        "tokens": 67920,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest00457",
+      "lang": "java",
+      "cwe": "CWE-22",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "codex_cli": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": true,
+        "elapsed": 35.17,
+        "tokens": 68055,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest02301",
+      "lang": "java",
+      "cwe": "CWE-22",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "codex_cli": false
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": false,
+        "elapsed": 25.42,
+        "tokens": 68262,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest01928",
+      "lang": "java",
+      "cwe": "CWE-78",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": false,
+        "codex_cli": true
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 0.0,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": true,
+        "elapsed": 27.51,
+        "tokens": 68422,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest01791",
+      "lang": "java",
+      "cwe": "CWE-78",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "codex_cli": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.0,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": true,
+        "elapsed": 22.89,
+        "tokens": 68188,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest00802",
+      "lang": "java",
+      "cwe": "CWE-79",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "codex_cli": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": true,
+        "elapsed": 22.22,
+        "tokens": 68146,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest01767",
+      "lang": "java",
+      "cwe": "CWE-79",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "codex_cli": false
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.02,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": false,
+        "elapsed": 25.08,
+        "tokens": 68281,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest01890",
+      "lang": "java",
+      "cwe": "CWE-89",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "codex_cli": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": true,
+        "elapsed": 23.37,
+        "tokens": 68374,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest00114",
+      "lang": "java",
+      "cwe": "CWE-89",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": false,
+        "codex_cli": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": false,
+        "elapsed": 23.13,
+        "tokens": 68308,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest00607",
+      "lang": "java",
+      "cwe": "CWE-643",
+      "expected_vulnerable": true,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": true,
+        "codex_cli": true
+      },
+      "aegis": {
+        "pred": true,
+        "elapsed": 0.01,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": true,
+        "elapsed": 41.71,
+        "tokens": 136216,
+        "error": ""
+      }
+    },
+    {
+      "id": "java_BenchmarkTest00117",
+      "lang": "java",
+      "cwe": "CWE-643",
+      "expected_vulnerable": false,
+      "preds": {
+        "semgrep": false,
+        "aegis_grounded": false,
+        "codex_cli": false
+      },
+      "aegis": {
+        "pred": false,
+        "elapsed": 0.02,
+        "tokens": 0,
+        "llm_calls": 0,
+        "error": ""
+      },
+      "codex_cli": {
+        "pred": false,
+        "elapsed": 22.41,
+        "tokens": 68383,
+        "error": ""
+      }
+    }
+  ]
+}

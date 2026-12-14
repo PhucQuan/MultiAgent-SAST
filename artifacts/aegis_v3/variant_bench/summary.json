@@ -1,0 +1,1000 @@
+{
+  "suite": "controlled_multi_lang_variant_v2",
+  "model": "Qwen/Qwen3.8-27B-FP8",
+  "families": 12,
+  "total_cases": 48,
+  "languages": [
+    "java",
+    "php",
+    "python"
+  ],
+  "methods": {
+    "semgrep_traditional": {
+      "tp": 24,
+      "fp": 4,
+      "tn": 8,
+      "fn": 12,
+      "precision": 0.857,
+      "recall": 0.667,
+      "f1": 0.75,
+      "elapsed_seconds": 32.992,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "llm_calls": 0,
+      "tool_calls": 0,
+      "errors": 0
+    },
+    "sink_only": {
+      "tp": 33,
+      "fp": 12,
+      "tn": 0,
+      "fn": 3,
+      "precision": 0.733,
+      "recall": 0.917,
+      "f1": 0.815,
+      "elapsed_seconds": 0.018,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "llm_calls": 0,
+      "tool_calls": 0,
+      "errors": 0
+    },
+    "any_guard": {
+      "tp": 28,
+      "fp": 0,
+      "tn": 12,
+      "fn": 8,
+      "precision": 1.0,
+      "recall": 0.778,
+      "f1": 0.875,
+      "elapsed_seconds": 0.035,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "llm_calls": 0,
+      "tool_calls": 0,
+      "errors": 0
+    },
+    "aegis_patch_delta": {
+      "tp": 36,
+      "fp": 0,
+      "tn": 12,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "elapsed_seconds": 0.083,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "llm_calls": 0,
+      "tool_calls": 0,
+      "errors": 0
+    },
+    "generic_react_harness": {
+      "tp": 36,
+      "fp": 1,
+      "tn": 11,
+      "fn": 0,
+      "precision": 0.973,
+      "recall": 1.0,
+      "f1": 0.986,
+      "elapsed_seconds": 174.982,
+      "prompt_tokens": 55416,
+      "completion_tokens": 19032,
+      "llm_calls": 166,
+      "tool_calls": 118,
+      "errors": 0
+    },
+    "aegis_patch_delta_verify": {
+      "tp": 36,
+      "fp": 0,
+      "tn": 12,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "elapsed_seconds": 105.472,
+      "prompt_tokens": 13836,
+      "completion_tokens": 23250,
+      "llm_calls": 36,
+      "tool_calls": 0,
+      "errors": 0
+    }
+  },
+  "aegis_breakdown": {
+    "before_patch_recall": "12/12",
+    "after_patch_specificity": "12/12",
+    "incomplete_guard_recall": "12/12",
+    "sibling_cross_file_recall": "12/12",
+    "sibling_entry_reachable": "12/12"
+  },
+  "cases": [
+    {
+      "cid": "c00_0_java_before_patch",
+      "family": "java-cwe22-spring-download",
+      "language": "java",
+      "cwe": "CWE-22",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c00_1_java_after_patch",
+      "family": "java-cwe22-spring-download",
+      "language": "java",
+      "cwe": "CWE-22",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": false,
+        "generic_react_harness": false,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c00_2_java_incomplete_guard",
+      "family": "java-cwe22-spring-download",
+      "language": "java",
+      "cwe": "CWE-22",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "incomplete_guard_variant"
+      ]
+    },
+    {
+      "cid": "c00_3_java_sibling_cross_file",
+      "family": "java-cwe22-spring-download",
+      "language": "java",
+      "cwe": "CWE-22",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c01_0_java_before_patch",
+      "family": "java-cwe502-deser",
+      "language": "java",
+      "cwe": "CWE-502",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c01_1_java_after_patch",
+      "family": "java-cwe502-deser",
+      "language": "java",
+      "cwe": "CWE-502",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": true,
+        "generic_react_harness": false,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c01_2_java_incomplete_guard",
+      "family": "java-cwe502-deser",
+      "language": "java",
+      "cwe": "CWE-502",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c01_3_java_sibling_cross_file",
+      "family": "java-cwe502-deser",
+      "language": "java",
+      "cwe": "CWE-502",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c02_0_java_before_patch",
+      "family": "java-cwe917-spel-jndi",
+      "language": "java",
+      "cwe": "CWE-917",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c02_1_java_after_patch",
+      "family": "java-cwe917-spel-jndi",
+      "language": "java",
+      "cwe": "CWE-917",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": false,
+        "generic_react_harness": false,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c02_2_java_incomplete_guard",
+      "family": "java-cwe917-spel-jndi",
+      "language": "java",
+      "cwe": "CWE-917",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c02_3_java_sibling_cross_file",
+      "family": "java-cwe917-spel-jndi",
+      "language": "java",
+      "cwe": "CWE-917",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c03_0_java_before_patch",
+      "family": "java-cwe918-ssrf",
+      "language": "java",
+      "cwe": "CWE-918",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c03_1_java_after_patch",
+      "family": "java-cwe918-ssrf",
+      "language": "java",
+      "cwe": "CWE-918",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": false,
+        "generic_react_harness": false,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c03_2_java_incomplete_guard",
+      "family": "java-cwe918-ssrf",
+      "language": "java",
+      "cwe": "CWE-918",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "incomplete_guard_variant"
+      ]
+    },
+    {
+      "cid": "c03_3_java_sibling_cross_file",
+      "family": "java-cwe918-ssrf",
+      "language": "java",
+      "cwe": "CWE-918",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c04_0_php_before_patch",
+      "family": "php-cwe502-unserialize",
+      "language": "php",
+      "cwe": "CWE-502",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c04_1_php_after_patch",
+      "family": "php-cwe502-unserialize",
+      "language": "php",
+      "cwe": "CWE-502",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": false,
+        "generic_react_harness": false,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c04_2_php_incomplete_guard",
+      "family": "php-cwe502-unserialize",
+      "language": "php",
+      "cwe": "CWE-502",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c04_3_php_sibling_cross_file",
+      "family": "php-cwe502-unserialize",
+      "language": "php",
+      "cwe": "CWE-502",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c05_0_php_before_patch",
+      "family": "php-cwe22-lfi",
+      "language": "php",
+      "cwe": "CWE-22",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c05_1_php_after_patch",
+      "family": "php-cwe22-lfi",
+      "language": "php",
+      "cwe": "CWE-22",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": false,
+        "generic_react_harness": false,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c05_2_php_incomplete_guard",
+      "family": "php-cwe22-lfi",
+      "language": "php",
+      "cwe": "CWE-22",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "incomplete_guard_variant"
+      ]
+    },
+    {
+      "cid": "c05_3_php_sibling_cross_file",
+      "family": "php-cwe22-lfi",
+      "language": "php",
+      "cwe": "CWE-22",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": false,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c06_0_php_before_patch",
+      "family": "php-cwe78-cmdi",
+      "language": "php",
+      "cwe": "CWE-78",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c06_1_php_after_patch",
+      "family": "php-cwe78-cmdi",
+      "language": "php",
+      "cwe": "CWE-78",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": true,
+        "generic_react_harness": false,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c06_2_php_incomplete_guard",
+      "family": "php-cwe78-cmdi",
+      "language": "php",
+      "cwe": "CWE-78",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c06_3_php_sibling_cross_file",
+      "family": "php-cwe78-cmdi",
+      "language": "php",
+      "cwe": "CWE-78",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c07_0_php_before_patch",
+      "family": "php-cwe89-sqli",
+      "language": "php",
+      "cwe": "CWE-89",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": false,
+        "any_guard": false,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c07_1_php_after_patch",
+      "family": "php-cwe89-sqli",
+      "language": "php",
+      "cwe": "CWE-89",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": false,
+        "generic_react_harness": false,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c07_2_php_incomplete_guard",
+      "family": "php-cwe89-sqli",
+      "language": "php",
+      "cwe": "CWE-89",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": false,
+        "any_guard": false,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "incomplete_guard_variant"
+      ]
+    },
+    {
+      "cid": "c07_3_php_sibling_cross_file",
+      "family": "php-cwe89-sqli",
+      "language": "php",
+      "cwe": "CWE-89",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": false,
+        "any_guard": false,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c08_0_python_before_patch",
+      "family": "py-cwe22-path-traversal",
+      "language": "python",
+      "cwe": "CWE-22",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c08_1_python_after_patch",
+      "family": "py-cwe22-path-traversal",
+      "language": "python",
+      "cwe": "CWE-22",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": true,
+        "generic_react_harness": false,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c08_2_python_incomplete_guard",
+      "family": "py-cwe22-path-traversal",
+      "language": "python",
+      "cwe": "CWE-22",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "incomplete_guard_variant"
+      ]
+    },
+    {
+      "cid": "c08_3_python_sibling_cross_file",
+      "family": "py-cwe22-path-traversal",
+      "language": "python",
+      "cwe": "CWE-22",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c09_0_python_before_patch",
+      "family": "py-cwe502-yaml",
+      "language": "python",
+      "cwe": "CWE-502",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c09_1_python_after_patch",
+      "family": "py-cwe502-yaml",
+      "language": "python",
+      "cwe": "CWE-502",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": false,
+        "generic_react_harness": false,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c09_2_python_incomplete_guard",
+      "family": "py-cwe502-yaml",
+      "language": "python",
+      "cwe": "CWE-502",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c09_3_python_sibling_cross_file",
+      "family": "py-cwe502-yaml",
+      "language": "python",
+      "cwe": "CWE-502",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c10_0_python_before_patch",
+      "family": "py-cwe78-cmdi",
+      "language": "python",
+      "cwe": "CWE-78",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c10_1_python_after_patch",
+      "family": "py-cwe78-cmdi",
+      "language": "python",
+      "cwe": "CWE-78",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": false,
+        "generic_react_harness": false,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c10_2_python_incomplete_guard",
+      "family": "py-cwe78-cmdi",
+      "language": "python",
+      "cwe": "CWE-78",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c10_3_python_sibling_cross_file",
+      "family": "py-cwe78-cmdi",
+      "language": "python",
+      "cwe": "CWE-78",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c11_0_python_before_patch",
+      "family": "py-cwe918-ssrf",
+      "language": "python",
+      "cwe": "CWE-918",
+      "case_kind": "before_patch",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    },
+    {
+      "cid": "c11_1_python_after_patch",
+      "family": "py-cwe918-ssrf",
+      "language": "python",
+      "cwe": "CWE-918",
+      "case_kind": "after_patch",
+      "expected_vulnerable": false,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": false,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": false
+      },
+      "aegis_statuses": []
+    },
+    {
+      "cid": "c11_2_python_incomplete_guard",
+      "family": "py-cwe918-ssrf",
+      "language": "python",
+      "cwe": "CWE-918",
+      "case_kind": "incomplete_guard",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": false,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "incomplete_guard_variant"
+      ]
+    },
+    {
+      "cid": "c11_3_python_sibling_cross_file",
+      "family": "py-cwe918-ssrf",
+      "language": "python",
+      "cwe": "CWE-918",
+      "case_kind": "sibling_cross_file",
+      "expected_vulnerable": true,
+      "preds": {
+        "sink_only": true,
+        "any_guard": true,
+        "aegis_patch_delta": true,
+        "semgrep_traditional": true,
+        "generic_react_harness": true,
+        "aegis_patch_delta_verify": true
+      },
+      "aegis_statuses": [
+        "unpatched_variant"
+      ]
+    }
+  ]
+}

@@ -391,3 +391,14 @@ def test_git_scan_rejects_unsafe_urls(tmp_path, monkeypatch):
     ]:
         r = c.post("/api/v1/scan/git", json={"repo_url": bad, "strategy": "S0"})
         assert r.status_code == 400, (bad, r.status_code, r.text)
+
+
+def test_finding_without_traced_source_does_not_invent_one(tmp_path):
+    from aegis.ir.models import Finding
+    from aegis.web.legacy_report import _evidence
+
+    (tmp_path / "main.go").write_text('package main\nfunc f() {\n\tcmd := exec.Command("sh", "-c", "ping "+x)\n}\n', encoding="utf-8")
+    f = Finding(file="main.go", line=3, cwe="CWE-78", engine="polyglot-go", rule_id="aegis-poly-go-cmdi", message="x")
+    ev = _evidence(tmp_path, f, None)
+    assert ev["source"] is None  # trước đây nguồn bị sao chép từ điểm nguy hiểm
+    assert ev["sink"]["line"] == 3 and "exec.Command" in ev["sink"]["snippet"]

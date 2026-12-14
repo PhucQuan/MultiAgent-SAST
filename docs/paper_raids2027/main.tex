@@ -1,0 +1,236 @@
+% Springer LNICST / LNCS Short Paper Draft for EAI RAIDS 2027 (Double-Blind Submission)
+% Compile on Overleaf with Springer's official llncs.cls (https://www.springer.com/gp/computer-science/lncs/conference-proceedings-guidelines)
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{array}
+
+\begin{document}
+
+\title{Evidence-Grounded Multi-Agent Code Auditing and Patch-Delta Variant Analysis for Trustworthy Vulnerability Discovery}
+\titlerunning{Evidence-Grounded Multi-Agent Code Auditing}
+
+% Double-blind submission: keep authors and affiliations anonymized for review
+\author{Anonymous Author(s)}
+\authorrunning{Anonymous Author(s)}
+\institute{Anonymous Institution \\ \email{anonymous@example.org}}
+
+\maketitle
+
+\begin{abstract}
+Large Language Models (LLMs) and autonomous coding agents are increasingly adopted to augment Static Application Security Testing (SAST), yet they introduce critical trustworthiness risks: hallucinated rationales that falsely suppress real vulnerabilities, opaque failure modes on real-world repositories, and prohibitive token overhead when auditing multi-file codebases. We present \textsc{Aegis} (anonymized as \textsc{ToolX} for double-blind review), a hybrid neuro-symbolic auditing framework designed for \emph{trustworthy} vulnerability discovery and variant analysis across Python, Java, and PHP. \textsc{ToolX} integrates three mechanisms: (1)~an \emph{evidence-grounded fail-open triage policy} that permits LLM alert suppression only when supported by verified line-range citations present in a deterministic evidence pack; (2)~an \emph{autonomous multi-agent orchestrator} guided by a shared code knowledge graph (combining Python AST analysis with compilation-free Java and PHP call-graph extraction); and (3)~a \emph{patch-delta variant analysis engine} that extracts sink patterns and guard completeness requirements from security patches to distinguish unpatched variants, incomplete fixes, and properly guarded code.
+
+We evaluate \textsc{ToolX} across three complementary benchmarks with zero label leakage: (i)~a balanced 20-case OWASP Benchmark subset (Python and Java) comparing Semgrep, \textsc{ToolX}, a same-model generic ReAct agent (\texttt{Qwen3.8-27B-FP8}), and commercial Codex CLI (\texttt{gpt-6.2-sol}); (ii)~four real-world open-source CVE repositories (two Python, two Java; both vulnerable and fixed commits); and (iii)~a 48-case controlled multi-language patch-delta diagnostic suite. Our experiments reveal a sharp contrast between synthetic single-file benchmarks and real multi-file repositories: while standalone coding agents excel on tiny single-file OWASP servlets (F1 = 0.941--0.952, at up to 1.16M tokens for 20 files on Codex CLI), a generic ReAct agent loses its way on real multi-file CVE repositories (0/4 exact CWE hits, 1/4 file hit). Conversely, \textsc{ToolX}'s graph-guided autonomous orchestrator locates the patched file on 4/4 real CVEs (2/4 exact CWE and $\pm 30$-line localization, including 1 kept finding on a 135-file Java Zip Slip repository that cleanly drops to 0 on the patched commit). We transparently report current limitations, including single-method Java slicing and custom-guard suppression gaps.
+
+\keywords{Trustworthy AI \and Static Application Security Testing \and Multi-Agent Code Auditing \and Variant Analysis \and False Positive Reduction.}
+\end{abstract}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Static Application Security Testing (SAST) tools such as Semgrep and CodeQL remain foundational to software security, yet they face a persistent dilemma: broad pattern rules generate overwhelming false positives (FPs), while conservative rules miss interprocedural or framework-specific vulnerabilities~\cite{li2025iris}. Recent LLM-based auditing systems and general-purpose coding agents (e.g., ReAct loops and commercial coding CLIs) promise semantic code comprehension, but deploying them in security workflows raises acute \emph{Responsible AI} concerns:
+\begin{enumerate}
+    \item \textbf{Hallucinated Alert Suppression:} Unlike general code generation where minor errors are visible during compilation, an LLM that fabricates a citation or misreads a partial sanitizer silently suppresses a real vulnerability (a dangerous False Negative).
+    \item \textbf{Benchmark--Reality Gap:} High accuracy on single-file synthetic test cases (such as OWASP Benchmark) does not translate to real multi-file repositories, where unconstrained ReAct agents exhaust step and token budgets exploring irrelevant directories.
+    \item \textbf{Patched vs.\ Unpatched Blindness:} Traditional SAST rules and naive LLM prompts often fail to distinguish between a vulnerable commit, a properly patched commit, and an \emph{incomplete fix} (e.g., canonicalizing a path with \texttt{normalize()} without checking root containment via \texttt{startsWith()}), which is a primary driver of real-world Java and PHP variant vulnerabilities~\cite{ni2025jitvul}.
+\end{enumerate}
+
+In this short paper, we present \textsc{ToolX}, an evidence-grounded, multi-agent SAST and variant analysis framework spanning Python, Java, and PHP. Rather than claiming an autonomous zero-day oracle, we focus on \emph{verifiable, cost-bounded, and auditable} hybrid analysis. Our contributions are:
+\begin{itemize}
+    \item \textbf{Grounded Fail-Open Evidence Policy:} A deterministic verification gate enforcing that any LLM verdict suppressing a finding must cite valid line-range references strictly contained in the collected evidence pack, preventing self-validated citations and failing open on High/Critical uncertainty.
+    \item \textbf{Compilation-Free Multi-Language Knowledge Graph \& Autonomous Auditing:} A unified knowledge graph combining Python AST routes with compilation-free Java (\texttt{tree-sitter-java}) and PHP structural call graphs, guiding a multi-agent orchestrator (Planner, Explorer, Investigator) across real repositories.
+    \item \textbf{Patch-Delta-Guided Variant Analysis:} A lightweight engine that extracts sink and guard deltas from unified diffs to classify candidates as \texttt{unpatched\_variant}, \texttt{incomplete\_guard\_variant}, or \texttt{guarded} along backward call chains from sinks to web entry points.
+    \item \textbf{Transparent Multi-Benchmark Evaluation:} Controlled head-to-head experiments against traditional SAST (Semgrep), a same-model generic ReAct agent, and commercial Codex CLI (\texttt{gpt-6.2-sol}) on OWASP Benchmark, real multi-file CVEs (before/after patch), and a controlled variant diagnostic suite, including explicit failure-stage reporting.
+\end{itemize}
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+Recent neuro-symbolic SAST systems combine deterministic program analysis with LLM reasoning. \textbf{IRIS}~\cite{li2025iris} uses LLMs to infer project-specific taint specifications for CodeQL on Java repositories (CWE-Bench-Java), demonstrating strong gains over default CodeQL rules while noting missed data-flow edges across side effects and library wrappers. \textbf{RepoAudit}~\cite{guo2025repoaudit} introduces on-demand repository-level auditing with agent memory and path validation, though bounded call-chain depth and exploration cost remain bottlenecks. \textbf{LLMDFA}~\cite{wang2024llmdfa} pioneers compilation-free LLM data-flow analysis using Tree-sitter parsing and summary extraction, motivating our compilation-free Java/PHP surface design. \textbf{VulAgent}~\cite{vulagent2026} formalizes hypothesis generation with trigger conditions and guard validation across multiple agents.
+
+In graph-based Java auditing and patch-aware evaluation, \textbf{Tabby}~\cite{tabby2022} constructs Java Code Property Graphs (CPGs) in Neo4j for backward sink-to-entry traversal, inspiring our backward call-chain reachability without requiring compiled JAR/WAR bytecode. Finally, \textbf{JITVul}~\cite{ni2025jitvul} and \textbf{VLoc Bench}~\cite{vlocbench2026} demonstrate that high classification F1 does not guarantee before- vs.\ after-patch discrimination. Table~\ref{tab:related} positions \textsc{ToolX} relative to prior work.
+
+\begin{table}[t]
+\centering
+\caption{Positioning of \textsc{ToolX} relative to representative neuro-symbolic SAST and variant analysis systems.}
+\label{tab:related}
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{System} & \textbf{Compilation-Free} & \textbf{Multi-Lang} & \textbf{Grounded Gate} & \textbf{Patch-Delta Guard} \\
+\midrule
+Tabby~\cite{tabby2022} & No (bytecode) & Java & No & Manual Cypher \\
+IRIS~\cite{li2025iris} & No (CodeQL DB) & Java & Partial & No \\
+LLMDFA~\cite{wang2024llmdfa} & Yes & C/Java & Partial & No \\
+RepoAudit~\cite{guo2025repoaudit} & Yes & C/Java & Validator & No \\
+\textbf{\textsc{ToolX} (Ours)} & \textbf{Yes} & \textbf{Py/Java/PHP} & \textbf{Strict Fail-Open} & \textbf{Yes (3-state)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Evidence-Grounded Fail-Open Triage Policy}
+Every candidate finding $f$ is packaged into a deterministic \emph{EvidencePack} $E(f) = \{(k_i, r_i, c_i)\}$, where each item has a kind $k_i$ (e.g., \texttt{code\_slice}, \texttt{call\_path}), a canonical reference $r_i = \text{``file:start-end''}$ with $1 \le \text{start} \le \text{end}$, and verbatim source content $c_i$. An LLM triage strategy outputs a structured verdict $v = (\text{label}, \text{conf}, \text{reasoning}, R_{\text{cited}})$.
+
+Before accepting a suppression decision ($\text{label} = \text{FP}$), our deterministic policy gate enforces three invariants:
+\begin{enumerate}
+    \item \textbf{Strict Reference Grounding:} Every $r \in R_{\text{cited}}$ must satisfy $r \in \{r_i \mid (\cdot, r_i, \cdot) \in E(f)\}$ with valid line bounds ($\text{start} \le \text{end}$). References fabricated by the model cannot self-validate suppression.
+    \item \textbf{Fail-Open on Missing Proof:} If $\text{label} = \text{FP}$ lacks a valid grounded citation, or if an LLM/API error occurs, the verdict is downgraded to \texttt{ABSTAIN} (kept for analyst review), never silently dropped.
+    \item \textbf{Selective Escalation:} In cascade mode, low-confidence or abstained single-LLM verdicts escalate to a tool-augmented \emph{Investigator} or multi-role \emph{Court} (prosecutor, defender, judge) where the defender must cite a concrete blocking mechanism.
+\end{enumerate}
+
+\subsection{Compilation-Free Multi-Language Surface and Knowledge Graph}
+Enterprise Java and PHP repositories frequently fail to compile in isolated audit environments due to missing private dependencies. \textsc{ToolX} constructs a shared typed \emph{KnowledgeGraph} $G = (V, E)$ without compilation:
+\begin{itemize}
+    \item \textbf{Python:} AST-based module/function/class extraction, import-aware call resolution, and bounded interprocedural route nomination from web entry points to categorized sinks.
+    \item \textbf{Java:} \texttt{tree-sitter-java} parsing of classes, methods, web entry annotations (\texttt{@GetMapping}, \texttt{@PostMapping}, \texttt{@RequestMapping}, \texttt{doGet}/\texttt{doPost}), security-critical sinks (path operations, \texttt{ProcessBuilder.command}/\texttt{Runtime.exec}, \texttt{ObjectInputStream}, JNDI/SpEL, SQL, XXE, SSRF), and same-class interprocedural callee slicing (\texttt{method\_with\_callees\_spans}).
+    \item \textbf{PHP:} Brace-aware structural indexing of controllers, functions, top-level scripts, superglobal sources (\texttt{\$\_GET}/\texttt{\$\_POST}/\texttt{\$\_COOKIE}/\texttt{\$\_FILES}), and high-risk sinks (\texttt{unserialize}, \texttt{eval}, \texttt{shell\_exec}, \texttt{file\_get\_contents}, PDO/mysqli).
+\end{itemize}
+From any sink node, \textsc{ToolX} computes backward call chains ($d \le 6$) to web entry points (\texttt{REACHES} edges). The autonomous orchestrator (\emph{Goals $\to$ Planner $\leftrightarrow$ KnowledgeGraph $\to$ Workers/Explorer/Investigator}) uses $G$ to prioritize reachable candidates and share verified evidence via a concurrent \emph{TraceStore}.
+
+\subsection{Patch-Delta-Guided Variant Analysis}
+Given a unified security patch diff $\Delta$, our variant extractor isolates removed/context sink calls and added guard expressions into a structured \texttt{VariantSignature} containing: (i)~\texttt{sink\_patterns}, (ii)~\texttt{required\_guards} with \texttt{guard\_mode} $\in \{\text{any}, \text{all}\}$ (e.g., requiring \emph{both} canonicalization \texttt{normalize()} and containment \texttt{startsWith()} for CWE-22), and (iii)~\texttt{weak\_guards} capturing bypassable sanitizers (e.g., \texttt{str\_replace("../", "")} or \texttt{addslashes()}).
+
+Sweeping a repository along backward call chains, each sink match is classified into three states: \texttt{unpatched\_variant} (missing required guards), \texttt{incomplete\_guard\_variant} (partial or weak guard), or \texttt{guarded} (all required guards satisfied along the call chain). Candidates are tagged as \texttt{is\_seed\_file} vs.\ new sibling files to separate re-finding the patched file from discovering new sibling variants. An optional LLM verification pass (\texttt{--verify}) applies the same grounded citation policy.
+
+% ============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+We evaluate three research questions under strict zero-label-leakage protocols:
+\begin{itemize}
+    \item \textbf{RQ1 (Single-File Precision vs.\ Cost):} How do Semgrep, \textsc{ToolX}, a same-model generic ReAct agent, and commercial Codex CLI compare on balanced OWASP Benchmark cases?
+    \item \textbf{RQ2 (Real-World Multi-File CVE Discovery):} On real open-source Python and Java repositories (vulnerable vs.\ fixed commits), does graph-guided multi-agent auditing outperform traditional SAST and an unguided same-model ReAct agent?
+    \item \textbf{RQ3 (Patch-Delta Guard Completeness):} Can patch-delta guard extraction reliably separate before-patch, after-patch, incomplete-fix, and cross-file sibling variants?
+\end{itemize}
+
+\textbf{Models and Baselines.} All controlled same-model comparisons run on \texttt{Qwen/Qwen3.8-27B-FP8} (temperature $0.0$). Traditional SAST uses \texttt{Semgrep 1.168.0} with \texttt{semgrep-oss-full} (Python) and \texttt{polyglot-semgrep} (Java/PHP). For RQ1, we additionally run commercial \textbf{Codex CLI} (\texttt{gpt-6.2-sol}, paid Business workspace, read-only sandbox, 120s per-case timeout). All test files in RQ1 are copied into isolated temporary directories detached from \texttt{expectedresults*.csv}.
+
+% ============================================================================
+\section{Results and Analysis}
+\label{sec:results}
+
+\subsection{RQ1: OWASP Benchmark (Single-File Python and Java)}
+Table~\ref{tab:owasp} reports results on a stratified 20-case balanced OWASP sample (10 Python, 10 Java; 5 CWE families: CWE-22, 78, 79, 89, 643; \texttt{seed=42}) alongside our previously verified 100-case balanced OWASP Python cascade triage run (F1 = 0.917, Precision = 0.847, Recall = 1.000, reducing FPs from 11 to 9).
+
+\begin{table}[t]
+\centering
+\caption{Head-to-head results on 20 balanced OWASP Benchmark cases (10 Python + 10 Java, \texttt{seed=42}, zero label leakage).}
+\label{tab:owasp}
+\scriptsize
+\begin{tabular}{llrrrrrrrrc}
+\toprule
+\textbf{System} & \textbf{Model} & \textbf{TP} & \textbf{FP} & \textbf{TN} & \textbf{FN} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{Time (s)} & \textbf{Tokens} \\
+\midrule
+Semgrep 1.168.0 & Static & 5 & 5 & 5 & 5 & 0.500 & 0.500 & 0.500 & 38.95 & 0 \\
+\textsc{ToolX} (single-method Java) & Qwen3.8-27B & 9 & 3 & 7 & 1 & 0.750 & 0.900 & 0.818 & 100.51 & cached \\
+Generic ReAct Agent & Qwen3.8-27B & 10 & 1 & 9 & 0 & 0.909 & 1.000 & \textbf{0.952} & 182.21 & 53,285 \\
+Codex CLI (all 20; 4 timeouts) & gpt-6.2-sol & 8 & 1 & 9 & 2 & 0.889 & 0.800 & 0.842 & 996.16 & 1,155,938 \\
+Codex CLI (16 completed) & gpt-6.2-sol & 8 & 1 & 7 & 0 & 0.889 & 1.000 & 0.941 & 516.00 & 1,155,938 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Key findings on RQ1:}
+(1)~\emph{Language asymmetry and root cause:} On the 10 Python cases, \textsc{ToolX} achieves 10/10 (F1 = 1.000). On the 10 Java cases, \textsc{ToolX} initially scored F1 = 0.667 (3 FP, 1 FN) because single-method slicing (\texttt{method\_span}) omitted same-class helper methods (e.g., \texttt{doSomething()}) and \texttt{java\_routes.py} missed two-step \texttt{ProcessBuilder.command()}.
+(2)~\emph{Cost of commercial coding harnesses:} Codex CLI (\texttt{gpt-6.2-sol}) achieves F1 = 0.941 on completed cases, but consumes \textbf{1,155,938 tokens} ($\sim$72,246 tokens per 50-line file) and 16.6 minutes across 20 tiny files due to its heavy agentic system prompt and plugin overhead—impractical for repository-scale scanning.
+(3)~\emph{Generalization check:} After implementing general same-class callee slicing (\texttt{method\_with\_callees\_spans}) and JDK \texttt{ProcessBuilder.command()} support, we evaluate on an unseen held-out split (\texttt{seed=99}, 20 fresh cases) reported in Table~\ref{tab:heldout}.
+
+\begin{table}[t]
+\centering
+\caption{Unseen held-out generalization check on 20 fresh OWASP cases (10 Python + 10 Java, \texttt{seed=99}, zero label leakage) after adding general same-class Java callee slicing (\texttt{method\_with\_callees\_spans}) and JDK \texttt{ProcessBuilder.command()} support.}
+\label{tab:heldout}
+\scriptsize
+\begin{tabular}{llrrrrrrrrc}
+\toprule
+\textbf{System} & \textbf{Model} & \textbf{TP} & \textbf{FP} & \textbf{TN} & \textbf{FN} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{Time (s)} & \textbf{Tokens (Calls)} \\
+\midrule
+Semgrep 1.168.0 & Static & 5 & 5 & 5 & 5 & 0.500 & 0.500 & 0.500 & 28.49 & 0 (0) \\
+\textbf{\textsc{ToolX} (interprocedural Java)} & Qwen3.8-27B & 9 & 2 & 8 & 1 & 0.818 & 0.900 & \textbf{0.857} & 164.25 & 1-call/case \\
+Generic ReAct Agent & Qwen3.8-27B & 9 & 1 & 9 & 1 & 0.900 & 0.900 & 0.900 & 173.40 & 55,714 (65) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the unseen \texttt{seed=99} split (Table~\ref{tab:heldout}), \textsc{ToolX}'s Java F1 improves from 0.667 to 0.800 (4 TP, 1 FP, 4 TN, 1 FN; overall F1 = 0.857), matching \texttt{Generic ReAct}'s recall (0.900) within a single FP while running faster (164.25s vs.\ 173.40s) and without benchmark-specific tuning.
+
+\subsection{RQ2: Real-World Multi-File CVE Repositories}
+We evaluate four real open-source CVEs spanning 39--135 source files each, on both \texttt{vulnerable} and \texttt{fixed} commits: \texttt{mistune} (GHSA-r4rv-85jg-w4mf, Python CWE-22, 49 files), \texttt{slo-generator} (GHSA-j28r-j54m-gpc4, Python CWE-78, 39 files), \texttt{codehaus-plexus/plexus-archiver} (CVE-2018-1002200, Java CWE-22 Zip Slip, 135 files), and \texttt{jenkinsci/workflow-cps-global-lib-plugin} (CVE-2022-25174, Java CWE-78, 45 files). All blind-audit systems receive the identical prompt with no CVE ID, CWE, or file hints.
+
+\begin{table}[t]
+\centering
+\caption{Head-to-head evaluation on 4 real-world CVE repositories (2 Python, 2 Java; vulnerable vs.\ fixed commits; 0 API errors).}
+\label{tab:realcve}
+\scriptsize
+\begin{tabular}{llccccrrr}
+\toprule
+\textbf{System} & \textbf{Mode} & \textbf{File (CWE)} & \textbf{Line ($\pm$30)} & \textbf{File (Any)} & \textbf{Fixed ($\downarrow$)} & \textbf{Avg Find.} & \textbf{Time (s)} & \textbf{Tokens} \\
+\midrule
+Semgrep 1.168.0 & Blind & 1/4 & 1/4 & 2/4 & 1/4 & 3.0 & 153.7 & 0 \\
+Generic ReAct (Qwen3.8) & Blind & 0/4 & 0/4 & 1/4 & 0/4 & 0.2 & 293.2 & 265,145 \\
+\textbf{\textsc{ToolX} Autonomous (Qwen3.8)} & \textbf{Blind} & \textbf{2/4} & \textbf{2/4} & \textbf{4/4} & \textbf{1/4} & \textbf{5.2} & 1,452.8 & 400,889 \\
+\midrule
+\textsc{ToolX} Variant (0-token) & Patch-diff & 4/4 & 4/4 & 4/4 & 3/4 & 34.8 & 4.2 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Key findings on RQ2 (Table~\ref{tab:realcve}):}
+The reversal from RQ1 is striking. On multi-file real repositories, the same-model \texttt{Generic ReAct} agent that scored F1 = 0.952 on single-file OWASP drops to \textbf{0/4 exact CWE hits} (only 1/4 file hit), spending 265,145 tokens exploring files without static guidance. By contrast, \textbf{\textsc{ToolX} Autonomous} localizes the exact patched file on \textbf{4/4 real CVEs} (2/4 exact CWE and $\pm 30$-line hits) with an average of only \textbf{5.2 kept findings per repository}. Notably, on the 135-file Java \texttt{plexus-archiver} repository (CVE-2018-1002200), \textsc{ToolX} Autonomous reports \emph{exactly one} finding on the vulnerable commit (the true Zip Slip bug) and drops cleanly to \emph{zero} findings on the fixed commit, whereas both Semgrep and Generic ReAct miss it completely.
+
+In the separate patch-informed task, static \textsc{ToolX} Variant achieves 4/4 localization in 4.2s at zero token cost and cleanly distinguishes vulnerable vs.\ fixed commits on \texttt{mistune} (\texttt{guarded=1}), but still flags 3/4 fixed repositories when patches rely on custom project-specific helpers rather than standard library guards—confirming the need for semantic guard verification on complex real patches.
+
+\subsection{RQ3: Controlled Multi-Language Patch-Delta Mechanism Ablation}
+To isolate guard-completeness behavior across Python, Java, and PHP without confounding factors, we evaluate a 48-case controlled diagnostic suite (12 vulnerability families $\times$ 4 states: \texttt{before\_patch}, \texttt{after\_patch}, \texttt{incomplete\_guard}, \texttt{sibling\_cross\_file}). We emphasize this is a \emph{controlled diagnostic ablation}, not an in-the-wild zero-day benchmark.
+
+\begin{table}[t]
+\centering
+\caption{Controlled 48-case multi-language (Java/PHP/Python) patch-delta ablation (\texttt{Qwen3.8-27B-FP8} for LLM baselines, 0 API errors).}
+\label{tab:variant}
+\scriptsize
+\begin{tabular}{lrrrrrrrrc}
+\toprule
+\textbf{Method} & \textbf{TP} & \textbf{FP} & \textbf{TN} & \textbf{FN} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{Time (s)} & \textbf{Tokens (Calls)} \\
+\midrule
+Semgrep 1.168.0 & 24 & 4 & 8 & 12 & 0.857 & 0.667 & 0.750 & 32.99 & 0 (0) \\
+Sink-Only Baseline & 33 & 12 & 0 & 3 & 0.733 & 0.917 & 0.815 & 0.02 & 0 (0) \\
+Any-Guard Baseline & 28 & 0 & 12 & 8 & 1.000 & 0.778 & 0.875 & 0.04 & 0 (0) \\
+Generic ReAct Harness & 36 & 1 & 11 & 0 & 0.973 & 1.000 & 0.986 & 174.98 & 74,448 (166) \\
+\textsc{ToolX} Patch-Delta (static) & 36 & 0 & 12 & 0 & 1.000 & 1.000 & 1.000 & 0.08 & 0 (0) \\
+\textsc{ToolX} Patch-Delta + Verify & 36 & 0 & 12 & 0 & 1.000 & 1.000 & 1.000 & 105.47 & 37,086 (36) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:variant} shows that sink-only detection flags all 12 patched cases (12 FP), naive any-guard suppression misses 8 incomplete fixes (8 FN), and \textsc{ToolX} Patch-Delta + Grounded Verify cuts LLM calls by \textbf{4.6$\times$} (166 $\to$ 36) and total tokens by \textbf{2.0$\times$} (74,448 $\to$ 37,086) relative to the generic ReAct harness while eliminating all 118 exploratory tool calls.
+
+% ============================================================================
+\section{Threats to Validity and Responsible Disclosure}
+\label{sec:threats}
+
+\textbf{Internal Validity:} Public CVEs (2018--2022) may appear in LLM pretraining corpora. We mitigate memorization claims by evaluating \emph{both} vulnerable and fixed commits under identical blind prompts and reporting CWE/line mismatches transparently.
+\textbf{External Validity:} Our real-CVE sample ($N=4$) and OWASP head-to-head subsets ($N=20$ per seed) are modest in size due to multi-agent and Codex CLI runtime/cost constraints; scaling to 20+ real CVEs across Python, Java, and PHP is ongoing work. Our controlled 48-case suite tests mechanism correctness and must not be conflated with zero-day discovery performance.
+\textbf{Technical Limitations:} Static call resolution does not yet model Java reflection/dynamic proxies or PHP POP magic-method chains (\texttt{\_\_wakeup}/\texttt{\_\_destruct}), and static guard matching does not yet prove path-sensitive variable identity.
+\textbf{Ethical Scope:} \textsc{ToolX} is strictly defensive (static auditing, triage, and remediation); no automated exploit generation or weaponized payloads are produced.
+
+% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented \textsc{ToolX}, an evidence-grounded multi-agent code auditing and patch-delta variant analysis framework for Python, Java, and PHP. Our head-to-head experiments demonstrate that neither traditional SAST nor unguided coding agents alone suffice: traditional SAST suffers low recall and patch blindness, while standalone coding agents incur extreme token costs (over 1.15M tokens for 20 small files on Codex CLI) and fail to navigate real multi-file repositories (0/4 exact CVE hits). By anchoring multi-agent reasoning in a compilation-free knowledge graph and enforcing deterministic citation grounding, \textsc{ToolX} localizes 4/4 real CVEs at low alert volume while keeping every suppression decision auditable. Future work will incorporate path-sensitive guard verification, dynamic dispatch modeling, and larger held-out real-world CVE benchmarks.
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}

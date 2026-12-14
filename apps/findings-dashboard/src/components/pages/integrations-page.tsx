@@ -209,7 +209,7 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
       });
     } else {
       toast.error("Unable to commit patches automatically", {
-        description: "Uploaded ZIP scans do not have a .git repo — use .patch export or scan via Git URL.",
+        description: "These patches could not be committed. Use .patch export, or scan via Git URL to push and open a PR.",
       });
     }
   };
@@ -228,7 +228,11 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
         });
       } else {
         toast.success("Approved & committed to Git fix branch", {
-          description: `Branch ${res.git_branch || "aegis-fix/*"} (${(res.commit_sha || "").slice(0, 7)})`,
+          description:
+            `Branch ${res.git_branch || "aegis-fix/*"} (${(res.commit_sha || "").slice(0, 7)})` +
+            (res.git?.local_only
+              ? ". Uploaded copy had no .git, so Aegis created a local repo in its workspace; use .patch to apply it to your own repository."
+              : ""),
         });
       }
     } catch (err) {

@@ -875,6 +875,15 @@ class ApplyPatchRequest(BaseModel):
     open_pr: bool = False
 
 
+def _is_managed_workspace(path: Path) -> bool:
+    """Đúng khi thư mục là bản sao do Aegis giải nén từ ZIP, nơi được phép tạo kho Git cục bộ; thư mục của người dùng thì không."""
+    try:
+        path.resolve().relative_to((_store() / _UPLOADS).resolve())
+        return True
+    except ValueError:
+        return False
+
+
 @app.post("/api/v1/patches/{patch_id}/apply")
 def apply_patch(patch_id: str, req: ApplyPatchRequest):
     """Apply a verified patch onto a dedicated aegis-fix/* Git branch, commit, and optionally push & open a PR."""
@@ -903,6 +912,7 @@ def apply_patch(patch_id: str, req: ApplyPatchRequest):
             commit_msg,
             push=req.push,
             open_pr=req.open_pr,
+            init_if_missing=_is_managed_workspace(repo_dir),
             pr_title=f"[Aegis-SAST] Fix {patch.get('cwe_id') or 'security issue'} in {patch['file_path']}",
             pr_body=(
                 f"### Automated Security Remediation\n\n"

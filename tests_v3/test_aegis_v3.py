@@ -178,6 +178,11 @@ def test_s0_s1_and_policy_downgrades(tmp_path):
     assert apply_policy(good, f, pack, "product").label is Label.ABSTAIN           # recall guard High
     fake = SingleLLM(ScriptedLLM(lambda s, u: _verdict_json("false_positive", 0.9, ["bịa.py:1-2"]))).triage(f, pack)
     assert "ungrounded_fp_downgraded" in apply_policy(fake, f, pack, "research").policy_events
+
+    forged = fake.model_copy(update={"cited_refs": ["other.py:999"], "extra_refs": ["other.py:999"]})
+    guarded = apply_policy(forged, f, pack, "research")
+    assert guarded.label is Label.ABSTAIN
+    assert "ungrounded_fp_downgraded" in guarded.policy_events
     junk = SingleLLM(ScriptedLLM(lambda s, u: "không phải json")).triage(f, pack)
     assert junk.label is Label.ABSTAIN                                                # fail-open
     assert good.llm_calls == 1 and good.prompt_tokens > 0
@@ -224,6 +229,17 @@ def test_court_transcript_and_abstain(tmp_path):
     assert v.llm_calls == 5 and v.label is Label.FP
     s4 = WithAbstain(Court(ScriptedLLM(handler)), tau=0.8).triage(f, pack)
     assert s4.label is Label.ABSTAIN and any(e.startswith("abstain_conf") for e in s4.policy_events)
+
+    def missing_support(system, user):
+        if "Luật sư" in system:
+            assert "tainted" not in user
+            return '{"role":"judge","argument":"guard","found_mitigation":true,"cited_refs":["other.py:999-1"]}'
+        return handler(system, user)
+
+    unsupported = Court(ScriptedLLM(missing_support), rounds=0).triage(f, pack)
+    assert unsupported.label is Label.ABSTAIN
+    assert unsupported.transcript[1]["role"] == "defense"
+    assert "court:insufficient_evidence" in unsupported.policy_events
 
 
 def test_agent_tools_collects_evidence_and_blocks_traversal(tmp_path):
@@ -284,6 +300,7 @@ def test_ref_grounding_accepts_subrange_rejects_outside():
     assert ref_grounded("a.py:12-14", valid) and ref_grounded("a.py:20", valid)
     assert ref_grounded("code_slice @ a.py:10-30", valid) and ref_grounded("agentgg:injection/x", valid)
     assert not ref_grounded("a.py:5-12", valid) and not ref_grounded("b.py:12", valid)
+    assert not ref_grounded("a.py:999-1", valid)
 
 
 def test_ask_json_unwraps_list():

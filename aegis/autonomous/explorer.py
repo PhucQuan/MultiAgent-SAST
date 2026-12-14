@@ -13,6 +13,7 @@ from typing import Any
 
 from ..ir.models import Evidence
 from ..llm.client import LLM
+from ..skills.runtime import skill_context
 from ..triage.base import ask_json
 from .graph import KnowledgeGraph
 from .investigator import _ACTIONS, Investigator, TraceStore, to_finding
@@ -48,9 +49,12 @@ def _covers(refs: set[str], file: str, line: int) -> bool:
 class Explorer:
     name = "explorer"
 
-    def __init__(self, llm: LLM, root: Path, graph: KnowledgeGraph, max_steps: int = 8, traces: TraceStore | None = None):
+    def __init__(self, llm: LLM, root: Path, graph: KnowledgeGraph, max_steps: int = 8,
+                 traces: TraceStore | None = None, skill_packs: list[str] | None = None):
         self.llm, self.root, self.graph, self.max_steps = llm, Path(root).resolve(), graph, max_steps
-        self.helper = Investigator(llm, root, graph, max_steps=max_steps, traces=traces)  # dùng lại bộ công cụ và đồ thị
+        self.skill_packs = list(skill_packs or [])
+        self.helper = Investigator(llm, root, graph, max_steps=max_steps, traces=traces,
+                                   skill_packs=self.skill_packs)  # dùng lại bộ công cụ và đồ thị
 
     def _overview(self) -> str:
         entries = [n.label for n in self.graph.entry_points()][:12]
@@ -68,7 +72,11 @@ class Explorer:
         for step in range(self.max_steps + 1):
             force = step == self.max_steps
             seen = "\n\n".join(f"[{e.kind} @ {e.ref}]\n{e.content}" for e in gathered)[-9000:]
-            user = f"Chỉ dẫn của người vận hành: {directive}\n\n{self._overview()}\n\nMã đã đọc:\n{seen or '(chưa đọc gì)'}"
+            # Skill nằm trong workspace Aegis, còn `self.root` là thư mục mã nguồn mục tiêu.
+            # Không dùng target làm gốc nạp skill, nếu không audit bên ngoài workspace sẽ mất ngữ cảnh.
+            skills, _ = skill_context("khám phá tự động mã nguồn và tạo giả thuyết lỗ hổng", self.skill_packs,
+                                      limit=4, max_chars=5000)
+            user = f"Mục tiêu kiểm toán: {directive}\n\n{self._overview()}\n\nNguyên tắc skill đã chọn:\n{skills or '(dùng quy tắc hệ thống)'}\n\nMã đã đọc:\n{seen or '(chưa đọc gì)'}"
             if force:
                 user += "\n\nHết ngân sách công cụ: bắt buộc trả action=final."
             data = ask_json(self.llm, SYSTEM, user) or {}

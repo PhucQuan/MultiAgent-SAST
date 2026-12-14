@@ -1,0 +1,69 @@
+# Bảng Tổng Hợp Thực Nghiệm Thật Cho Bài EAI RAIDS 2027
+
+Ngày ghi nhận: 14/12/2026. Toàn bộ số liệu dưới đây được chạy trực tiếp, **không chỉnh sửa, không rò rỉ nhãn**, lưu đầy đủ bằng chứng JSON trong `artifacts/aegis_v3/`. Các điểm yếu của Aegis (như Java OWASP single-method slicing và tỷ lệ `fixed` còn báo của Variant tĩnh trên patch phức tạp) được ghi nhận trung thực làm cơ sở phân tích cho bài báo.
+
+---
+
+## Bảng 1 — OWASP Benchmark Thật (20 ca cân bằng: 10 Python + 10 Java, 5 họ CWE, Zero Label Leakage)
+
+- **Nguồn dữ liệu:** `D:\BenchmarkPython` (10 ca) + `D:\BenchmarkJava` (10 ca), `seed=42`, cô lập từng tệp vào thư mục tạm tách khỏi `expectedresults*.csv`.
+- **Artifacts:** `artifacts/aegis_v3/owasp_vs_harness/summary.json`, `artifacts/aegis_v3/owasp_vs_codex/summary.json`.
+
+| Hệ thống | Mô hình nền | TP | FP | TN | FN | Precision | Recall | F1 | Thời gian (s) | Tổng Token | Lỗi |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `semgrep` (`1.168.0`) | Static | 5 | 5 | 5 | 5 | 0.500 | 0.500 | **0.500** | 38.95 | 0 | 0 |
+| `aegis_grounded` | `Qwen/Qwen3.8-27B-FP8` | 9 | 3 | 7 | 1 | 0.750 | 0.900 | **0.818** | 100.51 | *(cache/triage)* | 0 |
+| `generic_react_agent` | `Qwen/Qwen3.8-27B-FP8` | 10 | 1 | 9 | 0 | 0.909 | 1.000 | **0.952** | 182.21 | 53,285 | 0 |
+| `codex_cli` (tất cả 20 ca) | `gpt-6.2-sol` (Business) | 8 | 1 | 9 | 2 | 0.889 | 0.800 | **0.842** | 996.16 | 1,155,938 | 4 timeout |
+| `codex_cli` (chỉ 16 ca hoàn tất) | `gpt-6.2-sol` (Business) | 8 | 1 | 7 | 0 | 0.889 | 1.000 | **0.941** | 516.00 | 1,155,938 | 0 |
+
+**Phân tích trung thực Bảng 1:**
+- Trên **10 ca OWASP Python**, `aegis_grounded` đạt **10/10 (F1 = 1.000)** và nhanh gấp ~2 lần `generic_react_agent`.
+- Trên **10 ca OWASP Java**, `aegis_grounded` chỉ đạt **F1 = 0.667** (3 FP, 1 FN) do bước trích bằng chứng Java hiện chỉ cắt 1 method (`method_span`) thay vì toàn lớp hỗ trợ và chính sách fail-open giữ lại các ca thiếu ngữ cảnh.
+- **Codex CLI (`gpt-6.2-sol`)** đạt độ chính xác rất cao trên các ca chạy xong (`F1 = 0.941`), nhưng tiêu tới **1,155,938 token (~72,246 token / tệp 50 dòng)** và **~16,6 phút** cho 20 tệp đơn — quá đắt để quét hàng nghìn tệp ở quy mô kho mã.
+
+- **Kiểm chứng tổng quát hóa trên tập giữ kín hoàn toàn mới (`seed=99`, 20 ca chưa từng mở xem, `artifacts/aegis_v3/owasp_heldout_seed99/summary.json`) sau khi sửa kiến trúc tổng quát cho Java (`method_with_callees_spans` + `ProcessBuilder.command()`):**
+  - `semgrep`: TP=5, FP=5, TN=5, FN=5 (**F1 = 0.500**, 28.49s).
+  - **`aegis_grounded` (liên hàm Java):** TP=9, FP=2, TN=8, FN=1 (**Precision = 0.818, Recall = 0.900, F1 = 0.857**, 164.25s) — riêng Java tăng từ **F1 = 0.667 -> 0.800** (chỉ còn 1 FP trên 10 ca Java mới!), thu hẹp khoảng cách với `generic_react_agent` (**F1 = 0.900**, 173.40s, 55,714 token, 65 lượt LLM) xuống đúng 1 ca FP và ngang bằng Recall (`0.900`).
+
+---
+
+## Bảng 2 — 4 Kho Mã CVE Mở Thật (2 Python + 2 Java, bản `vulnerable` vs `fixed`)
+
+- **Các kho mã thật:**
+  1. `mistune` (`GHSA-r4rv-85jg-w4mf`, Python, CWE-22, 49 tệp)
+  2. `slo-generator` (`GHSA-j28r-j54m-gpc4`, Python, CWE-78, 39 tệp)
+  3. `codehaus-plexus/plexus-archiver` (`CVE-2018-1002200`, Java, CWE-22 Zip Slip, 135 tệp)
+  4. `jenkinsci/workflow-cps-global-lib-plugin` (`CVE-2022-25174`, Java, CWE-78, 45 tệp)
+- **Artifact:** `artifacts/aegis_v3/real_cve_vs_harness/summary.json`.
+
+| Hệ thống | Chế độ | Trúng tệp CVE (đúng CWE) | Trúng dòng (±30) | Trúng tệp CVE (mọi CWE) | Bản `fixed` còn báo (↓ tốt hơn) | TB finding / repo | Tổng thời gian (s) | Tổng Token | Lỗi |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `semgrep` (`1.168.0`) | Kiểm toán mù | 1/4 | 1/4 | 2/4 | 1/4 | 3.0 | 153.7 | 0 | 0 |
+| `generic_react_agent` (`Qwen3.8-27B-FP8`) | Kiểm toán mù | **0/4** | **0/4** | **1/4** | 0/4 | 0.2 | 293.2 | 265,145 | 0 |
+| **`aegis_autonomous` (`Qwen3.8-27B-FP8`)** | **Kiểm toán mù** | **2/4** | **2/4** | **4/4** | **1/4** | **5.2** | 1,452.8 | 400,889 | 0 |
+| `aegis_variant` (tĩnh 0 token) | Có `git diff` vá | 4/4 | 4/4 | 4/4 | 3/4 | 34.8 | 4.2 | 0 | 0 |
+
+**Phân tích trung thực Bảng 2:**
+- **Điểm sáng cốt lõi (Blind Audit trên repo thật, cùng 1 model `Qwen/Qwen3.8-27B-FP8`):**
+  - `generic_react_agent` (không có SAST/KnowledgeGraph) **mất mục tiêu hoàn toàn trên kho mã nhiều tệp**: **0/4** đúng CWE, chỉ **1/4** chạm tệp vá dù tốn 265,145 token.
+  - **`aegis_autonomous` (đa tác tử đầy đủ)** chạm đúng tệp vá trên **4/4 CVE thật**, đạt đúng CWE và khoảng ±30 dòng trên **2/4** (`mistune` CWE-22 và `plexus-archiver` Zip Slip CWE-22) với trung bình chỉ **5.2 cảnh báo/repo**. Đặc biệt trên `plexus-archiver` (135 tệp Java), `aegis_autonomous` giữ đúng **1 cảnh báo duy nhất** trúng CVE ở bản `vulnerable` và hạ về **0 cảnh báo** ở bản `fixed`!
+- **Giới hạn thật được ghi nhận:**
+  - Trên `slo-generator` và `jenkins`, `aegis_autonomous` tìm trúng đúng tệp vá (`4/4 any CWE`) nhưng gắn nhãn CWE sang họ gần (không trùng chính xác CWE advisory).
+  - Nhánh `aegis_variant` thuần tĩnh (0 token) đạt **4/4** tốc độ 4.2s và phân biệt sạch bản trước/sau vá trên `mistune` (`guarded=1`), nhưng trên các bản vá dùng hàm tự viết đặc thù của dự án (`slo-generator`, `plexus-archiver`, `jenkins`) vẫn còn báo ở bản `fixed` (3/4) — chứng minh cần kết hợp thêm tầng xác minh ngữ nghĩa hoặc suy diễn guard theo dự án.
+
+---
+
+## Bảng 3 — Tham chiếu bổ sung (đã có trong repo, tách rõ phạm vi)
+
+1. **OWASP Python Balanced Triage (N = 100, `danh-gia-can-bang-n100.json`):** Cascade `S1 -> Investigator` giảm FP từ 11 xuống 9, giữ Recall = `1.000`, F1 = `0.917`.
+2. **Controlled Multi-Language Patch-Delta Diagnostic Suite (N = 48, `artifacts/aegis_v3/variant_bench/summary.json`):** Bộ kiểm thử cơ chế có kiểm soát (Java/PHP/Python, 0 token): `semgrep` F1 = `0.750` (12 FN, 4 FP), `generic_react_harness` F1 = `0.986` (74,448 token, 166 lượt LLM, 175s), `aegis_patch_delta` F1 = `1.000` (0.08s, 0 token) — **chỉ dùng làm bảng kiểm chứng cơ chế (diagnostic/counterfactual ablation), không thay thế Bảng 1 và Bảng 2.**
+
+---
+
+## Luận điểm cốt lõi rút ra cho bài EAI RAIDS 2027
+
+> **Tại sao không thể chỉ dùng SAST thuần hoặc ReAct/Codex thuần?**
+> - **SAST thuần (`Semgrep`)** nhanh, 0 token nhưng độ phủ kém trên mã đa tệp và báo nhầm nhiều (OWASP F1 = 0.500; Real CVE = 1/4).
+> - **Coding Agent thuần (`Generic ReAct`, `Codex CLI`)** rất mạnh trên tệp đơn nhỏ (OWASP F1 = 0.941–0.952), nhưng **chi phí token khổng lồ** (~72K token/tệp với Codex CLI `gpt-6.2-sol`) và **dễ lạc trên kho mã thật nhiều tệp** khi không có dẫn đường tĩnh (Generic ReAct đạt 0/4 đúng CWE trên 4 CVE thật).
+> - **Aegis-SAST (lai tĩnh + đồ thị + đa tác tử có căn cứ)** nối được khoảng trống giữa hai thái cực: định vị trúng tệp vá trên **4/4 CVE thật** (2/4 đúng CWE & dòng, 1/1 sạch trước–sau vá trên `plexus-archiver` 135 tệp Java) với chỉ ~5.2 cảnh báo/repo, đồng thời minh bạch mọi giới hạn còn lại (Java single-method slicing, custom-guard variant suppression).

@@ -210,3 +210,26 @@ def test_polyglot_all_languages_and_test_exclusion(tmp_path, monkeypatch):
     # Confirm Semgrep AST engine actually fired on non-Python files
     engines = {f.get("metadata", {}).get("engine") or f.get("engine") for f in results["findings"]}
     assert "semgrep" in engines or any("aegis-jsts-" in (f.get("rule_id") or "") for f in results["findings"])
+
+
+def test_commit_on_uploaded_copy_without_git_and_refuse_push_without_remote(tmp_path):
+    import pytest
+
+    from aegis.ci import apply_patch_and_commit
+
+    work = tmp_path / "copy"
+    work.mkdir()
+    (work / "app.py").write_text("import os\nos.system(input())\n", encoding="utf-8")
+    # bản sao không có .git: mặc định bị từ chối
+    with pytest.raises(ValueError, match="not a Git repository"):
+        apply_patch_and_commit(work, "app.py", "print(1)\n", "aegis-fix/x", "fix")
+    assert not (work / ".git").exists()
+    # bản sao do Aegis quản lý: tạo kho cục bộ, ghi nhận trạng thái gốc, commit trên nhánh aegis-fix
+    res = apply_patch_and_commit(work, "app.py", "print(1)\n", "aegis-fix/x", "fix: remove os.system", init_if_missing=True)
+    assert res["local_only"] is True and res["branch"] == "aegis-fix/x" and res["commit_sha"]
+    log = subprocess.run(["git", "log", "--format=%s", "aegis-fix/x"], cwd=work, capture_output=True, text=True).stdout.splitlines()
+    assert log == ["fix: remove os.system", "chore: baseline snapshot before Aegis fixes"]
+    # chưa có remote origin thì từ chối push, và không ghi thêm commit
+    with pytest.raises(ValueError, match="origin"):
+        apply_patch_and_commit(work, "app.py", "print(2)\n", "aegis-fix/y", "fix2", push=True)
+    assert (work / "app.py").read_text(encoding="utf-8") == "print(1)\n"

@@ -15,10 +15,12 @@ from typing import Any
 from ..evidence.builder import build_evidence
 from ..ir.models import Evidence, EvidencePack, Finding, Label, Verdict
 from ..llm.client import LLM
+from ..skills.runtime import skill_context
 from ..triage.base import Tracked, ask_json, finding_header, parse_label
 from ..triage.policy import apply_policy
 from ..triage.strategies.agent_tools import ToolBox
 from .graph import KnowledgeGraph
+from .obligations import ObligationLedger
 
 SYSTEM = (
     "Bạn là tác tử điều tra bảo mật. Bạn nhận một cảnh báo SAST còn nghi ngờ, kèm bằng chứng ban đầu và các quan sát của máy phân tích "
@@ -97,10 +99,13 @@ class Investigator:
     name = "investigator"
 
     def __init__(self, llm: LLM, root: Path, graph: KnowledgeGraph, max_steps: int = 5, mode: str = "product",
-                 traces: TraceStore | None = None):
+                 traces: TraceStore | None = None, skill_packs: list[str] | None = None,
+                 evidence_guided: bool = False):
         self.llm, self.root, self.graph, self.max_steps, self.mode = llm, Path(root), graph, max_steps, mode
         self.tools = ToolBox(self.root)
         self.traces = traces if traces is not None else TraceStore()
+        self.skill_packs = skill_packs
+        self.evidence_guided = evidence_guided
 
     # ---- bối cảnh từ đồ thị -----------------------------------------------------------------------
     def graph_context(self, f: Finding) -> tuple[str, list[Evidence]]:
@@ -142,6 +147,7 @@ class Investigator:
     # ---- điều tra một cảnh báo --------------------------------------------------------------------
     def investigate(self, item: dict[str, Any]) -> dict[str, Any]:
         f = to_finding(item)
+        guidance, skills = skill_context(f"security audit taint fp-check {f.cwe} {f.message}", self.skill_packs)
         t = Tracked(self.llm)
         pack: EvidencePack = build_evidence(f, self.root)
         ctx, ctx_items = self.graph_context(f)
@@ -149,6 +155,9 @@ class Investigator:
             if e.ref not in pack.refs():
                 pack.items.append(e)
         trace: list[dict] = []
+        ledger = ObligationLedger()
+        attempted: set[str] = set()
+        redundant_calls = 0
         tools_used = 0
         data: dict = {}
         for step in range(self.max_steps + 1):
@@ -156,11 +165,33 @@ class Investigator:
             user = f"{finding_header(f)}\n\n{ctx}\n\n{pack.render(8000)}"
             if force:
                 user += "\n\nHết ngân sách công cụ: bắt buộc trả action=final."
+            user += "\n\nHướng dẫn kiểm toán tham khảo. Hãy thu thập mã để kiểm chứng từng giả thuyết.\n" + guidance
+            focus = ledger.next_focus() if self.evidence_guided else None
+            if self.evidence_guided:
+                focused_guidance, focused_skills = skill_context(f"{f.cwe} {focus or 'impact'} security audit", self.skill_packs,
+                                                     limit=1, max_chars=1800)
+                for skill in focused_skills:
+                    if skill not in skills:
+                        skills.append(skill)
+                user += ("\n\nSổ nghĩa vụ bằng chứng:\n" + ledger.render()
+                         + '\nMỗi JSON có thể thêm "obligations":[{"id":"source|reachability|sink|mitigation|impact",'
+                         '"reason":"nhận định dựa mã","refs":["file:a-b"]}]. Ưu tiên câu hỏi next_focus và công cụ gợi ý.'
+                         + "\nHướng dẫn theo trạng thái:\n" + focused_guidance)
             data = ask_json(self.llm, SYSTEM, user) or {}
+            if self.evidence_guided:
+                ledger.update(data.get("obligations"), pack)
             trace.append({k: data.get(k) for k in ("action", "file", "name", "pattern", "line", "start", "end") if k in data})
             act = data.get("action")
             if act == "final" or force or act not in _ACTIONS:
                 break
+            signature = str([(key, data.get(key)) for key in
+                             ("action", "file", "start", "end", "name", "line", "pattern", "query")])
+            ledger.record_attempt(focus)
+            if self.evidence_guided and signature in attempted:
+                redundant_calls += 1
+                trace.append({"note": "bỏ lời gọi trùng, hãy đổi câu hỏi hoặc tham số"})
+                continue
+            attempted.add(signature)
             tools_used += 1
             got = self._run_tool(act, data, f)
             new = [got] if isinstance(got, Evidence) else list(got or [])
@@ -183,5 +214,9 @@ class Investigator:
             "investigation": {
                 "label": v.label.value, "tools_used": tools_used, "refs": v.cited_refs, "policy_events": v.policy_events,
                 "graph_context": ctx, "llm_calls": v.llm_calls, "trace": trace,
+                "prompt_tokens": v.prompt_tokens, "completion_tokens": v.completion_tokens,
+                "skills": skills,
+                "evidence_guided": self.evidence_guided, "obligations": ledger.export(),
+                "redundant_calls_avoided": redundant_calls,
             },
         }

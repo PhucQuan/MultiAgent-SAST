@@ -1,0 +1,816 @@
+{
+  "model": "Qwen/Qwen3.8-27B-FP8",
+  "harness": "generic_react_agent",
+  "cases": [
+    {
+      "id": "py_mistune_GHSA-r4rv-85jg-w4mf",
+      "lang": "python",
+      "cwe": "CWE-22",
+      "patched_files": [
+        "src/mistune/directives/include.py"
+      ],
+      "vulnerable": {
+        "semgrep": {
+          "total_findings": 6,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/mistune/directives/include.py",
+              "line": 45,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": true
+            }
+          ],
+          "elapsed_seconds": 31.48,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 7,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/mistune/directives/include.py",
+              "line": 39,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/mistune/directives/include.py",
+              "line": 45,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 8,
+          "elapsed_seconds": 159.75,
+          "tokens": 51674,
+          "llm_calls": 15,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 48.53,
+          "tokens": 38658,
+          "input_tokens": 21009,
+          "output_tokens": 17649,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 10,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/mistune/directives/include.py",
+              "line": 45,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": true
+            }
+          ],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 0.87,
+          "tokens": 0,
+          "error": ""
+        }
+      },
+      "fixed": {
+        "semgrep": {
+          "total_findings": 6,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/mistune/directives/include.py",
+              "line": 70,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": true
+            }
+          ],
+          "elapsed_seconds": 41.03,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 6,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/mistune/directives/include.py",
+              "line": 60,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/mistune/directives/include.py",
+              "line": 70,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 8,
+          "elapsed_seconds": 135.66,
+          "tokens": 51689,
+          "llm_calls": 15,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 34.7,
+          "tokens": 26673,
+          "input_tokens": 20347,
+          "output_tokens": 6326,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 13,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "suppressed_guarded": 1,
+          "elapsed_seconds": 0.62,
+          "tokens": 0,
+          "error": ""
+        }
+      }
+    },
+    {
+      "id": "py_slo_gen_GHSA-j28r-j54m-gpc4",
+      "lang": "python",
+      "cwe": "CWE-78",
+      "patched_files": [
+        "slo_generator/migrations/migrator.py"
+      ],
+      "vulnerable": {
+        "semgrep": {
+          "total_findings": 6,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 228,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 229,
+              "cwe": "CWE-502",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 263,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 264,
+              "cwe": "CWE-502",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "elapsed_seconds": 31.12,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 12,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 229,
+              "cwe": "CWE-502",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 264,
+              "cwe": "CWE-502",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 70,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 71,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 228,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 20,
+          "elapsed_seconds": 150.7,
+          "tokens": 53189,
+          "llm_calls": 15,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 28.92,
+          "tokens": 24562,
+          "input_tokens": 19148,
+          "output_tokens": 5414,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 4,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 117,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 228,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 263,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            }
+          ],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 0.78,
+          "tokens": 0,
+          "error": ""
+        }
+      },
+      "fixed": {
+        "semgrep": {
+          "total_findings": 4,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 228,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 263,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "elapsed_seconds": 23.57,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 10,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 70,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 71,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 228,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 263,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 18,
+          "elapsed_seconds": 770.49,
+          "tokens": 52476,
+          "llm_calls": 16,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 20.87,
+          "tokens": 24562,
+          "input_tokens": 19148,
+          "output_tokens": 5414,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 4,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 117,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 228,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "slo_generator/migrations/migrator.py",
+              "line": 263,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            }
+          ],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 0.28,
+          "tokens": 0,
+          "error": ""
+        }
+      }
+    },
+    {
+      "id": "java_plexus_CVE-2018-1002200",
+      "lang": "java",
+      "cwe": "CWE-22",
+      "patched_files": [
+        "src/main/java/org/codehaus/plexus/archiver/AbstractArchiver.java",
+        "src/main/java/org/codehaus/plexus/archiver/AbstractUnArchiver.java",
+        "src/main/java/org/codehaus/plexus/archiver/jar/JarArchiver.java",
+        "src/main/java/org/codehaus/plexus/archiver/jar/JarToolModularJarArchiver.java",
+        "src/main/java/org/codehaus/plexus/archiver/jar/ModularJarArchiver.java",
+        "src/main/java/org/codehaus/plexus/archiver/zip/AbstractZipArchiver.java",
+        "src/main/java/org/codehaus/plexus/archiver/zip/PlexusIoZipFileResourceCollection.java"
+      ],
+      "vulnerable": {
+        "semgrep": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 11.86,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 1,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/main/java/org/codehaus/plexus/archiver/AbstractUnArchiver.java",
+              "line": 309,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": true
+            }
+          ],
+          "raw_findings": 36,
+          "elapsed_seconds": 77.75,
+          "tokens": 61431,
+          "llm_calls": 14,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 22.11,
+          "tokens": 41275,
+          "input_tokens": 16405,
+          "output_tokens": 24870,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 101,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/main/java/org/codehaus/plexus/archiver/AbstractUnArchiver.java",
+              "line": 327,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/main/java/org/codehaus/plexus/archiver/zip/AbstractZipArchiver.java",
+              "line": 454,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/codehaus/plexus/archiver/jar/JarArchiver.java",
+              "line": 230,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/codehaus/plexus/archiver/jar/JarArchiver.java",
+              "line": 708,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/codehaus/plexus/archiver/jar/JarArchiver.java",
+              "line": 766,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": false
+            }
+          ],
+          "suppressed_guarded": 0,
+          "elapsed_seconds": 0.41,
+          "tokens": 0,
+          "error": ""
+        }
+      },
+      "fixed": {
+        "semgrep": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 7.77,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "raw_findings": 35,
+          "elapsed_seconds": 43.51,
+          "tokens": 29522,
+          "llm_calls": 9,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 37.71,
+          "tokens": 39906,
+          "input_tokens": 19255,
+          "output_tokens": 20651,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 110,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "src/main/java/org/codehaus/plexus/archiver/zip/AbstractZipArchiver.java",
+              "line": 455,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/codehaus/plexus/archiver/jar/JarArchiver.java",
+              "line": 230,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/codehaus/plexus/archiver/jar/JarArchiver.java",
+              "line": 711,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/codehaus/plexus/archiver/jar/JarArchiver.java",
+              "line": 769,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": false
+            },
+            {
+              "file": "src/main/java/org/codehaus/plexus/archiver/zip/AbstractZipArchiver.java",
+              "line": 700,
+              "cwe": "CWE-22",
+              "cwe_ok": true,
+              "line_ok": false
+            }
+          ],
+          "suppressed_guarded": 1,
+          "elapsed_seconds": 0.67,
+          "tokens": 0,
+          "error": ""
+        }
+      }
+    },
+    {
+      "id": "java_jenkins_CVE-2022-25174",
+      "lang": "java",
+      "cwe": "CWE-78",
+      "patched_files": [
+        "src/main/java/org/jenkinsci/plugins/workflow/cps/global/UserDefinedGlobalVariable.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/cps/global/WorkflowLibRepository.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/ClasspathAdder.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/FolderLibraries.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/GlobalLibraries.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/LibraryAdder.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/LibraryConfiguration.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/LibraryRecord.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/LibraryResolver.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/LibraryRetriever.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/LibraryStep.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/ResourceStep.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/SCMRetriever.java",
+        "src/main/java/org/jenkinsci/plugins/workflow/libs/SCMSourceRetriever.java"
+      ],
+      "vulnerable": {
+        "semgrep": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 3.75,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 1,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/libs/LibraryConfiguration.java",
+              "line": 188,
+              "cwe": "CWE-20",
+              "cwe_ok": false,
+              "line_ok": false
+            }
+          ],
+          "raw_findings": 10,
+          "elapsed_seconds": 47.24,
+          "tokens": 46874,
+          "llm_calls": 14,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 1,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/libs/ResourceStep.java",
+              "line": 94,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            }
+          ],
+          "elapsed_seconds": 42.8,
+          "tokens": 35395,
+          "input_tokens": 17525,
+          "output_tokens": 17870,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 24,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/cps/global/UserDefinedGlobalVariable.java",
+              "line": 30,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/cps/global/WorkflowLibRepository.java",
+              "line": 42,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/libs/LibraryAdder.java",
+              "line": 281,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/libs/LibraryStep.java",
+              "line": 232,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/libs/SCMSourceRetriever.java",
+              "line": 330,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            }
+          ],
+          "suppressed_guarded": 1,
+          "elapsed_seconds": 0.2,
+          "tokens": 0,
+          "error": ""
+        }
+      },
+      "fixed": {
+        "semgrep": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 3.07,
+          "tokens": 0,
+          "error": ""
+        },
+        "aegis_autonomous": {
+          "total_findings": 1,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/libs/SCMRetriever.java",
+              "line": 111,
+              "cwe": "CWE-22",
+              "cwe_ok": false,
+              "line_ok": false
+            }
+          ],
+          "raw_findings": 11,
+          "elapsed_seconds": 67.66,
+          "tokens": 54034,
+          "llm_calls": 16,
+          "error": ""
+        },
+        "generic_react_agent": {
+          "total_findings": 0,
+          "file_hit_any_cwe": false,
+          "file_hit_cwe": false,
+          "line_hit_cwe": false,
+          "matched": [],
+          "elapsed_seconds": 57.55,
+          "tokens": 34114,
+          "input_tokens": 17521,
+          "output_tokens": 16593,
+          "error": ""
+        },
+        "aegis_variant_patch_informed": {
+          "total_findings": 28,
+          "file_hit_any_cwe": true,
+          "file_hit_cwe": true,
+          "line_hit_cwe": true,
+          "matched": [
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/cps/global/UserDefinedGlobalVariable.java",
+              "line": 30,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/cps/global/WorkflowLibRepository.java",
+              "line": 42,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/libs/LibraryAdder.java",
+              "line": 293,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/libs/LibraryStep.java",
+              "line": 237,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": true
+            },
+            {
+              "file": "src/main/java/org/jenkinsci/plugins/workflow/libs/SCMSourceRetriever.java",
+              "line": 333,
+              "cwe": "CWE-78",
+              "cwe_ok": true,
+              "line_ok": false
+            }
+          ],
+          "suppressed_guarded": 2,
+          "elapsed_seconds": 0.39,
+          "tokens": 0,
+          "error": ""
+        }
+      }
+    }
+  ]
+}

@@ -19,6 +19,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+for stream in (sys.stdout, sys.stderr):
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(encoding="utf-8")
 
 from aegis.autonomous.graph import KnowledgeGraph  # noqa: E402
 from aegis.autonomous.investigator import Investigator  # noqa: E402
@@ -40,7 +43,8 @@ def confusion(rows, key):
     return {**c, "precision": round(p, 3), "recall": round(rec, 3), "f1": round(2 * p * rec / max(1e-9, p + rec), 3)}
 
 
-def main(which: str, n: int, hard: bool = False, seed: int = 7, workers: int = 6) -> None:
+def main(which: str, n: int, hard: bool = False, seed: int = 7, workers: int = 6,
+         evidence_guided: bool = True) -> None:
     expected = load_expected(BENCH / "expectedresults-0.1.csv")
     items = json.loads(RUNS[which].read_text(encoding="utf-8"))
     pool = []
@@ -64,7 +68,7 @@ def main(which: str, n: int, hard: bool = False, seed: int = 7, workers: int = 6
     print(f"đồ thị: {stats} ({time.time() - t0:.0f}s)", flush=True)
 
     llm = OpenAICompatLLM.from_env(max_tokens=8192)
-    inv = Investigator(llm, BENCH / "testcode", graph, mode="research")
+    inv = Investigator(llm, BENCH / "testcode", graph, mode="research", evidence_guided=evidence_guided)
 
     def run(x):
         f = x["finding"]
@@ -89,20 +93,25 @@ def main(which: str, n: int, hard: bool = False, seed: int = 7, workers: int = 6
                          "s1_keep": x["s1"]["label"] != "false_positive",
                          "agent_label": inv_info["label"], "agent_status": out["triage_status"],
                          "agent_keep": out["triage_status"] != "suppressed", "tools_used": inv_info["tools_used"],
-                         "llm_calls": inv_info["llm_calls"], "policy": inv_info["policy_events"]})
+                         "llm_calls": inv_info["llm_calls"], "policy": inv_info["policy_events"],
+                         "obligations": inv_info["obligations"],
+                         "prompt_tokens": inv_info["prompt_tokens"], "completion_tokens": inv_info["completion_tokens"],
+                         "redundant_calls_avoided": inv_info["redundant_calls_avoided"]})
             if k % 10 == 0:
                 print(f"  {k}/{len(sample)} ({time.time() - t0:.0f}s)", flush=True)
     for r in rows:  # cascade: S1 trước, chỉ hỏi tác tử điều tra khi S1 abstain
         r["cascade_keep"] = r["agent_keep"] if r["s1_label"] == "abstain" else r["s1_keep"]
-    summary = {"split": which, "hard_subset": hard, "n": len(rows), "errors": errors, "seconds": round(time.time() - t0),
+    summary = {"split": which, "hard_subset": hard, "evidence_guided": evidence_guided,
+               "n": len(rows), "errors": errors, "seconds": round(time.time() - t0),
                "s1": confusion(rows, "s1_keep"), "agent": confusion(rows, "agent_keep"), "cascade_s1_then_agent_on_abstain": confusion(rows, "cascade_keep"),
                "s1_abstain": sum(r["s1_label"] == "abstain" for r in rows), "agent_abstain": sum(r["agent_label"] == "abstain" for r in rows),
                "mean_tool_calls": round(sum(r["tools_used"] for r in rows) / max(1, len(rows)), 2),
                "mean_llm_calls": round(sum(r["llm_calls"] for r in rows) / max(1, len(rows)), 2)}
-    out_path = Path("D:/aegis_work") / f"investigator_eval_{which}{'_hard' if hard else ''}.json"
+    out_path = Path("D:/aegis_work") / f"investigator_eval_{which}{'_hard' if hard else ''}_{'guided' if evidence_guided else 'baseline'}.json"
     out_path.write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], int(sys.argv[2]), hard=len(sys.argv) > 3 and sys.argv[3] == "hard")
+    main(sys.argv[1], int(sys.argv[2]), hard="hard" in sys.argv[3:],
+         evidence_guided="--baseline-react" not in sys.argv[3:])

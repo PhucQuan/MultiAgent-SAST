@@ -38,6 +38,23 @@ def _github_repo_from_remote(remote_url: str) -> str | None:
     return m.group(1) if m else None
 
 
+def init_local_repo(repo_dir: Path) -> None:
+    """Tạo kho Git cục bộ cho bản sao do Aegis giải nén (ZIP đã tải lên, không có .git) và ghi nhận trạng thái gốc làm commit đầu tiên.
+
+    Chỉ dùng cho thư mục do Aegis quản lý; người gọi phải bảo đảm đây không phải thư mục gốc của người dùng.
+    """
+    ident = ["-c", "user.name=Aegis-SAST", "-c", "user.email=aegis-sast@localhost"]
+    steps = (
+        ("init", ["init"]),
+        ("add", ["add", "-A"]),
+        ("commit", [*ident, "commit", "-m", "chore: baseline snapshot before Aegis fixes", "--allow-empty"]),
+    )
+    for label, args in steps:
+        r = _run_git(repo_dir, args)
+        if r.returncode != 0:
+            raise RuntimeError(f"git {label} failed: {(r.stderr or r.stdout).strip()}")
+
+
 def apply_patch_and_commit(
     repo_dir: Path,
     rel_file: str,
@@ -49,12 +66,17 @@ def apply_patch_and_commit(
     open_pr: bool = False,
     pr_title: str | None = None,
     pr_body: str | None = None,
+    init_if_missing: bool = False,
 ) -> dict[str, Any]:
     """Safely create a dedicated fix branch, write the verified file, commit, and optionally push & open a GitHub PR.
 
     Never commits directly to main/master.
     """
     repo_dir = repo_dir.resolve()
+    created_local_repo = False
+    if not (repo_dir / ".git").exists() and init_if_missing:
+        init_local_repo(repo_dir)
+        created_local_repo = True
     if not (repo_dir / ".git").exists():
         raise ValueError("Target workspace is not a Git repository (.git folder not found). Only Git-backed folders can be committed.")
 
@@ -64,6 +86,12 @@ def apply_patch_and_commit(
 
     target_file = (repo_dir / rel_file).resolve()
     target_file.relative_to(repo_dir)
+
+    if push and _run_git(repo_dir, ["remote", "get-url", "origin"]).returncode != 0:
+        raise ValueError(
+            "This workspace has no 'origin' remote, so it cannot be pushed or opened as a PR. "
+            "Commit locally, download the .patch, or scan the project through its Git URL."
+        )
 
     # Remember current branch so we can stay clean on error
     base_proc = _run_git(repo_dir, ["rev-parse", "--abbrev-ref", "HEAD"])
@@ -89,6 +117,7 @@ def apply_patch_and_commit(
         "commit_sha": sha,
         "pushed": False,
         "pr_url": None,
+        "local_only": created_local_repo,
     }
 
     if push:

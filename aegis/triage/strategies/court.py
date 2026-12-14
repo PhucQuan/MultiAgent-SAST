@@ -8,6 +8,7 @@ from __future__ import annotations
 from ...ir.models import EvidencePack, Finding, Label, Verdict
 from ...llm.client import LLM
 from ..base import Strategy, Tracked, ask_json, finding_header, parse_label
+from ..policy import ref_grounded
 
 PROSECUTOR = ('Bạn là Công tố viên bảo mật: chứng minh finding là lỗ hổng KHAI THÁC ĐƯỢC. Chỉ dùng bằng chứng đã cho, '
               'nêu đường đi từ nguồn không tin cậy tới sink, trích ref. Trả JSON {"argument":"...","cited_refs":[]}.')
@@ -17,7 +18,7 @@ DEFENSE = ('Bạn là Luật sư bào chữa: chỉ ra vì sao finding KHÔNG kh
 REBUT = 'Phản biện lập luận đối phương, dựa vào bằng chứng. Trả JSON {"argument":"...","cited_refs":[]}.'
 JUDGE = ('Bạn là Thẩm phán độc lập. Cân nhắc cả hai phía; ưu tiên bằng chứng kiểm chứng được hơn tu từ. '
          'Chỉ kết luận false_positive khi Defense nêu cơ chế giảm thiểu cụ thể có ref. '
-         'Trả JSON {"label":"true_positive|false_positive","confidence":0-1,"reasoning":"...","cited_refs":[]}.')
+         'Nếu chưa phân xử được, chọn abstain. Trả JSON {"label":"true_positive|false_positive|abstain","confidence":0-1,"reasoning":"...","cited_refs":[]}.')
 
 
 class Court:
@@ -31,19 +32,28 @@ class Court:
         base = f"{finding_header(finding)}\n\n{pack.render()}"
         log: list[dict] = []
         pros = ask_json(self.llm, PROSECUTOR, base) or {}
-        log.append({"role": "prosecutor", **pros})
-        defn = ask_json(self.llm, DEFENSE, f"{base}\n\nCông tố:\n{pros.get('argument', '')}") or {}
-        log.append({"role": "defense", **defn})
+        log.append({**pros, "role": "prosecutor"})
+        defn = ask_json(self.llm, DEFENSE, base) or {}
+        log.append({**defn, "role": "defense"})
+        cited = defn.get("cited_refs")
+        valid = pack.refs()
+        mitigation = (defn.get("found_mitigation") is True and isinstance(defn.get("argument"), str)
+                      and bool(defn["argument"].strip()) and isinstance(cited, list) and bool(cited)
+                      and all(isinstance(r, str) and ref_grounded(r, valid) for r in cited))
         for _ in range(self.rounds):
             pros = ask_json(self.llm, REBUT, f"{base}\n\nĐối phương (Defense):\n{defn.get('argument', '')}") or {}
-            log.append({"role": "prosecutor_rebuttal", **pros})
+            log.append({**pros, "role": "prosecutor_rebuttal"})
             defn = ask_json(self.llm, REBUT, f"{base}\n\nĐối phương (Prosecutor):\n{pros.get('argument', '')}") or {}
-            log.append({"role": "defense_rebuttal", **defn})
+            log.append({**defn, "role": "defense_rebuttal"})
         transcript = "\n".join(f"[{e['role']}] {e.get('argument', '')} refs={e.get('cited_refs', [])}" for e in log)
         data = ask_json(self.llm, JUDGE, f"{base}\n\nBiên bản tranh tụng:\n{transcript}")
         label, conf, why, refs = parse_label(data)
+        events = []
+        if label is Label.FP and not (mitigation and refs and all(ref_grounded(r, valid) for r in refs)):
+            label = Label.ABSTAIN
+            events.append("court:insufficient_evidence")
         return t.fill(Verdict(finding_id=finding.id, label=label, confidence=conf, reasoning=why,
-                              cited_refs=refs, strategy=self.name, transcript=log))
+                              cited_refs=refs, strategy=self.name, transcript=log, policy_events=events))
 
 
 class WithAbstain:

@@ -103,7 +103,8 @@ def _step(root: Path, rel: str, line: int, note: str = "") -> dict:
 def _evidence(root: Path, f: Finding, route, surface=None) -> dict:
     sink = _step(root, f.file, f.line)
     if route is None or not route.source_lines:
-        return {"source": dict(sink), "sink": sink, "intermediate_steps": [], "sanitizers": [], "metadata": {}}
+        # Không truy vết được nguồn (luật mẫu Semgrep, ngôn ngữ chưa có phân tích taint): không bịa nguồn, chỉ báo vị trí khớp
+        return {"source": None, "sink": sink, "intermediate_steps": [], "sanitizers": [], "metadata": {}}
     # dòng nguồn thuộc tệp của hàm điểm vào, không phải tệp của điểm nguy hiểm (luồng liên tệp)
     entry = surface.funcs.get(route.entry) if (surface is not None and route.entry) else None
     src_file = (entry.file if entry is not None else route.file).replace("\\", "/")
@@ -146,12 +147,12 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
             "metadata": {"sink_function": route.api if route is not None else None, "cross_file": len(files_involved) > 1, "files_involved": sorted(files_involved),
                          "cwe": [_cwe_label(f.cwe)] if f.cwe else [], "owasp": [OWASP_OF_CWE[f.cwe.upper()]] if f.cwe and f.cwe.upper() in OWASP_OF_CWE else [],
                          "triage": {"reviewer": v.strategy, "reason_codes": reasons,
-                                    "evidence_summary": {"path_length": len(steps) + 2, "intermediate_step_count": len(steps),
+                                    "evidence_summary": {"path_length": len(steps) + (2 if evidence["source"] else 1), "intermediate_step_count": len(steps),
                                                          "sanitizer_count": 0, "has_sanitizers": False, "path_summary": []}}},
             "detected_at": datetime.now().isoformat(),
             "triage_decision": {"status": status, "confidence": confidence, "explanation": explanation,
                                 "recommendation": advice, "reviewer": v.strategy, "reason_codes": reasons,
-                                "evidence_summary": {"path_length": len(steps) + 2, "intermediate_step_count": len(steps),
+                                "evidence_summary": {"path_length": len(steps) + (2 if evidence["source"] else 1), "intermediate_step_count": len(steps),
                                                      "sanitizer_count": 0, "has_sanitizers": False, "path_summary": []}},
             "agent_reviews": {},
         })

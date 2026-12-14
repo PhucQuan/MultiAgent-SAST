@@ -635,11 +635,14 @@ function buildTaintFlowSteps(
     });
 
     if (rawSink) {
+      const sinkOnly = !rawSource && rawIntermediates.length === 0;
       steps.push({
         stepNumber: steps.length + 1,
         role: "sink",
-        label: "Sink",
-        subLabel: sinkFn ? `Sink: ${sinkFn}` : "Reported sink location",
+        label: sinkOnly ? "Detection Site" : "Sink",
+        subLabel: sinkOnly
+          ? "Matched by a rule; no source was traced"
+          : sinkFn ? `Sink: ${sinkFn}` : "Reported sink location",
         file: firstString([rawSink.file]) ?? "",
         line: firstNumber([rawSink.line]),
         column: firstNumber([rawSink.column]),
