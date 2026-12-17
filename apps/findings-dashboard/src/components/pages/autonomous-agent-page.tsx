@@ -50,6 +50,14 @@ import {
 /** Thời gian hiện tại tính bằng mili giây; để ở mức module cho các hàm xử lý sự kiện dùng. */
 const stamp = () => Date.now();
 
+/** Short local date for telling sessions apart, e.g. "17 Dec, 21:03". */
+function sessionDate(value: string | null | undefined): string {
+  const d = value ? new Date(value.replace(" ", "T")) : null;
+  return d && Number.isFinite(d.valueOf())
+    ? d.toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "unknown time";
+}
+
 interface AutonomousAgentPageProps {
   projects: BackendProject[];
   defaultTargetPath?: string;
@@ -95,7 +103,7 @@ const ASK_PRESETS = [
 ];
 
 const AGENT_TAG: Record<string, { label: string; tone: string }> = {
-  goals: { label: "GOALS", tone: "border-primary/30 bg-accent text-primary" },
+  goals: { label: "GOALS", tone: "border-primary/30 bg-primary/10 text-primary" },
   planner: { label: "PLANNER", tone: "border-border bg-surface-muted text-foreground" },
   worker: {
     label: "WORKER",
@@ -141,12 +149,12 @@ function ToolCallRow({ step, tool }: { step: AutonomousAgentStep; tool: ToolCall
             {tool.name}
           </span>
           {tool.skill && (
-            <span className="hidden shrink-0 rounded border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground sm:inline">
+            <span className="hidden shrink-0 rounded border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline">
               skill:{tool.skill}
             </span>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2 font-mono text-[10px] text-muted-foreground num">
+        <div className="flex shrink-0 items-center gap-2 font-mono text-[11.5px] text-muted-foreground num">
           {typeof tool.duration_ms === "number" && tool.duration_ms > 0 && (
             <span>{tool.duration_ms}ms</span>
           )}
@@ -161,7 +169,7 @@ function ToolCallRow({ step, tool }: { step: AutonomousAgentStep; tool: ToolCall
         </div>
       )}
       {open && (
-        <div className="space-y-2 border-t border-border bg-surface-muted/50 px-3 py-2.5 font-mono text-[10.5px]">
+        <div className="space-y-2 border-t border-border bg-surface-muted/50 px-3 py-2.5 font-mono text-[11.5px]">
           {tool.skill && (
             <div>
               <span className="text-muted-foreground">skill: </span>
@@ -170,7 +178,7 @@ function ToolCallRow({ step, tool }: { step: AutonomousAgentStep; tool: ToolCall
           )}
           {tool.args && Object.keys(tool.args).length > 0 && (
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="text-[11.5px] uppercase tracking-wider text-muted-foreground">
                 Input
               </div>
               <pre className="mt-0.5 overflow-x-auto rounded border border-border bg-surface p-2 text-foreground">
@@ -180,7 +188,7 @@ function ToolCallRow({ step, tool }: { step: AutonomousAgentStep; tool: ToolCall
           )}
           {tool.output && (
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="text-[11.5px] uppercase tracking-wider text-muted-foreground">
                 Output
               </div>
               <div className="mt-0.5 whitespace-pre-wrap rounded border border-border bg-surface p-2 text-foreground">
@@ -205,6 +213,8 @@ export function AutonomousAgentPage({
   const [chatMode, setChatMode] = useState<"hunt" | "ask" | "continue">("hunt");
   const modeInitRef = useRef(false);
   const [activeTab, setActiveTab] = useState<"chat" | "graph" | "findings" | "report">("chat");
+  // "graph_updated" follows every step; hidden by default so the stream reads as decisions and results.
+  const [showGraphEvents, setShowGraphEvents] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [zipFile, setZipFile] = useState<File | null>(null);
   const [enableAi, setEnableAi] = useState(true);
@@ -464,25 +474,30 @@ export function AutonomousAgentPage({
                 aria-label="Autonomous run history"
                 className="h-7.5 max-w-[240px] rounded border border-border bg-surface px-2 text-[11px] text-foreground outline-none focus:border-primary"
               >
-                <option value="">+ New Agent Session</option>
+                <option value="">+ New agent session</option>
                 {runHistory.map((item) => (
-                  <option key={item.run_id} value={item.run_id}>
-                    {item.target_name} · {item.status} ({item.findings ?? 0})
+                  <option key={item.run_id} value={item.run_id} title={item.prompt}>
+                    {item.target_name} · {sessionDate(item.started_at)} · {item.findings ?? 0} findings{item.status === "completed" ? "" : ` · ${item.status}`}
                   </option>
                 ))}
               </select>
             )}
-            {scanLabel && (
+            {/* One context at a time: the loaded agent session, or (with no session) the scan that Q&A will use. */}
+            {!run && scanLabel && (
               <span className="rounded border border-border bg-surface px-2 py-1 text-muted-foreground">
-                Active Scan: <strong className="text-foreground">{scanLabel}</strong>
+                Scan for Q&amp;A: <strong className="text-foreground">{scanLabel}</strong>
               </span>
             )}
             {run && (
               <>
-                <span className="rounded border border-border bg-surface px-2 py-1 text-muted-foreground">
-                  Agent Target: <strong className="text-foreground">{run.target_name}</strong>
+                <span className="rounded border border-border bg-surface px-2 py-1 text-muted-foreground" title={run.target}>
+                  Target: <strong className="text-foreground">{run.target_name}</strong> · started {sessionDate(run.started_at)}
                 </span>
-                <span className="rounded border border-border bg-surface px-2 py-1 uppercase text-foreground">
+                <span className={`rounded border px-2 py-1 font-semibold uppercase ${
+                  run.status === "completed" ? "border-[#079455]/30 bg-[#079455]/10 text-[#079455]"
+                    : run.status === "running" || run.status === "queued" ? "border-primary/30 bg-primary/10 text-primary"
+                      : "border-[#d92d20]/30 bg-[#d92d20]/10 text-[#d92d20]"
+                }`}>
                   {run.status}
                 </span>
               </>
@@ -493,7 +508,7 @@ export function AutonomousAgentPage({
         {/* Loaded Security Skill Packs Bar */}
         {skillPacks.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="mr-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="mr-1 font-mono text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">
               Skills ({totalSkills}):
             </span>
             {skillPacks.map((pack) => {
@@ -511,7 +526,7 @@ export function AutonomousAgentPage({
                   }`}
                 >
                   <span>{pack.label}</span>
-                  <span className="font-mono text-[10px] text-muted-foreground num">
+                  <span className="font-mono text-[11.5px] text-muted-foreground num">
                     {pack.count}
                   </span>
                 </button>
@@ -521,7 +536,7 @@ export function AutonomousAgentPage({
               <button
                 type="button"
                 onClick={() => setSelectedPacks([])}
-                className="ml-1 text-[10.5px] font-medium text-primary hover:underline"
+                className="ml-1 text-[11.5px] font-medium text-primary hover:underline"
               >
                 All
               </button>
@@ -576,6 +591,10 @@ export function AutonomousAgentPage({
                   Intents <strong className="text-foreground">{graph.counts.intents}</strong>
                 </span>
                 <span>rev {graph.revision}</span>
+                <label className="flex cursor-pointer items-center gap-1.5 font-sans text-[11.5px]">
+                  <input type="checkbox" checked={showGraphEvents} onChange={(e) => setShowGraphEvents(e.target.checked)} className="accent-primary" />
+                  Show graph updates
+                </label>
               </div>
             )}
           </div>
@@ -658,7 +677,7 @@ export function AutonomousAgentPage({
                       </Button>
 
                       {zipFile ? (
-                        <span className="inline-flex items-center gap-1.5 rounded border border-primary/30 bg-accent px-2 py-1 text-xs font-medium text-foreground">
+                        <span className="inline-flex items-center gap-1.5 rounded border border-primary/30 bg-primary/10 px-2 py-1 text-xs font-medium text-foreground">
                           <FileArchive className="h-3.5 w-3.5 text-primary" />
                           <span className="max-w-[200px] truncate">{zipFile.name}</span>
                           <button
@@ -805,14 +824,14 @@ export function AutonomousAgentPage({
                     {run && (
                       <div className="space-y-2.5">
                         <div className="rounded border border-border bg-surface-muted px-4 py-2.5">
-                          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          <div className="flex items-center justify-between text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                             <span>Autonomous Objective · {run.target_name}</span>
                             <span className="font-mono">{run.status}</span>
                           </div>
                           <p className="mt-1 text-xs font-medium text-foreground">{run.prompt}</p>
                         </div>
 
-                        {timeline(run).map((entry) => {
+                        {timeline(run).filter((entry) => showGraphEvents || entry.kind !== "step" || entry.step.action !== "graph_updated").map((entry) => {
                           if (entry.kind === "chat") {
                             return <RunChatBubble key={`c-${entry.turn.ts}-${entry.idx}`} turn={entry.turn} onCite={(id) => onOpenFinding?.(id, run?.run_id)} />;
                           }
@@ -831,16 +850,16 @@ export function AutonomousAgentPage({
                               className="flex items-start gap-2.5 rounded border border-border/70 bg-surface px-3.5 py-2 text-xs"
                             >
                               <span
-                                className={`mt-0.5 shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-semibold ${tag.tone}`}
+                                className={`mt-0.5 shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${tag.tone}`}
                               >
                                 {tag.label}
                               </span>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="font-mono text-[10.5px] text-muted-foreground">
+                                  <span className="font-mono text-[11.5px] text-muted-foreground">
                                     {step.action}
                                   </span>
-                                  <span className="font-mono text-[10px] text-muted-foreground num">
+                                  <span className="font-mono text-[11.5px] text-muted-foreground num">
                                     {step.timestamp.slice(11, 19)}
                                   </span>
                                 </div>
@@ -942,7 +961,7 @@ export function AutonomousAgentPage({
                   </div>
 
                   <div>
-                    <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <h3 className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                       Knowledge Graph
                     </h3>
                     <KnowledgeGraphView
@@ -956,10 +975,10 @@ export function AutonomousAgentPage({
 
                   {graph.coverage && graph.coverage.rows.length > 0 && (
                     <div>
-                      <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <h3 className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                         Coverage Ledger
                       </h3>
-                      <div className="mb-2 flex flex-wrap gap-1.5 text-[10.5px]">
+                      <div className="mb-2 flex flex-wrap gap-1.5 text-[11.5px]">
                         {Object.entries(graph.coverage.counts)
                           .filter(([k, v]) => k !== "total" && v > 0)
                           .map(([k, v]) => (
@@ -976,7 +995,7 @@ export function AutonomousAgentPage({
                                 {row.surface} <span className="text-muted-foreground">· {row.risk_area}</span>
                               </span>
                               <span
-                                className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase ${
+                                className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase ${
                                   row.outcome === "needs_follow_up"
                                     ? "border-[#d97706]/30 bg-[#d97706]/10 text-[#b45309]"
                                     : row.outcome === "reported"
@@ -988,7 +1007,7 @@ export function AutonomousAgentPage({
                               </span>
                             </div>
                             <p className="mt-0.5 text-[11.5px] text-muted-foreground">
-                              {row.evidence} <span className="font-mono text-[10px]">({row.source})</span>
+                              {row.evidence} <span className="font-mono text-[11.5px]">({row.source})</span>
                             </p>
                           </div>
                         ))}
@@ -997,7 +1016,7 @@ export function AutonomousAgentPage({
                   )}
 
                   <div>
-                    <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <h3 className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                       Verifiable Objectives
                     </h3>
                     <div className="divide-y divide-border rounded border border-border">
@@ -1007,13 +1026,13 @@ export function AutonomousAgentPage({
                             <span className="mr-1.5 font-mono font-semibold text-primary">{g.id}</span>
                             <span className="text-foreground">{g.title}</span>
                             {g.evidence && (
-                              <div className="mt-0.5 font-mono text-[10.5px] text-muted-foreground">
+                              <div className="mt-0.5 font-mono text-[11.5px] text-muted-foreground">
                                 {g.evidence}
                               </div>
                             )}
                           </div>
                           <span
-                            className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase ${
+                            className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase ${
                               g.status === "met"
                                 ? "border-[#079455]/30 bg-[#079455]/10 text-[#079455]"
                                 : "border-border bg-surface-muted text-muted-foreground"
@@ -1027,7 +1046,7 @@ export function AutonomousAgentPage({
                   </div>
 
                   <div>
-                    <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <h3 className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                       Planner Intents &amp; Workers
                     </h3>
                     <div className="divide-y divide-border rounded border border-border">
@@ -1037,12 +1056,12 @@ export function AutonomousAgentPage({
                             <span className="font-mono text-[11px] font-semibold text-foreground">
                               {i.kind} {i.worker ? `· ${i.worker}` : ""}
                               {i.decided_by && (
-                                <span className="ml-1.5 rounded border border-border bg-surface-muted px-1 py-0.5 text-[9px] font-normal uppercase text-muted-foreground">
+                                <span className="ml-1.5 rounded border border-border bg-surface-muted px-1 py-0.5 text-[10.5px] font-normal uppercase text-muted-foreground">
                                   {i.decided_by === "llm" ? "chosen by LLM" : "rule order"}
                                 </span>
                               )}
                             </span>
-                            <span className="font-mono text-[10px] uppercase text-muted-foreground">
+                            <span className="font-mono text-[11.5px] uppercase text-muted-foreground">
                               {i.status}
                             </span>
                           </div>
@@ -1059,7 +1078,7 @@ export function AutonomousAgentPage({
 
                   {graph.facts.length > 0 && (
                     <div>
-                      <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <h3 className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                         Discovered Facts
                       </h3>
                       <ul className="space-y-1.5 text-[12px] text-foreground">
@@ -1165,7 +1184,7 @@ export function AutonomousAgentPage({
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="py-2.5">
-      <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+      <div className="text-[11.5px] font-medium uppercase tracking-wider text-muted-foreground">
         {label}
       </div>
       <div className="font-mono text-sm font-semibold text-foreground num">{value}</div>
@@ -1196,10 +1215,10 @@ function LineageSection({
   const goals = lineage.nodes.filter((n) => n.kind === "goal");
   return (
     <div>
-      <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Exploration lineage</h3>
+      <h3 className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">Exploration lineage</h3>
       {todo.length > 0 && (
         <ul className="mb-2 space-y-0.5 rounded border border-border bg-surface-muted/50 px-3 py-2 text-[11.5px]">
-          <li className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Planner todolist (kept across wake-ups)</li>
+          <li className="text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">Planner todolist (kept across wake-ups)</li>
           {todo.map((t, i) => (
             <li key={i} className={t.status === "done" ? "text-muted-foreground line-through" : "text-foreground"}>
               {t.status === "done" ? "✓" : "○"} {t.text}
@@ -1279,9 +1298,9 @@ function AutonomousFindingRow({ f, onOpen }: { f: AutonomousFinding; onOpen?: ()
             ) : (
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             )}
-            <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${tone}`}>{f.severity}</span>
+            <span className={`rounded border px-1.5 py-0.5 font-mono text-[11.5px] font-semibold uppercase ${tone}`}>{f.severity}</span>
             <span className="font-semibold text-foreground">{f.cwe || f.type}</span>
-            <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{f.triage_status}</span>
+            <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground">{f.triage_status}</span>
           </div>
           <span className="font-mono text-[11px] text-muted-foreground">
             {f.file}:{f.line}
@@ -1342,7 +1361,7 @@ function RunChatBubble({ turn, onCite }: { turn: AutonomousChatTurn; onCite?: (i
           <>
             <Markdown text={turn.content} citations={[]} onCite={(c) => onCite?.(c.finding_id)} />
             {turn.resumed && turn.directive && (
-              <p className="mt-2 border-t border-border pt-1.5 font-mono text-[10.5px] text-muted-foreground">
+              <p className="mt-2 border-t border-border pt-1.5 font-mono text-[11.5px] text-muted-foreground">
                 Continuing this run → {turn.directive}
               </p>
             )}

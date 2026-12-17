@@ -6,6 +6,7 @@ Mọi tầng dùng LLM đều tùy chọn và fail-soft: thiếu LLM/CodeQL/Shan
 from __future__ import annotations
 
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -19,6 +20,7 @@ from .ir.models import Evidence, EvidencePack, Finding, Label, Verdict
 from .knowledge.agentgg import AgentGGKnowledge
 from .llm.client import LLM
 from .spec import emitter, taint_labeler, verifier
+from .trace.routes import DEFAULT_MAX_HOPS
 from .triage.base import Strategy
 from .triage.policy import apply_policy
 from .witness.shannon import match_findings, parse_report, poc_evidence, promote
@@ -40,6 +42,7 @@ class Config:
     workers: int = 4
     language: str = "python"
     trace_routes: bool = False
+    max_analysis_depth: int = DEFAULT_MAX_HOPS
     verify_paths: bool = False
     project_skills: bool = False          # tự sinh kỹ năng theo dự án trước khi lọc
     skills_root: str | None = None        # thư mục để đọc hàm tiện ích (mặc định: thư mục quét)
@@ -83,6 +86,7 @@ class Pipeline:
         self.detectors = detectors if detectors is not None else [SemgrepDetector(self.cfg.semgrep_config, self.cfg.extra_rules)]
         self.stats: dict = {"skipped": {}}
         self._trace_surface = None
+        self._python_routes: dict = {}
         self._java_routes: dict = {}
         self.on_verdict = None          # gọi sau mỗi cảnh báo được lọc xong: (finding, verdict); dùng để hiện nhật ký quét trực tiếp
 
@@ -106,13 +110,21 @@ class Pipeline:
     def detect(self, root: Path) -> list[Finding]:
         findings: list[Finding] = []
         spec_rules = self._spec_rules(root)
+        det = self.stats.setdefault("detectors", {"ran": [], "failed": {}})
         for d in self.detectors:
+            name = getattr(d, "name", "detector")
             try:
                 if spec_rules and isinstance(d, SemgrepDetector):
                     d = SemgrepDetector(d.config, [*d.extra_rules, *spec_rules], d.timeout, d.rule_timeout, d.jobs)
                 findings += d.run(str(root))
+                det["ran"].append(name)
             except BackendUnavailable as e:
-                self.stats["skipped"][getattr(d, "name", "detector")] = str(e)
+                self.stats["skipped"][name] = str(e)
+                det["failed"][name] = str(e)
+            except Exception as e:  # noqa: BLE001 - một bộ dò hỏng không được làm hỏng cả lượt quét, nhưng phải ghi là quét thiếu
+                msg = f"{type(e).__name__}: {e}"[:500]
+                self.stats["skipped"][name] = msg
+                det["failed"][name] = msg
         if self.cfg.agentgg_regex_lane:
             if self.knowledge is None:
                 self.knowledge = AgentGGKnowledge()
@@ -126,7 +138,7 @@ class Pipeline:
                 except BackendUnavailable as e:
                     self.stats["skipped"]["hunt"] = str(e)
             else:
-                self.stats["skipped"]["hunt"] = "thiếu LLM hoặc QueryBackend"
+                self.stats["skipped"]["hunt"] = "requires an LLM and a QueryBackend"
         if self.cfg.advisories:
             reach, dropped = sca_findings(root, self.cfg.advisories)
             findings += reach
@@ -136,11 +148,11 @@ class Pipeline:
             if lang == "java":
                 findings += self._java_route_findings(root)
             elif lang != "python":
-                self.stats["skipped"]["trace_routes"] = "đề cử tuyến hiện chỉ hỗ trợ Python và Java"
+                self.stats["skipped"]["trace_routes"] = "route proposal currently supports Python and Java only"
             else:
                 from .trace import Surface, generate_routes
                 self._trace_surface = Surface(root)
-                routes = generate_routes(self._trace_surface)
+                routes = generate_routes(self._trace_surface, max_hops=self.cfg.max_analysis_depth)
                 best = {}
                 for route in routes:
                     key = (route.file, route.line, route.cwe, route.api)
@@ -149,7 +161,9 @@ class Pipeline:
                 covered = {(r.file.replace("\\", "/"), r.cwe, ln) for r in best.values() for ln in [r.line, *r.source_lines]}
                 findings = [f for f in findings
                             if (_relative_to(root, f.file), f.cwe, f.line) not in covered or f.origin == "trace"]
+                self._python_routes.clear()
                 for route in best.values():
+                    self._python_routes.setdefault((route.file, route.line, route.cwe), route)
                     findings.append(Finding(
                         engine="trace", rule_id=f"trace.{route.cwe}", cwe=route.cwe,
                         file=route.file, line=route.line, severity="medium",
@@ -159,6 +173,7 @@ class Pipeline:
                 self.stats["trace_routes"] = {
                     "files": self._trace_surface.stats["files"],
                     "candidates": len(best),
+                    "max_hops": self.cfg.max_analysis_depth,
                     "resolved_calls": self._trace_surface.stats["resolved_calls"],
                     "unresolved_calls": self._trace_surface.stats["unresolved_calls"],
                 }
@@ -188,10 +203,10 @@ class Pipeline:
             return None
         if not r.flow:
             return Verdict(finding_id=f.id, label=Label.TP if r.weak else Label.FP, confidence=1.0, strategy="rule_nonflow_sink",
-                           reasoning="Luật kiểm tra thuật toán hoặc cờ bảo mật: " + ("yếu" if r.weak else "an toàn"))
+                           reasoning="Algorithm/security-flag rule: " + ("weak" if r.weak else "safe"))
         if not r.tainted:
             return Verdict(finding_id=f.id, label=Label.FP, confidence=0.9, strategy="rule_no_source",
-                           reasoning="Phương thức không đọc dữ liệu từ người dùng.")
+                           reasoning="The method does not read user-controlled data.")
         return None
 
     @staticmethod
@@ -231,13 +246,22 @@ class Pipeline:
     def triage_all(self, findings: list[Finding], packs: dict[str, EvidencePack],
                    strategy: Strategy | None = None) -> list[tuple[Finding, Verdict]]:
         strategy = strategy or self.strategy
+        tri = {"strategy": strategy.name, "total": len(findings), "rule_decided": 0, "model_calls_ok": 0, "errors": 0}
+        tri_lock = threading.Lock()
+
         def one(f: Finding) -> tuple[Finding, Verdict]:
             rule = self._java_rule_verdict(f)
             if rule is not None:
+                with tri_lock:
+                    tri["rule_decided"] += 1
                 return f, rule
             try:
                 v = strategy.triage(f, packs[f.id])
+                with tri_lock:
+                    tri["model_calls_ok"] += 1
             except Exception as e:  # noqa: BLE001 - fail-open: lỗi => giữ finding
+                with tri_lock:
+                    tri["errors"] += 1
                 v = Verdict(finding_id=f.id, label=Label.ABSTAIN, strategy=strategy.name, reasoning=f"error: {e}")
             return f, apply_policy(v, f, packs[f.id], self.cfg.mode, self.cfg.min_fp_confidence)
 
@@ -251,12 +275,14 @@ class Pipeline:
             return item
 
         with ThreadPoolExecutor(max_workers=self.cfg.workers) as ex:
-            return list(ex.map(reported, findings))
+            out = list(ex.map(reported, findings))
+        self.stats["triage"] = tri
+        return out
 
     def run(self, target: str | Path) -> ScanResult:
         root = Path(target).resolve()
         if not root.is_dir():
-            raise FileNotFoundError(f"thư mục cần quét không tồn tại: {root}")
+            raise FileNotFoundError(f"scan target directory does not exist: {root}")
         findings = self.detect(root)
         packs = self.evidence(root, findings)
         if self.cfg.shannon_report:
@@ -269,9 +295,9 @@ class Pipeline:
         strategy = self.strategy
         if self.cfg.verify_paths:
             if self.cfg.language.lower() != "python":
-                self.stats["skipped"]["path_verification"] = "kiểm tra đường đi hiện chỉ hỗ trợ Python"
+                self.stats["skipped"]["path_verification"] = "path verification currently supports Python only"
             elif self.llm is None:
-                self.stats["skipped"]["path_verification"] = "cần LLM để tạo hồ sơ đường đi"
+                self.stats["skipped"]["path_verification"] = "path verification requires an LLM"
             else:
                 if self._trace_surface is None:
                     from .trace import Surface
@@ -285,3 +311,25 @@ class Pipeline:
         self.stats["findings"] = len(items)
         self.stats["kept"] = sum(1 for _, v in items if v.label is not Label.FP)
         return ScanResult(items=items, stats=self.stats)
+
+
+def scan_health(stats: dict) -> dict:
+    """Kết luận lượt quét đủ hay thiếu, dùng chung cho CLI, API và báo cáo.
+
+    `partial` khi có bộ dò không chạy được, hoặc khi đã bật mô hình mà mọi lần gọi triage đều lỗi
+    (khi đó mọi cảnh báo chỉ được giữ lại theo fail-open, chưa hề được lọc).
+    """
+    det = stats.get("detectors") or {"ran": [], "failed": {}}
+    tri = stats.get("triage") or {}
+    reasons = [f"detector {k} failed: {v}" for k, v in (det.get("failed") or {}).items()]
+    uses_model = tri.get("strategy") not in (None, "S0_none")
+    model_cases = int(tri.get("total", 0)) - int(tri.get("rule_decided", 0))
+    errors = int(tri.get("errors", 0))
+    if uses_model and model_cases > 0 and errors >= model_cases:
+        reasons.append(f"all {errors} AI triage call(s) failed; findings were kept unfiltered")
+    elif uses_model and errors:
+        reasons.append(f"{errors}/{model_cases} AI triage call(s) failed; those findings were kept for review")
+    hard = bool(det.get("failed")) or (uses_model and model_cases > 0 and errors >= model_cases)
+    return {"status": "partial" if hard else "complete", "reasons": reasons,
+            "detectors": {"ran": list(det.get("ran") or []), "failed": dict(det.get("failed") or {})},
+            "triage": dict(tri)}

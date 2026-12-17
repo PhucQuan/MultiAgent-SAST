@@ -12,6 +12,8 @@ from dataclasses import asdict, dataclass, field
 from .catalog import NON_TAINT_PARAMS
 from .surface import CallSite, Func, Sink, Surface, _own_nodes
 
+DEFAULT_MAX_HOPS = 4
+
 
 @dataclass
 class Route:
@@ -146,7 +148,7 @@ def _score(r: Route) -> float:
     return base - 0.5 * r.hops - (1.0 if r.weak else 0.0)
 
 
-def generate_routes(surface: Surface, max_hops: int = 4, per_sink: int = 3, public_api: bool = False,
+def generate_routes(surface: Surface, max_hops: int = DEFAULT_MAX_HOPS, per_sink: int = 3, public_api: bool = False,
                     include_unreachable: bool = True) -> list[Route]:
     taint = _Taint(surface)
     best: dict[tuple, list[Route]] = {}

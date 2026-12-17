@@ -28,6 +28,19 @@ Ngày ghi nhận: 14/12/2026. Toàn bộ số liệu dưới đây được ch�
 
 ---
 
+### Đính chính ngày 17/12/2026: số token của Aegis trong Bảng 1
+
+Cột token của `aegis_grounded` ghi 0 là sai do lỗi đo: mỗi lần triage mở một phép đo token riêng và thay mất phép đo của ca benchmark. Lỗi đã được sửa. Chạy lại cùng 20 ca trên mã hiện tại (phần lớn câu trả lời lấy từ bộ nhớ đệm) cho kết quả:
+
+| Seed | Hệ thống | TP | FP | TN | FN | F1 | Token | Lần gọi LLM |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 42 | `aegis_grounded` | 9 | 2 | 8 | 1 | 0.857 | 36,920 | 21 |
+| 42 | `generic_react_agent` | 10 | 1 | 9 | 0 | 0.952 | 50,255 | 65 |
+| 99 | `aegis_grounded` | 9 | 1 | 9 | 1 | 0.900 | 34,022 | 20 |
+| 99 | `generic_react_agent` | 9 | 1 | 9 | 1 | 0.900 | 53,913 | 65 |
+
+Aegis dùng ít hơn khoảng 27–37% token và ít hơn ba lần số lần gọi so với agent ReAct cùng mô hình. F1 của Aegis đổi ở 4 ca so với lần ghi trước, vì mã đã thay đổi từ lần đó (chi tiết và tệp kết quả: `artifacts/aegis_v3/owasp_rerun_20261217/`). Đây là phép đo lại trên mã hiện tại, không phải kết quả giữ kín mới.
+
 ## Bảng 2 — 10 Kho Mã CVE Mở Thật (6 Python + 4 Java, bản `vulnerable` vs `fixed`)
 
 - **Các kho mã thật (không rò rỉ nhãn, kiểm toán mù):**
@@ -43,12 +56,16 @@ Ngày ghi nhận: 14/12/2026. Toàn bộ số liệu dưới đây được ch�
   10. `jenkinsci/git-client-plugin` (`CVE-2019-10392`, Java, CWE-78)
 - **Artifact:** `artifacts/aegis_v3/real_cve_vs_harness/summary.json` (0 lỗi API).
 
-| Hệ thống | Chế độ | Trúng dòng (±30, đúng CWE) | Trúng dòng (±30, mọi CWE) | Trúng tệp (mọi CWE) | `fixed` còn báo (↓ tốt hơn) | TB finding / repo | Tổng thời gian (s) | Tổng Token | Lỗi |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `semgrep` (`1.168.0`) | Kiểm toán mù | 1/10 | 5/10 | 5/10 | 1/10 | 16.7 | 438.6 | 0 | 0 |
-| `generic_react_agent` (`Qwen3.8-27B-FP8`) | Kiểm toán mù | **0/10** | **1/10** | **2/10** | 0/10 | 0.2 | 644.3 | 616,193 | 0 |
-| **`aegis_autonomous` (`Qwen3.8-27B-FP8`)** | **Kiểm toán mù** | **3/10** | **7/10** | **8/10** | **2/10** | 25.9 | 3,533.5 | 947,653 | 0 |
-| `aegis_variant` (tĩnh 0 token) | Có `git diff` vá | **7/10** | **7/10** | **7/10** | 6/10 | 30.1 | **13.9** | **0** | 0 |
+| Hệ thống | Chế độ | Trúng dòng (±30, đúng CWE) | Trúng dòng (±30, mọi CWE) | Trúng tệp (mọi CWE) | `fixed` còn báo, đúng CWE (↓) | `fixed` còn báo, ±30 dòng mọi CWE (↓) | TB finding / repo | Tổng thời gian (s) | Tổng Token | Lỗi |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `semgrep` (`1.168.0`) | Kiểm toán mù | 1/10 | 5/10 | 5/10 | 1/10 | 5/10 | 16.7 | 438.6 | 0 | 0 |
+| `generic_react_agent` (`Qwen3.8-27B-FP8`) | Kiểm toán mù | **0/10** | **1/10** | **2/10** | 0/10 | 0/10 | 0.2 | 644.3 | 616,193 | 0 |
+| **`aegis_autonomous` (`Qwen3.8-27B-FP8`)** | **Kiểm toán mù** | **3/10** | **7/10** | **8/10** | **2/10** | 6/10 | 25.9 | 3,533.5 | ≥947,653 (*) | 0 |
+| `aegis_variant` (tĩnh 0 token) | Có `git diff` vá | **7/10** | **7/10** | **7/10** | 6/10 | 5/10 | 30.1 | **13.9** | **0** | 0 |
+
+(*) Cận dưới: lỗi đo token làm mất phần token tiêu trong các lần triage từng cảnh báo khi chạy tác tử tự trị (đã sửa ngày 17/12/2026, cần đo lại).
+
+**Đọc hai cột bản `fixed` cùng nhau:** cột "đúng CWE" là thước đo chặt; cột "±30 dòng mọi CWE" dùng đúng thước đo rộng của cột trúng dòng bên trái. Theo cùng thước đo rộng, `aegis_autonomous` trúng 7/10 bản lỗi nhưng cũng báo 6/10 bản đã vá (Semgrep 5/10 và 5/10). Vì vậy kết quả này chứng minh khả năng **khoanh vùng**, chưa chứng minh khả năng **phân biệt** bản lỗi với bản vá.
 
 **Phân tích trung thực Bảng 2 (N=10):**
 - **Điểm sáng cốt lõi (Blind Audit trên 10 repo thật, cùng 1 model `Qwen/Qwen3.8-27B-FP8`):**
@@ -71,6 +88,6 @@ Ngày ghi nhận: 14/12/2026. Toàn bộ số liệu dưới đây được ch�
 ## Luận điểm cốt lõi rút ra cho bài EAI RAIDS 2027
 
 > **Tại sao không thể chỉ dùng SAST thuần hoặc ReAct/Codex thuần?**
-> - **SAST thuần (`Semgrep`)** nhanh, 0 token nhưng độ phủ kém trên mã đa tệp và báo nhầm nhiều (OWASP F1 = 0.500; Real CVE = 1/4).
-> - **Coding Agent thuần (`Generic ReAct`, `Codex CLI`)** rất mạnh trên tệp đơn nhỏ (OWASP F1 = 0.941–0.952), nhưng **chi phí token khổng lồ** (~72K token/tệp với Codex CLI `gpt-6.2-sol`) và **dễ lạc trên kho mã thật nhiều tệp** khi không có dẫn đường tĩnh (Generic ReAct đạt 0/4 đúng CWE trên 4 CVE thật).
-> - **Aegis-SAST (lai tĩnh + đồ thị + đa tác tử có căn cứ)** nối được khoảng trống giữa hai thái cực: định vị trúng tệp vá trên **4/4 CVE thật** (2/4 đúng CWE & dòng, 1/1 sạch trước–sau vá trên `plexus-archiver` 135 tệp Java) với chỉ ~5.2 cảnh báo/repo, đồng thời minh bạch mọi giới hạn còn lại (Java single-method slicing, custom-guard variant suppression).
+> - **Semgrep** đạt F1 0,500 trên mẫu OWASP 20 ca, dùng 0 token. Trong kiểm toán mù 10 CVE, Semgrep trúng vùng ±30 dòng kèm đúng CWE ở 1/10 ca.
+> - **Generic ReAct** đạt F1 0,952 trên mẫu OWASP 20 ca và trúng vùng kèm đúng CWE ở 0/10 CVE trong kiểm toán mù. **Codex CLI** đạt F1 0,842 trên toàn bộ 20 ca OWASP, gồm 4 ca hết thời gian chờ.
+> - **Aegis-SAST nhiều tác tử** trúng tệp ở 8/10 CVE, trúng vùng ±30 dòng kèm đúng CWE ở 3/10 CVE và còn báo trên 2/10 bản đã vá. Trung bình 25,9 cảnh báo mỗi kho. Phân tích có diff đạt 7/10 theo tiêu chí trúng vùng kèm đúng CWE và còn báo trên 6/10 bản đã vá.

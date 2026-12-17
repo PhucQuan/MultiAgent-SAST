@@ -167,6 +167,16 @@ export function TeamAccessPage() {
           </p>
         </header>
 
+        {/* Nói thật trạng thái: bảng người dùng và mã truy cập đã lưu, nhưng API chưa cưỡng chế đăng nhập và quyền */}
+        <div
+          role="status"
+          className="rounded border border-[#f79009]/40 bg-[#f79009]/10 px-4 py-3 text-[12.5px] text-foreground"
+        >
+          <strong>Access control is not enforced yet.</strong> Members, roles and API keys are stored and audited, but
+          the API does not require sign-in or check roles on each request. Run this workspace only on a trusted local
+          machine until authentication is enabled.
+        </div>
+
         {/* Underline Tabs */}
         <div className="flex items-center gap-6 border-b border-border text-[13px] font-medium">
           {(

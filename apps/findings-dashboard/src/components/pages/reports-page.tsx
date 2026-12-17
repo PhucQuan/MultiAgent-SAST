@@ -165,7 +165,7 @@ export function ReportsPage({
                             {project.name}
                           </span>
                           {isAutonomous && (
-                            <span className="rounded border border-primary/30 bg-accent px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-primary">
+                            <span className="rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-primary">
                               Agent
                             </span>
                           )}
@@ -206,7 +206,7 @@ export function ReportsPage({
                             isCompleted
                               ? "border-[#079455]/30 bg-[#079455]/10 text-[#079455]"
                               : scan.status === "running" || scan.status === "queued"
-                                ? "border-primary/30 bg-accent text-primary"
+                                ? "border-primary/30 bg-primary/10 text-primary"
                                 : "border-[#d92d20]/30 bg-[#d92d20]/10 text-[#d92d20]"
                           }`}
                         >

@@ -77,8 +77,12 @@ export default function VulnerabilityInvestigationRoute() {
 
   function markFalsePositive() {
     if (!finding?.fingerprint) return;
+    const id = finding.id;
     void syncReviewerDisposition(finding.fingerprint, "false-positive")
-      .then(() => toast.success("Finding marked as false positive"))
+      .then(() => {
+        setFinding((current) => current?.id === id ? { ...current, reviewerDisposition: "false-positive" } : current);
+        toast.success("Finding marked as false positive");
+      })
       .catch((cause: unknown) => {
         toast.error("Unable to update finding", {
           description: cause instanceof Error ? cause.message : "Reviewer disposition sync failed.",

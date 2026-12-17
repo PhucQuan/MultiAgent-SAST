@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from aegis.autonomous.engine import AutonomousOrchestrator  # noqa: E402
+from aegis.eval.provenance import provenance  # noqa: E402
 from aegis.llm.client import OpenAICompatLLM, begin_scope, extract_json  # noqa: E402
 from aegis.variant import VariantEngine  # noqa: E402
 from scripts.run_cve_eval import changed, fam, near  # noqa: E402
@@ -552,14 +553,16 @@ def main() -> int:
             }
 
         results.append(row)
-        (out_dir / "summary.json").write_text(json.dumps({"model": llm.model, "harness": h_key, "cases": results}, ensure_ascii=False, indent=2), encoding="utf-8")
+        (out_dir / "summary.json").write_text(json.dumps({"model": llm.model, "harness": h_key, "cases": results,
+                    "provenance": provenance(model=llm.model, resumed_cases=sorted(existing))}, ensure_ascii=False, indent=2), encoding="utf-8")
 
     systems = ("semgrep", "aegis_autonomous", h_key, "aegis_variant_patch_informed")
     md = [
         f"# Real-World CVE Head-to-Head Evaluation (Model={llm.model}, {len(results)} Real CVEs)",
         "",
-        "| System | Mode | Vuln File (CWE) | Vuln Line (±30, CWE) | Vuln Line (±30, Any CWE) | Vuln File (Any CWE) | Fixed Still Flagged (↓) | Avg Findings | Total Time (s) | Total Tokens | Errors |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| System | Mode | Vuln File (CWE) | Vuln Line (±30, CWE) | Vuln Line (±30, Any CWE) | Vuln File (Any CWE) "
+        "| Fixed Flagged (File, CWE ↓) | Fixed Flagged (±30, Any CWE ↓) | Avg Findings | Total Time (s) | Total Tokens | Errors |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for sys_name in systems:
         mode = "Patch-informed" if "variant" in sys_name else "Blind audit"
@@ -568,13 +571,15 @@ def main() -> int:
         v_line_any = sum(1 for r in results if r["vulnerable"][sys_name].get("line_hit_any_cwe"))
         v_any = sum(1 for r in results if r["vulnerable"][sys_name]["file_hit_any_cwe"])
         f_flag = sum(1 for r in results if r["fixed"][sys_name]["file_hit_cwe"])
+        # cùng thước đo rộng với cột trúng dòng của bản lỗi, để hai vế so được với nhau
+        f_line_any = sum(1 for r in results if r["fixed"][sys_name].get("line_hit_any_cwe"))
         avg_f = sum(r["vulnerable"][sys_name]["total_findings"] for r in results) / max(1, len(results))
         tot_t = sum(r["vulnerable"][sys_name]["elapsed_seconds"] + r["fixed"][sys_name]["elapsed_seconds"] for r in results)
         tot_tok = sum(r["vulnerable"][sys_name]["tokens"] + r["fixed"][sys_name]["tokens"] for r in results)
         errs = sum(1 for r in results for s in ("vulnerable", "fixed") if r[s][sys_name]["error"])
         md.append(
             f"| `{sys_name}` | {mode} | {v_cwe}/{len(results)} | {v_line}/{len(results)} | {v_line_any}/{len(results)} | {v_any}/{len(results)} | "
-            f"{f_flag}/{len(results)} | {avg_f:.1f} | {tot_t:.1f} | {tot_tok} | {errs} |"
+            f"{f_flag}/{len(results)} | {f_line_any}/{len(results)} | {avg_f:.1f} | {tot_t:.1f} | {tot_tok} | {errs} |"
         )
     (out_dir / "summary.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n" + "\n".join(md))

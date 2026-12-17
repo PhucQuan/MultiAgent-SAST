@@ -29,18 +29,29 @@ class Usage:
         self.calls += 1
 
 
-def begin_scope() -> Usage:
-    """Bắt đầu đo usage cho MỘT lần triage trên luồng hiện tại (an toàn khi chạy song song)."""
+def begin_scope(nested: bool = False) -> Usage:
+    """Bắt đầu đo usage trên luồng hiện tại (an toàn khi chạy song song).
+
+    `nested=True` dùng cho phép đo bên trong một phép đo khác (ví dụ mỗi lần triage bên trong một ca benchmark):
+    token vẫn được cộng lên phép đo bên ngoài. Trước đây phép đo bên trong thay thế phép đo bên ngoài,
+    làm bộ chạy benchmark ghi 0 token cho Aegis dù mô hình có được gọi.
+    """
+    parent = getattr(_tls, "scope", None) if nested else None
     _tls.scope = Usage()
+    _tls.scope_parent = getattr(_tls, "scope_parent", {}) if nested else {}
+    if parent is not None:
+        _tls.scope_parent[id(_tls.scope)] = parent
     return _tls.scope
 
 
 def _record(p: int, c: int, hit: bool = False) -> None:
     s = getattr(_tls, "scope", None)
-    if s is not None:
+    parents = getattr(_tls, "scope_parent", {})
+    while s is not None:
         if hit:
             s.cache_hits += 1
         s.add(p, c)
+        s = parents.get(id(s))
 
 
 class LLM(Protocol):
@@ -65,6 +76,18 @@ def extract_json(text: str):
             except json.JSONDecodeError:
                 continue
     return None
+
+
+def with_output_language(system: str) -> str:
+    """Append an output-language rule when AEGIS_OUTPUT_LANGUAGE is set (the web server sets English).
+
+    Unset means the prompt is sent byte-for-byte as before, so benchmark caches and results are unchanged.
+    """
+    lang = os.environ.get("AEGIS_OUTPUT_LANGUAGE", "").strip()
+    if not lang:
+        return system
+    return (f"{system}\n\nWrite every free-text field (reasoning, explanation, summary, thought, notes) in {lang}, "
+            "unless an instruction above says to answer in the user's own language. Keep JSON keys and enum values unchanged.")
 
 
 def estimate_tokens(s: str) -> int:
@@ -159,6 +182,7 @@ class OpenAICompatLLM:
 
     def _chat(self, system: str, user: str, *, temperature: float = 0.0,
               response_format: dict | None = None) -> str:
+        system = with_output_language(system)
         key_data = [self.model, system, user, temperature, self.max_tokens]
         if response_format is not None:
             key_data.append(response_format)
@@ -206,10 +230,10 @@ class OpenAICompatLLM:
                 last = e
                 status = getattr(e, "status_code", None)
                 if isinstance(status, int) and 400 <= status < 500 and status != 429:
-                    raise RuntimeError(f"LLM từ chối yêu cầu: {_safe_error_message(e, getattr(self.client, 'api_key', None))}") from None
+                    raise RuntimeError(f"LLM rejected the request: {_safe_error_message(e, getattr(self.client, 'api_key', None))}") from None
                 if attempt + 1 < self.retries:
                     time.sleep(_retry_delay(e, attempt))
-        raise RuntimeError(f"LLM lỗi sau {self.retries} lần thử: {_safe_error_message(last or RuntimeError('lỗi không xác định'), getattr(self.client, 'api_key', None))}")
+        raise RuntimeError(f"LLM failed after {self.retries} attempts: {_safe_error_message(last or RuntimeError('unknown error'), getattr(self.client, 'api_key', None))}")
 
 
 @dataclass

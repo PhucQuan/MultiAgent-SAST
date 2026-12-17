@@ -1,6 +1,7 @@
 """Máy chủ web v3: API cho bảng điều khiển, trang gọn, chặn đọc tệp ngoài thư mục quét."""
 import time
 from pathlib import Path
+from threading import Event
 
 from fastapi.testclient import TestClient
 
@@ -24,7 +25,7 @@ def _project(tmp_path):
 def _wait(c, sid):
     for _ in range(180):
         j = c.get(f"/api/v1/scan/{sid}/status").json()
-        if j["status"] in ("completed", "failed"):
+        if j["status"] in ("completed", "failed", "cancelled"):
             return j
         time.sleep(1)
     raise AssertionError("quét quá lâu")
@@ -32,7 +33,7 @@ def _wait(c, sid):
 
 def test_pages_and_evaluation(tmp_path, monkeypatch):
     c = _client(tmp_path, monkeypatch)
-    assert "Veritrace" in c.get("/").text
+    assert "Aegis-SAST" in c.get("/").text
     assert c.get("/api/v1/status").json()["engine"] == "aegis-v3"
     ev = c.get("/api/evaluation").json()
     assert ev["rows"][-1]["highlight"]
@@ -53,12 +54,19 @@ def test_dashboard_contract_scan_without_llm(tmp_path, monkeypatch):
     assert "os.system('ls ' + q)" in context["lines"][7]
     assert c.get(f"/api/v1/scan/{job['scan_id']}/export/sarif").json()["version"] == "2.1.0"
     assert c.get(f"/api/v1/scan/{job['scan_id']}/export/markdown").status_code == 200
+    json_report = c.get(f"/api/v1/scan/{job['scan_id']}/export/json")
+    assert json_report.headers["content-disposition"].startswith("attachment")
+    assert json_report.json()["findings"][0]["id"] == res["findings"][0]["id"]
     assert c.post("/api/v1/findings/abc/disposition", json={"disposition": "confirmed"}).json()["ok"]
     view = c.get(f"/api/scans/{job['scan_id']}").json()
     assert view["meta"]["status"] == "done" and view["findings"][0]["snippet"]["code"]
     history = c.get("/api/v1/projects").json()["projects"]
     assert len(history) == 1 and history[0]["id"] == job["project_id"]
     assert history[0]["scans"][0]["scan_id"] == job["scan_id"]
+    assert history[0]["scans"][0]["phase"] == "complete"
+    assert history[0]["scans"][0]["warning_count"] == len(res["summary"]["errors"])
+    assert history[0]["scans"][0]["ai_requested"] is False
+    assert "python" in history[0]["languages"]
     assert c.get(f"/api/v1/projects/{job['project_id']}/scans").json()["scans"][0]["total_findings"] == res["summary"]["total_vulnerabilities"]
 
 
@@ -103,6 +111,8 @@ def test_rejects_bad_input(tmp_path, monkeypatch):
     c = _client(tmp_path, monkeypatch)
     assert c.post("/api/v1/scan", json={"path": str(tmp_path / "nope")}).status_code == 400
     assert c.post("/api/v1/scan", json={"path": str(tmp_path), "strategy": "S9"}).status_code == 400
+    assert c.post("/api/v1/scan", json={"path": str(tmp_path), "config": {"max_analysis_depth": 21}}).status_code == 422
+    assert c.post("/api/v1/scan/snippet", json={"code": "print(1)", "max_analysis_depth": 1.5}).status_code == 422
     assert c.get("/api/v1/scan/..%2f../status").status_code == 404
     assert c.post("/api/v1/findings/x/disposition", json={"disposition": "hack"}).status_code == 400
 
@@ -125,6 +135,36 @@ def test_legacy_report_matches_dashboard_contract():
     assert r["triage_summary"] == {"confirmed": 1, "needs-review": 0, "likely": 0, "suppressed": 1}
     first = r["findings"][0]
     assert first["type"] == "COMMAND_INJECTION" and first["triage_status"] == "confirmed"
+
+
+def test_severity_reflects_reachability_and_rule_category():
+    """Unproven routes are not shown as critical; Semgrep code-quality rules marked ERROR are not high."""
+    from types import SimpleNamespace
+
+    from aegis.detect.sarif import parse_sarif
+    from aegis.ir.models import Finding, Label, Verdict
+    from aegis.trace.routes import Route
+    from aegis.web.legacy_report import build_report
+
+    f = Finding(engine="trace", rule_id="trace.CWE-502", cwe="CWE-502", file="a.py", line=3, message="m", origin="trace")
+    v = Verdict(finding_id=f.id, label=Label.ABSTAIN, confidence=0.0, strategy="S0_none")
+
+    def route(tainted):
+        return Route(cwe="CWE-502", label="x", file="a.py", line=3, api="torch.load", weak=False, flow=tainted,
+                     entry=None, entry_kind=None, tainted=tainted)
+
+    def sev(tainted):
+        return build_report([(f, v)], Path("."), {(f.file, f.line, f.cwe): route(tainted)},
+                            SimpleNamespace(funcs={}), 1.0, 1, {})["findings"][0]["severity"]
+    assert sev(True) == "CRITICAL" and sev(False) == "MEDIUM"
+
+    def sarif(rule_id, tags):
+        return {"runs": [{"tool": {"driver": {"rules": [{"id": rule_id, "properties": {"tags": tags}}]}},
+                          "results": [{"ruleId": rule_id, "level": "error", "message": {"text": "m"},
+                                       "locations": [{"physicalLocation": {"artifactLocation": {"uri": "a.py"}, "region": {"startLine": 1}}}]}]}]}
+
+    assert parse_sarif(sarif("rules.semgrep-oss-full.lang.best-practice.arbitrary-sleep", []), "semgrep")[0].severity == "low"
+    assert parse_sarif(sarif("python.lang.security.audit.eval", ["CWE-95: Eval Injection", "security"]), "semgrep")[0].severity == "high"
 
 
 def test_evidence_source_uses_entry_file_not_sink_file(tmp_path):
@@ -229,7 +269,8 @@ def test_upload_zip_scans_and_streams_log(tmp_path, monkeypatch):
     c = _client(tmp_path, monkeypatch)
     app_py = (_project(tmp_path) / "app.py").read_text(encoding="utf-8")
     data = _zip_bytes({"demo-app/app.py": app_py, "demo-app/node_modules/x/y.js": "1", "demo-app/.git/config": "x"})
-    r = c.post("/api/v1/scan/upload", files={"file": ("demo-app.zip", data, "application/zip")}, data={"strategy": "S0"})
+    r = c.post("/api/v1/scan/upload", files={"file": ("demo-app.zip", data, "application/zip")},
+               data={"strategy": "S0", "max_analysis_depth": "2"})
     assert r.status_code == 200, r.text
     job = r.json()
     done = _wait(c, job["scan_id"])
@@ -239,9 +280,86 @@ def test_upload_zip_scans_and_streams_log(tmp_path, monkeypatch):
     assert all("level" in e for e in done["progress"])
     assert any(e["stage"] == "triage" and e.get("total") == e.get("triaged") for e in done["progress"])
     res = c.get(f"/api/v1/scan/{job['scan_id']}/results").json()
+    assert done["config"]["max_analysis_depth"] == res["workflow_metadata"]["max_analysis_depth"] == 2
     assert any(f["type"] == "COMMAND_INJECTION" and f["file"] == "app.py" for f in res["findings"])
     (proj,) = c.get("/api/v1/projects").json()["projects"]
     assert proj["name"] == "demo-app" and proj["path"] == "Uploaded: demo-app.zip"
+
+
+def test_scan_depth_changes_evidence_and_missing_engines_are_reported(tmp_path, monkeypatch):
+    from aegis.detect.semgrep import BackendUnavailable, SemgrepDetector
+    from aegis.llm.client import OpenAICompatLLM
+
+    def unavailable(self, target):
+        raise BackendUnavailable("Semgrep missing in this test")
+
+    def missing_model(cls, **options):
+        raise KeyError("OPENAI_COMPATIBLE_MODEL")
+
+    monkeypatch.setattr(SemgrepDetector, "run", unavailable)
+    monkeypatch.setattr(OpenAICompatLLM, "from_env", classmethod(missing_model))
+    c = _client(tmp_path, monkeypatch)
+    project = Path(server.ROOT) / "examples" / "cross_file_rce"
+    fingerprint = None
+    for depth in (1, 2):
+        job = c.post("/api/v1/scan", json={"path": str(project), "strategy": "S1",
+                     "config": {"max_analysis_depth": depth}}).json()
+        done = _wait(c, job["scan_id"])
+        assert done["status"] == "completed" and done["finished_at"]
+        result = c.get(f"/api/v1/scan/{job['scan_id']}/results").json()
+        assert result["workflow_metadata"]["max_analysis_depth"] == depth
+        assert result["workflow_metadata"]["scan_fallback"] is True
+        assert result["summary"]["errors"] == ["semgrep: Semgrep missing in this test"]
+        assert result["ai"] == done["result"]["ai"]
+        assert result["ai"]["requested"] and not result["ai"]["enabled"] and result["ai"]["error"]
+        history = c.get(f"/api/v1/projects/{job['project_id']}/scans").json()["scans"]
+        entry = next(item for item in history if item["scan_id"] == job["scan_id"])
+        assert entry["warning_count"] == 2
+        assert entry["max_analysis_depth"] == depth and entry["ai_requested"] is True
+        (finding,) = [f for f in result["findings"] if f["tool"] == "aegis-v3-trace"]
+        assert bool(finding["evidence"]["source"]) == (depth == 2)
+        if fingerprint is None:
+            fingerprint = finding["fingerprint"]
+            response = c.post(f"/api/v1/findings/{fingerprint}/disposition",
+                              json={"disposition": "false_positive", "note": "Reviewed"})
+            assert response.status_code == 200
+        else:
+            assert finding["fingerprint"] == fingerprint
+            assert finding["reviewer_feedback"]["disposition"] == "false_positive"
+            assert finding["reviewer_feedback"]["note"] == "Reviewed"
+            assert finding["triage_status"] == "needs-review"
+
+
+def test_cancel_before_publication_does_not_expose_a_completed_report(tmp_path, monkeypatch):
+    from aegis.detect.semgrep import SemgrepDetector
+
+    c = _client(tmp_path, monkeypatch)
+    monkeypatch.setattr(SemgrepDetector, "run", lambda self, target: [])
+    writing_report, release_report = Event(), Event()
+    attach_source_contexts = server._attach_source_contexts
+
+    def pause_before_publication(report, target):
+        writing_report.set()
+        assert release_report.wait(10)
+        attach_source_contexts(report, target)
+
+    monkeypatch.setattr(server, "_attach_source_contexts", pause_before_publication)
+    sid = c.post("/api/v1/scan", json={"path": str(_project(tmp_path))}).json()["scan_id"]
+    try:
+        assert writing_report.wait(10)
+        cancellation = c.post(f"/api/v1/scan/{sid}/cancel")
+        assert cancellation.status_code == 200 and cancellation.json()["cancel_requested"]
+        (project,) = c.get("/api/v1/projects").json()["projects"]
+        assert project["scans"][0]["cancel_requested"] is True
+    finally:
+        release_report.set()
+    done = _wait(c, sid)
+    assert done["status"] == "cancelled" and done["finished_at"] and done["result"] is None
+    assert done["cancel_requested"] is False
+    assert "complete" not in [event["stage"] for event in done["progress"]]
+    assert c.get(f"/api/v1/scan/{sid}/results").status_code == 409
+    assert c.get(f"/api/v1/scan/{sid}/export/sarif").status_code == 409
+    assert c.get(f"/api/v1/scan/{sid}/export/json").status_code == 409
 
 
 def test_upload_rejects_unsafe_or_invalid_archives(tmp_path, monkeypatch):
@@ -277,6 +395,13 @@ def test_abandoned_running_scan_is_reported_as_interrupted(tmp_path, monkeypatch
     os.utime(path, (old, old))
     got = c.get(f"/api/v1/scan/{job['scan_id']}/status").json()
     assert got["status"] == "failed" and "Interrupted" in got["error"]
+    # Restart case: the job was written a minute ago, but by a previous server process. No 30-minute wait.
+    recent = time.time() - 60
+    os.utime(path, (recent, recent))
+    monkeypatch.setattr(server, "_PROCESS_STARTED", time.time())
+    assert c.get(f"/api/v1/scan/{job['scan_id']}/status").json()["status"] == "failed"
+    monkeypatch.setattr(server, "_PROCESS_STARTED", recent - 60)      # same process wrote it: still running
+    assert c.get(f"/api/v1/scan/{job['scan_id']}/status").json()["status"] == "running"
 
 
 def _chat_scan(c, tmp_path):

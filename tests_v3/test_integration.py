@@ -64,8 +64,11 @@ def test_pipeline_end_to_end_with_reports(tmp_path):
     assert res.stats["findings"] == 1  # dedupe giữa engine
     paths = write_all(res.items, tmp_path / "out")
     sarif = json.loads(Path(paths["sarif"]).read_text(encoding="utf-8"))
-    assert sarif["version"] == "2.1.0" and sarif["runs"][0]["results"][0]["properties"]["aegis"]["verdict"] == "true_positive"
-    assert "Finding được giữ" in Path(paths["md"]).read_text(encoding="utf-8")
+    details = sarif["runs"][0]["results"][0]["properties"]["aegis"]
+    assert sarif["version"] == "2.1.0" and details["verdict"] == "abstain" and details["confidence"] is None
+    report = json.loads(Path(paths["json"]).read_text(encoding="utf-8"))
+    assert report[0]["verdict"]["label"] == "abstain" and report[0]["verdict"]["confidence"] is None
+    assert "needs human review (abstain) **1**" in Path(paths["md"]).read_text(encoding="utf-8")
 
 
 def test_pipeline_combines_route_proposal_s1_and_path_verification(tmp_path):
@@ -117,7 +120,7 @@ def test_pipeline_fail_open_and_fp_suppression_in_sarif(tmp_path):
     f = Finding(file="a.py", line=1)
     v = Verdict(finding_id=f.id, label=Label.FP, reasoning="constant", cited_refs=["a.py:1-3"])
     assert "suppressions" in to_sarif([(f, v)])["runs"][0]["results"][0]
-    assert "loại (FP) **1**" in to_markdown([(f, v)])
+    assert "dropped (FP) **1**" in to_markdown([(f, v)])
 
 
 def test_load_env_last_wins(tmp_path):
@@ -157,7 +160,7 @@ def test_scan_reports_missing_directory_clearly(tmp_path, capsys):
     with pytest.raises(FileNotFoundError):
         Pipeline(NoTriage(), Config(agentgg_playbooks=False), detectors=[FakeDetector()]).run(tmp_path / "khong-co")
     assert main(["scan", str(tmp_path / "khong-co"), "--strategy", "S0"]) == 2
-    assert "không tồn tại" in capsys.readouterr().err
+    assert "does not exist" in capsys.readouterr().err
 
 
 def test_semgrep_empty_output_gives_actionable_error(monkeypatch, tmp_path):
@@ -170,7 +173,7 @@ def test_semgrep_empty_output_gives_actionable_error(monkeypatch, tmp_path):
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(stdout="", stderr="", returncode=2))
     with pytest.raises(sg.BackendUnavailable) as e:
         sg.SemgrepDetector().run(str(tmp_path))
-    assert "mã 2" in str(e.value) and "đường dẫn" in str(e.value)
+    assert "code 2" in str(e.value) and "target path" in str(e.value)
 
 
 def test_pipeline_java_routes_rule_verdicts_and_llm_for_flow(tmp_path):

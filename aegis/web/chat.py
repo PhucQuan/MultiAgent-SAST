@@ -322,7 +322,7 @@ def _result(reply: str, citations: list[dict], suggestions: list[str], lang: str
 
 # ---- chế độ có mô hình ------------------------------------------------------------------------------
 SYSTEM = (
-    "You are Veritrace Copilot, an assistant inside a static application security testing (SAST) tool. "
+    "You are Aegis-SAST Copilot, an assistant inside a static application security testing (SAST) tool. "
     "Answer ONLY from the scan data provided below; if the data does not contain the answer, say so plainly and do not guess. "
     "Cite findings by their reference like [F3]. Be concise and practical, use markdown, and give a short code example when "
     "suggesting a fix. Answer in the same language as the user's question. "

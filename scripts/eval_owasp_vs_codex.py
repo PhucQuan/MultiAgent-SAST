@@ -22,6 +22,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from aegis.eval.provenance import provenance  # noqa: E402
 from aegis.ir.models import Evidence, EvidencePack, Finding, Label  # noqa: E402
 from aegis.llm.client import OpenAICompatLLM, begin_scope, extract_json  # noqa: E402
 from aegis.trace import Surface, generate_routes  # noqa: E402
@@ -384,6 +385,7 @@ def main() -> int:
         for k in keys
     }
     summary = {"total_cases": len(cases), "seed": args.seed, "model": llm.model, "harness": h_key, "methods": methods, "cases": rows}
+    summary["provenance"] = provenance(model=llm.model)
     (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
     md = [

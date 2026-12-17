@@ -36,7 +36,7 @@ function Inline({ text, citations, onCite }: InlineProps): ReactNode {
             type="button"
             onClick={() => onCite(hit)}
             title={`Open ${hit.title} · ${hit.file}:${hit.line ?? "?"}`}
-            className="rounded border border-primary/25 bg-accent px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary hover:bg-primary hover:text-primary-foreground"
+            className="rounded border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary hover:bg-primary hover:text-primary-foreground"
           >
             {inner}
           </button>
@@ -67,7 +67,7 @@ function Inline({ text, citations, onCite }: InlineProps): ReactNode {
           type="button"
           onClick={() => onCite(hit)}
           title={`${hit.title} · ${hit.file}:${hit.line ?? "?"}`}
-          className="mx-0.5 rounded border border-primary/25 bg-accent px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary hover:bg-primary hover:text-primary-foreground"
+          className="mx-0.5 rounded border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary hover:bg-primary hover:text-primary-foreground"
         >
           {cite[1]}
         </button>

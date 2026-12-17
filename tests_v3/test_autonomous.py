@@ -122,6 +122,24 @@ def test_investigator_fail_open_on_garbage(project):
     g, _ = _graph(project)
     out = Investigator(ScriptedLLM(lambda s, u: "không phải json"), project, g).investigate(_item("LOW"))
     assert out["triage_status"] == "needs-review"
+    assert "without returning a verdict" in out["explanation"]       # honest reason, not "could not be parsed"
+
+
+def test_investigator_asks_for_verdict_when_model_keeps_calling_tools(project):
+    """Budget spent but the model still wants a tool: one extra verdict-only call keeps the gathered evidence useful."""
+    from aegis.autonomous.investigator import _FINAL_ONLY
+
+    g, _ = _graph(project)
+
+    def handler(system, user):
+        if _FINAL_ONLY in user:
+            return json.dumps({"action": "final", "label": "true_positive", "confidence": 0.85,
+                               "reasoning": "db reaches os.system", "cited_refs": ["executor.py:3-5"]})
+        return json.dumps({"action": "read_file", "file": "executor.py", "start": 1, "end": 5})
+
+    out = Investigator(ScriptedLLM(handler), project, g).investigate(_item("MEDIUM"))
+    assert out["investigation"]["label"] == "true_positive" and out["explanation"] == "db reaches os.system"
+    assert any("budget_exhausted_without_final" in str(t) for t in out["investigation"]["trace"])
 
 
 def test_orchestrator_end_to_end_with_fake_scan(project, monkeypatch):

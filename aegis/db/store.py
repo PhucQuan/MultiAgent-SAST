@@ -137,6 +137,17 @@ class AegisStore:
             row.updated_at = at
             s.commit()
 
+    def get_dispositions(self, fingerprints: set[str]) -> dict[str, dict]:
+        keys = sorted(fingerprints)
+        dispositions = {}
+        with self._Session() as s:
+            for start in range(0, len(keys), 400):
+                rows = s.scalars(select(ReviewDispositionRow).where(ReviewDispositionRow.fingerprint.in_(keys[start:start + 400])))
+                for row in rows:
+                    dispositions[row.fingerprint] = {"disposition": row.disposition, "note": row.note,
+                                                     "reviewer": row.reviewer, "updated_at": row.updated_at}
+        return dispositions
+
     def save_patch(self, data: dict) -> dict:
         with self._lock, self._Session() as s:
             row = s.get(RemediationPatchRow, data["id"])

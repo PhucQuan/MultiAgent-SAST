@@ -37,6 +37,9 @@ SYSTEM = (
 )
 
 _ACTIONS = {"read_file", "function", "callers", "kg_neighbors", "grep", "search_traces"}
+_FINAL_ONLY = ("Đã hết ngân sách công cụ, không được gọi thêm công cụ nào. Chỉ trả MỘT JSON dạng "
+               '{"action":"final","label":"true_positive|false_positive|abstain","confidence":0-1,"reasoning":"...","cited_refs":["file:a-b"]} '
+               "dựa trên mã đã đọc ở trên; nếu chưa đủ căn cứ thì chọn abstain.")
 _SEV = {"CRITICAL": "critical", "HIGH": "high", "MEDIUM": "medium", "LOW": "low"}
 
 
@@ -199,7 +202,15 @@ class Investigator:
             pack.items.extend(fresh)
             if not fresh:
                 trace.append({"note": "công cụ không trả bằng chứng mới"})
-        label, conf, why, refs = parse_label(data if data.get("action") == "final" or "label" in data else None)
+        if data.get("action") != "final" and "label" not in data:
+            # The model asked for another tool after the budget ran out. Ask once more for the verdict alone,
+            # instead of throwing away everything this investigation gathered.
+            trace.append({"note": "budget_exhausted_without_final: asked once more for a verdict"})
+            data = ask_json(self.llm, SYSTEM, user + "\n\n" + _FINAL_ONLY) or {}
+        final = data if data.get("action") == "final" or "label" in data else None
+        label, conf, why, refs = parse_label(final)
+        if final is None:
+            why = "The investigation used its whole tool budget without returning a verdict; kept for manual review."
         v = Verdict(finding_id=f.id, label=label, confidence=conf, reasoning=why, cited_refs=refs,
                     strategy="agent_investigator", transcript=trace)
         v.extra_refs = sorted(pack.refs())

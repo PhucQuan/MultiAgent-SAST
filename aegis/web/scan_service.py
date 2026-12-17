@@ -16,6 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..detect.polyglot import is_test_path, profile_repository, scan_polyglot
+from ..trace.routes import DEFAULT_MAX_HOPS
 from .legacy_report import build_report
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,14 +82,14 @@ def run_scan(
     workers: int | None = None,
     language: str | None = None,
     include_tests: bool = False,
+    max_analysis_depth: int = DEFAULT_MAX_HOPS,
 ) -> dict:
     """Run polyglot static detection + evidence-grounded AI triage on a target directory."""
     from ..cli import make_strategies
     from ..ir.models import Label, Verdict
     from ..llm.client import OpenAICompatLLM
-    from ..pipeline import Config, Pipeline
+    from ..pipeline import Config, Pipeline, scan_health
     from ..report import to_markdown
-    from ..trace import generate_routes
 
     def say(stage: str, message: str, level: str = "info", **extra) -> None:
         if progress is not None:
@@ -119,8 +120,17 @@ def run_scan(
         f"Triage: {'Evidence-Grounded AI (S1, parallel x' + str(effective_workers) + ')' if enable_ai else 'Static Only (S0)'}.",
     )
 
+    ai_requested = enable_ai
+    ai_error = None
+    llm = None
+    if ai_requested:
+        try:
+            llm = OpenAICompatLLM.from_env(max_tokens=8192)
+        except KeyError:
+            ai_error = "AI is not configured. The scan will continue with static analysis."
+            say("triage", ai_error, level="warning")
+    enable_ai = llm is not None
     strategy = "S1" if enable_ai else "S0"
-    llm = OpenAICompatLLM.from_env(max_tokens=8192) if enable_ai else None
     primary_cfg, extra_cfgs = _select_semgrep_configs(lang_profile, req_lang)
     has_deep_lang = lang_profile.get("python", 0) > 0 or lang_profile.get("java", 0) > 0
     cfg = Config(
@@ -129,16 +139,24 @@ def run_scan(
         mode="product",
         workers=max(1, effective_workers),
         language=deep_lang,
+        max_analysis_depth=max_analysis_depth,
         trace_routes=req_lang in {"auto", "all", "python", "java"} and (has_deep_lang or req_lang in {"python", "java"}),
     )
     pipe = Pipeline(make_strategies([strategy], llm, target, 0.8)[0], cfg, llm=llm)
 
     # 1. Run Semgrep AST + Taint rules across ALL detected languages (+ Call-Graph Taint for Python/Java)
     findings = []
+    engines = ["polyglot"]
     if lang_profile or req_lang not in {"auto", "all"}:
         active_pack_count = 1 + len(extra_cfgs)
         say("detect", f"Running Semgrep AST & taint analysis ({active_pack_count} rule pack(s): {profile_str})...")
         findings.extend(pipe.detect(target))
+        if "semgrep" not in pipe.stats["skipped"]:
+            engines.insert(0, "semgrep")
+        if "trace_routes" in pipe.stats:
+            engines.append("trace-routes")
+    for engine, reason in pipe.stats["skipped"].items():
+        say("detect", f"{engine}: {reason}", level="warning")
 
     # 2. Run complementary Polyglot Secrets + IaC fallback detector
     say("detect", "Running complementary Polyglot Secrets & IaC scanner...")
@@ -176,7 +194,8 @@ def run_scan(
         say(
             "detect",
             f"Call graph: {trace['files']} files, {trace['resolved_calls']} resolved calls, "
-            f"{trace.get('unresolved_calls', 0)} unresolved. Route candidates: {trace['candidates']}.",
+            f"{trace.get('unresolved_calls', 0)} unresolved. Route candidates: {trace['candidates']} "
+            f"(maximum {trace['max_hops']} calls).",
         )
     for cwe, n in Counter(f.cwe or "unknown" for f in merged).most_common(6):
         say("detect", f"  {cwe}: {n}", level="debug")
@@ -253,13 +272,18 @@ def run_scan(
     )
 
     surface = pipe._trace_surface
-    routes = {}
-    if surface is not None:
-        for r in generate_routes(surface):
-            routes.setdefault((r.file.replace("\\", "/"), r.line, r.cwe), r)
+    routes = dict(pipe._python_routes)
     for r in pipe._java_routes.values():
         routes.setdefault((r.file.replace("\\", "/"), r.line, r.cwe), r)
 
+    pipe.stats.update(engines=engines, rule_profile=Path(primary_cfg).stem)
+    health = scan_health(pipe.stats)
+    if ai_error:
+        health["reasons"].insert(0, ai_error)
+    if overflow:
+        health["reasons"].append(f"{len(overflow)} lower-priority finding(s) exceeded the AI budget and were kept for manual review")
+    for r in health["reasons"]:
+        say("triage", r, level="warning")
     report = build_report(items, target, routes, surface, time.time() - started, all_files, pipe.stats)
     return {
         "report": report,
@@ -267,4 +291,6 @@ def run_scan(
         "markdown": to_markdown(items, title=f"Aegis Security Audit: {target.name}"),
         "files": all_files,
         "languages": lang_profile,
+        "ai": {"requested": ai_requested, "enabled": enable_ai, "error": ai_error},
+        "health": health,
     }

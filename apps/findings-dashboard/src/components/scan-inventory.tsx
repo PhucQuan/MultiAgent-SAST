@@ -71,11 +71,11 @@ export function ScanInventory({
         <div className="flex items-center gap-2">
           <FolderGit2 className="h-4 w-4 text-slate-700 dark:text-slate-300" />
           <span className="truncate text-[12.5px] font-bold text-slate-900 dark:text-slate-100">
-            {activeReport?.shortName || "Chưa có lượt quét"}
+            {activeReport?.shortName || "No scans yet"}
           </span>
         </div>
         <p className="mt-1 text-[11px] text-slate-500">
-          {activeReport?.target || "Bấm New scan để quét một thư mục"}
+          {activeReport?.target || "Click New scan to scan a folder"}
         </p>
       </div>
 

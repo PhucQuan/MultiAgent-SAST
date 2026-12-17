@@ -203,7 +203,7 @@ class AutonomousOrchestrator:
 
                 self._llm = OpenAICompatLLM.from_env(max_tokens=4096)
             except Exception as e:  # noqa: BLE001
-                self._emit("planner", "llm_unavailable", f"Không khởi tạo được LLM ({type(e).__name__}); dùng luật mặc định.", level="warning")
+                self._emit("planner", "llm_unavailable", f"Could not initialise the LLM ({type(e).__name__}); falling back to default rules.", level="warning")
                 self.enable_ai = False
         return self._llm if self.enable_ai else None
 
@@ -450,7 +450,7 @@ class AutonomousOrchestrator:
                     cve_notes += 1
                 except McpError as exc:
                     self.graph.add_fact("cve_research_error", f"MCP lookup `{package}` failed safely: {exc}")
-        lookup = f"; MCP CVE lookups={cve_notes}" if mcp_url else "; MCP CVE lookup disabled (AEGIS_MCP_URL chưa cấu hình)"
+        lookup = f"; MCP CVE lookups={cve_notes}" if mcp_url else "; MCP CVE lookup disabled (AEGIS_MCP_URL not configured)"
         intent.result_summary = f"Inspected {len(manifests)} dependency manifest(s); recorded {risky_deps} advisory note(s){lookup}."
         self._emit_tool("worker", "sca.inspect_manifests", skill="insecure-defaults", args={"manifests": manifests[:10]},
                         output=intent.result_summary, duration_ms=int((time.time() - t0) * 1000),
@@ -581,21 +581,21 @@ class AutonomousOrchestrator:
             src = "investigator" if f and f.get("investigation") else "static_trace"
             if f is None:
                 if e.attrs.get("tainted"):
-                    led.record(entry.label, cwe, "needs_follow_up", f"Dữ liệu từ điểm vào có thể tới {where} nhưng chưa có cảnh báo tương ứng.", "static_trace")
+                    led.record(entry.label, cwe, "needs_follow_up", f"Entry-point data may reach {where}, but no matching finding exists yet.", "static_trace")
                 else:
-                    led.record(entry.label, cwe, "no_issue_found", f"Phân tích taint không chứng minh dữ liệu tới {where} ({e.attrs.get('hops')} bước); giới hạn: danh mục sink và độ sâu 4.", "static_trace")
+                    led.record(entry.label, cwe, "no_issue_found", f"Taint analysis did not show data reaching {where} ({e.attrs.get('hops')} hops); limits: sink catalogue and depth 4.", "static_trace")
                 continue
             status = f.get("triage_status")
             if status in ("confirmed", "likely"):
-                led.record(entry.label, cwe, "reported", f"Cảnh báo {f.get('id')} tại {where}, trạng thái {status}.", src)
+                led.record(entry.label, cwe, "reported", f"Finding {f.get('id')} at {where}, status {status}.", src)
             elif status == "suppressed":
-                led.record(entry.label, cwe, "ruled_out", (f.get("explanation") or "Đã loại với trích dẫn hợp lệ.")[:240], src)
+                led.record(entry.label, cwe, "ruled_out", (f.get("explanation") or "Ruled out with a valid citation.")[:240], src)
             else:
-                led.record(entry.label, cwe, "needs_follow_up", f"Cảnh báo {f.get('id')} tại {where} chưa có kết luận (abstain hoặc ngoài ngân sách AI).", src)
+                led.record(entry.label, cwe, "needs_follow_up", f"Finding {f.get('id')} at {where} has no verdict yet (abstain or outside the AI budget).", src)
         for n in self.graph.entry_points():
             if n.id not in with_route:
                 led.record(n.label, "TAINT", "no_issue_found",
-                           "Không có điểm nguy hiểm nào trong danh mục tới được trong 4 bước gọi; điều này không loại trừ lỗi logic hay lời gọi động.", "static_trace")
+                           "No catalogued sink is reachable within 4 call hops; this does not rule out logic bugs or dynamic calls.", "static_trace")
         g4 = self._goal("G4")
         if g4:
             c = led.counts()

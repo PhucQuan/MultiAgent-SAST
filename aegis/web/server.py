@@ -17,16 +17,19 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import SQLAlchemyError
 
 from ..db import AegisStore
 from ..detect.polyglot import EXT_TO_LANG, SUPPORTED_LANGUAGES
 from ..ir.models import Label
+from ..trace.routes import DEFAULT_MAX_HOPS
 from ..workdir import configured
 
 _CONCRETE_LANGUAGES = sorted(lang for lang in SUPPORTED_LANGUAGES if lang not in {"auto", "all"})
@@ -61,14 +64,14 @@ def _normalize_language(raw: str | None) -> str | None:
 STATIC = Path(__file__).parent / "static"
 DATA = Path(__file__).parent / "data"
 ROOT = Path(__file__).resolve().parents[2]
-STRATEGIES = {"S0": "Không lọc (như SAST truyền thống)",
-              "S1": "Lọc có bằng chứng bằng mô hình (khuyến nghị)"}
+STRATEGIES = {"S0": "No filtering (traditional SAST)",
+              "S1": "Evidence-grounded model triage (recommended)"}
 
-app = FastAPI(title="Veritrace", version="3.0", docs_url="/api/docs", redoc_url=None)
+app = FastAPI(title="Aegis-SAST", version="3.0", docs_url="/api/docs", redoc_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=os.environ.get(
     "AEGIS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3100,http://127.0.0.1:3100").split(","),
     allow_methods=["*"], allow_headers=["*"])
-_LOCK = threading.Lock()
+_LOCK = threading.RLock()
 _ACTIVE: set[str] = set()          # lượt quét đang chạy trong tiến trình này
 _CANCELLED: set[str] = set()       # lượt quét được yêu cầu hủy
 _AUTO_RUNS: dict[str, dict] = {}   # phiên Multi-Agent tự trị (ARTEN architecture)
@@ -77,6 +80,7 @@ _AUTO_ORCH: dict[str, object] = {}  # bộ điều phối còn giữ trong bộ 
 _FIX_JOBS: dict[str, dict] = {}    # tác vụ AI Auto-Fix toàn bộ lỗi chạy nền song song
 _DB_CACHE: dict[str, AegisStore] = {}
 _STALE_SECONDS = 1800
+_PROCESS_STARTED = time.time()   # a queued/running job last written before this process started was interrupted
 _UPLOAD_TTL_SECONDS = 86400
 
 
@@ -113,7 +117,7 @@ def _cleanup_stale_uploads() -> None:
 
 def _dir(sid: str) -> Path:
     if not sid.replace("_", "").replace("-", "").isalnum():
-        raise HTTPException(404, "không có lượt quét này")
+        raise HTTPException(404, "scan not found")
     return _store() / sid
 
 
@@ -125,7 +129,8 @@ def _load(path: Path) -> dict:
                 job = json.loads(path.read_text(encoding="utf-8"))
                 mtime = path.stat().st_mtime
             if (isinstance(job, dict) and job.get("status") in ("queued", "running")
-                    and job.get("scan_id", path.parent.name) not in _ACTIVE and time.time() - mtime > _STALE_SECONDS):
+                    and job.get("scan_id", path.parent.name) not in _ACTIVE
+                    and (mtime < _PROCESS_STARTED or time.time() - mtime > _STALE_SECONDS)):
                 # lượt quét bị bỏ dở khi dịch vụ tắt hoặc khởi động lại: không để hiện "đang quét" mãi
                 job["status"], job["error"] = "failed", "Interrupted: the scan service stopped while this scan was running."
             return job
@@ -139,7 +144,7 @@ def _load(path: Path) -> dict:
 def _read(sid: str) -> dict:
     p = _dir(sid) / "job.json"
     if not p.is_file():
-        raise HTTPException(404, "không có lượt quét này")
+        raise HTTPException(404, "scan not found")
     return _load(p)
 
 
@@ -173,18 +178,27 @@ def _project_id(target: str | Path) -> str:
     return f"project_{digest}"
 
 
+def _finding_fingerprint(project_id: str, finding: dict) -> str:
+    identity = [project_id, str(finding.get("file") or "").replace("\\", "/"),
+                finding.get("line"), finding.get("rule_id") or finding.get("type")]
+    return hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
 def _start(target: Path, enable_ai: bool, language: str | None = None, *, name: str | None = None,
-           project_key: str | None = None, source: str | None = None, events: list[dict] | None = None) -> dict:
+           project_key: str | None = None, source: str | None = None, events: list[dict] | None = None,
+           max_analysis_depth: int = DEFAULT_MAX_HOPS, git_branch: str | None = None) -> dict:
     """Xếp hàng một lượt quét. name/project_key/source dùng cho mã nguồn tải lên (tên dự án theo tên tệp zip)."""
     label = name or target.name
     sid = f"{''.join(c if c.isalnum() else '_' for c in label)}_{int(time.time())}_{uuid.uuid4().hex[:6]}"
     pid = ("project_" + hashlib.sha256(project_key.encode("utf-8")).hexdigest()[:24]) if project_key else _project_id(target)
     job = {"scan_id": sid, "status": "queued", "started_at": _now(), "finished_at": None, "target": str(target),
            "project_id": pid, "project_name": label, "source": source, "enable_ai": enable_ai, "language": language,
+           "git_branch": git_branch,
            "progress": [*(events or []), {"stage": "queued", "message": "Scan queued.", "level": "info", "timestamp": _now()}],
-           "result": None, "error": None}
-    _write(sid, job)
-    _ACTIVE.add(sid)
+           "result": None, "error": None, "config": {"max_analysis_depth": max_analysis_depth}}
+    with _LOCK:
+        _write(sid, job)
+        _ACTIVE.add(sid)
     threading.Thread(target=_run, args=(sid, target, enable_ai, language), daemon=True).start()
     return job
 
@@ -194,55 +208,78 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
     from .scan_service import run_scan
 
     job = _read(sid)
-    job["status"] = "running"
-    _write(sid, job)
-
     def progress(stage: str, message: str, level: str = "info", **extra) -> None:
-        if sid in _CANCELLED:
-            raise InterruptedError("Scan cancelled by user.")
-        job["progress"].append({"stage": stage, "message": message, "level": level, "timestamp": _now(), **extra})
-        try:
-            _write(sid, job)
-        except OSError:      # mất một dòng nhật ký còn hơn làm chết cả lượt quét
-            pass
+        with _LOCK:
+            if sid in _CANCELLED:
+                raise InterruptedError("Scan cancelled by user.")
+            job["progress"].append({"stage": stage, "message": message, "level": level, "timestamp": _now(), **extra})
+            try:
+                _write(sid, job)
+            except OSError:      # mất một dòng nhật ký còn hơn làm chết cả lượt quét
+                pass
 
     try:
+        with _LOCK:
+            if sid in _CANCELLED:
+                raise InterruptedError("Scan cancelled by user.")
+            job["status"] = "running"
+            _write(sid, job)
         _cleanup_stale_uploads()
-        res = run_scan(target, enable_ai, progress, language=language)
+        depth = (job.get("config") or {}).get("max_analysis_depth", DEFAULT_MAX_HOPS)
+        res = run_scan(target, enable_ai, progress, language=language, max_analysis_depth=depth)
         if sid in _CANCELLED:
             raise InterruptedError("Scan cancelled by user.")
         report, items = res["report"], res["items"]
+        for finding in report["findings"]:
+            finding.setdefault("fingerprint", _finding_fingerprint(job["project_id"], finding))
         _attach_source_contexts(report, target)
         d = _dir(sid)
         summary = dict(report["summary"])
-        (d / "aegis.sarif").write_text(json.dumps(to_sarif(items), ensure_ascii=False, indent=1), encoding="utf-8")
+        health = res.get("health") or {"status": "complete", "reasons": []}
+        report.setdefault("workflow_summary", {})["scan_health"] = health
+        (d / "aegis.sarif").write_text(json.dumps(to_sarif(items, health), ensure_ascii=False, indent=1), encoding="utf-8")
         (d / "aegis-report.md").write_text(res["markdown"], encoding="utf-8")
         (d / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
         kept = sum(1 for _, v in items if v.label is not Label.FP)
         job["result"] = {"summary": summary, "insights": _compute_insights(report),
-                         "ai": {"requested": enable_ai, "enabled": enable_ai, "error": None},
+                         "ai": res["ai"],
+                         "health": health,
+                         "languages": sorted(res.get("languages") or {}),
                          "workflow_metadata": report["workflow_summary"],
                          "counts": {"total": len(items), "kept": kept, "dropped": len(items) - kept,
                                     "traditional_alerts": sum(1 for f, _ in items if f.engine == "semgrep")}}
         job["status"] = "completed"
-        progress("complete", f"Done: {len(items)} finding(s), {kept} kept, {len(items) - kept} dismissed. "
-                             f"Reports written (SARIF, Markdown, JSON).", level="success")
-    except InterruptedError:
-        job["status"], job["error"] = "cancelled", "Scan cancelled by user."
-        job["progress"].append({"stage": "error", "message": "Scan cancelled by user.", "level": "warning", "timestamp": _now()})
+        job["progress"].append({"stage": "complete", "level": "warning" if health["status"] == "partial" else "success",
+                                "timestamp": _now(),
+                                "message": f"Done: {len(items)} finding(s), {kept} kept, {len(items) - kept} dismissed. "
+                                           "Reports written (SARIF, Markdown, JSON)."
+                                           + (" PARTIAL SCAN: results are incomplete." if health["status"] == "partial" else "")})
+    except InterruptedError as e:
+        job["status"], job["error"] = "cancelled", str(e)
     except Exception as e:  # noqa: BLE001 - lỗi nào cũng phải hiện ra cho người dùng, không để treo trạng thái
         job["status"], job["error"] = "failed", str(e)[:500]
         job["progress"].append({"stage": "error", "message": f"Scan failed: {e}", "level": "error", "timestamp": _now()})
-    job["finished_at"] = _now()
-    _write(sid, job)
-    _ACTIVE.discard(sid)
-    _CANCELLED.discard(sid)
+    with _LOCK:
+        if sid in _CANCELLED or job["status"] == "cancelled":
+            job["status"], job["error"], job["result"] = "cancelled", "Scan cancelled by user.", None
+            job["progress"] = [event for event in job["progress"] if event["stage"] != "complete"]
+            job["progress"].append({"stage": "error", "message": job["error"], "level": "warning", "timestamp": _now()})
+        job["finished_at"] = _now()
+        try:
+            _write(sid, job)
+        finally:
+            _ACTIVE.discard(sid)
+            _CANCELLED.discard(sid)
 
 
 # ---- API cho bảng điều khiển -------------------------------------------------------------------
+AnalysisDepth = Annotated[int, Field(ge=1, le=20)]
+
+
 class ScanConfig(BaseModel):
     enable_ai_verification: bool | None = None
     language: str | None = None          # python hoặc java; bỏ trống thì tự nhận theo số tệp nguồn
+    max_analysis_depth: AnalysisDepth = DEFAULT_MAX_HOPS
 
 
 class ScanRequest(BaseModel):
@@ -263,17 +300,19 @@ def _requested_language(req: ScanRequest) -> str | None:
 def _target(req: ScanRequest) -> Path:
     raw = req.path or req.target or req.repo_path
     if not raw:
-        raise HTTPException(400, "Thiếu đường dẫn thư mục cần quét")
+        raise HTTPException(400, "Missing the directory path to scan")
     p = Path(raw).expanduser()
     p = (p if p.is_absolute() else ROOT / p).resolve()
     if not p.is_dir():
-        raise HTTPException(400, f"Không tìm thấy thư mục: {raw}")
+        raise HTTPException(400, f"Directory not found: {raw}")
     return p
 
 
 def _job_view(job: dict) -> dict:
     view = {k: job[k] for k in ("scan_id", "status", "started_at", "finished_at", "progress", "result", "error")}
     view["project_id"] = job.get("project_id") or _project_id(job["target"])
+    view["config"] = job.get("config") or {}
+    view["cancel_requested"] = job["scan_id"] in _CANCELLED and view["status"] in ("queued", "running")
     return view
 
 
@@ -339,6 +378,8 @@ def _scan_history_item(job: dict) -> dict:
     result = job.get("result") or {}
     summary = result.get("summary") or {}
     counts = result.get("counts") or {}
+    last_event = (job.get("progress") or [{}])[-1]
+    status = job.get("status", "failed")
     return {
         "by_triage": (result.get("workflow_metadata") or {}).get("triage_summary", {}),
         "insights": _insights_of(job),
@@ -346,7 +387,15 @@ def _scan_history_item(job: dict) -> dict:
         "project_id": job.get("project_id") or _project_id(job["target"]),
         "started_at": job.get("started_at"),
         "finished_at": job.get("finished_at"),
-        "status": job.get("status", "failed"),
+        "status": status,
+        "phase": last_event.get("stage"),
+        "last_event_at": last_event.get("timestamp"),
+        "cancel_requested": job["scan_id"] in _CANCELLED and status in ("queued", "running"),
+        "warning_count": len(summary.get("errors") or []) + int(bool((result.get("ai") or {}).get("error"))),
+        "language": job.get("language"),
+        "git_branch": job.get("git_branch"),
+        "max_analysis_depth": (job.get("config") or {}).get("max_analysis_depth"),
+        "ai_requested": job.get("enable_ai"),
         "files_scanned": summary.get("files_scanned"),
         "total_findings": summary.get("total_vulnerabilities", counts.get("kept")),
         "by_severity": summary.get("by_severity", {}),
@@ -373,15 +422,11 @@ def _project_history() -> list[dict]:
             project["created_at"] = started_at
         if started_at and (not project["last_scanned_at"] or started_at > project["last_scanned_at"]):
             project["last_scanned_at"] = started_at
-        project["scans"].append(_scan_history_item(job))
-
-        report_path = _dir(job["scan_id"]) / "report.json"
-        if report_path.is_file():
-            report = json.loads(report_path.read_text(encoding="utf-8"))
-            for finding in report.get("findings", []):
-                language = finding.get("language")
-                if isinstance(language, str) and language and language not in project["languages"]:
-                    project["languages"].append(language)
+        scan = _scan_history_item(job)
+        project["scans"].append(scan)
+        result = job.get("result") or {}
+        languages = result.get("languages") or (scan["insights"] or {}).get("languages", {})
+        project["languages"] = sorted(set(project["languages"]).union(languages))
 
     for project in projects.values():
         project["scans"].sort(key=lambda scan: scan.get("started_at") or "", reverse=True)
@@ -406,10 +451,11 @@ def status():
 @app.post("/api/v1/scan")
 def start_scan(req: ScanRequest):
     if req.strategy is not None and req.strategy not in STRATEGIES:
-        raise HTTPException(400, "Chiến lược không hợp lệ")
+        raise HTTPException(400, "Invalid strategy")
     enable_ai = req.strategy == "S1" if req.strategy else bool(req.config and req.config.enable_ai_verification)
     language = _requested_language(req)
-    return JSONResponse(_job_view(_start(_target(req), enable_ai, language)))
+    depth = req.config.max_analysis_depth if req.config else DEFAULT_MAX_HOPS
+    return JSONResponse(_job_view(_start(_target(req), enable_ai, language, max_analysis_depth=depth)))
 
 
 _UPLOADS = "_uploads"
@@ -417,7 +463,8 @@ _UPLOADS = "_uploads"
 
 @app.post("/api/v1/scan/upload")
 def start_upload_scan(file: UploadFile = File(...), strategy: str | None = Form(None),
-                      language: str | None = Form(None)):
+                      language: str | None = Form(None),
+                      max_analysis_depth: int = Form(DEFAULT_MAX_HOPS, ge=1, le=20)):
     """Quét mã nguồn tải lên dưới dạng zip: lưu, giải nén an toàn rồi xếp hàng như một lượt quét thường."""
     from .upload import MAX_ZIP_BYTES, UploadError, extract_zip
 
@@ -453,7 +500,8 @@ def start_upload_scan(file: UploadFile = File(...), strategy: str | None = Form(
     ]
     enable_ai = strategy == "S1"
     job = _start(res.root, enable_ai, lang, name=stem,
-                 project_key=f"upload:{stem.lower()}", source=f"Uploaded: {name}", events=events)
+                 project_key=f"upload:{stem.lower()}", source=f"Uploaded: {name}", events=events,
+                 max_analysis_depth=max_analysis_depth)
     return JSONResponse(_job_view(job))
 
 
@@ -467,6 +515,7 @@ class SnippetScanRequest(BaseModel):
     language: str | None = None
     strategy: str | None = None
     enable_ai_verification: bool | None = None
+    max_analysis_depth: AnalysisDepth = DEFAULT_MAX_HOPS
 
 
 @app.post("/api/v1/scan/snippet")
@@ -520,6 +569,7 @@ def start_snippet_scan(req: SnippetScanRequest):
         project_key=f"snippet:{project_label.lower()}",
         source=f"Snippet: {safe_name}",
         events=events,
+        max_analysis_depth=req.max_analysis_depth,
     )
     return JSONResponse(_job_view(job))
 
@@ -530,6 +580,7 @@ class GitScanRequest(BaseModel):
     language: str | None = None
     strategy: str | None = None
     enable_ai_verification: bool | None = None
+    max_analysis_depth: AnalysisDepth = DEFAULT_MAX_HOPS
 
 
 def _validate_git_url(raw_url: str) -> tuple[str, str]:
@@ -603,6 +654,8 @@ def start_git_scan(req: GitScanRequest):
         project_key=f"git:{url.lower()}",
         source=url,
         events=events,
+        max_analysis_depth=req.max_analysis_depth,
+        git_branch=branch or None,
     )
     return JSONResponse(_job_view(job))
 
@@ -662,10 +715,10 @@ def get_project(project_id: str):
     if not project_id.startswith("project_") or len(project_id) != 32 or any(
         char not in "0123456789abcdef" for char in project_id[8:]
     ):
-        raise HTTPException(404, "không có dự án này")
+        raise HTTPException(404, "project not found")
     project = next((item for item in _project_history() if item["id"] == project_id), None)
     if project is None:
-        raise HTTPException(404, "không có dự án này")
+        raise HTTPException(404, "project not found")
     return project
 
 
@@ -707,16 +760,18 @@ def delete_project(project_id: str):
 
 @app.post("/api/v1/scan/{sid}/cancel")
 def cancel_scan(sid: str):
-    job = _read(sid)
-    if job.get("status") not in ("queued", "running"):
+    with _LOCK:
+        job = _read(sid)
+        if job.get("status") not in ("queued", "running"):
+            return JSONResponse(_job_view(job))
+        if sid in _ACTIVE:
+            _CANCELLED.add(sid)
+        else:
+            job["status"] = "cancelled"
+            job["error"] = "Scan cancelled by user."
+            job["finished_at"] = _now()
+            _write(sid, job)
         return JSONResponse(_job_view(job))
-    _CANCELLED.add(sid)
-    if sid not in _ACTIVE:
-        job["status"] = "cancelled"
-        job["error"] = "Scan cancelled by user."
-        job["finished_at"] = _now()
-        _write(sid, job)
-    return JSONResponse(_job_view(job))
 
 
 @app.get("/api/v1/scan/{sid}/stream")
@@ -727,14 +782,18 @@ def stream_scan(sid: str):
     def event_stream():
         last_len = -1
         last_status = None
+        last_cancel_requested = False
         while True:
             job = _read(sid)
             status = job.get("status")
             progress = job.get("progress") or []
-            if len(progress) != last_len or status != last_status:
+            view = _job_view(job)
+            cancel_requested = view["cancel_requested"]
+            if len(progress) != last_len or status != last_status or cancel_requested != last_cancel_requested:
                 last_len = len(progress)
                 last_status = status
-                payload = json.dumps(_job_view(job), ensure_ascii=False)
+                last_cancel_requested = cancel_requested
+                payload = json.dumps(view, ensure_ascii=False)
                 yield f"event: status\ndata: {payload}\n\n"
             if status in ("completed", "failed", "cancelled"):
                 break
@@ -756,22 +815,37 @@ def scan_status(sid: str):
 def scan_results(sid: str):
     job = _read(sid)
     if job["status"] != "completed":
-        raise HTTPException(409, "Lượt quét chưa xong")
+        raise HTTPException(409, "Scan has not finished")
     report = json.loads((_dir(sid) / "report.json").read_text(encoding="utf-8"))
-    return {"scan_id": sid, "project_id": job.get("project_id") or _project_id(job["target"]),
+    pid = job.get("project_id") or _project_id(job["target"])
+    findings = report["findings"]
+    for finding in findings:
+        finding["fingerprint"] = finding.get("fingerprint") or _finding_fingerprint(pid, finding)
+    try:
+        dispositions = _db().get_dispositions({f["fingerprint"][:200] for f in findings}) if findings else {}
+    except SQLAlchemyError:
+        dispositions = {}
+        report["summary"].setdefault("errors", []).append("Reviewer feedback is temporarily unavailable.")
+    for finding in findings:
+        feedback = dispositions.get(finding["fingerprint"][:200])
+        if feedback:
+            finding["reviewer_feedback"] = feedback
+    return {"scan_id": sid, "project_id": pid,
             "project_name": job.get("project_name") or Path(job["target"]).name,
             "started_at": job.get("started_at"), "finished_at": job.get("finished_at"),
-            "summary": report["summary"], "findings": report["findings"], "evidence_bundles": [],
+            "summary": report["summary"], "findings": findings, "evidence_bundles": [],
             "triage_records": [], "repo_profile": {"target": job["target"], "timestamp": job["finished_at"]},
             "workflow_metadata": report["workflow_summary"],
-            "ai": {"requested": job["enable_ai"], "enabled": job["enable_ai"], "error": None}}
+            "ai": (job.get("result") or {}).get("ai",
+                   {"requested": job["enable_ai"], "enabled": job["enable_ai"], "error": None})}
 
 
 def _file(sid: str, name: str, media: str):
-    _read(sid)
+    if _read(sid)["status"] != "completed":
+        raise HTTPException(409, "Scan has not completed")
     p = _dir(sid) / name
     if not p.is_file():
-        raise HTTPException(404, "chưa có báo cáo")
+        raise HTTPException(404, "report not available yet")
     return FileResponse(p, filename=name, media_type=media)
 
 
@@ -783,6 +857,11 @@ def export_sarif(sid: str):
 @app.get("/api/v1/scan/{sid}/export/markdown")
 def export_markdown(sid: str):
     return _file(sid, "aegis-report.md", "text/markdown")
+
+
+@app.get("/api/v1/scan/{sid}/export/json")
+def export_json(sid: str):
+    return _file(sid, "report.json", "application/json")
 
 
 @app.get("/api/v1/scan/{sid}/export/patch")
@@ -1573,12 +1652,12 @@ def _run_autonomous_worker(
         out = orch.resume(resume_directive) if resume_directive else orch.run()
         if resume_directive:
             lr = orch.last_resume
-            note = f" Nhận xét của tác tử khám phá: {lr['explorer']}" if lr.get("explorer") else ""
+            note = f" Explorer notes: {lr['explorer']}" if lr.get("explorer") else ""
             state.setdefault("chat", []).append({
                 "role": "assistant", "ts": _now(),
-                "content": (f"Đã chạy tiếp xong theo chỉ dẫn của bạn: thêm {lr['new_findings']} cảnh báo mới "
-                            f"({lr['confirmed']} đã xác nhận hoặc có khả năng đúng), còn {lr['unresolved']} cảnh báo chưa kết luận.{note} "
-                            "Bạn có thể hỏi chi tiết hoặc hướng dẫn mình tìm tiếp."),
+                "content": (f"Finished the follow-up run you asked for: {lr['new_findings']} new finding(s) "
+                            f"({lr['confirmed']} confirmed or likely), {lr['unresolved']} still without a verdict.{note} "
+                            "Ask for details or tell me where to look next."),
             })
         with _LOCK:
             state["graph"] = out["graph"]
@@ -1923,14 +2002,14 @@ class Disposition(BaseModel):
 @app.post("/api/v1/findings/{fingerprint}/disposition")
 def save_disposition(fingerprint: str, req: Disposition):
     if req.disposition not in {"confirmed", "false_positive", "needs_review", "suppressed"}:
-        raise HTTPException(400, "Đánh giá không hợp lệ")
+        raise HTTPException(400, "Invalid feedback")
     at = _now()
     p = _store() / "reviewer_feedback.json"
     with _LOCK:
         data = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
         data[fingerprint[:200]] = {**req.model_dump(), "at": at}
         p.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    _db().save_disposition(fingerprint[:200], req.disposition, req.note, req.reviewer or "reviewer", at)
+        _db().save_disposition(fingerprint[:200], req.disposition, req.note, req.reviewer or "reviewer", at)
     return {"ok": True}
 
 
@@ -1952,10 +2031,12 @@ def list_scans():
     jobs = []
     for p in sorted(_store().glob("*/job.json"), key=lambda x: x.stat().st_mtime, reverse=True)[:50]:
         j = _load(p)
-        c = (j.get("result") or {}).get("counts", {})
+        result = j.get("result") or {}
+        ai = result.get("ai") or {}
         jobs.append({"id": j["scan_id"], "name": j.get("project_name") or Path(j["target"]).name, "path": j["target"], "created": j["started_at"],
-                     "strategy": "S1" if j["enable_ai"] else "S0",
-                     "status": {"completed": "done", "failed": "error"}.get(j["status"], "running"), **c})
+                     "strategy": "S1" if ai.get("enabled", j["enable_ai"]) else "S0",
+                     "status": {"completed": "done", "failed": "error", "cancelled": "error"}.get(j["status"], "running"),
+                     **result.get("counts", {})})
     return jobs
 
 
@@ -2015,11 +2096,14 @@ def _attach_source_contexts(report: dict, root: Path) -> None:
 @app.get("/api/scans/{sid}")
 def get_scan(sid: str):
     job = _read(sid)
-    c = (job.get("result") or {}).get("counts", {})
-    meta = {"id": sid, "name": Path(job["target"]).name, "path": job["target"], "strategy": "S1" if job["enable_ai"] else "S0",
-            "status": {"completed": "done", "failed": "error"}.get(job["status"], "running"), "error": job.get("error"),
-            "skipped": ((job.get("result") or {}).get("workflow_metadata") or {}).get("skipped", {}),
-            "seconds": (job.get("result") or {}).get("summary", {}).get("duration_seconds"), "tokens": None, **c}
+    result = job.get("result") or {}
+    ai = result.get("ai") or {}
+    meta = {"id": sid, "name": Path(job["target"]).name, "path": job["target"],
+            "strategy": "S1" if ai.get("enabled", job["enable_ai"]) else "S0",
+            "status": {"completed": "done", "failed": "error", "cancelled": "error"}.get(job["status"], "running"),
+            "error": job.get("error"), "ai": ai,
+            "skipped": (result.get("workflow_metadata") or {}).get("skipped", {}),
+            "seconds": result.get("summary", {}).get("duration_seconds"), "tokens": None, **result.get("counts", {})}
     if job["status"] != "completed":
         return {"meta": meta, "findings": []}
     report = json.loads((_dir(sid) / "report.json").read_text(encoding="utf-8"))
@@ -2040,7 +2124,7 @@ def download(sid: str, fmt: str):
     names = {"json": ("report.json", "application/json"), "sarif": ("aegis.sarif", "application/sarif+json"),
              "md": ("aegis-report.md", "text/markdown")}
     if fmt not in names:
-        raise HTTPException(404, "định dạng không hỗ trợ")
+        raise HTTPException(404, "unsupported format")
     return _file(sid, *names[fmt])
 
 
@@ -2052,5 +2136,7 @@ def evaluation():
 def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
     import uvicorn
 
-    print(f"Veritrace: mở http://{host}:{port} (API cho bảng điều khiển ở cùng cổng)")
+    # The dashboard is English, so model-written reasoning shown in it should be too (benchmarks leave this unset).
+    os.environ.setdefault("AEGIS_OUTPUT_LANGUAGE", "English")
+    print(f"Aegis-SAST: open http://{host}:{port} (dashboard API on the same port)")
     uvicorn.run(app, host=host, port=port, log_level="warning")

@@ -115,7 +115,7 @@ class RunChat:
     # ---- một lượt trò chuyện ------------------------------------------------------------------------------
     def reply(self, message: str, history: list[dict[str, Any]], busy: bool = False) -> dict[str, Any]:
         if self.llm is None:
-            return {"reply": "Chưa cấu hình mô hình ngôn ngữ nên mình chỉ cho xem tóm tắt:\n\n" + self._overview(), "resume": None, "tools_used": 0}
+            return {"reply": "No language model is configured, so here is the run summary only:\n\n" + self._overview(), "resume": None, "tools_used": 0}
         convo = "\n".join(f"{m.get('role')}: {str(m.get('content'))[:500]}" for m in history[-8:])
         notes: list[str] = []
         data: dict[str, Any] = {}
@@ -130,7 +130,7 @@ class RunChat:
             try:
                 data = ask_json(self.llm, SYSTEM, user) or {}
             except Exception as e:  # noqa: BLE001 - lỗi mạng hay hết hạn không được làm hỏng cuộc trò chuyện
-                return {"reply": f"Mô hình ngôn ngữ không trả lời được ({type(e).__name__}). Tóm tắt hiện có:\n\n{self._overview()}",
+                return {"reply": f"The language model did not respond ({type(e).__name__}). Current summary:\n\n{self._overview()}",
                         "resume": None, "tools_used": used}
             act = data.get("action")
             if act == "final" or force or act not in _TOOLS:
@@ -139,8 +139,8 @@ class RunChat:
             notes.append(f"> {act} {({k: v for k, v in data.items() if k != 'action'})}\n{self._run_tool(act, data)}")
         text = str(data.get("reply") or "").strip()
         if not text:
-            text = ("Mình chưa lấy được câu trả lời rõ ràng từ mô hình. Bạn thử hỏi cụ thể hơn, ví dụ một cảnh báo hoặc một thư mục. "
-                    f"Tóm tắt hiện có:\n\n{self._overview()}")
+            text = ("The model did not return a clear answer. Try a more specific question, for example about one finding or one folder. "
+                    f"Current summary:\n\n{self._overview()}")
         resume = data.get("resume")
         resume = str(resume).strip()[:600] if isinstance(resume, str) and resume.strip() and not busy else None
         return {"reply": text, "resume": resume, "tools_used": used}

@@ -4,6 +4,8 @@ Aegis-SAST là nền tảng phân tích mã nguồn tĩnh (SAST) đa ngôn ngữ
 
 ## Cách hoạt động
 
+Tài liệu bảo vệ khóa luận gồm [thiết kế hệ thống và danh mục chức năng](docs/thesis/150-thiet-ke-he-thong-va-chuc-nang-aegis-sast.md) và [kịch bản trình bày, demo và nghiệm thu](docs/thesis/151-kich-ban-bao-cao-va-nghiem-thu.md).
+
 ```mermaid
 flowchart LR
     A[Mã nguồn dự án] --> B[Bộ dò Semgrep]
@@ -64,7 +66,7 @@ python scripts/run_java_benchmark.py dev --benchmark-root "D:\BenchmarkJava" --p
 
 Mỗi bộ benchmark được chia cố định thành tập phát triển (`dev`) và tập thi (`test`) theo băm tên ca. Chỉ chỉnh trên `dev`; `test` chạy một lần sau khi khóa cấu hình. Việc chọn tuyến không đọc nhãn chuẩn; nhãn chỉ dùng để chấm sau cùng. Lượt chạy có lỗi gọi API bị đánh dấu không hợp lệ.
 
-Kết quả trên tập held-out test (0 lỗi gọi dịch vụ): Python 887 ca, F1 0,916 (Semgrep cùng bộ luật: 0,361; false positive 150 → 52, recall 0,323 → 0,981); Java 1.931 ca, F1 0,840. Score chuẩn OWASP (TPR − FPR): Python +88,9%, Java +60,2%, kèm bảng theo từng loại lỗi. Chi tiết, khoảng tin cậy và các giới hạn nằm ở [docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md](docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md).
+Kết quả trên hai tập thử nghiệm (0 lỗi gọi dịch vụ) đạt F1 0,916 trên 887 ca Python và 0,840 trên 1.931 ca Java. Score OWASP (TPR − FPR) là +88,9% cho Python và +60,2% cho Java. Lượt đo Python dùng bộ chạy đã sửa trên tập ca từng được dùng để dò lỗi phương pháp, nên tập này thiếu tính độc lập. Kết quả trên mẫu cân bằng 20 ca riêng được lưu theo hồ sơ `seed=99`. [Hồ sơ OWASP](docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md), [kết quả mẫu 20 ca](artifacts/aegis_v3/owasp_heldout_seed99/summary.md)
 
 ## Cấu trúc kho mã
 
@@ -74,12 +76,12 @@ Kết quả trên tập held-out test (0 lỗi gọi dịch vụ): Python 887 ca
 | `apps/findings-dashboard/` | Bảng điều khiển Web Enterprise (Next.js 16, Light/Dark mode, 9 phân hệ vận hành) |
 | `rules/semgrep-oss-full/` | 335 luật Semgrep AST cho Python (dùng cho cả OWASP Benchmark & quét thực tế) |
 | `rules/polyglot-semgrep/` | 9 bộ luật Semgrep AST & Taint-mode (43 luật) cho Java, JS/TS, Go, PHP, C/C++, C#, Ruby, Rust và IaC |
-| `docker-compose.yml` | Đóng gói triển khai full-stack (PostgreSQL 15, Redis 7, FastAPI Backend, Next.js Frontend) |
+| `docker-compose.yml` | Cấu hình FastAPI, Next.js, PostgreSQL 15 và Redis 7. Lượt quét web hiện chạy bằng luồng nền trong FastAPI. |
 | `scripts/` | Lệnh chạy web, quét, chấm benchmark |
 | `tests_v3/` | Kiểm thử đơn vị & tích hợp (backend, remediation, CI HMAC, autonomous, polyglot) |
 | `examples/` | Mã có lỗ hổng để thử nhanh |
 | `datasets_manifest/`, `scripts/datasets/` | Danh sách và script tải tập CVE thật (Python, CWE-Bench-Java) dùng để kiểm chứng |
-| `docs/thesis/` | Tài liệu khóa luận & báo cáo tổng kết (`docs/thesis/nop-bai/Bao-cao-tong-ket-Aegis-SAST.docx`) |
+| `docs/thesis/` | Tài liệu khóa luận, kịch bản bảo vệ và bản nộp trong thư mục `nop-bai/` |
 
 Mã của các phiên bản cũ (`aegis_sast`, `backend`, `ai`, tích hợp AgentGG...) đã được gỡ khỏi nhánh chính; bản lưu ở thẻ Git `legacy-truoc-don-dep`.
 

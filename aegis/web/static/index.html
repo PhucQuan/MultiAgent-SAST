@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Veritrace</title>
+<title>Aegis-SAST</title>
 <style>
 :root{--bg:#f5f6f8;--card:#fff;--ink:#1d2433;--mut:#667085;--line:#e4e7ec;--pri:#1f5eff;--ok:#12805c;--bad:#c4321c;--warn:#b7791f}
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
@@ -39,32 +39,32 @@ pre .hit{background:#5b2a24;display:block}
 </style>
 </head>
 <body>
-<header><h1>Veritrace</h1><span>Phân tích mã tĩnh nhiều tầng, giảm cảnh báo sai</span>
-<nav><button data-t="scan" class="on">Quét mã</button><button data-t="result">Kết quả</button><button data-t="eval">Đánh giá</button></nav></header>
+<header><h1>Aegis-SAST</h1><span>Multi-layer static analysis with fewer false positives</span>
+<nav><button data-t="scan" class="on">Scan</button><button data-t="result">Results</button><button data-t="eval">Evaluation</button></nav></header>
 <main>
 <section id="scan">
-  <div class="card"><h2>Quét một dự án Python</h2>
-    <label>Thư mục dự án</label><input type="text" id="path" placeholder="Ví dụ: D:\du-an\ung-dung-flask">
+  <div class="card"><h2>Scan a Python project</h2>
+    <label>Project folder</label><input type="text" id="path" placeholder="For example: D:\projects\flask-app">
     <div class="chips" id="examples"></div>
-    <label>Cách lọc cảnh báo</label><select id="strategy"></select>
-       <p class="row"><button class="pri" id="go">Bắt đầu quét</button><span id="msg" class="mut"></span></p>
-    <p class="mut">Cách lọc dùng mô hình ngôn ngữ cần cấu hình máy chủ mô hình trong tệp <code>.env.local</code>. Chọn "Không lọc" để chạy không cần mô hình.</p>
+    <label>Triage strategy</label><select id="strategy"></select>
+       <p class="row"><button class="pri" id="go">Start scan</button><span id="msg" class="mut"></span></p>
+    <p class="mut">Model-based triage needs a model server configured in <code>.env.local</code>. Choose "No filtering" to scan without a model.</p>
   </div>
-  <div class="card"><h2>Các lượt quét gần đây</h2><div class="list" id="history"></div></div>
+  <div class="card"><h2>Recent scans</h2><div class="list" id="history"></div></div>
 </section>
 
-<section id="result" class="hidden"><div id="resultBody" class="card mut">Chưa chọn lượt quét nào.</div></section>
+<section id="result" class="hidden"><div id="resultBody" class="card mut">No scan selected.</div></section>
 
 <section id="eval" class="hidden">
-  <div class="card"><h2>So sánh với SAST truyền thống</h2><p class="mut" id="evalNote"></p>
+  <div class="card"><h2>Comparison with traditional SAST</h2><p class="mut" id="evalNote"></p>
     <table id="evalTable"></table></div>
-  <div class="card"><h2>Bốn kỹ thuật giảm cảnh báo sai</h2><div id="tech"></div></div>
+  <div class="card"><h2>Four false-positive reduction techniques</h2><div id="tech"></div></div>
 </section>
 </main>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const LABEL={true_positive:["tp","Lỗ hổng"],abstain:["ab","Cần người xem"],false_positive:["fp","Đã loại (báo nhầm)"]};
+const LABEL={true_positive:["tp","Vulnerability"],abstain:["ab","Needs review"],false_positive:["fp","Dropped (false positive)"]};
 function tab(t){document.querySelectorAll("section").forEach(s=>s.classList.toggle("hidden",s.id!==t));
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
@@ -73,24 +73,24 @@ async function api(u,o){const r=await fetch(u,o);const j=await r.json().catch(()
 async function init(){
   const info=await api("/api/info");
   $("#strategy").innerHTML=Object.entries(info.strategies).map(([k,v])=>`<option value="${k}" ${k==="S1"?"selected":""}>${esc(v)}</option>`).join("");
-  $("#examples").innerHTML=info.examples.length?'<span class="mut">Quét thử:</span>'+info.examples.map(e=>`<button class="ghost" data-p="${esc(e.path)}">${esc(e.name)}</button>`).join(""):"";
+  $("#examples").innerHTML=info.examples.length?'<span class="mut">Try:</span>'+info.examples.map(e=>`<button class="ghost" data-p="${esc(e.path)}">${esc(e.name)}</button>`).join(""):"";
   $("#examples").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("#path").value=b.dataset.p});
   loadHistory();
   const ev=await api("/api/evaluation");
   $("#evalNote").textContent=ev.dataset+". "+ev.note;
-  $("#evalTable").innerHTML="<tr><th>Cấu hình</th><th>Báo đúng</th><th>Báo nhầm</th><th>Bỏ sót</th><th>Precision</th><th>Recall</th><th>F1</th></tr>"+
+  $("#evalTable").innerHTML="<tr><th>Configuration</th><th>TP</th><th>FP</th><th>FN</th><th>Precision</th><th>Recall</th><th>F1</th></tr>"+
     ev.rows.map(r=>`<tr class="${r.highlight?"hl":""}"><td>${esc(r.name)}</td><td>${r.tp}</td><td>${r.fp}</td><td>${r.fn}</td><td>${r.precision.toFixed(3)}</td><td>${r.recall.toFixed(3)}</td><td>${r.f1.toFixed(3)}</td></tr>`).join("");
   $("#tech").innerHTML=ev.techniques.map((t,i)=>`<p><b>${i+1}. ${esc(t.title)}.</b> ${esc(t.text)}</p>`).join("");
 }
 async function loadHistory(){
   const list=await api("/api/scans");
   $("#history").innerHTML=list.length?list.map(s=>{
-    const st=s.status==="done"?`${s.kept}/${s.total} giữ`:s.status==="running"?"đang quét…":"lỗi";
-    return `<a data-id="${s.id}"><span><b>${esc(s.name)}</b> <span class="mut">${esc(s.created)} · ${esc(s.strategy)}</span></span><span>${esc(st)}</span></a>`}).join(""):'<span class="mut">Chưa có lượt quét nào.</span>';
+    const st=s.status==="done"?`${s.kept}/${s.total} kept`:s.status==="running"?"scanning…":"error";
+    return `<a data-id="${s.id}"><span><b>${esc(s.name)}</b> <span class="mut">${esc(s.created)} · ${esc(s.strategy)}</span></span><span>${esc(st)}</span></a>`}).join(""):'<span class="mut">No scans yet.</span>';
   $("#history").querySelectorAll("a").forEach(a=>a.onclick=()=>show(a.dataset.id));
 }
 $("#go").onclick=async()=>{
-  const btn=$("#go");btn.disabled=true;$("#msg").className="mut";$("#msg").textContent="Đang bắt đầu…";
+  const btn=$("#go");btn.disabled=true;$("#msg").className="mut";$("#msg").textContent="Starting…";
   try{const r=await api("/api/v1/scan",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({path:$("#path").value.trim(),strategy:$("#strategy").value})});
     $("#msg").textContent="";show(r.scan_id);
@@ -101,24 +101,24 @@ let timer=null;
 async function show(id){
   tab("result");clearTimeout(timer);
   const d=await api("/api/scans/"+id),m=d.meta,box=$("#resultBody");box.className="";
-  if(m.status==="running"){box.innerHTML=`<div class="card"><h2>${esc(m.name)}</h2><p class="mut">Đang quét. Việc này có thể mất vài phút…</p></div>`;
+  if(m.status==="running"){box.innerHTML=`<div class="card"><h2>${esc(m.name)}</h2><p class="mut">Scanning. This can take a few minutes…</p></div>`;
     timer=setTimeout(()=>show(id),3000);return;}
-  if(m.status==="error"){box.innerHTML=`<div class="card"><h2>${esc(m.name)}</h2><p class="err">Quét không thành công: ${esc(m.error)}</p></div>`;loadHistory();return;}
+  if(m.status==="error"){box.innerHTML=`<div class="card"><h2>${esc(m.name)}</h2><p class="err">Scan failed: ${esc(m.error)}</p></div>`;loadHistory();return;}
   loadHistory();
   const trad=m.traditional_alerts||0,red=trad?Math.max(0,Math.round(100*(m.total-m.kept)/m.total)):0;
   let h=`<div class="card"><h2>${esc(m.name)} <span class="mut" style="font-weight:400">· ${esc(m.path)}</span></h2>
-   <div class="stats"><div class="stat"><b>${m.total}</b><small>cảnh báo ban đầu</small></div>
-   <div class="stat"><b>${m.kept}</b><small>còn lại sau khi lọc</small></div>
-   <div class="stat"><b>${m.dropped}</b><small>bị loại là báo nhầm (${red}%)</small></div>
-   <div class="stat"><b>${m.seconds}s</b><small>thời gian · ${(m.tokens||0).toLocaleString()} token</small></div></div>
-   <div class="row"><span>Tải báo cáo:</span>${["json","sarif","md"].map(f=>`<a href="/api/scans/${id}/download/${f}"><button class="ghost">${f.toUpperCase()}</button></a>`).join("")}</div>`;
-  const sk=Object.entries(m.skipped||{});if(sk.length)h+=`<p class="mut">Đã bỏ qua: ${sk.map(([k,v])=>esc(k)+" ("+esc(v)+")").join("; ")}</p>`;
-  h+=`</div><div class="card"><h2>Cảnh báo</h2>`;
+   <div class="stats"><div class="stat"><b>${m.total}</b><small>initial findings</small></div>
+   <div class="stat"><b>${m.kept}</b><small>kept after triage</small></div>
+   <div class="stat"><b>${m.dropped}</b><small>dropped as false positives (${red}%)</small></div>
+   <div class="stat"><b>${m.seconds}s</b><small>time · ${(m.tokens||0).toLocaleString()} tokens</small></div></div>
+   <div class="row"><span>Download report:</span>${["json","sarif","md"].map(f=>`<a href="/api/scans/${id}/download/${f}"><button class="ghost">${f.toUpperCase()}</button></a>`).join("")}</div>`;
+  const sk=Object.entries(m.skipped||{});if(sk.length)h+=`<p class="mut">Skipped: ${sk.map(([k,v])=>esc(k)+" ("+esc(v)+")").join("; ")}</p>`;
+  h+=`</div><div class="card"><h2>Findings</h2>`;
   h+=d.findings.length?d.findings.map(f=>{
     const [c,t]=LABEL[f.label]||["ab",f.label];
     const code=f.snippet?`<pre>${f.snippet.code.map((l,i)=>{const n=f.snippet.start+i;return `<span class="${n===f.snippet.line?"hit":""}">${String(n).padStart(4)}  ${esc(l)}</span>`}).join("")}</pre>`:"";
-    return `<details class="find"><summary><span class="tag ${c}">${t}</span><b>${esc(f.cwe||"-")}</b><span>${esc(f.file)}:${f.line}</span><span class="mut">độ tin cậy ${(f.confidence*100).toFixed(0)}% · ${esc(f.engine)}</span></summary>
-    <div class="body"><p>${esc(f.message)}</p>${code}${f.reasoning?`<p><b>Lập luận:</b> ${esc(f.reasoning)}</p>`:""}${f.refs&&f.refs.length?`<p class="mut">Bằng chứng trích dẫn: ${f.refs.map(esc).join(", ")}</p>`:""}</div></details>`}).join(""):'<p class="mut">Không có cảnh báo nào.</p>';
+    return `<details class="find"><summary><span class="tag ${c}">${t}</span><b>${esc(f.cwe||"-")}</b><span>${esc(f.file)}:${f.line}</span><span class="mut">confidence ${(f.confidence*100).toFixed(0)}% · ${esc(f.engine)}</span></summary>
+    <div class="body"><p>${esc(f.message)}</p>${code}${f.reasoning?`<p><b>Reasoning:</b> ${esc(f.reasoning)}</p>`:""}${f.refs&&f.refs.length?`<p class="mut">Cited evidence: ${f.refs.map(esc).join(", ")}</p>`:""}</div></details>`}).join(""):'<p class="mut">No findings.</p>';
   box.innerHTML=h+"</div>";
 }
 init().catch(e=>{$("#msg").className="err";$("#msg").textContent=e.message;});

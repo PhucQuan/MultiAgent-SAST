@@ -799,6 +799,9 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
     rawFinding.fingerprint,
     rawFinding.fingerprint_hash,
   ]);
+  const reviewedAs = asString(getPath(rawFinding, ["reviewer_feedback", "disposition"]))?.replaceAll("_", "-");
+  const reviewerDisposition = reviewedAs === "confirmed" || reviewedAs === "needs-review" ||
+    reviewedAs === "false-positive" || reviewedAs === "suppressed" ? reviewedAs : null;
   const family =
     firstString([rawFinding.type, rawFinding.vulnerability_type, rawFinding.rule_id]) ??
     "UNKNOWN";
@@ -1025,6 +1028,7 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
 
   return {
     fingerprint,
+    reviewerDisposition,
     id,
     key: `${reportId}:${id}:${filePath}:${line ?? "?"}`,
     ruleId,

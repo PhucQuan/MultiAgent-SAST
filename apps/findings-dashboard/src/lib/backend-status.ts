@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { getBackendStatus } from "@/lib/aegis-api";
 
 export type BackendState =
@@ -8,28 +8,45 @@ export type BackendState =
   | { state: "online"; engine: string; languages: string[]; ai?: { configured: boolean; model: string | null } }
   | { state: "offline" };
 
-/** Kiểm tra backend định kỳ để người vận hành biết ngay khi dịch vụ quét không chạy. */
-export function useBackendStatus(intervalMs = 15000): BackendState {
-  const [status, setStatus] = useState<BackendState>({ state: "checking" });
+/*
+ * One shared poller for the whole app: every page reads the same answer, so switching pages never
+ * flashes "not configured" while a fresh request is in flight, and the backend is asked once per interval.
+ */
+const INTERVAL_MS = 15000;
+const CHECKING: BackendState = { state: "checking" };
+let current: BackendState = CHECKING;
+let timer: number | undefined;
+const listeners = new Set<() => void>();
 
-  useEffect(() => {
-    let cancelled = false;
-    const check = () => {
-      getBackendStatus()
-        .then((s) => {
-          if (!cancelled) setStatus({ state: "online", engine: s.engine, languages: s.languages, ai: s.ai });
-        })
-        .catch(() => {
-          if (!cancelled) setStatus({ state: "offline" });
-        });
-    };
+function publish(next: BackendState) {
+  current = next;
+  listeners.forEach((notify) => notify());
+}
+
+function check() {
+  getBackendStatus()
+    .then((s) => publish({ state: "online", engine: s.engine, languages: s.languages, ai: s.ai }))
+    .catch(() => publish({ state: "offline" }));
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  if (listeners.size === 1) {
     check();
-    const timer = window.setInterval(check, intervalMs);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [intervalMs]);
+    timer = window.setInterval(check, INTERVAL_MS);
+  }
+  return () => {
+    listeners.delete(notify);
+    if (listeners.size === 0) window.clearInterval(timer);
+  };
+}
 
-  return status;
+/** Ask for a fresh status now (for example after the user presses Refresh). */
+export function refreshBackendStatus() {
+  check();
+}
+
+/** Kiểm tra backend định kỳ để người vận hành biết ngay khi dịch vụ quét không chạy. */
+export function useBackendStatus(): BackendState {
+  return useSyncExternalStore(subscribe, () => current, () => CHECKING);
 }

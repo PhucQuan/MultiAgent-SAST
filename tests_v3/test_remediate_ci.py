@@ -233,3 +233,75 @@ def test_commit_on_uploaded_copy_without_git_and_refuse_push_without_remote(tmp_
     with pytest.raises(ValueError, match="origin"):
         apply_patch_and_commit(work, "app.py", "print(2)\n", "aegis-fix/y", "fix2", push=True)
     assert (work / "app.py").read_text(encoding="utf-8") == "print(1)\n"
+
+
+def test_generated_workflow_command_is_valid_for_the_cli():
+    """Lệnh `aegis scan` trong mẫu GitHub Actions phải đọc được bằng chính bộ tham số của CLI."""
+    import re
+    import shlex
+
+    from aegis.ci import github_actions_workflow
+    from aegis.cli import build_parser
+
+    tpl = github_actions_workflow(tool_repo="owner/aegis", tool_ref="v3.0.0", fail_on="critical")
+    assert "pip install -e ." not in tpl and "ref: v3.0.0" in tpl and "repository: owner/aegis" in tpl
+    m = re.search(r"python -m aegis (scan .+?)\n\s+(--config .+?)\n", tpl.replace("\\\n", "\n"))
+    assert m, tpl
+    cmd = f"{m.group(1)} {m.group(2)}".replace('"$STRATEGY"', "S1").replace('"$AEGIS_LANGUAGE"', "python")
+    cmd = cmd.replace('"$AEGIS_FAIL_ON"', "critical")
+    a = build_parser().parse_args(shlex.split(cmd))
+    assert a.path == "target" and a.strategy == "S1" and a.fail_on == "critical" and a.output == "aegis-out"
+    assert "sarif_file: aegis-out/aegis.sarif" in tpl and "checkout_path: target" in tpl
+
+
+def test_cli_marks_partial_scan_and_gates_on_severity(tmp_path, monkeypatch):
+    from aegis import cli
+    from aegis.detect.semgrep import BackendUnavailable
+    from aegis.ir.models import Finding
+
+    class Broken:
+        name = "semgrep"
+
+        def run(self, target):
+            raise BackendUnavailable("semgrep không có trong PATH")
+
+    class One:
+        name = "fake"
+
+        def run(self, target):
+            return [Finding(engine="fake", rule_id="r", cwe="CWE-78", file="a.py", line=1, severity="high", message="m")]
+
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("import os\nos.system(input())\n", encoding="utf-8")
+    real_pipeline = cli.Pipeline
+
+    def make(detectors):
+        def factory(*args, **kwargs):
+            return real_pipeline(*args, detectors=detectors, **kwargs)
+        return factory
+
+    out = tmp_path / "out"
+    monkeypatch.setattr(cli, "Pipeline", make([Broken(), One()]))
+    rc = cli.main(["scan", str(tmp_path / "src"), "--strategy", "S0", "--no-playbook", "-o", str(out)])
+    summary = json.loads((out / "scan-summary.json").read_text(encoding="utf-8"))
+    sarif = json.loads((out / "aegis.sarif").read_text(encoding="utf-8"))
+    assert rc == cli.EXIT_PARTIAL and summary["health"]["status"] == "partial"
+    assert summary["health"]["detectors"] == {"ran": ["fake"], "failed": {"semgrep": "semgrep không có trong PATH"}}
+    assert sarif["runs"][0]["invocations"][0]["executionSuccessful"] is False
+
+    rc = cli.main(["scan", str(tmp_path / "src"), "--strategy", "S0", "--no-playbook", "-o", str(out),
+                   "--allow-partial", "--fail-on", "high"])
+    assert rc == cli.EXIT_GATE
+    monkeypatch.setattr(cli, "Pipeline", make([One()]))
+    assert cli.main(["scan", str(tmp_path / "src"), "--strategy", "S0", "--no-playbook", "-o", str(out), "--fail-on", "critical"]) == 0
+
+
+def test_scan_health_flags_all_ai_calls_failed():
+    from aegis.pipeline import scan_health
+
+    h = scan_health({"detectors": {"ran": ["semgrep"], "failed": {}},
+                     "triage": {"strategy": "S1_single", "total": 4, "rule_decided": 1, "model_calls_ok": 0, "errors": 3}})
+    assert h["status"] == "partial" and "all 3 AI triage call(s) failed" in h["reasons"][0]
+    h = scan_health({"detectors": {"ran": ["semgrep"], "failed": {}},
+                     "triage": {"strategy": "S1_single", "total": 4, "rule_decided": 0, "model_calls_ok": 3, "errors": 1}})
+    assert h["status"] == "complete" and "1/4" in h["reasons"][0]

@@ -158,9 +158,15 @@ def apply_patch_and_commit(
     return result
 
 
-def github_actions_workflow(api_url: str = "${{ secrets.AEGIS_API_URL }}") -> str:
-    """Return a ready-to-use GitHub Actions workflow for Aegis-SAST CI/CD scanning & SARIF upload."""
-    return """name: Aegis-SAST AI Security Audit
+def github_actions_workflow(tool_repo: str | None = None, tool_ref: str | None = None, fail_on: str = "high") -> str:
+    """Mẫu GitHub Actions: cài Aegis từ một phiên bản xác định, quét kho đang kiểm tra, tải SARIF và chặn theo ngưỡng.
+
+    Aegis được checkout vào thư mục riêng `.aegis-tool` (kèm bộ luật Semgrep đi cùng phiên bản) thay vì `pip install -e .`,
+    vì kho đang được quét thường không phải kho Aegis; mã cần quét nằm ở `target/` để không quét lẫn mã của công cụ. Nên ghim `tool_ref` vào một tag hoặc commit để kết quả tái lập được.
+    """
+    repo = tool_repo or os.environ.get("AEGIS_TOOL_REPO", "PhucQuan/MultiAgent-SAST")
+    ref = tool_ref or os.environ.get("AEGIS_TOOL_REF", "main")
+    return f"""name: Aegis-SAST Security Scan
 
 on:
   push:
@@ -171,14 +177,26 @@ on:
 permissions:
   contents: read
   security-events: write
-  pull-requests: write
+
+env:
+  AEGIS_FAIL_ON: {fail_on}          # low | medium | high | critical
+  AEGIS_LANGUAGE: python      # python | java (deep route analysis); Semgrep rules still run on every file
 
 jobs:
   aegis-sast:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
+      - name: Checkout code under test
         uses: actions/checkout@v4
+        with:
+          path: target              # keep the scanned tree apart from the tool checkout
+
+      - name: Checkout pinned Aegis-SAST
+        uses: actions/checkout@v4
+        with:
+          repository: {repo}
+          ref: {ref}
+          path: .aegis-tool
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -186,19 +204,31 @@ jobs:
           python-version: "3.12"
 
       - name: Install Aegis-SAST
-        run: pip install -e .
+        run: pip install ./.aegis-tool
 
-      - name: Run Aegis-SAST + Evidence-Grounded AI Triage
+      - name: Run Aegis-SAST
         env:
-          OPENAI_COMPATIBLE_BASE_URL: ${{ secrets.OPENAI_COMPATIBLE_BASE_URL }}
-          OPENAI_COMPATIBLE_API_KEY: ${{ secrets.OPENAI_COMPATIBLE_API_KEY }}
-          OPENAI_COMPATIBLE_MODEL: ${{ secrets.OPENAI_COMPATIBLE_MODEL }}
+          OPENAI_COMPATIBLE_BASE_URL: ${{{{ secrets.OPENAI_COMPATIBLE_BASE_URL }}}}
+          OPENAI_COMPATIBLE_API_KEY: ${{{{ secrets.OPENAI_COMPATIBLE_API_KEY }}}}
+          OPENAI_COMPATIBLE_MODEL: ${{{{ secrets.OPENAI_COMPATIBLE_MODEL }}}}
         run: |
-          python -m aegis scan . --strategy S1 --sarif aegis.sarif --markdown aegis-report.md
+          STRATEGY=S0
+          if [ -n "$OPENAI_COMPATIBLE_BASE_URL" ]; then STRATEGY=S1; fi
+          python -m aegis scan target --strategy "$STRATEGY" --language "$AEGIS_LANGUAGE" --trace-routes \\
+            --config .aegis-tool/rules/semgrep-oss-full -o aegis-out --fail-on "$AEGIS_FAIL_ON"
 
       - name: Upload SARIF to GitHub Code Scanning
         if: always()
         uses: github/codeql-action/upload-sarif@v3
         with:
-          sarif_file: aegis.sarif
+          sarif_file: aegis-out/aegis.sarif
+          checkout_path: target
+          category: aegis-sast
+
+      - name: Keep reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-report
+          path: aegis-out/
 """

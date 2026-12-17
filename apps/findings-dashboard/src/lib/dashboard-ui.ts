@@ -132,6 +132,9 @@ export function formatLabel(value: string): string {
     "yaml",
   ]);
 
+  // SCREAMING_SNAKE values (PATH_TRAVERSAL) are words, not acronyms; only mixed-case input keeps short all-caps parts.
+  const screaming = value === value.toUpperCase();
+
   return value
     .replace(/[-_./]+/g, " ")
     .replace(/\s+/g, " ")
@@ -142,7 +145,7 @@ export function formatLabel(value: string): string {
         return part;
       }
 
-      if (part === part.toUpperCase() && part.length <= 6) {
+      if (!screaming && part === part.toUpperCase() && part.length <= 6) {
         return part;
       }
 

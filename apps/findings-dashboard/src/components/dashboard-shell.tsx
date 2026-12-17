@@ -1,6 +1,6 @@
 'use client';
 
-import { readScanDefaults, type ScanLanguage } from "@/lib/scan-defaults";
+import { DEFAULT_ANALYSIS_DEPTH, isScanLanguage, readScanDefaults, type ScanLanguage } from "@/lib/scan-defaults";
 
 import {
   Suspense,
@@ -59,6 +59,7 @@ import {
   startBackendSnippetScan,
   startBackendUploadScan,
   type BackendProject,
+  type BackendProjectScan,
   type BackendScanJob,
 } from "@/lib/aegis-api";
 import { reportScanId } from "@/lib/report-identity";
@@ -414,6 +415,23 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     if (pathname.startsWith("/scans/")) return "scan-results";
     return searchParams.get("view") || "dashboard";
   });
+  // Keep the open page in the URL (?view=...) so refresh, Back/Forward and shared links land on the same page.
+  const urlView = pathname === "/" ? searchParams.get("view") || "dashboard" : null;
+  const [syncedView, setSyncedView] = useState(urlView);
+  if (urlView !== syncedView) {
+    // Back/Forward changed the URL: follow it (state adjusted during render, as React recommends).
+    setSyncedView(urlView);
+    if (urlView && urlView !== activeAppTab) setActiveAppTab(urlView);
+  }
+  useEffect(() => {
+    if (pathname !== "/" || activeAppTab === urlView) return;
+    const params = new URLSearchParams(window.location.search);
+    if (activeAppTab === "dashboard") params.delete("view");
+    else params.set("view", activeAppTab);
+    const query = params.toString();
+    window.history.pushState(null, "", query ? `?${query}` : "/");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only push when the user opens another page
+  }, [activeAppTab]);
   const [selectedQuickFamily, setSelectedQuickFamily] = useState<string | null>(null);
   const [scanTargetPath, setScanTargetPath] = useState(() => searchParams.get("target") || "");
   const [scanGitUrl, setScanGitUrl] = useState("");
@@ -422,14 +440,14 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   const [scanSnippetFilename, setScanSnippetFilename] = useState("app.py");
   const [scanLanguage, setScanLanguage] = useState<ScanLanguage>(() => readScanDefaults().language);
   const [scanEnableAi, setScanEnableAi] = useState(() => readScanDefaults().enableAi);
-  const [scanMaxDepth, setScanMaxDepth] = useState("5");
+  const [scanMaxDepth, setScanMaxDepth] = useState(String(DEFAULT_ANALYSIS_DEPTH));
   const [scanJobId, setScanJobId] = useState<string | null>(null);
   const [scanJobStatus, setScanJobStatus] = useState<ScanJobStatus | null>(null);
   const [scanJobProgress, setScanJobProgress] =
     useState<ScanJobProgress>(emptyScanJobProgress);
   const [, setScanJobLogs] = useState<string[]>([]);
   const [scanEvents, setScanEvents] = useState<ScanEvent[]>([]);
-  const [scanSourceMode, setScanSourceMode] = useState<ScanSourceMode>("zip");
+  const [scanSourceMode, setScanSourceMode] = useState<ScanSourceMode>(() => searchParams.get("target") ? "folder" : "zip");
   const [scanZipFile, setScanZipFile] = useState<File | null>(null);
   const [scanUploadPercent, setScanUploadPercent] = useState<number | null>(null);
   const [scanJobError, setScanJobError] = useState<string | null>(null);
@@ -444,53 +462,37 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   const missingLinkedReportRef = useRef<string | null>(null);
   const scannedTargetsLoadedRef = useRef(false);
   const historyLoadRequestRef = useRef(0);
+  const projectRefreshRef = useRef<Promise<void> | null>(null);
   const pendingFindingIdRef = useRef<string | null>(null);
   const deferredSearch = useDeferredValue(filters.search);
   const scanRunning = scanJobStatus === "queued" || scanJobStatus === "running";
 
-  const refreshBackendProjects = useCallback(async () => {
-    try {
-      setBackendProjects(await listBackendProjects());
-      setBackendProjectsError(null);
-    } catch (error) {
-      setBackendProjectsError(
-        error instanceof Error ? error.message : "Unable to load scan history.",
-      );
-    } finally {
-      setLoadingBackendProjects(false);
-    }
+  const refreshBackendProjects = useCallback(() => {
+    if (projectRefreshRef.current) return projectRefreshRef.current;
+    const request = listBackendProjects()
+      .then((projects) => {
+        setBackendProjects(projects);
+        setBackendProjectsError(null);
+      })
+      .catch((error: unknown) => {
+        setBackendProjectsError(error instanceof Error ? error.message : "Unable to load scan history.");
+      })
+      .finally(() => {
+        projectRefreshRef.current = null;
+        setLoadingBackendProjects(false);
+      });
+    projectRefreshRef.current = request;
+    return request;
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
+    void refreshBackendProjects();
     const intervalId = window.setInterval(() => {
-      void refreshBackendProjects();
-    }, 30_000);
+      if (document.visibilityState !== "hidden") void refreshBackendProjects();
+    }, activeAppTab === "dashboard" ? 5000 : 30_000);
     return () => window.clearInterval(intervalId);
-  }, [hydrated, refreshBackendProjects]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    let cancelled = false;
-    void listBackendProjects()
-      .then((projects) => {
-        if (!cancelled) {
-          setBackendProjects(projects);
-          setBackendProjectsError(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setBackendProjectsError(
-            error instanceof Error ? error.message : "Unable to load scan history.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingBackendProjects(false);
-      });
-    return () => { cancelled = true; };
-  }, [hydrated]);
+  }, [activeAppTab, hydrated, refreshBackendProjects]);
 
   useEffect(() => {
     if (!hydrated || scannedTargetsLoadedRef.current) {
@@ -725,12 +727,10 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
 
     const cachedReport = importedReports.find((report) => report.scanId === scanId);
     if (cachedReport) {
-      setHistoryResultLoading(false);
       setSelectedReportId(cachedReport.id);
-      return;
     }
 
-    setSelectedReportId(null);
+    if (!cachedReport) setSelectedReportId(null);
     setLoadedWorkspaceReport(null);
     if (scan && scan.status !== "completed") {
       setHistoryResultLoading(false);
@@ -808,23 +808,47 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   function handleNavigateToNewScan() {
     if (!scanTargetPath.trim() && selectedReportSummary?.target) {
       setScanTargetPath(selectedReportSummary.target);
+      setScanSourceMode("folder");
     }
     setActiveAppTab("new-scan");
   }
 
-  function handleRescanProject(project: BackendProject) {
+  function handleRescanProject(project: BackendProject, scan: BackendProjectScan) {
+    resetScanMonitor();
+    const defaults = readScanDefaults();
+    setScanLanguage(isScanLanguage(scan.language) ? scan.language : defaults.language);
+    setScanEnableAi(scan.ai_requested ?? defaults.enableAi);
+    setScanMaxDepth(String(scan.max_analysis_depth ?? DEFAULT_ANALYSIS_DEPTH));
     if (project.path.startsWith("https://")) {
       setScanSourceMode("git");
       setScanGitUrl(project.path);
+      setScanGitBranch(scan.git_branch ?? "");
     } else if (project.path.startsWith("Uploaded:")) {
       setScanSourceMode("zip");
+      setScanZipFile(null);
     } else if (project.path.startsWith("Snippet:")) {
       setScanSourceMode("snippet");
+      setScanSnippetCode("");
+      setScanSnippetFilename("snippet.py");
     } else {
       setScanSourceMode("folder");
       setScanTargetPath(project.path);
     }
     setActiveAppTab("new-scan");
+  }
+
+  function resetScanMonitor() {
+    if (!scanJobId) return;
+    setScanJobId(null);
+    setScanJobStatus(null);
+    setScanJobProgress(emptyScanJobProgress);
+    setScanEvents([]);
+    setScanJobError(null);
+  }
+
+  function handleNewScanFromDashboard() {
+    resetScanMonitor();
+    handleNavigateToNewScan();
   }
 
   async function handleDeleteProject(projectId: string, projectName: string) {
@@ -852,7 +876,9 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     try {
       const updated = await cancelBackendScan(scanJobId);
       applyScanJob(backendJobToUiJob(updated));
-      toast("Cancellation requested", { description: "The scan will stop at the next checkpoint." });
+      if (updated.status === "queued" || updated.status === "running") {
+        toast("Cancellation requested", { description: "The scan will stop at the next checkpoint." });
+      }
     } catch (error) {
       toast.error("Cancel failed", {
         description: error instanceof Error ? error.message : "Unable to cancel scan.",
@@ -896,7 +922,14 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
 
       handledScanJobRef.current = job.id;
 
-      const result = await getBackendScanResults(job.id);
+      let result;
+      try {
+        result = await getBackendScanResults(job.id);
+      } catch {
+        setScanJobError("The scan finished, but its report could not be loaded. Reopen it from the overview page.");
+        void refreshBackendProjects();
+        return;
+      }
       const finalErrors = result.summary.errors ?? [];
       const finalProgress: ScanJobProgress = {
         ...scanJobProgress,
@@ -933,10 +966,10 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       );
       const nextSelectedReportId = apiReport.id;
 
-      setHistoryProjectId(apiReport.projectId ?? null);
-      setHistoryScanId(result.scan_id);
-      setHistoryResultLoading(false);
-      if (nextSelectedReportId) {
+      if (activeAppTab === "new-scan") {
+        setHistoryProjectId(apiReport.projectId ?? null);
+        setHistoryScanId(result.scan_id);
+        setHistoryResultLoading(false);
         startTransition(() => {
           setSelectedReportId(nextSelectedReportId);
           setSelectedFindingKey(null);
@@ -947,7 +980,9 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       }
       await refreshWorkspaceReports(false);
       await refreshBackendProjects();
-      setActiveAppTab("scan-results");
+      if (activeAppTab === "new-scan") {
+        setActiveAppTab((current) => current === "new-scan" ? "scan-results" : current);
+      }
 
       const filesScanned = result.summary.files_scanned;
       const findings = result.summary.total_vulnerabilities;
@@ -959,7 +994,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           : result.ai.error
             ? `AI unavailable: ${result.ai.error}`
             : "AI triage unavailable for this run."
-        : "Deterministic triage only.";
+        : "Static analysis only.";
 
       if (filesScanned === 0) {
         toast("Scan finished with no supported files", {
@@ -968,7 +1003,8 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         return;
       }
 
-      toast.success("Local scan complete", {
+      const notify = finalErrors.length || (aiRequested && !aiEnabled) ? toast.warning : toast.success;
+      notify(finalErrors.length ? "Scan complete with analysis warnings" : "Local scan complete", {
         description: `${filesScanned} file${
           filesScanned === 1 ? "" : "s"
         } scanned, ${findings} finding${
@@ -985,9 +1021,12 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       }
 
       handledScanJobRef.current = job.id;
-      toast.error("Scan failed", {
-        description: job.error ?? "Unable to run the local scan.",
-      });
+      void refreshBackendProjects();
+      if (job.status === "cancelled") {
+        toast("Scan cancelled");
+      } else {
+        toast.error("Scan failed", { description: job.error ?? "Unable to run the local scan." });
+      }
     },
   );
 
@@ -999,6 +1038,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     let cancelled = false;
     let intervalId: number | null = null;
     let source: EventSource | null = null;
+    let polling = false;
 
     const handleBackendUpdate = async (backendJob: BackendScanJob) => {
       if (cancelled) return;
@@ -1014,16 +1054,16 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     };
 
     const pollJob = async () => {
+      if (polling) return;
+      polling = true;
       try {
         const backendJob = await getBackendScanStatus(scanJobId);
         await handleBackendUpdate(backendJob);
-      } catch (error) {
+      } catch {
         if (cancelled) return;
-        const message =
-          error instanceof Error ? error.message : "Unable to load scan status.";
-        setScanJobStatus("failed");
-        setScanJobError(message);
-        toast.error("Scan status failed", { description: message });
+        setScanJobError("Lost connection to the server. The dashboard is retrying…");
+      } finally {
+        polling = false;
       }
     };
 
@@ -1343,6 +1383,10 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
 
   async function handleRunScan() {
     const targetPath = scanTargetPath.trim();
+    const parsedDepth = Number(scanMaxDepth.trim() || DEFAULT_ANALYSIS_DEPTH);
+    const maxDepth = Number.isFinite(parsedDepth)
+      ? Math.max(1, Math.min(Math.trunc(parsedDepth), 20))
+      : DEFAULT_ANALYSIS_DEPTH;
     if (scanSourceMode === "zip") {
       if (!scanZipFile) {
         toast.error("Choose a zip file", { description: "Drop a .zip of the source code before starting a scan." });
@@ -1359,7 +1403,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       try {
         const backendJob = await startBackendUploadScan(
           scanZipFile,
-          { enableAi: scanEnableAi, language: scanLanguage },
+          { enableAi: scanEnableAi, language: scanLanguage, maxAnalysisDepth: maxDepth },
           setScanUploadPercent,
         );
         setScanUploadPercent(null);
@@ -1397,6 +1441,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           language: scanLanguage,
           strategy: scanEnableAi ? "S1" : "S0",
           enable_ai_verification: scanEnableAi,
+          max_analysis_depth: maxDepth,
         });
         applyScanJob(backendJobToUiJob(backendJob));
         toast("Repository cloned", { description: "The audit is running. Follow progress below." });
@@ -1430,6 +1475,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           language: scanLanguage,
           strategy: scanEnableAi ? "S1" : "S0",
           enable_ai_verification: scanEnableAi,
+          max_analysis_depth: maxDepth,
         });
         applyScanJob(backendJobToUiJob(backendJob));
         toast("Snippet submitted", { description: "Running static analysis and AI triage." });
@@ -1448,11 +1494,6 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       });
       return;
     }
-
-    const parsedDepth = Number(scanMaxDepth);
-    const maxDepth = Number.isFinite(parsedDepth)
-      ? Math.max(1, Math.min(parsedDepth, 20))
-      : 5;
 
     setScanJobId(null);
     setScanJobStatus("queued");
@@ -1473,9 +1514,6 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         config: {
           enable_ai_verification: scanEnableAi,
           max_analysis_depth: maxDepth,
-          scan_engine: "semgrep",
-          rule_profile: "auto",
-          rules_path: null,
         },
       });
       applyScanJob(backendJobToUiJob(backendJob));
@@ -1585,7 +1623,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       version: "2.1.0",
       runs: [
         {
-          tool: { driver: { name: "Veritrace", version: "3.0" } },
+          tool: { driver: { name: "Aegis-SAST", version: "3.0" } },
           results: allFindings.map((f) => ({
             ruleId: f.ruleId,
             message: { text: f.message },
@@ -1661,7 +1699,14 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
       updateReviewStore(current, findingKey, { disposition }),
     );
     if (disposition) {
-      void syncReviewerDisposition(findingKey, disposition);
+      const fingerprint = allFindings.find((finding) => finding.key === findingKey)?.fingerprint;
+      if (fingerprint) {
+        void syncReviewerDisposition(fingerprint, disposition).catch((error: unknown) => {
+          toast.warning("Review saved locally", {
+            description: error instanceof Error ? error.message : "Unable to sync this decision to the scanner.",
+          });
+        });
+      }
     }
   }
 
@@ -1778,7 +1823,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
               aria-current={activeAppTab === tab ? "page" : undefined}
               className={`whitespace-nowrap rounded px-2.5 py-1.5 text-[12px] font-medium ${
                 activeAppTab === tab
-                  ? "bg-accent text-primary"
+                  ? "bg-primary/10 text-primary"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -1809,17 +1854,16 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         {/* Dynamic Page Router based on activeAppTab */}
         {activeAppTab === "dashboard" ? (
           <DashboardOverviewPage
-            reports={reportEntries}
             projects={backendProjects}
             onOpenScan={(scanId, projectId) => handleSelectHistoryScan(scanId, projectId)}
-            onOpenFinding={handleOpenFinding}
             onRescanProject={handleRescanProject}
             onDeleteProject={(projectId, projectName) => void handleDeleteProject(projectId, projectName)}
             onDeleteScan={(scanId) => void handleDeleteScan(scanId)}
-            activeReport={selectedReport}
             onNavigateTab={setActiveAppTab}
-            loading={loadingWorkspaceReports || loadingSelectedReport}
-            error={listError || reportError}
+            onRefresh={refreshBackendProjects}
+            onNewScan={handleNewScanFromDashboard}
+            loading={loadingBackendProjects}
+            error={backendProjectsError}
           />
         ) : activeAppTab === "autonomous" ? (
           <AutonomousAgentPage
@@ -1874,7 +1918,9 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             activeReport={selectedReportSummary}
             onStart={() => void handleRunScan()}
             onCancel={scanRunning && scanJobId ? () => void handleCancelScan() : undefined}
-            onOpenResults={() => setActiveAppTab("scan-results")}
+            onOpenResults={() => scanJobId && scanJobStatus === "completed"
+              ? handleSelectHistoryScan(scanJobId)
+              : setActiveAppTab("scan-results")}
           />
         ) : activeAppTab === "scan-results" ? (
           <ScanResultsPage
@@ -1900,7 +1946,10 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         ) : activeAppTab === "finding-details" && selectedFinding ? (
           <VulnerabilityDetailsPage
             key={selectedFinding.key}
-            finding={selectedFinding}
+            finding={{
+              ...selectedFinding,
+              reviewerDisposition: reviewStore[selectedFinding.key]?.disposition ?? selectedFinding.reviewerDisposition,
+            }}
             projectName={selectedReportSummary?.shortName}
             scanId={selectedReportSummary ? reportScanId(selectedReportSummary) : null}
             allFindings={filteredFindings}

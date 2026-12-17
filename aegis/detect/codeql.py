@@ -31,7 +31,7 @@ class CodeQLBackend:
 
     def _need(self) -> str:
         if not self.exe:
-            raise BackendUnavailable("codeql không có trong PATH")
+            raise BackendUnavailable("codeql is not on PATH")
         return self.exe
 
     @staticmethod

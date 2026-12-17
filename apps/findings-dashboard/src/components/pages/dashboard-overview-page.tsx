@@ -1,19 +1,17 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Activity,
   ArrowDownRight,
   ArrowUpRight,
-  CalendarClock,
   FileWarning,
+  RotateCw,
   Layers,
   Minus,
-  RefreshCw,
   ScanLine,
   ShieldAlert,
   Sparkles,
-  Trash2,
 } from "lucide-react";
 import {
   Area,
@@ -27,20 +25,19 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { ScanOperations } from "@/components/scan-operations";
 import type { BackendProject, BackendProjectScan } from "@/lib/aegis-api";
-import type { NormalizedFinding, NormalizedReport, ReportSummaryCard } from "@/lib/report-types";
 
 interface DashboardOverviewPageProps {
-  reports: ReportSummaryCard[];
   projects?: BackendProject[];
   onOpenScan?: (scanId: string, projectId?: string) => void;
-  onOpenFinding?: (finding: NormalizedFinding) => void;
-  onRescanProject?: (project: BackendProject) => void;
+  onRescanProject?: (project: BackendProject, scan: BackendProjectScan) => void;
   onDeleteProject?: (projectId: string, projectName: string) => void;
   onDeleteScan?: (scanId: string) => void;
-  activeReport: NormalizedReport | null;
   onNavigateTab: (tab: string) => void;
   loading?: boolean;
+  onRefresh: () => void | Promise<void>;
+  onNewScan: () => void;
   error?: string | null;
 }
 
@@ -117,15 +114,6 @@ function shortDate(value: string | null): string {
     : "—";
 }
 
-function durationOf(scan: BackendProjectScan): string {
-  const a = scan.started_at ? Date.parse(scan.started_at.replace(" ", "T")) : NaN;
-  const b = scan.finished_at ? Date.parse(scan.finished_at.replace(" ", "T")) : NaN;
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return "—";
-  const s = Math.max(1, Math.round((b - a) / 1000));
-  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
-}
-
-// ------------------------------------------------------------------------------------------ building blocks
 function Card({ title, hint, action, children, className = "" }: { title?: string; hint?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`min-w-0 rounded-xl border border-border bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.12)] ${className}`}>
@@ -173,14 +161,14 @@ function RiskRing({ score, color }: { score: number; color: string }) {
   );
 }
 
-function Delta({ value, label }: { value: number | null; label?: string }) {
+function Delta({ value, label, compact = false }: { value: number | null; label?: string; compact?: boolean }) {
   if (value === null) return null;
   const Icon = value < 0 ? ArrowDownRight : value > 0 ? ArrowUpRight : Minus;
   const color = value < 0 ? "var(--sev-low)" : value > 0 ? "var(--sev-critical)" : "var(--text-muted)";
   return (
-    <span className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ color, backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)` }}>
+    <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ color, backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)` }}>
       <Icon className="h-3 w-3" />
-      {value > 0 ? "+" : ""}{value} vs previous scan{label ? ` (${label})` : ""}
+      {value > 0 ? "+" : ""}{value}{compact ? "" : " vs previous scan"}{label ? ` (${label})` : ""}
     </span>
   );
 }
@@ -219,7 +207,7 @@ function EmptyBlock({ icon: Icon, title, text, action, onAction }: { icon: typeo
       <p className="text-[14px] font-semibold text-foreground">{title}</p>
       <p className="mt-1 max-w-sm text-[12.5px] leading-5 text-muted-foreground">{text}</p>
       {action && onAction && (
-        <button type="button" onClick={onAction} className="mt-4 rounded-lg bg-accent px-3.5 py-2 text-[12.5px] font-semibold text-accent-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <button type="button" onClick={onAction} className="mt-4 rounded-lg bg-primary px-3.5 py-2 text-[12.5px] font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           {action}
         </button>
       )}
@@ -236,27 +224,23 @@ export function DashboardOverviewPage({
   onDeleteScan,
   onNavigateTab,
   loading = false,
+  onRefresh,
+  onNewScan,
   error = null,
 }: DashboardOverviewPageProps) {
   const [scopeProjectId, setScopeProjectId] = useState("all");
   const [range, setRange] = useState<RangeKey>("30d");
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);   // keeps "x min ago" honest
+    return () => window.clearInterval(timer);
+  }, []);
 
   const scopedProjects = useMemo(
     () => (scopeProjectId === "all" ? projects : projects.filter((p) => p.id === scopeProjectId)),
     [projects, scopeProjectId],
   );
   const cutoff = now - (RANGE_OPTIONS.find((o) => o.value === range)?.ms ?? RANGE_OPTIONS[2].ms);
-  const rangeScans = useMemo(
-    () => scopedProjects
-      .flatMap((project) => project.scans.map((scan) => ({ project, scan })))
-      .filter(({ scan }) => {
-        const t = scan.started_at ? Date.parse(scan.started_at.replace(" ", "T")) : NaN;
-        return !Number.isFinite(t) || t >= cutoff;
-      })
-      .sort((a, b) => (b.scan.started_at ?? "").localeCompare(a.scan.started_at ?? "")),
-    [scopedProjects, cutoff],
-  );
   const latest = useMemo(
     () => scopedProjects.map((project) => {
       const done = project.scans.filter((s) => s.status === "completed").sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""));
@@ -311,33 +295,44 @@ export function DashboardOverviewPage({
   const grade = risk >= 90 ? "A" : risk >= 75 ? "B" : risk >= 55 ? "C" : risk >= 35 ? "D" : "F";
   const riskColor = risk >= 75 ? "var(--sev-low)" : risk >= 55 ? "var(--sev-medium)" : risk >= 35 ? "var(--sev-high)" : "var(--sev-critical)";
 
+  // Portfolio trend: after every completed scan, the open findings of all repositories in scope, each counted from its
+  // latest scan so far. Plotting raw per-scan totals would put a 300-finding repo next to a 1-finding repo and draw spikes.
   const trend = useMemo(() => {
-    const done = rangeScans.filter(({ scan }) => scan.status === "completed").slice().reverse().slice(-14);
-    return done.map(({ scan, project }) => {
-      const v = Object.fromEntries(SEVERITY_KEYS.map((k) => [k, scanSeverity(scan, k)])) as Record<SeverityKey, number>;
-      return { name: `${shortDate(scan.started_at)} · ${project.name}`, ...v, total: SEVERITY_KEYS.reduce((n, k) => n + v[k], 0) };
+    const done = scopedProjects
+      .flatMap((project) => project.scans.filter((s) => s.status === "completed").map((scan) => ({ project, scan })))
+      .sort((a, b) => (a.scan.started_at ?? "").localeCompare(b.scan.started_at ?? ""));
+    const current = new Map<string, Record<SeverityKey, number>>();
+    const points = done.map(({ project, scan }) => {
+      current.set(project.id, Object.fromEntries(SEVERITY_KEYS.map((k) => [k, scanSeverity(scan, k)])) as Record<SeverityKey, number>);
+      const sums = Object.fromEntries(SEVERITY_KEYS.map((k) => [k, [...current.values()].reduce((n, v) => n + v[k], 0)])) as Record<SeverityKey, number>;
+      const t = scan.started_at ? Date.parse(scan.started_at.replace(" ", "T")) : NaN;
+      return { t, name: `${shortDate(scan.started_at)} · ${project.name}`, ...sums, total: SEVERITY_KEYS.reduce((n, k) => n + sums[k], 0) };
     });
-  }, [rangeScans]);
+    return points.filter((p) => !Number.isFinite(p.t) || p.t >= cutoff).slice(-30);
+  }, [scopedProjects, cutoff]);
+
+  // One row per repository, riskiest first, from its latest completed scan.
+  const repoRows = useMemo(() => latest.map(({ project, latest: l, previous }) => {
+    const sev = Object.fromEntries(SEVERITY_KEYS.map((k) => [k, l ? scanSeverity(l, k) : 0])) as Record<SeverityKey, number>;
+    const open = SEVERITY_KEYS.reduce((n, k) => n + sev[k], 0);
+    const prevOpen = previous ? SEVERITY_KEYS.reduce((n, k) => n + scanSeverity(previous, k), 0) : null;
+    const w = sev.critical * 4 + sev.high * 0.4 + sev.medium * 0.1;
+    return { project, scan: l!, sev, open, delta: prevOpen === null ? null : open - prevOpen,
+      review: Number(l?.by_triage?.["needs-review"] ?? 0), weight: w };
+  }).sort((a, b) => b.weight - a.weight || b.open - a.open), [latest]);
+  const nameCount = projects.reduce<Record<string, number>>((m, p) => ({ ...m, [p.name]: (m[p.name] ?? 0) + 1 }), {});
+  const projectLabel = (p: BackendProject) => {
+    if ((nameCount[p.name] ?? 0) < 2) return p.name;
+    // Paths look like "Uploaded: app.zip" or "Autonomous Agent: app"; the source kind tells same-named projects apart.
+    const kind = /^[A-Za-z][A-Za-z ]+:\s/.test(p.path || "") ? p.path.split(":")[0] : "";
+    return `${p.name} (${kind || p.id.slice(-6)})`;
+  };
 
   const filesAnalyzed = latest.reduce((n, e) => n + (e.latest?.files_scanned ?? 0), 0);
   const lastScanAt = latest.map((e) => e.latest?.started_at).filter((v): v is string => Boolean(v)).sort((a, b) => b.localeCompare(a))[0] ?? null;
   const donut = SEVERITY_KEYS.filter((k) => counts[k] > 0).map((k) => ({ key: k, value: counts[k] }));
   const cweMax = Math.max(...insights.cwe.map(([, n]) => n), 1);
   const fileMax = Math.max(...insights.files.map((f) => f.count), 1);
-  const recent = rangeScans.slice(0, 8);
-
-  if (!loading && projects.length === 0) {
-    return (
-      <main className="min-h-0 flex-1 overflow-y-auto bg-background px-6 py-8">
-        <div className="mx-auto max-w-3xl">
-          <Card>
-            <EmptyBlock icon={ShieldAlert} title="No scans yet" text="Upload a zip, point to a Git repository or paste a snippet. Results, trends and risk posture will appear here as soon as the first scan finishes." action="Run your first scan" onAction={() => onNavigateTab("new-scan")} />
-          </Card>
-        </div>
-      </main>
-    );
-  }
-
   return (
     <main className="min-h-0 flex-1 overflow-y-auto bg-background px-4 py-6 sm:px-8">
       <div className="mx-auto w-full max-w-[1320px] space-y-6">
@@ -345,7 +340,7 @@ export function DashboardOverviewPage({
           <div>
             <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-foreground">Security overview</h1>
             <p className="mt-1 text-[13px] text-muted-foreground">
-              {scopedProjects.length} {scopedProjects.length === 1 ? "repository" : "repositories"} · {rangeScans.length} scans in the last {RANGE_OPTIONS.find((o) => o.value === range)?.label}
+              Current state from the latest scan of each repository · {scopedProjects.length} {scopedProjects.length === 1 ? "repository" : "repositories"}
               {lastScanAt ? ` · last scan ${relativeTime(lastScanAt, now)}` : ""}
             </p>
           </div>
@@ -357,21 +352,23 @@ export function DashboardOverviewPage({
               className="h-9 max-w-[220px] rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-foreground outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent"
             >
               <option value="all">All repositories ({projects.length})</option>
-              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {projects.map((p) => <option key={p.id} value={p.id}>{projectLabel(p)}</option>)}
             </select>
-            <div role="group" aria-label="Time range" className="inline-flex rounded-lg border border-border bg-surface p-0.5">
-              {RANGE_OPTIONS.map((o) => (
-                <button key={o.value} type="button" aria-pressed={range === o.value} onClick={() => setRange(o.value)}
-                  className={`h-8 rounded-md px-3 text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${range === o.value ? "bg-surface-2 text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-                  {o.value}
-                </button>
-              ))}
-            </div>
+            <button type="button" onClick={onNewScan}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              <ScanLine className="h-4 w-4" /> New scan
+            </button>
           </div>
         </header>
 
-        {error && <div role="alert" className="rounded-lg border border-[var(--sev-critical)] bg-[var(--sev-critical-bg)] px-4 py-2.5 text-[13px] text-[var(--sev-critical)]">{error}</div>}
+        {latest.length === 0 && (
+          <ScanOperations projects={scopedProjects} loading={loading} error={error}
+            onRefresh={onRefresh} onNewScan={onNewScan}
+            onOpenScan={onOpenScan} onRescanProject={onRescanProject}
+            onDeleteScan={onDeleteScan} onDeleteProject={onDeleteProject} />
+        )}
 
+        {latest.length > 0 && <>
         {/* ---- headline numbers ---- */}
         <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 min-[1180px]:grid-cols-4">
           <Stat label="Risk score" hint="Heuristic: 100 / (1 + W / 50) with W = 4 x Critical + 0.4 x High + 0.1 x Medium. It falls quickly at first and flattens, so it ranks repositories without hitting zero; it is not a certified rating.">
@@ -445,9 +442,84 @@ export function DashboardOverviewPage({
           </Stat>
         </section>
 
+        {/* ---- repositories at a glance ---- */}
+        <Card title="Repositories" hint="Latest completed scan of each repository, riskiest first">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-[12.5px]">
+              <thead className="border-y border-border bg-surface-2/60 text-[11px] uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th className="px-5 py-2 font-semibold">Repository</th>
+                  <th className="px-3 py-2 font-semibold">Last scan</th>
+                  <th className="px-3 py-2 font-semibold">Open findings</th>
+                  <th className="px-3 py-2 font-semibold" title="Open findings compared with the previous scan of the same repository">Change</th>
+                  <th className="px-3 py-2 font-semibold">Needs review</th>
+                  <th className="px-5 py-2 text-right font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {repoRows.map(({ project, scan, sev, open, delta, review }) => (
+                  <tr key={project.id} className="hover:bg-surface-2/50">
+                    <td className="max-w-[260px] px-5 py-3">
+                      <button type="button" onClick={() => onOpenScan?.(scan.scan_id, project.id)} className="block max-w-full truncate text-left font-semibold text-foreground hover:text-primary hover:underline" title={project.path}>
+                        {projectLabel(project)}
+                      </button>
+                      <p className="truncate font-mono text-[11px] text-muted-foreground" title={project.path}>{project.path}</p>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-muted-foreground" title={scan.started_at ?? undefined}>{relativeTime(scan.started_at, now)}</td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-1.5 font-mono text-[11.5px] [font-variant-numeric:tabular-nums]">
+                        <span className="w-9 font-semibold text-foreground">{open}</span>
+                        {(["critical", "high", "medium", "low"] as const).map((k) => (
+                          <span key={k} title={`${SEVERITY_LABEL[k]}: ${sev[k]}`}
+                            className={`rounded px-1.5 py-0.5 ${sev[k] ? "font-semibold" : "opacity-40"}`}
+                            style={{ color: `var(--sev-${k})`, backgroundColor: `var(--sev-${k}-bg)` }}>
+                            {SEVERITY_LABEL[k][0]}{sev[k]}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-3 py-3">{delta === null ? <span className="text-muted-foreground">first scan</span> : <Delta value={delta} compact />}</td>
+                    <td className="px-3 py-3 font-mono text-foreground">{review || "—"}</td>
+                    <td className="px-5 py-3">
+                      <div className="flex justify-end gap-1.5">
+                        <button type="button" onClick={() => onOpenScan?.(scan.scan_id, project.id)}
+                          className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-[12px] font-medium text-foreground hover:bg-surface-2">
+                          Open <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                        {onRescanProject && (
+                          <button type="button" onClick={() => onRescanProject(project, scan)} title="Scan this repository again with the same settings"
+                            className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-[12px] font-medium text-foreground hover:bg-surface-2">
+                            <RotateCw className="h-3.5 w-3.5" /> Rescan
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        <ScanOperations projects={scopedProjects} loading={loading} error={error}
+          onRefresh={onRefresh} onNewScan={onNewScan}
+          onOpenScan={onOpenScan} onRescanProject={onRescanProject}
+          onDeleteScan={onDeleteScan} onDeleteProject={onDeleteProject} />
+
         {/* ---- trend and distribution ---- */}
         <section aria-label="Findings analytics" className="grid gap-4 min-[1000px]:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
-          <Card title="Findings over time" hint="Open findings per completed scan, stacked by severity">
+          <Card title="Open findings over time"
+            hint={scopeProjectId === "all" ? "All repositories in scope, counted after each completed scan" : "After each completed scan of this repository"}
+            action={
+              <div role="group" aria-label="Time range" className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+                {RANGE_OPTIONS.map((o) => (
+                  <button key={o.value} type="button" aria-pressed={range === o.value} onClick={() => setRange(o.value)}
+                    className={`h-7 rounded-md px-2.5 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${range === o.value ? "bg-surface-2 text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                    {o.value}
+                  </button>
+                ))}
+              </div>
+            }>
             {trend.length ? (
               <div className="h-[260px] px-3 pb-3 pt-4">
                 <ResponsiveContainer width="100%" height="100%">
@@ -538,75 +610,7 @@ export function DashboardOverviewPage({
           </Card>
         </section>
 
-        {/* ---- recent scans ---- */}
-        <Card title="Recent scans" hint={`${recent.length} shown · last ${RANGE_OPTIONS.find((o) => o.value === range)?.label}`}>
-          {recent.length ? (
-            <div className="overflow-x-auto px-2 pb-2 pt-3">
-              <table className="w-full min-w-[760px] border-collapse text-left text-[13px]">
-                <thead>
-                  <tr className="text-[11.5px] font-medium text-muted-foreground">
-                    <th className="px-3 py-2 font-medium">Repository</th>
-                    <th className="px-3 py-2 font-medium">Started</th>
-                    <th className="px-3 py-2 font-medium">Status</th>
-                    <th className="px-3 py-2 font-medium">Duration</th>
-                    <th className="px-3 py-2 font-medium">Findings</th>
-                    <th className="px-3 py-2 text-right font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {recent.map(({ project, scan }) => {
-                    const color = scan.status === "completed" ? "var(--sev-low)" : scan.status === "failed" ? "var(--sev-critical)" : "var(--sev-medium)";
-                    return (
-                      <tr key={scan.scan_id} className="transition-colors hover:bg-surface-2">
-                        <td className="max-w-[220px] truncate px-3 py-3 font-medium text-foreground" title={`${project.name} (${scan.scan_id})`}>{project.name}</td>
-                        <td className="whitespace-nowrap px-3 py-3 text-muted-foreground" title={scan.started_at ?? ""}>{relativeTime(scan.started_at, now)}</td>
-                        <td className="px-3 py-3">
-                          <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium" style={{ color, backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)` }}>
-                            <i className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />{scan.status}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3 font-mono text-[12.5px] text-muted-foreground">{durationOf(scan)}</td>
-                        <td className="px-3 py-3">
-                          <span className="flex items-center gap-3 font-mono text-[12.5px] [font-variant-numeric:tabular-nums]">
-                            <span className="font-semibold text-foreground">{scan.total_findings ?? 0}</span>
-                            {(["critical", "high", "medium"] as const).map((k) => (
-                              <span key={k} className="flex items-center gap-1 text-muted-foreground" title={SEVERITY_LABEL[k]}><i className="h-2 w-2 rounded-full" style={{ backgroundColor: `var(--sev-${k})` }} />{scanSeverity(scan, k)}</span>
-                            ))}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-right">
-                          <button type="button" onClick={() => onOpenScan?.(scan.scan_id, project.id)} className="rounded-md px-2.5 py-1 text-[12.5px] font-medium text-accent hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">View</button>
-                          {(onRescanProject || onDeleteScan || onDeleteProject) && (
-                            <details className="group relative inline-block align-middle">
-                              <summary aria-label="More scan actions" title="More scan actions" className="ml-1 inline-flex h-7 w-7 cursor-pointer list-none items-center justify-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-foreground">···</summary>
-                              <div className="absolute right-0 top-full z-20 mt-1 min-w-44 rounded-lg border border-border bg-surface p-1 text-left shadow-lg">
-                                {onRescanProject && (
-                                  <button type="button" onClick={() => onRescanProject(project)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[12.5px] text-foreground hover:bg-surface-2">
-                                    <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />Re-scan repository
-                                  </button>
-                                )}
-                                {onDeleteScan && (
-                                  <button type="button" onClick={() => onDeleteScan(scan.scan_id)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[12.5px] text-[var(--sev-critical)] hover:bg-[var(--sev-critical-bg)]">
-                                    <Trash2 className="h-3.5 w-3.5" />Delete scan
-                                  </button>
-                                )}
-                                {onDeleteProject && (
-                                  <button type="button" onClick={() => onDeleteProject(project.id, project.name)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[12.5px] text-[var(--sev-critical)] hover:bg-[var(--sev-critical-bg)]">
-                                    <Trash2 className="h-3.5 w-3.5" />Delete repository
-                                  </button>
-                                )}
-                              </div>
-                            </details>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : <EmptyBlock icon={CalendarClock} title="No scans in this period" text="Choose a wider period or start a new scan." action="New scan" onAction={() => onNavigateTab("new-scan")} />}
-        </Card>
+        </>}
 
         {loading && <div className="sr-only" role="status">Loading dashboard data</div>}
       </div>

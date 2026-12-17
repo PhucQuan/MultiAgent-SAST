@@ -1,4 +1,5 @@
 export const SETTINGS_STORAGE_KEY = "aegis_scanner_settings";
+export const DEFAULT_ANALYSIS_DEPTH = 4;
 
 export const SCAN_LANGUAGE_OPTIONS = [
   { value: "auto", label: "All Languages (Auto-detect)" },
@@ -20,6 +21,10 @@ export type ScanLanguage = (typeof SCAN_LANGUAGE_OPTIONS)[number]["value"] | "al
 
 const VALID_LANGUAGES = new Set<string>([...SCAN_LANGUAGE_OPTIONS.map((o) => o.value), "all"]);
 
+export function isScanLanguage(value: unknown): value is ScanLanguage {
+  return typeof value === "string" && VALID_LANGUAGES.has(value);
+}
+
 export interface ScanDefaults {
   enableAi: boolean;
   language: ScanLanguage;
@@ -33,9 +38,7 @@ export function readScanDefaults(): ScanDefaults {
   try {
     const raw = JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? "{}") as Partial<ScanDefaults>;
     const language: ScanLanguage =
-      typeof raw.language === "string" && VALID_LANGUAGES.has(raw.language)
-        ? (raw.language as ScanLanguage)
-        : "auto";
+      isScanLanguage(raw.language) ? raw.language : "auto";
     return { enableAi: raw.enableAi === true, language };
   } catch {
     return FALLBACK;

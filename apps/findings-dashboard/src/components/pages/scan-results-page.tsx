@@ -86,7 +86,8 @@ export function ScanResultsPage({
   const [search, setSearch] = useState("");
   const [severity, setSeverity] = useState("all");
   const [family, setFamily] = useState("all");
-  const [status, setStatus] = useState("all");
+  // Open = everything except findings already dismissed as false positives, the usual triage view.
+  const [status, setStatus] = useState("open");
   const [sorting, setSorting] = useState<SortingState>([{ id: "severity", desc: false }]);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [batchFixing, setBatchFixing] = useState(false);
@@ -131,7 +132,7 @@ export function ScanResultsPage({
     return findings.filter((finding) => {
       if (severity !== "all" && finding.severity !== severity) return false;
       if (family !== "all" && finding.family !== family) return false;
-      if (status !== "all" && finding.status !== status) return false;
+      if (status === "open" ? finding.status === "suppressed" : status !== "all" && finding.status !== status) return false;
       if (!needle) return true;
       return [
         finding.title,
@@ -146,6 +147,27 @@ export function ScanResultsPage({
         .includes(needle);
     });
   }, [family, findings, search, severity, status]);
+
+  // Counts per severity under the other active filters, so each chip says what clicking it will show.
+  const severityCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const needle = search.trim().toLowerCase();
+    for (const finding of findings) {
+      if (family !== "all" && finding.family !== family) continue;
+      if (status === "open" ? finding.status === "suppressed" : status !== "all" && finding.status !== status) continue;
+      if (needle && ![finding.title, finding.family, finding.cweId, finding.filePath, finding.ruleId, finding.message]
+        .join(" ").toLowerCase().includes(needle)) continue;
+      counts[finding.severity] = (counts[finding.severity] ?? 0) + 1;
+    }
+    return counts;
+  }, [family, findings, search, status]);
+  const filtersActive = search.trim() !== "" || severity !== "all" || family !== "all" || status !== "open";
+  const clearFilters = () => {
+    setSearch("");
+    setSeverity("all");
+    setFamily("all");
+    setStatus("open");
+  };
 
   const toggleSelect = (key: string) => {
     setSelectedKeys((curr) => {
@@ -195,11 +217,11 @@ export function ScanResultsPage({
         accessorFn: (row) => formatVulnerabilityTitle(row),
         header: "Vulnerability",
         cell: ({ row }) => (
-          <div className="min-w-0 max-w-[290px]">
-            <div className="truncate font-medium text-foreground">
+          <div className="min-w-[220px] max-w-[420px]">
+            <div className="line-clamp-2 font-medium leading-snug text-foreground" title={formatVulnerabilityTitle(row.original)}>
               {formatVulnerabilityTitle(row.original)}
             </div>
-            <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+            <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground" title={row.original.ruleId}>
               {row.original.ruleId}
             </div>
           </div>
@@ -228,7 +250,7 @@ export function ScanResultsPage({
         header: "Location",
         cell: ({ row }) => (
           <span
-            className="font-mono text-[12px] text-primary"
+            className="block max-w-[190px] truncate whitespace-nowrap font-mono text-[12px] text-primary"
             title={`${row.original.filePath}:${row.original.line ?? ""}`}
           >
             {shortenPath(row.original.filePath, 2)}
@@ -385,6 +407,7 @@ export function ScanResultsPage({
                 aria-label="Filter status"
                 className="h-9 rounded border border-input bg-surface px-2.5 text-[12.5px] text-foreground outline-none focus:border-primary"
               >
+                <option value="open">Open (hide suppressed)</option>
                 <option value="all">All statuses</option>
                 <option value="confirmed">Confirmed</option>
                 <option value="likely">Likely</option>
@@ -415,6 +438,38 @@ export function ScanResultsPage({
                   <CheckCircle2 className="h-3.5 w-3.5" /> Suppress FP
                 </Button>
               </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5 text-[12px]">
+            {(["critical", "high", "medium", "low"] as const).map((level) => {
+              const active = severity === level;
+              const count = severityCounts[level] ?? 0;
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={!count && !active}
+                  onClick={() => setSeverity(active ? "all" : level)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium capitalize transition-colors disabled:opacity-40 ${
+                    active ? "border-foreground/40 bg-surface-2 text-foreground" : "border-border text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+                  }`}
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ background: `var(--sev-${level})` }} />
+                  {level}
+                  <span className="font-mono text-foreground num">{count}</span>
+                </button>
+              );
+            })}
+            <span className="ml-auto text-muted-foreground">
+              Showing <span className="font-mono font-semibold text-foreground num">{filtered.length}</span> of{" "}
+              <span className="font-mono num">{findings.length}</span>
+            </span>
+            {filtersActive && (
+              <button type="button" onClick={clearFilters} className="font-medium text-primary hover:underline">
+                Clear filters
+              </button>
             )}
           </div>
 
@@ -454,7 +509,7 @@ export function ScanResultsPage({
                     className="cursor-pointer transition-colors hover:bg-surface-muted/60"
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="px-4 py-3">
+                      <td key={cell.id} className="px-3 py-2.5 align-top">
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     ))}

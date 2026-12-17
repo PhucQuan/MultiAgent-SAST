@@ -65,9 +65,10 @@ def _explain(v: Verdict, f: Finding) -> str:
 def _message(f: Finding, route) -> str:
     if f.engine == "trace" and route is not None:
         where = f"through {route.hops} call(s)" if route.hops else "in the same function"
+        sink = "the HTTP response (returned value)" if route.api == "return" else f"{route.api}()"
         if route.tainted:
-            return f"User-controlled data can reach {route.api}() {where}."
-        return f"Call to {route.api}(); no user-controlled data was proven to reach it."
+            return f"User-controlled data can reach {sink} {where}."
+        return f"Dangerous sink {sink}; no user-controlled data was proven to reach it."
     return f.message or f.rule_id
 
 
@@ -134,6 +135,8 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
         status = _status(v)
         confidence = None if v.strategy == "S0_none" else round(v.confidence, 3)   # chưa qua lọc thì không có độ tin cậy
         sev = SEVERITY_OF_CWE.get((f.cwe or "").upper(), (f.severity or "medium").upper())
+        if route is not None and not route.tainted and sev in ("CRITICAL", "HIGH"):
+            sev = "MEDIUM"   # dangerous call, but no user-controlled data was shown to reach it
         explanation = _explain(v, f)
         message = _message(f, route)
         advice = ADVICE.get((f.cwe or "").upper(), "Validate and sanitize data before it reaches the dangerous call.")
@@ -159,15 +162,20 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
         triage[status] += 1
         if status != "suppressed":
             by_sev[sev.lower()] += 1
+    skipped = stats.get("skipped", {})
+    errors = [f"{engine}: {reason}" for engine, reason in skipped.items()]
+    engines = stats.get("engines", [])
     summary = {"target": str(root), "duration_seconds": round(duration, 2), "files_scanned": files_scanned,
                "total_vulnerabilities": sum(by_sev.values()),
-               "by_severity": {k: by_sev.get(k, 0) for k in ("critical", "high", "medium", "low")}, "errors": []}
+               "by_severity": {k: by_sev.get(k, 0) for k in ("critical", "high", "medium", "low")}, "errors": errors}
     tri = {k: triage.get(k, 0) for k in ("confirmed", "needs-review", "likely", "suppressed")}
     return {"scan_metadata": {"tool": "aegis-sast", "version": "3.0.0", "timestamp": datetime.now().isoformat(),
                               "target": str(root), "duration_seconds": round(duration, 2), "files_scanned": files_scanned},
-            "findings": out, "summary": summary, "errors": [], "triage_summary": tri,
+            "findings": out, "summary": summary, "errors": errors, "triage_summary": tri,
             "workflow_summary": {"scan_profile": "aegis-v3", "framework_hints": [], "triage_summary": tri,
                                  "route_summary": {"evidence-grounded-triage": len(items)},
-                                 "scan_engine_requested": "semgrep", "scan_engine_used": "semgrep+trace-routes",
-                                 "scan_fallback": False, "rule_profile": "semgrep-oss-full",
-                                 "skipped": stats.get("skipped", {})}}
+                                 "scan_engine_requested": "semgrep",
+                                 "scan_engine_used": "+".join(engines) if engines else None,
+                                 "scan_fallback": "semgrep" in skipped, "rule_profile": stats.get("rule_profile"),
+                                 "max_analysis_depth": stats.get("trace_routes", {}).get("max_hops"),
+                                 "skipped": skipped}}

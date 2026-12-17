@@ -1,3 +1,5 @@
+# Chạy: docker compose up --build   rồi mở http://localhost:3000
+# Khóa mô hình ngôn ngữ (tùy chọn) đặt trong .env.local; thiếu tệp này thì Aegis chạy ở chế độ quét tĩnh.
 services:
   db:
     image: postgres:15-alpine
@@ -6,28 +8,13 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-aegis}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aegis_secret}
       POSTGRES_DB: ${POSTGRES_DB:-aegis_sast}
-    ports:
-      - "5432:5432"
     volumes:
       - aegis_pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aegis}"]
       interval: 5s
       timeout: 5s
-      retries: 5
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    volumes:
-      - aegis_redis:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      retries: 10
 
   backend:
     build:
@@ -37,35 +24,30 @@ services:
     ports:
       - "8000:8000"
     env_file:
-      - .env.local
+      - path: .env.local
+        required: false
     environment:
+      AEGIS_WORK: /data
       AEGIS_DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-aegis}:${POSTGRES_PASSWORD:-aegis_secret}@db:5432/${POSTGRES_DB:-aegis_sast}
-      AEGIS_REDIS_URL: redis://redis:6379/0
       AEGIS_ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
     volumes:
-      - aegis_cache:/app/.aegis_cache
+      - aegis_data:/data            # lượt quét, báo cáo, bản tải lên, bộ nhớ đệm LLM; còn nguyên khi tạo lại bộ chứa
     depends_on:
       db:
         condition: service_healthy
-      redis:
-        condition: service_healthy
-    command: ["python", "-m", "aegis", "serve", "--host", "0.0.0.0", "--port", "8000"]
 
   frontend:
-    image: node:20-alpine
-    working_dir: /app
+    build:
+      context: ./apps/findings-dashboard
+      args:
+        NEXT_PUBLIC_AEGIS_API_URL: http://localhost:8000
     restart: unless-stopped
     ports:
       - "3000:3000"
-    environment:
-      NEXT_PUBLIC_AEGIS_API_URL: http://localhost:8000
-    volumes:
-      - ./apps/findings-dashboard:/app
     depends_on:
-      - backend
-    command: ["sh", "-c", "npm ci && npm run build && npm run start -- -p 3000 -H 0.0.0.0"]
+      backend:
+        condition: service_healthy
 
 volumes:
   aegis_pgdata:
-  aegis_redis:
-  aegis_cache:
+  aegis_data:

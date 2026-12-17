@@ -28,7 +28,7 @@ def finding_header(f: Finding) -> str:
 def parse_label(data: dict | None) -> tuple[Label, float, str, list[str]]:
     """Parse đầu ra LLM; sai định dạng => ABSTAIN (fail-open, không bao giờ suppress)."""
     if not isinstance(data, dict):
-        return Label.ABSTAIN, 0.0, "LLM trả về không parse được", []
+        return Label.ABSTAIN, 0.0, "LLM response could not be parsed", []
     raw = str(data.get("label", "")).lower()
     label = {"tp": Label.TP, "true_positive": Label.TP, "fp": Label.FP, "false_positive": Label.FP}.get(raw, Label.ABSTAIN)
     try:
@@ -44,7 +44,7 @@ class Tracked:
 
     def __init__(self, llm: LLM):
         self.llm = llm
-        self.scope = begin_scope()  # theo luồng => đúng khi chạy song song
+        self.scope = begin_scope(nested=True)  # theo luồng; vẫn cộng lên phép đo bên ngoài nếu có
 
     def fill(self, v: Verdict) -> Verdict:
         s = self.scope
@@ -63,7 +63,7 @@ def salvage(raw: str) -> dict | None:
     c = re.search(r'"confidence"\s*:\s*([0-9.]+)', text)
     refs = re.findall(r'"([^"\s]+:\d+(?:-\d+)?)"', text[text.find('cited_refs'):]) if 'cited_refs' in text else []
     return {"label": m.group(1), "confidence": float(c.group(1)) if c else 0.5, "cited_refs": refs,
-            "reasoning": "(kết luận lấy từ câu trả lời bị cắt cụt)"}
+            "reasoning": "(verdict recovered from a truncated response)"}
 
 
 def ask_json(llm: LLM, system: str, user: str) -> dict | None:

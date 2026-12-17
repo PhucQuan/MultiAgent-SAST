@@ -127,6 +127,7 @@ export interface MultiAgentLedger {
 
 export interface NormalizedFinding {
   fingerprint?: string | null;
+  reviewerDisposition?: ReviewerDisposition | null;
   evidenceGraph?: InvestigationGraph | null;
   evidenceDiagnostic?: string | null;
   id: string;

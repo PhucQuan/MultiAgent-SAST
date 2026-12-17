@@ -186,9 +186,7 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
   };
 
   const handleApproveAllVerified = async () => {
-    const targets = patches.filter(
-      (p) => p.status === "generated" && p.verification_status === "passed",
-    );
+    const targets = queue.filter(isReady);
     if (!targets.length) return;
     setApprovingAll(true);
     let ok = 0;
@@ -366,8 +364,17 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
   };
 
   const webhookUrl = `${API_URL}/api/v1/ci/webhook/github`;
-  const pendingFixes = patches.filter((p) => p.status === "generated").length;
-  const appliedFixes = patches.filter((p) => p.status === "committed" || p.status === "pr_opened").length;
+  const hasDiff = (p: RemediationPatchRecord) => Boolean(p.unified_diff && p.unified_diff.trim());
+  const isReady = (p: RemediationPatchRecord) => p.status === "generated" && p.verification_status === "passed" && hasDiff(p);
+  // Queue for the scan picked above: ready to approve first, then needs review, then applied, then "no change".
+  const rank = (p: RemediationPatchRecord) =>
+    isReady(p) ? 0 : p.status === "generated" && hasDiff(p) ? 1 : p.status !== "generated" ? 2 : 3;
+  const queue = patches
+    .filter((p) => !effectiveScanId || p.scan_id === effectiveScanId)
+    .sort((a, b) => rank(a) - rank(b));
+  const pendingFixes = queue.filter((p) => p.status === "generated" && hasDiff(p)).length;
+  const readyFixes = queue.filter(isReady).length;
+  const appliedFixes = queue.filter((p) => p.status === "committed" || p.status === "pr_opened").length;
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto bg-background p-5 sm:p-6">
@@ -414,7 +421,7 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
             <div className="min-w-0">
               <div className="text-[12.5px] font-semibold text-foreground">Scan &amp; Generate AI Fixes</div>
               <p className="mt-0.5 text-[11.5px] text-muted-foreground">
-                Pick any completed scan and generate AST/Security-verified diffs ({pendingFixes} pending approval).
+                Pick any completed scan and generate AST/Security-verified diffs ({readyFixes} ready to approve, {pendingFixes - readyFixes} failed the gate).
               </p>
             </div>
           </div>
@@ -448,7 +455,7 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
             <div className="flex items-center gap-5 text-xs font-medium">
               {(
                 [
-                  ["fixes", `AI Fix Approval Queue (${patches.length})`, Wrench],
+                  ["fixes", `AI Fix Approval Queue (${queue.length})`, Wrench],
                   ["repos", `Connected Repositories (${integrations.length})`, GitBranch],
                   ["setup", "Pipeline Setup (GitHub Actions & Webhook)", Webhook],
                 ] as const
@@ -518,7 +525,7 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
                     </label>
                   </div>
                   <div className="flex items-center gap-2">
-                    {pendingFixes > 0 && (
+                    {readyFixes > 0 && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -527,7 +534,7 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
                         className="h-8.5 gap-1.5 rounded text-xs"
                       >
                         <GitCommitHorizontal className="h-3.5 w-3.5" />
-                        {approvingAll ? "Committing..." : `Approve All Verified (${pendingFixes})`}
+                        {approvingAll ? "Committing..." : `Approve all ready (${readyFixes})`}
                       </Button>
                     )}
                     <Button
@@ -577,16 +584,18 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
                 <div className="py-10 text-center text-xs text-muted-foreground">
                   Loading AI remediation queue...
                 </div>
-              ) : patches.length === 0 ? (
+              ) : queue.length === 0 ? (
                 <EmptyState
-                  title="No AI remediation patches waiting for approval"
-                  description="Click 'Generate AI Fixes (Top 5)' above — or click 'AI Auto-Fix Top Issues' on the Issues page — to propose verified code fixes you can approve and commit to Git."
+                  title="No AI fixes for this scan yet"
+                  description="Choose a scan above and click 'AI Auto-Fix All' (or 'AI Auto-Fix' on the Issues page) to propose verified code fixes you can approve and commit to Git."
                 />
               ) : (
                 <div className="space-y-3">
-                  {patches.map((patch) => {
+                  {queue.map((patch) => {
                     const isOpen = expandedPatchId === patch.id;
-                    const verified = patch.verification_status === "passed";
+                    const noChange = !hasDiff(patch);
+                    const verified = patch.verification_status === "passed" && !noChange;
+                    const gateDetails = patch.verification_log?.details ?? [];
                     const isApplied = patch.status === "committed" || patch.status === "pr_opened";
                     const busy = applyingPatchId === patch.id;
                     return (
@@ -620,13 +629,16 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
                                 </span>
                                 <span
                                   className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                                    verified
-                                      ? "border-[#079455]/30 bg-[#079455]/10 text-[#079455]"
-                                      : "border-[#d97706]/30 bg-[#d97706]/10 text-[#d97706]"
+                                    noChange
+                                      ? "border-border bg-surface-muted text-muted-foreground"
+                                      : verified
+                                        ? "border-[#079455]/30 bg-[#079455]/10 text-[#079455]"
+                                        : "border-[#d92d20]/30 bg-[#d92d20]/10 text-[#d92d20]"
                                   }`}
+                                  title={gateDetails.join("\n") || undefined}
                                 >
                                   <ShieldCheck className="h-3 w-3" />
-                                  Gate: {patch.verification_status}
+                                  {noChange ? "No diff" : `Gate: ${patch.verification_status}`}
                                 </span>
                                 <span
                                   className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
@@ -639,7 +651,11 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
                                     ? "PR Opened"
                                     : patch.status === "committed"
                                       ? `Committed (${patch.git_branch || "branch"})`
-                                      : "Pending Approval"}
+                                      : noChange
+                                        ? "No change needed"
+                                        : verified
+                                          ? "Ready to approve"
+                                          : "Needs manual review"}
                                 </span>
                               </div>
                               <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
@@ -649,7 +665,7 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
                           </button>
 
                           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                            {!isApplied && (
+                            {!isApplied && !noChange && (
                               <>
                                 <Button
                                   size="sm"
@@ -688,7 +704,7 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
                                 View PR <ExternalLink className="h-3 w-3" />
                               </a>
                             )}
-                            <Button
+                            {!noChange && <Button
                               size="sm"
                               variant="outline"
                               onClick={() => downloadSinglePatch(patch)}
@@ -696,14 +712,26 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
                               title="Download unified .patch file"
                             >
                               <Download className="h-3.5 w-3.5" /> .patch
-                            </Button>
+                            </Button>}
                           </div>
                         </div>
 
                         {isOpen && (
+                          <>
+                          {!verified && !noChange && gateDetails.length > 0 && (
+                            <ul className="space-y-0.5 border-t border-border bg-[#d92d20]/5 px-4 py-2.5 text-[11.5px] text-foreground">
+                              <li className="font-semibold text-[#d92d20]">Why the verification gate failed</li>
+                              {gateDetails.map((d, i) => <li key={i} className="break-words font-mono">{d}</li>)}
+                            </ul>
+                          )}
+                          {noChange ? (
+                            <p className="border-t border-border px-4 py-3 text-[12px] text-muted-foreground">
+                              The model concluded this finding needs no code change. Read its reasoning above; if you agree, mark the finding as a false positive on the Issues page.
+                            </p>
+                          ) : (
                           <div className="border-t border-border bg-[#0d1117] p-3.5 font-mono text-[11.5px] leading-5 text-[#e6edf3]">
                             <pre className="overflow-x-auto whitespace-pre">
-                              {(patch.unified_diff || "No diff available.").split("\n").map((line, i) => (
+                              {patch.unified_diff.split("\n").map((line, i) => (
                                 <div
                                   key={i}
                                   className={
@@ -721,6 +749,8 @@ export function IntegrationsPage({ projects = [], onScanStarted }: IntegrationsP
                               ))}
                             </pre>
                           </div>
+                          )}
+                          </>
                         )}
                       </div>
                     );

@@ -64,7 +64,7 @@ export function ScanRouteShell({
         {!detailLayout && (
           <header className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-[#e6e8ec] bg-white px-4 sm:px-6">
             <div className="min-w-0">
-              <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#858b95]">Veritrace</div>
+              <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#858b95]">Aegis-SAST</div>
               <div className="truncate text-xs font-semibold text-[#343a45]">
                 {projectName || "Project"} <span className="px-1 text-[#a2a8b1]">/</span>
                 <span className="font-mono font-normal text-[#737984]">Scan {scanId}</span>

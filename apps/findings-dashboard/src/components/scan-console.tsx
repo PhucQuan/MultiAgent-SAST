@@ -22,28 +22,28 @@ import {
 
 const STAGE_META: Record<string, { label: string; desc: string; tag: string }> = {
   upload: {
-    label: "Source Ingestion",
-    desc: "Unpack archive, shallow-clone repo, or stage snippet safely",
+    label: "Source intake",
+    desc: "Prepare the ZIP file, Git repository or snippet",
     tag: "INGEST",
   },
   detect: {
-    label: "Static & Call-Graph Engine",
-    desc: "Tree-sitter AST, call graph, taint routes & Semgrep rules",
+    label: "Static analysis",
+    desc: "Syntax trees, call graph, data-flow routes and Semgrep rules",
     tag: "DETECT",
   },
   evidence: {
-    label: "Evidence Pack Builder",
-    desc: "Slice source-to-sink paths, callers, and sanitizer context",
+    label: "Evidence collection",
+    desc: "Attach related code and locations to each finding",
     tag: "EVIDENCE",
   },
   triage: {
-    label: "AI Evidence Triage Agent",
-    desc: "Verify exploitability; suppress FPs only with real code citations",
-    tag: "AI TRIAGE",
+    label: "Finding triage",
+    desc: "Keep candidates for review, or triage them when AI is available",
+    tag: "TRIAGE",
   },
   report: {
-    label: "Report & SARIF Emitter",
-    desc: "Persist findings to DB and emit SARIF v2.1.0 + Markdown",
+    label: "Save and export report",
+    desc: "Store results for reopening and download",
     tag: "REPORT",
   },
 };
@@ -126,9 +126,9 @@ export function ScanConsole({
       .join("\n");
     try {
       await navigator.clipboard.writeText(text);
-      toast.success("Execution log copied");
+      toast.success("Log copied");
     } catch {
-      toast.error("Copy failed");
+      toast.error("Could not copy the log");
     }
   };
 
@@ -150,12 +150,12 @@ export function ScanConsole({
             }`}
           />
           <h2 className="text-[12.5px] font-semibold text-foreground">
-            Execution Pipeline
+            Scan progress
           </h2>
           <span
             className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
               running
-                ? "border-primary/30 bg-accent text-primary"
+                ? "border-primary/30 bg-primary/10 text-primary"
                 : status === "completed"
                   ? "border-[#079455]/30 bg-[#079455]/10 text-[#079455]"
                   : failed
@@ -163,7 +163,7 @@ export function ScanConsole({
                     : "border-border bg-surface text-muted-foreground"
             }`}
           >
-            {running ? "LIVE SSE" : status ? status : "STANDBY"}
+            {running ? "Live" : status ? status : "Waiting"}
           </span>
         </div>
 
@@ -177,6 +177,7 @@ export function ScanConsole({
             onClick={() => void copy()}
             disabled={!events.length}
             title="Copy log"
+            aria-label="Copy log"
             className="flex items-center gap-1 text-foreground hover:text-primary disabled:opacity-40"
           >
             <ClipboardCopy className="h-3 w-3" />
@@ -189,17 +190,19 @@ export function ScanConsole({
         <div className="flex items-center justify-between text-[11px]">
           <span className="font-medium text-muted-foreground">
             {uploadPercent !== null
-              ? `Uploading archive (${uploadPercent}%)`
+              ? "Uploading ZIP file"
               : failed
-                ? "Execution halted"
+                ? "Stopped"
                 : status === "completed"
-                  ? "Audit completed"
+                  ? "Completed"
                   : running
-                    ? "Running analysis stages..."
-                    : "Ready for target submission"}
+                    ? "Analyzing"
+                    : "Waiting for source"}
           </span>
           <span className="font-mono font-semibold text-foreground num">
-            {events.length || uploadPercent !== null ? `${percent}%` : "0%"}
+            {uploadPercent !== null ? `${uploadPercent}%`
+              : status === "completed" ? "100%"
+                : running && events.length ? `≈ ${percent}%` : "—"}
           </span>
         </div>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-[2px] bg-surface-muted">
@@ -226,7 +229,7 @@ export function ScanConsole({
           </div>
           <div className="py-1.5">
             <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              AI Triaged
+              Triaged
             </div>
             <div className="font-mono text-xs font-semibold text-foreground num">
               {last && last.total ? `${last.triaged}/${last.total}` : "—"}
@@ -247,7 +250,7 @@ export function ScanConsole({
       <div className="border-b border-border px-4 py-3">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-[10.5px] font-semibold tracking-wider text-muted-foreground uppercase">
-            Pipeline Stages
+            Scan stages
           </span>
           {selectedStage !== "all" && (
             <button
@@ -259,7 +262,7 @@ export function ScanConsole({
             </button>
           )}
         </div>
-        <ol className="space-y-1" aria-label="Pipeline stages">
+        <ol className="space-y-1" aria-label="Scan stages">
           {steps.map((step) => {
             const meta = STAGE_META[step.id] ?? {
               label: step.label,
@@ -281,7 +284,7 @@ export function ScanConsole({
                   }
                   className={`flex w-full items-start gap-2.5 rounded px-2 py-1.5 text-left transition-colors ${
                     isSelected
-                      ? "bg-accent text-foreground"
+                      ? "bg-primary/10 text-foreground"
                       : "hover:bg-surface-muted"
                   }`}
                 >
@@ -323,7 +326,7 @@ export function ScanConsole({
         <div className="flex items-center justify-between border-b border-border px-4 py-1.5 text-[10.5px] text-muted-foreground">
           <span className="flex items-center gap-1.5 font-semibold uppercase tracking-wider">
             <Terminal className="h-3 w-3" />
-            Event Stream {selectedStage !== "all" ? `(${selectedStage})` : ""}
+            Log {selectedStage !== "all" ? `(${STAGE_META[selectedStage]?.label ?? selectedStage})` : ""}
           </span>
           <label className="flex cursor-pointer items-center gap-1.5">
             <input
@@ -332,7 +335,7 @@ export function ScanConsole({
               onChange={(e) => setShowDebug(e.target.checked)}
               className="accent-primary"
             />
-            Verbose
+            Show debug log
           </label>
         </div>
 
@@ -365,10 +368,7 @@ export function ScanConsole({
             </div>
           ) : (
             <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
-              <p className="text-[11.5px] font-medium">No execution events yet</p>
-              <p className="mt-0.5 max-w-[260px] text-[10.5px]">
-                Select a target on the left and click Start Scan to stream AST, taint-route, and AI triage events live.
-              </p>
+              <p className="text-[11.5px] font-medium">No events for this stage yet.</p>
             </div>
           )}
         </div>

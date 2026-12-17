@@ -42,11 +42,11 @@ class CoverageLedger:
     def record(self, surface: str, risk_area: str, outcome: str, evidence: str, source: str) -> CoverageEntry:
         outcome = outcome.strip().lower().replace("-", "_").replace(" ", "_")
         if not surface.strip() or not risk_area.strip():
-            raise ValueError("surface và risk_area không được để trống")
+            raise ValueError("surface and risk_area must not be empty")
         if outcome not in OUTCOMES:
-            raise ValueError(f"outcome không hợp lệ: {outcome!r}; chọn một trong {OUTCOMES}")
+            raise ValueError(f"invalid outcome: {outcome!r}; choose one of {OUTCOMES}")
         if outcome in NEEDS_EVIDENCE and not evidence.strip():
-            raise ValueError(f"outcome '{outcome}' bắt buộc có evidence (nêu căn cứ hoặc phần còn thiếu)")
+            raise ValueError(f"outcome '{outcome}' requires evidence (state the basis or what is missing)")
         key = self._key(surface, risk_area)
         old = self._rows.get(key)
         if old is not None and _RANK[old.outcome] > _RANK[outcome]:

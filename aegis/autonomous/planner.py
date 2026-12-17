@@ -28,6 +28,19 @@ DESCRIPTIONS = {
     "finish": "Kết thúc và lập báo cáo.",
 }
 
+# Shown to the operator when the planner falls back to the fixed order (the Vietnamese texts above stay in the prompt).
+LABELS = {
+    "recon": "Count files and identify languages and web entry points.",
+    "build_graph": "Build the knowledge graph (functions, calls, dangerous calls, entry-point routes) from the AST.",
+    "static_scan": "Run the hybrid pipeline: Semgrep, taint routes and evidence-grounded AI triage.",
+    "pattern_hunt": "Hunt extra patterns with regex; produces unverified candidates only.",
+    "sca_scan": "Read dependency manifests and note supply-chain risk.",
+    "explore": "Explorer agent reads code for the objective (or the operator's latest directive) and proposes grounded candidates.",
+    "investigate": "Investigator agents use tools and the graph on open findings, most exposed first.",
+    "remediate": "Generate and verify patches for high-severity findings.",
+    "finish": "Finish and write the report.",
+}
+
 SYSTEM = (
     "Bạn là tác tử lập kế hoạch của một hệ thống kiểm toán mã nguồn. Mỗi lượt bạn nhận trạng thái hiện tại và danh sách hành động "
     "được phép, rồi chọn MỘT hành động tiếp theo. Chỉ trả JSON: "
@@ -55,7 +68,7 @@ class Planner:
     def decide(self, allowed: list[str], state: dict[str, Any], objective: str) -> Decision:
         rule = next((k for k in RULE_ORDER if k in allowed), "finish")
         if self.llm is None or len(allowed) <= 1:
-            return Decision(rule, "Theo thứ tự mặc định: " + DESCRIPTIONS.get(rule, rule), "rules")
+            return Decision(rule, "Default order: " + LABELS.get(rule, rule), "rules")
         menu = "\n".join(f"- {k}: {DESCRIPTIONS[k]}" for k in allowed)
         state = {**state, "todo": self.todo}
         user = f"Mục tiêu của người dùng: {objective}\n\nTrạng thái:\n{json.dumps(state, ensure_ascii=False)}\n\nHành động được phép:\n{menu}"
@@ -63,13 +76,13 @@ class Planner:
             data = ask_json(self.llm, SYSTEM, user) or {}
         except Exception:  # noqa: BLE001 - lỗi mạng hay hết hạn: rơi về luật, không dừng cả lượt quét
             self.llm_errors += 1
-            return Decision(rule, "LLM lỗi, dùng thứ tự mặc định.", "rules")
+            return Decision(rule, "LLM call failed; using the default order.", "rules")
         action = str(data.get("action", "")).strip()
         if action not in allowed:
             self.llm_errors += 1
-            return Decision(rule, f"LLM chọn hành động không hợp lệ ({action or 'trống'}), dùng thứ tự mặc định.", "rules")
+            return Decision(rule, f"LLM chose an invalid action ({action or 'empty'}); using the default order.", "rules")
         self._merge_todo(data.get("todo"))
-        return Decision(action, str(data.get("thought", "")).strip()[:300] or DESCRIPTIONS[action], "llm")
+        return Decision(action, str(data.get("thought", "")).strip()[:300] or LABELS[action], "llm")
 
     def _merge_todo(self, raw: Any) -> None:
         """Nhận todolist do mô hình cập nhật; chỉ giữ mục hợp lệ, tối đa 6 mục, nội dung ngắn."""

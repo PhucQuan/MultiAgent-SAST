@@ -35,6 +35,7 @@ export interface StartBackendScanRequest {
 
 export interface BackendScanJob {
   scan_id: string;
+  cancel_requested?: boolean;
   project_id?: string;
   scanned_files?: string[];
   target_path?: string;
@@ -59,9 +60,18 @@ export interface BackendScanJob {
       enabled: boolean;
       error?: string | null;
     };
+    /** "partial" khi có bộ dò không chạy được hoặc mọi lần gọi mô hình đều lỗi; lý do nằm trong reasons. */
+    health?: ScanHealth;
     workflow_metadata?: Record<string, unknown>;
   } | null;
   error?: string | null;
+}
+
+export interface ScanHealth {
+  status: "complete" | "partial";
+  reasons: string[];
+  detectors?: { ran: string[]; failed: Record<string, string> };
+  triage?: { strategy?: string; total?: number; rule_decided?: number; model_calls_ok?: number; errors?: number };
 }
 
 export interface BackendScanResult {
@@ -99,6 +109,14 @@ export interface ScanInsights {
 }
 
 export interface BackendProjectScan {
+  phase?: string | null;
+  last_event_at?: string | null;
+  cancel_requested?: boolean;
+  warning_count?: number;
+  language?: string | null;
+  git_branch?: string | null;
+  max_analysis_depth?: number | null;
+  ai_requested?: boolean | null;
   by_triage?: Record<string, number>;
   insights?: ScanInsights | null;
   scan_id: string;
@@ -169,7 +187,7 @@ export async function startBackendScan(
  */
 export function startBackendUploadScan(
   file: File,
-  options: { enableAi: boolean; language: string },
+  options: { enableAi: boolean; language: string; maxAnalysisDepth?: number },
   onProgress?: (percent: number) => void,
 ): Promise<BackendScanJob> {
   return new Promise((resolve, reject) => {
@@ -177,6 +195,9 @@ export function startBackendUploadScan(
     form.append("file", file);
     form.append("strategy", options.enableAi ? "S1" : "S0");
     form.append("language", options.language);
+    if (options.maxAnalysisDepth !== undefined) {
+      form.append("max_analysis_depth", String(options.maxAnalysisDepth));
+    }
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_BASE_URL}/api/v1/scan/upload`);
     xhr.timeout = 600000;
@@ -209,6 +230,7 @@ export interface StartSnippetScanRequest {
   language?: string;
   strategy?: "S0" | "S1";
   enable_ai_verification?: boolean;
+  max_analysis_depth?: number;
 }
 
 /**
@@ -230,6 +252,7 @@ export interface StartGitScanRequest {
   language?: string;
   strategy?: "S0" | "S1";
   enable_ai_verification?: boolean;
+  max_analysis_depth?: number;
 }
 
 /**
@@ -933,6 +956,11 @@ export function getExportMarkdownUrl(scanId: string): string {
   return `${API_BASE_URL}/api/v1/scan/${validScanId}/export/markdown`;
 }
 
+export function getExportJsonUrl(scanId: string): string {
+  const validScanId = encodeURIComponent(requireScanId(scanId));
+  return `${API_BASE_URL}/api/v1/scan/${validScanId}/export/json`;
+}
+
 /**
  * Get download URL for Unified Diff patch document.
  */
@@ -955,7 +983,7 @@ export async function syncReviewerDisposition(
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          disposition,
+          disposition: disposition.replaceAll("-", "_"),
           note,
           reviewer: "workbench-reviewer",
         }),

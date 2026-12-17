@@ -20,7 +20,7 @@
 - `artifacts/aegis_v3/owasp_vs_harness/summary.json` (OWASP 20 balanced cases, `seed=42`, Semgrep vs Aegis vs Generic ReAct)
 - `artifacts/aegis_v3/owasp_vs_codex/summary.json` (OWASP 20 balanced cases, `seed=42`, Codex CLI `gpt-6.2-sol`)
 - `artifacts/aegis_v3/owasp_heldout_seed99/summary.json` (OWASP 20 unseen held-out cases, `seed=99`, after general Java interprocedural fix)
-- `artifacts/aegis_v3/real_cve_vs_harness/summary.json` (4 Real Open-Source CVEs: `mistune`, `slo-generator`, `plexus-archiver`, `jenkins`, vulnerable vs fixed)
+- `artifacts/aegis_v3/real_cve_vs_harness/summary.json` (10 real open-source CVEs, 6 Python + 4 Java, vulnerable vs fixed; see `docs/thesis/149-...` for the list)
 - `artifacts/aegis_v3/variant_bench/summary.json` (48-case controlled multi-language Patch-Delta ablation)
 
 ## Final Pre-Submission Checklist (For Teammate)

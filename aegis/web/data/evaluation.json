@@ -1,9 +1,9 @@
 {
-  "dataset": "OWASP Benchmark Python, tập held-out test: 887 ca (322 có lỗ hổng thật, 565 an toàn)",
-  "note": "Cấu hình chọn trên tập dev theo quy tắc ghi trước, chạy test một lần, 0 lỗi gọi dịch vụ. Tập test Python từng được dùng để dò lỗi rò rỉ nhãn của bộ chạy cũ. Java (1.931 ca): Precision 0,741, Recall 0,971, F1 0,840.",
+  "dataset": "OWASP Benchmark Python, held-out test split: 887 cases (322 truly vulnerable, 565 safe)",
+  "note": "Configuration chosen on the dev split by a pre-registered rule; test split run once with 0 service-call errors. The Python test split was previously used to debug label leakage in the old runner. Java (1,931 cases): Precision 0.741, Recall 0.971, F1 0.840.",
   "rows": [
     {
-      "name": "Semgrep, không lọc (SAST truyền thống)",
+      "name": "Semgrep, no filtering (traditional SAST)",
       "tp": 104,
       "fp": 150,
       "fn": 218,
@@ -21,7 +21,7 @@
       "f1": 0.459
     },
     {
-      "name": "Semgrep + phân tích taint, không lọc",
+      "name": "Semgrep + taint analysis, no filtering",
       "tp": 316,
       "fp": 326,
       "fn": 6,
@@ -30,7 +30,7 @@
       "f1": 0.656
     },
     {
-      "name": "Aegis: taint + đặc tả theo dự án + LLM triage",
+      "name": "Aegis: taint + project-specific specs + LLM triage",
       "tp": 316,
       "fp": 52,
       "fn": 6,
@@ -42,20 +42,20 @@
   ],
   "techniques": [
     {
-      "title": "Phân tích taint source-to-sink",
-      "text": "Call graph liên tệp cho Python, AST và taint nội thủ tục cho Java; tạo ứng viên với recall cao."
+      "title": "Source-to-sink taint analysis",
+      "text": "Cross-file call graph for Python, AST and intra-procedural taint for Java; high-recall candidate generation."
     },
     {
-      "title": "Tác tử sinh đặc tả taint theo dự án",
-      "text": "LLM đọc hàm tiện ích dùng chung và tệp chúng dùng, gán vai trò source/sanitizer/sink; kiểm chứng tĩnh trước khi dùng."
+      "title": "Project-specific taint spec agent",
+      "text": "The LLM reads shared helper functions and the files that use them, labels them as source/sanitizer/sink, and the labels are statically verified before use."
     },
     {
       "title": "LLM triage evidence-grounded",
-      "text": "Kết luận false positive chỉ được chấp nhận khi trích dẫn vị trí mã có thật; thiếu căn cứ thì giữ cảnh báo (fail-open)."
+      "text": "A false-positive verdict is accepted only with a citation to real code; without grounds the finding is kept (fail-open)."
     },
     {
-      "title": "Multi-agent debate (tùy chọn)",
-      "text": "Ca có độ tin cậy thấp chuyển sang prosecutor, defender và judge; đang đánh giá chi phí và lợi ích."
+      "title": "Multi-agent debate (optional)",
+      "text": "Low-confidence cases go to a prosecutor, defender and judge; cost and benefit are still being evaluated."
     }
   ]
 }

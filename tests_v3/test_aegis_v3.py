@@ -516,3 +516,32 @@ def test_dedupe_prefers_trace_finding_on_collision():
     out = _dedupe([a, b])
     assert len(out) == 1 and out[0].origin == "trace"
     assert _dedupe([b, a])[0].origin == "trace"
+
+
+def test_token_scope_counts_triage_inside_benchmark_case():
+    """Bộ chạy benchmark mở một phép đo cho mỗi ca; triage bên trong mở phép đo riêng. Token phải cộng lên cả hai."""
+    from aegis.ir.models import Evidence, EvidencePack, Finding
+    from aegis.llm.client import ScriptedLLM, begin_scope
+    from aegis.triage.strategies.simple import SingleLLM
+
+    llm = ScriptedLLM(lambda s, u: '{"label":"true_positive","confidence":0.9,"reasoning":"x","cited_refs":["a.py:1-2"]}')
+    f = Finding(engine="t", rule_id="r", cwe="CWE-78", file="a.py", line=1, severity="high", message="m")
+    pack = EvidencePack(finding_id=f.id, items=[Evidence(kind="code_slice", ref="a.py:1-2", content="1: os.system(x)")])
+    outer = begin_scope()
+    v1 = SingleLLM(llm).triage(f, pack)
+    v2 = SingleLLM(llm).triage(f, pack)
+    assert v1.llm_calls == 1 and v2.llm_calls == 1
+    assert outer.calls == 2 and outer.prompt_tokens == v1.prompt_tokens + v2.prompt_tokens > 0
+    fresh = begin_scope()  # ca benchmark tiếp theo bắt đầu lại từ 0
+    assert fresh.calls == 0
+
+
+def test_output_language_is_opt_in(monkeypatch):
+    """Benchmarks leave AEGIS_OUTPUT_LANGUAGE unset, so prompts (and their cache keys) stay byte-for-byte the same."""
+    from aegis.llm.client import with_output_language
+
+    monkeypatch.delenv("AEGIS_OUTPUT_LANGUAGE", raising=False)
+    assert with_output_language("SYS") == "SYS"
+    monkeypatch.setenv("AEGIS_OUTPUT_LANGUAGE", "English")
+    out = with_output_language("SYS")
+    assert out.startswith("SYS") and "in English" in out and "user's own language" in out

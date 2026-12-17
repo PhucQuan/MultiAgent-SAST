@@ -77,6 +77,20 @@ test('backend-generated scan IDs are accepted for polling and exports, but repor
   assert.throws(() => api.getExportSarifUrl('C:\\repo\\report.json'), /valid scan ID/);
 });
 
+test('reviewer decisions use the API spelling and remain separate from triage', async t => {
+  t.mock.method(global, 'fetch', async (url, init) => {
+    assert.equal(new URL(url).pathname, '/api/v1/findings/stable-fp/disposition');
+    assert.equal(JSON.parse(init.body).disposition, 'false_positive');
+    return new Response(JSON.stringify({ok: true}));
+  });
+  await api.syncReviewerDisposition('stable-fp', 'false-positive');
+  const scan = result();
+  scan.findings[0].reviewer_feedback = {disposition: 'false_positive'};
+  const finding = adapter.normalizeBackendScanResult(scan).findings[0];
+  assert.equal(finding.reviewerDisposition, 'false-positive');
+  assert.equal(finding.status, 'confirmed');
+});
+
 test('sanitizer metadata is preserved without implying it lies on the taint path', () => {
   const scan = result();
   scan.findings[0].evidence = {
@@ -265,9 +279,13 @@ test('a high-confidence confirmed triage status alone is not exploit validation'
   );
 });
 
-test('new scans request a backend repository folder path instead of browser uploads', () => {
+test('local folder scans request a directory on the scanner host', () => {
   const {NewScanPage} = load(path.join(root, 'components/pages/new-scan-page.tsx'));
   const html = renderToStaticMarkup(React.createElement(NewScanPage, {
+    sourceMode: 'folder',
+    onSourceModeChange: () => {},
+    uploadPercent: null,
+    language: 'auto',
     targetPath: '',
     onTargetPathChange: () => {},
     maxDepth: '5',
@@ -275,19 +293,14 @@ test('new scans request a backend repository folder path instead of browser uplo
     enableAi: false,
     onEnableAiChange: () => {},
     status: null,
-    progress: {
-      stage: null, message: null, totalFiles: null, filesScanned: null,
-      filesProcessed: null, findings: null, errors: null, currentFile: null,
-      indexedFunctions: null, durationSeconds: null,
-    },
-    logs: [],
+    events: [],
     error: null,
     scanPending: false,
     activeReport: null,
     onStart: () => {},
     onOpenResults: () => {},
   }));
-  assert.match(html, /Enter the repository folder path/);
-  assert.match(html, /Enter a folder, not a file/);
+  assert.match(html, /Local Directory Path/);
+  assert.match(html, /Directory must be accessible on the scanner host/);
   assert.doesNotMatch(html, /Browse files|Browse folder/);
 });

@@ -238,7 +238,7 @@ export function NewScanPage({
             </div>
 
             <div className="py-2 font-mono text-[11px] text-muted-foreground">
-              {aiConfigured ? `LLM: ${backend.ai?.model}` : "LLM: Not configured (S0)"}
+              {backend.state === "checking" ? "LLM: checking…" : backend.state === "offline" ? "LLM: server offline" : aiConfigured ? `LLM: ${backend.ai?.model}` : "LLM: not configured (static scan only)"}
             </div>
           </div>
 
@@ -299,7 +299,7 @@ export function NewScanPage({
                     }}
                     className={`cursor-pointer rounded border border-dashed px-4 py-8 text-center transition-colors ${
                       dragging
-                        ? "border-primary bg-accent/50"
+                        ? "border-primary bg-primary/10"
                         : "border-input bg-surface-muted/50 hover:border-primary/60 hover:bg-surface-muted"
                     }`}
                   >
@@ -463,18 +463,23 @@ export function NewScanPage({
 
               <div>
                 <label htmlFor="scan-max-depth" className="text-xs font-medium text-foreground">
-                  Call-graph depth
+                  Python call depth
                 </label>
                 <Input
                   id="scan-max-depth"
                   type="number"
                   min={1}
                   max={20}
+                  step={1}
+                  aria-describedby="scan-depth-help"
                   value={maxDepth}
                   onChange={(event) => onMaxDepthChange(event.target.value)}
                   className="mt-1.5 h-9 rounded border-input bg-surface font-mono text-xs text-foreground"
-                  disabled={scanPending}
+                  disabled={scanPending || !["auto", "all", "python"].includes(language)}
                 />
+                <p id="scan-depth-help" className="mt-1 text-[11px] text-muted-foreground">
+                  Applies when the scanner selects Python for route analysis.
+                </p>
               </div>
 
               <label className="flex cursor-pointer items-start gap-2.5 rounded border border-border bg-surface-muted/50 px-3.5 py-2.5">
