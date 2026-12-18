@@ -14,12 +14,12 @@ import {
   MessageSquare,
   ScanSearch,
   Settings,
-  Shield,
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useBackendStatus } from "@/lib/backend-status";
 import { toggleCopilot } from "@/components/copilot/copilot-layer";
+import { AegisLogo } from "@/components/aegis-logo";
 
 interface AppRailProps {
   activeTab?: string;
@@ -94,30 +94,30 @@ export function AppRail({
           type="button"
           onClick={() => onTabChange?.(item.id)}
           title={item.label}
-          className={`group relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          className={`group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rail-accent)] ${
             isActive
-              ? "bg-surface-2 text-foreground"
-              : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+              ? "bg-[image:var(--rail-active)] text-white shadow-[inset_0_0_0_1px_rgb(129_140_248/0.25)]"
+              : "text-[var(--rail-muted)] hover:bg-[var(--rail-hover)] hover:text-[var(--rail-fg)]"
           } ${railCollapsed ? "justify-center px-0 py-2.5" : "justify-start"}`}
         >
           <Icon
             strokeWidth={1.6}
             className={`h-4 w-4 shrink-0 ${
-              isActive ? "text-accent" : "text-muted-foreground group-hover:text-foreground"
+              isActive ? "text-[var(--rail-accent)]" : "text-[var(--rail-muted)] group-hover:text-[var(--rail-fg)]"
             }`}
           />
           {!railCollapsed && (
             <>
               <span className="flex-1 truncate text-left">{item.label}</span>
               {item.badge ? (
-                <span className="rounded-full border border-[var(--sev-critical-bg)] bg-[var(--sev-critical-bg)] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--sev-critical)]">
+                <span className="rounded-full bg-rose-500/90 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white shadow-[0_0_8px_rgb(244_63_94/0.5)]">
                   {item.badge}
                 </span>
               ) : null}
             </>
           )}
           {isActive && (
-            <span className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r bg-accent" />
+            <span className="absolute -left-3 top-2 bottom-2 w-[3px] rounded-r bg-gradient-to-b from-sky-300 to-indigo-400 shadow-[0_0_10px_rgb(125_211_252/0.7)]" />
           )}
         </button>
       );
@@ -128,7 +128,7 @@ export function AppRail({
 
   return (
     <aside
-      className={`relative flex flex-col justify-between border-r border-border bg-[var(--sidebar)] text-foreground transition-all duration-150 select-none ${
+      className={`relative flex flex-col justify-between border-r border-[var(--rail-border)] bg-[image:var(--rail-bg)] text-[var(--rail-fg)] transition-all duration-150 select-none ${
         railCollapsed ? "w-[60px] px-2 py-3" : detailLayout ? "w-[196px] px-3 py-3" : "w-[200px] px-3 py-3"
       }`}
     >
@@ -136,7 +136,7 @@ export function AppRail({
         type="button"
         onClick={() => setCollapsed(!railCollapsed)}
         title={railCollapsed ? "Expand navigation" : "Collapse navigation"}
-        className={`absolute -right-3 top-5 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${compactRail ? "hidden" : ""}`}
+        className={`absolute -right-3 top-5 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-indigo-400/40 bg-[#14215A] text-sky-200 shadow-[0_0_10px_rgb(99_102_241/0.45)] hover:bg-indigo-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rail-accent)] ${compactRail ? "hidden" : ""}`}
       >
         {railCollapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
       </button>
@@ -145,17 +145,15 @@ export function AppRail({
         <button
           type="button"
           onClick={() => onTabChange?.("dashboard")}
-          className="flex items-center gap-2.5 px-1.5 text-left"
+          className="flex items-center gap-2.5 px-1 pb-1 text-left"
         >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-accent text-primary-foreground">
-            <Shield strokeWidth={2} className="h-4 w-4" />
-          </div>
+          <AegisLogo size={34} className="shrink-0 drop-shadow-[0_2px_10px_rgb(99_102_241/0.55)]" />
           {!railCollapsed && (
             <div className="min-w-0">
-              <div className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+              <div className="truncate bg-gradient-to-r from-white to-sky-200 bg-clip-text text-[15px] font-bold tracking-[0.08em] text-transparent">
                 AEGIS
               </div>
-              <div className="truncate font-mono text-[9.5px] tracking-wider text-muted-foreground uppercase">
+              <div className="truncate font-mono text-[9.5px] tracking-[0.18em] text-sky-300/70 uppercase">
                 Code Security
               </div>
             </div>
@@ -164,15 +162,15 @@ export function AppRail({
 
         <nav className="flex flex-col gap-0.5">
           {!railCollapsed && (
-            <p className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
+            <p className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.14em] text-[var(--rail-section)] uppercase">
               General
             </p>
           )}
           {renderItems(primaryItems)}
           {!detailLayout && !railCollapsed && (
             <>
-              <div className="my-2 border-t border-border" />
-              <p className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
+              <div className="my-2.5 border-t border-[var(--rail-border)]" />
+              <p className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.14em] text-[var(--rail-section)] uppercase">
                 Config & Ops
               </p>
             </>
@@ -181,22 +179,22 @@ export function AppRail({
         </nav>
       </div>
 
-      <div className="border-t border-border pt-3">
+      <div className="border-t border-[var(--rail-border)] pt-3">
         {!railCollapsed && detailLayout ? (
           <div className="min-w-0 px-1.5">
-            <div className="truncate text-[11px] font-medium text-foreground" title={projectName}>
+            <div className="truncate text-[11px] font-medium text-[var(--rail-fg)]" title={projectName}>
               {projectName || "Project"}
             </div>
-            <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">SAST Engine v3.0</div>
+            <div className="mt-0.5 font-mono text-[10px] text-[var(--rail-muted)]">SAST Engine v3.0</div>
           </div>
         ) : !railCollapsed ? (
           <div className="space-y-1.5 px-1.5">
             <div className="flex items-center justify-between text-[10px]">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span className="flex items-center gap-1.5 text-[var(--rail-muted)]">
                 <i
                   className={`h-1.5 w-1.5 rounded-full ${
                     backend.state === "online"
-                      ? "bg-[var(--sev-low)]"
+                      ? "bg-emerald-400 shadow-[0_0_6px_rgb(52_211_153/0.8)]"
                       : backend.state === "offline"
                         ? "bg-[var(--sev-critical)]"
                         : "bg-[var(--sev-high)]"
@@ -214,14 +212,14 @@ export function AppRail({
                   title="Security Assistant (Ctrl+J)"
                   aria-label="Toggle Assistant"
                   onClick={toggleCopilot}
-                  className="rounded p-1 text-muted-foreground hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="rounded p-1 text-[var(--rail-muted)] hover:bg-[var(--rail-hover)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rail-accent)]"
                 >
                   <MessageSquare className="h-3.5 w-3.5" />
                 </button>
-                <span className="font-mono text-[9px] text-muted-foreground">v3.0</span>
+                <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] text-sky-200">v3.0</span>
               </span>
             </div>
-            <div className="truncate font-mono text-[10px] text-muted-foreground">
+            <div className="truncate rounded-md bg-white/5 px-2 py-1 font-mono text-[10px] text-[var(--rail-muted)]">
               {backend.state !== "online"
                 ? "python -m aegis serve"
                 : aiReady
@@ -236,7 +234,7 @@ export function AppRail({
               title="Security Assistant (Ctrl+J)"
               aria-label="Toggle Assistant"
               onClick={toggleCopilot}
-              className="text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="text-[var(--rail-muted)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rail-accent)]"
             >
               <MessageSquare className="h-4 w-4" />
             </button>
@@ -244,7 +242,7 @@ export function AppRail({
               type="button"
               title="Settings"
               onClick={() => onTabChange?.("settings")}
-              className="text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="text-[var(--rail-muted)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rail-accent)]"
             >
               <HelpCircle className="h-4 w-4" />
             </button>
