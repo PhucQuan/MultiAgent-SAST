@@ -116,9 +116,9 @@ function shortDate(value: string | null): string {
 
 function Card({ title, hint, action, children, className = "" }: { title?: string; hint?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`min-w-0 rounded-xl border border-border bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.12)] ${className}`}>
+    <section className={`min-w-0 rounded-2xl border border-border bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.06),0_8px_24px_-12px_rgba(16,24,40,0.12)] ${className}`}>
       {title && (
-        <header className="flex items-center justify-between gap-3 px-5 pt-4">
+        <header className="flex items-center justify-between gap-3 px-5 pt-5">
           <div className="min-w-0">
             <h2 className="truncate text-[14px] font-semibold text-foreground">{title}</h2>
             {hint && <p className="mt-0.5 truncate text-[12px] text-muted-foreground">{hint}</p>}
@@ -126,15 +126,6 @@ function Card({ title, hint, action, children, className = "" }: { title?: strin
           {action}
         </header>
       )}
-      {children}
-    </section>
-  );
-}
-
-function Stat({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
-  return (
-    <section className="min-w-0 rounded-xl border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(0,0,0,0.12)]" title={hint}>
-      <h2 className="text-[12px] font-medium text-muted-foreground">{label}</h2>
       {children}
     </section>
   );
@@ -150,14 +141,66 @@ function SeverityBar({ counts, total }: { counts: Record<SeverityKey, number>; t
   );
 }
 
-function RiskRing({ score, color }: { score: number; color: string }) {
-  const r = 30;
-  const c = 2 * Math.PI * r;
+/** Colours that stay readable on the navy hero band in both themes. */
+const HERO_SEV: Record<SeverityKey, string> = {
+  critical: "#FF6B6B",
+  high: "#FFA94D",
+  medium: "#FCC419",
+  low: "#74C0FC",
+  info: "#ADB5BD",
+};
+
+function riskOf(weight: number) {
+  const score = Math.round(100 / (1 + weight / 50));
+  const grade = score >= 90 ? "A" : score >= 75 ? "B" : score >= 55 ? "C" : score >= 35 ? "D" : "F";
+  const hero = score >= 75 ? "#51CF66" : score >= 55 ? HERO_SEV.medium : score >= 35 ? HERO_SEV.high : HERO_SEV.critical;
+  const color = score >= 75 ? "var(--sev-low)" : score >= 55 ? "var(--sev-medium)" : score >= 35 ? "var(--sev-high)" : "var(--sev-critical)";
+  return { score, grade, hero, color };
+}
+
+/** Half-circle gauge for the risk score (0 at the left, 100 at the right). */
+function RiskGauge({ score, grade, color }: { score: number; grade: string; color: string }) {
+  const r = 70;
+  const half = Math.PI * r;
   return (
-    <svg viewBox="0 0 80 80" className="h-[78px] w-[78px] shrink-0 -rotate-90" aria-hidden="true">
-      <circle cx="40" cy="40" r={r} fill="none" stroke="var(--surface-2)" strokeWidth="8" />
-      <circle cx="40" cy="40" r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(score / 100) * c} ${c}`} />
-    </svg>
+    <div className="relative h-[112px] w-[184px] shrink-0">
+      <svg viewBox="0 0 184 104" className="h-[104px] w-[184px]" aria-hidden="true">
+        <path d="M 22 92 A 70 70 0 0 1 162 92" fill="none" stroke="rgb(255 255 255 / 12%)" strokeWidth="14" strokeLinecap="round" />
+        <path d="M 22 92 A 70 70 0 0 1 162 92" fill="none" stroke={color} strokeWidth="14" strokeLinecap="round"
+          strokeDasharray={`${Math.max(score, 1) / 100 * half} ${half}`} style={{ filter: `drop-shadow(0 0 6px ${color}66)` }} />
+      </svg>
+      <div className="absolute inset-x-0 bottom-0 flex flex-col items-center">
+        <p className="text-[34px] font-semibold leading-none tracking-tight text-white tabular-nums">{score}<span className="text-[14px] font-medium text-white/50">/100</span></p>
+        <span className="mt-1 rounded-full px-2 py-0.5 text-[11px] font-bold tracking-wide" style={{ color, backgroundColor: `${color}22` }}>GRADE {grade}</span>
+      </div>
+    </div>
+  );
+}
+
+function HeroTile({ label, value, sub, accent }: { label: string; value: ReactNode; sub?: ReactNode; accent?: string }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 backdrop-blur-sm">
+      <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-white/60">
+        {accent && <i className="h-2 w-2 rounded-full" style={{ backgroundColor: accent, boxShadow: `0 0 8px ${accent}` }} />}
+        {label}
+      </p>
+      <p className="mt-1 text-[26px] font-semibold leading-none tracking-tight text-white tabular-nums">{value}</p>
+      {sub && <div className="mt-1.5 text-[11.5px] text-white/55">{sub}</div>}
+    </div>
+  );
+}
+
+function IconCard({ icon: Icon, tint, title, hint, children }: { icon: typeof ScanLine; tint: string; title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="min-w-0 rounded-2xl border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.06),0_8px_24px_-12px_rgba(16,24,40,0.12)]" title={hint}>
+      <header className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ color: tint, backgroundColor: `color-mix(in srgb, ${tint} 13%, transparent)` }}>
+          <Icon className="h-4 w-4" strokeWidth={1.9} />
+        </span>
+        <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
+      </header>
+      {children}
+    </section>
   );
 }
 
@@ -290,10 +333,7 @@ export function DashboardOverviewPage({
     };
   }, [latest]);
 
-  const weighted = counts.critical * 4 + counts.high * 0.4 + counts.medium * 0.1;
-  const risk = Math.round(100 / (1 + weighted / 50));
-  const grade = risk >= 90 ? "A" : risk >= 75 ? "B" : risk >= 55 ? "C" : risk >= 35 ? "D" : "F";
-  const riskColor = risk >= 75 ? "var(--sev-low)" : risk >= 55 ? "var(--sev-medium)" : risk >= 35 ? "var(--sev-high)" : "var(--sev-critical)";
+  const risk = riskOf(counts.critical * 4 + counts.high * 0.4 + counts.medium * 0.1);
 
   // Portfolio trend: after every completed scan, the open findings of all repositories in scope, each counted from its
   // latest scan so far. Plotting raw per-scan totals would put a 300-finding repo next to a 1-finding repo and draw spikes.
@@ -336,30 +376,63 @@ export function DashboardOverviewPage({
   return (
     <main className="min-h-0 flex-1 overflow-y-auto bg-background px-4 py-6 sm:px-8">
       <div className="mx-auto w-full max-w-[1320px] space-y-6">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-foreground">Security overview</h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">
-              Current state from the latest scan of each repository · {scopedProjects.length} {scopedProjects.length === 1 ? "repository" : "repositories"}
-              {lastScanAt ? ` · last scan ${relativeTime(lastScanAt, now)}` : ""}
-            </p>
+        {/* ---- hero: title, risk gauge and headline numbers on the navy brand band ---- */}
+        <section aria-label="Security posture" className="relative overflow-hidden rounded-2xl bg-[image:var(--rail-bg)] text-white shadow-[0_12px_40px_-16px_rgba(11,21,51,0.65)]">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.35),transparent_65%)]" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.18),transparent_65%)]" />
+          <div className="relative flex flex-wrap items-start justify-between gap-4 px-6 pt-6 sm:px-7">
+            <div className="min-w-0">
+              <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--rail-accent)]">Aegis security posture</p>
+              <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.02em]">Security overview</h1>
+              <p className="mt-1 text-[13px] text-white/60">
+                Latest scan of each repository · {scopedProjects.length} {scopedProjects.length === 1 ? "repository" : "repositories"}
+                {lastScanAt ? ` · last scan ${relativeTime(lastScanAt, now)}` : ""}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={scopeProjectId}
+                onChange={(e) => setScopeProjectId(e.target.value)}
+                aria-label="Repository scope"
+                className="h-9 max-w-[220px] rounded-lg border border-white/15 bg-white/10 px-3 text-[13px] font-medium text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-[var(--rail-accent)] [&>option]:text-black"
+              >
+                <option value="all">All repositories ({projects.length})</option>
+                {projects.map((p) => <option key={p.id} value={p.id}>{projectLabel(p)}</option>)}
+              </select>
+              <button type="button" onClick={onNewScan}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3.5 text-[13px] font-semibold text-[#0B1533] shadow-sm hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rail-accent)]">
+                <ScanLine className="h-4 w-4" /> New scan
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={scopeProjectId}
-              onChange={(e) => setScopeProjectId(e.target.value)}
-              aria-label="Repository scope"
-              className="h-9 max-w-[220px] rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-foreground outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <option value="all">All repositories ({projects.length})</option>
-              {projects.map((p) => <option key={p.id} value={p.id}>{projectLabel(p)}</option>)}
-            </select>
-            <button type="button" onClick={onNewScan}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-              <ScanLine className="h-4 w-4" /> New scan
-            </button>
-          </div>
-        </header>
+
+          {latest.length > 0 && (
+            <div className="relative grid gap-5 px-6 pb-6 pt-5 sm:px-7 min-[1100px]:grid-cols-[auto_minmax(0,1fr)] min-[1100px]:items-center">
+              <div className="flex items-center gap-5" title="Heuristic: 100 / (1 + W / 50) with W = 4 x Critical + 0.4 x High + 0.1 x Medium. It ranks repositories; it is not a certified rating.">
+                <RiskGauge score={risk.score} grade={risk.grade} color={risk.hero} />
+                <div className="max-w-[180px]">
+                  <p className="text-[13px] font-semibold">Risk score</p>
+                  <p className="mt-1 text-[12px] leading-[1.45] text-white/55">Weighted by open Critical, High and Medium findings across the repositories in scope.</p>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 min-[1280px]:grid-cols-4">
+                <HeroTile label="Open findings" value={total}
+                  sub={hasPrevious ? <span className={deltaTotal > 0 ? "text-[#FF8787]" : deltaTotal < 0 ? "text-[#69DB7C]" : ""}>{deltaTotal > 0 ? "▲ +" : deltaTotal < 0 ? "▼ " : ""}{deltaTotal} vs previous scan</span> : "First scan of each repository"} />
+                <HeroTile label="Critical" accent={HERO_SEV.critical} value={counts.critical} sub={`${counts.high} high · ${counts.medium} medium`} />
+                <HeroTile label="Confirmed or likely (AI)" accent={HERO_SEV.high} value={triage.confirmed + triage.likely}
+                  sub={aiVerdicts > 0 ? `${triage.suppressed} dismissed as false positive` : "No AI triage in latest scans"} />
+                <HeroTile label="Needs review" accent={HERO_SEV.low} value={triage["needs-review"]} sub={`${latest.length} of ${scopedProjects.length} repositories scanned`} />
+              </div>
+            </div>
+          )}
+          {latest.length > 0 && (
+            <div className="relative flex h-1.5 w-full" role="img" aria-label="Severity breakdown">
+              {total > 0 && SEVERITY_KEYS.filter((k) => counts[k] > 0).map((k) => (
+                <div key={k} style={{ width: `${(counts[k] / total) * 100}%`, backgroundColor: HERO_SEV[k] }} title={`${SEVERITY_LABEL[k]}: ${counts[k]}`} />
+              ))}
+            </div>
+          )}
+        </section>
 
         {latest.length === 0 && (
           <ScanOperations projects={scopedProjects} loading={loading} error={error}
@@ -369,86 +442,87 @@ export function DashboardOverviewPage({
         )}
 
         {latest.length > 0 && <>
-        {/* ---- headline numbers ---- */}
-        <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 min-[1180px]:grid-cols-4">
-          <Stat label="Risk score" hint="Heuristic: 100 / (1 + W / 50) with W = 4 x Critical + 0.4 x High + 0.1 x Medium. It falls quickly at first and flattens, so it ranks repositories without hitting zero; it is not a certified rating.">
-            <div className="mt-3 flex items-center gap-4">
-              <div className="relative">
-                <RiskRing score={risk} color={riskColor} />
-                <span className="absolute inset-0 flex items-center justify-center text-[20px] font-bold" style={{ color: riskColor }}>{grade}</span>
-              </div>
-              <div>
-                <p className="font-mono text-[30px] font-semibold leading-none text-foreground [font-variant-numeric:tabular-nums]">{risk}<span className="text-[15px] text-muted-foreground"> / 100</span></p>
-                <p className="mt-1.5 text-[12px] leading-4 text-muted-foreground">Heuristic, from open Critical, High and Medium findings.</p>
-              </div>
-            </div>
-          </Stat>
-
-          <Stat label="Open findings" hint="Latest completed scan of each repository in scope.">
-            <div className="mt-3 flex items-end justify-between gap-3">
-              <p className="font-mono text-[34px] font-semibold leading-none text-foreground [font-variant-numeric:tabular-nums]">{total}</p>
-              {hasPrevious && <Delta value={deltaTotal} label={comparable.length < latest.length ? `${comparable.length} of ${latest.length} repos` : undefined} />}
+        {/* ---- breakdown cards ---- */}
+        <section aria-label="Key metrics" className="grid gap-4 md:grid-cols-3">
+          <IconCard icon={ShieldAlert} tint="var(--sev-critical)" title="Open findings by severity" hint="Latest completed scan of each repository in scope.">
+            <div className="mt-4 flex items-end justify-between gap-3">
+              <p className="text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">{total}</p>
+              {hasPrevious && <Delta value={deltaTotal} compact label={comparable.length < latest.length ? `${comparable.length}/${latest.length} repos` : undefined} />}
             </div>
             <div className="mt-4"><SeverityBar counts={counts} total={total} /></div>
-            <div className="mt-3 grid grid-cols-4 gap-2">
+            <ul className="mt-4 space-y-2">
               {(["critical", "high", "medium", "low"] as const).map((k) => (
-                <div key={k}>
-                  <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: `var(--sev-${k})` }} />{SEVERITY_LABEL[k]}</p>
-                  <p className="mt-0.5 font-mono text-[15px] font-semibold text-foreground [font-variant-numeric:tabular-nums]">{counts[k]}</p>
-                </div>
+                <li key={k} className="flex items-center gap-2 text-[12.5px]">
+                  <i className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: `var(--sev-${k})` }} />
+                  <span className="w-16 text-muted-foreground">{SEVERITY_LABEL[k]}</span>
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+                    <span className="block h-full rounded-full" style={{ width: `${total ? (counts[k] / total) * 100 : 0}%`, backgroundColor: `var(--sev-${k})` }} />
+                  </span>
+                  <span className="w-10 text-right font-semibold text-foreground tabular-nums">{counts[k]}</span>
+                </li>
               ))}
-            </div>
-          </Stat>
+            </ul>
+          </IconCard>
 
-          <Stat label="Triage status" hint="How the findings of the latest scans were judged.">
+          <IconCard icon={Sparkles} tint="var(--accent)" title="AI triage" hint="How the findings of the latest scans were judged.">
             {aiVerdicts > 0 ? (
               <>
-                <p className="mt-3 font-mono text-[34px] font-semibold leading-none text-foreground [font-variant-numeric:tabular-nums]">{aiVerdicts}<span className="ml-1.5 text-[14px] font-normal text-muted-foreground">AI verdicts</span></p>
-                <div className="mt-4 flex h-2 w-full overflow-hidden rounded-full bg-surface-2" role="img" aria-label="Triage breakdown">
-                  {TRIAGE_SEGMENTS.filter((s) => triage[s.key] > 0).map((s) => <div key={s.key} style={{ width: `${(triage[s.key] / Math.max(triageTotal, 1)) * 100}%`, backgroundColor: s.color }} title={`${s.label}: ${triage[s.key]}`} />)}
+                <div className="mt-4 flex items-baseline gap-2">
+                  <p className="text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">{aiVerdicts}</p>
+                  <p className="text-[12.5px] text-muted-foreground">verdicts with cited evidence</p>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5">
-                  {TRIAGE_SEGMENTS.map((s) => (
-                    <p key={s.key} className="flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
-                      <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />{s.label}</span>
-                      <span className="font-mono text-foreground">{triage[s.key]}</span>
-                    </p>
+                <div className="mt-4 flex h-2 w-full gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Triage breakdown">
+                  {TRIAGE_SEGMENTS.filter((t) => triage[t.key] > 0).map((t) => <div key={t.key} className="h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${(triage[t.key] / Math.max(triageTotal, 1)) * 100}%`, backgroundColor: t.color }} title={`${t.label}: ${triage[t.key]}`} />)}
+                </div>
+                <dl className="mt-4 grid grid-cols-2 gap-2">
+                  {TRIAGE_SEGMENTS.map((t) => (
+                    <div key={t.key} className="rounded-lg bg-surface-2/70 px-3 py-2">
+                      <dt className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: t.color }} />{t.label}</dt>
+                      <dd className="mt-0.5 text-[17px] font-semibold text-foreground tabular-nums">{triage[t.key]}</dd>
+                    </div>
                   ))}
-                </div>
+                </dl>
               </>
             ) : (
-              <div className="mt-3">
-                <p className="font-mono text-[34px] font-semibold leading-none text-foreground [font-variant-numeric:tabular-nums]">{triage["needs-review"] || total}<span className="ml-1.5 text-[14px] font-normal text-muted-foreground">need review</span></p>
+              <div className="mt-4">
+                <p className="text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">{triage["needs-review"] || total}<span className="ml-2 text-[13px] font-normal text-muted-foreground">need review</span></p>
                 <p className="mt-3 text-[12.5px] leading-5 text-muted-foreground">No AI verdicts yet: the latest scans ran without AI triage, so every finding waits for a human.</p>
                 <button type="button" onClick={() => onNavigateTab("new-scan")} className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent hover:underline">
                   <Sparkles className="h-3.5 w-3.5" /> Scan again with AI triage
                 </button>
               </div>
             )}
-          </Stat>
+          </IconCard>
 
-          <Stat label="Coverage">
-            <div className="mt-3 flex items-baseline gap-2">
-              <p className="font-mono text-[34px] font-semibold leading-none text-foreground [font-variant-numeric:tabular-nums]">{latest.length}</p>
-              <p className="text-[13px] text-muted-foreground">of {scopedProjects.length} repositories scanned</p>
+          <IconCard icon={Layers} tint="#7C3AED" title="Coverage">
+            <div className="mt-4 flex items-baseline gap-2">
+              <p className="text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">{latest.length}<span className="text-[18px] text-muted-foreground">/{scopedProjects.length}</span></p>
+              <p className="text-[12.5px] text-muted-foreground">repositories scanned</p>
             </div>
-            <dl className="mt-4 space-y-1.5 text-[12.5px]">
-              <div className="flex justify-between"><dt className="text-muted-foreground">Files analyzed</dt><dd className="font-mono text-foreground">{filesAnalyzed || "—"}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">Last scan</dt><dd className="text-foreground">{relativeTime(lastScanAt, now)}</dd></div>
+            <dl className="mt-4 divide-y divide-border rounded-lg border border-border text-[12.5px]">
+              <div className="flex justify-between px-3 py-2"><dt className="text-muted-foreground">Files analyzed</dt><dd className="font-semibold text-foreground tabular-nums">{filesAnalyzed || "—"}</dd></div>
+              <div className="flex justify-between px-3 py-2"><dt className="text-muted-foreground">Last scan</dt><dd className="font-medium text-foreground">{relativeTime(lastScanAt, now)}</dd></div>
             </dl>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {insights.langs.slice(0, 5).map(([lang]) => <span key={lang} className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[11.5px] text-foreground">{lang}</span>)}
+            <p className="mt-4 text-[11.5px] font-medium text-muted-foreground">Languages</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {insights.langs.slice(0, 6).map(([lang, n]) => (
+                <span key={lang} className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-2/60 px-2 py-0.5 text-[11.5px] text-foreground">
+                  {lang}<span className="text-muted-foreground tabular-nums">{n}</span>
+                </span>
+              ))}
             </div>
-          </Stat>
+          </IconCard>
         </section>
 
         {/* ---- repositories at a glance ---- */}
-        <Card title="Repositories" hint="Latest completed scan of each repository, riskiest first">
+        <Card title="Repositories" hint="Latest completed scan of each repository, riskiest first" className="overflow-hidden"
+          action={<span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground tabular-nums">{repoRows.length}</span>}>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-[12.5px]">
+            <table className="mt-4 w-full min-w-[820px] text-left text-[12.5px]">
               <thead className="border-y border-border bg-surface-2/60 text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr>
-                  <th className="px-5 py-2 font-semibold">Repository</th>
+                  <th className="px-5 py-2.5 font-semibold">Repository</th>
+                  <th className="px-3 py-2.5 font-semibold" title="Same heuristic as the overall risk score, for this repository only">Risk</th>
                   <th className="px-3 py-2 font-semibold">Last scan</th>
                   <th className="px-3 py-2 font-semibold">Open findings</th>
                   <th className="px-3 py-2 font-semibold" title="Open findings compared with the previous scan of the same repository">Change</th>
@@ -457,30 +531,53 @@ export function DashboardOverviewPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {repoRows.map(({ project, scan, sev, open, delta, review }) => (
-                  <tr key={project.id} className="hover:bg-surface-2/50">
-                    <td className="max-w-[260px] px-5 py-3">
-                      <button type="button" onClick={() => onOpenScan?.(scan.scan_id, project.id)} className="block max-w-full truncate text-left font-semibold text-foreground hover:text-primary hover:underline" title={project.path}>
-                        {projectLabel(project)}
-                      </button>
-                      <p className="truncate font-mono text-[11px] text-muted-foreground" title={project.path}>{project.path}</p>
+                {repoRows.map(({ project, scan, sev, open, delta, review, weight }) => {
+                  const rowRisk = riskOf(weight);
+                  const top = SEVERITY_KEYS.find((k) => sev[k] > 0) ?? "info";
+                  return (
+                  <tr key={project.id} className="transition-colors hover:bg-surface-2/50">
+                    <td className="max-w-[300px] px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[14px] font-bold uppercase"
+                          style={{ color: `var(--sev-${top})`, backgroundColor: `var(--sev-${top}-bg)` }} aria-hidden="true">
+                          {project.name.slice(0, 1)}
+                        </span>
+                        <div className="min-w-0">
+                          <button type="button" onClick={() => onOpenScan?.(scan.scan_id, project.id)} className="block max-w-full truncate text-left text-[13px] font-semibold text-foreground hover:text-primary hover:underline" title={project.path}>
+                            {projectLabel(project)}
+                          </button>
+                          <p className="truncate text-[11.5px] text-muted-foreground" title={project.path}>{project.path}</p>
+                        </div>
+                      </div>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-muted-foreground" title={scan.started_at ?? undefined}>{relativeTime(scan.started_at, now)}</td>
-                    <td className="px-3 py-3">
-                      <div className="flex items-center gap-1.5 font-mono text-[11.5px] [font-variant-numeric:tabular-nums]">
-                        <span className="w-9 font-semibold text-foreground">{open}</span>
+                    <td className="px-3 py-3.5">
+                      <span className="inline-flex items-center gap-1.5" title={`Risk ${rowRisk.score}/100`}>
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-bold"
+                          style={{ color: rowRisk.color, backgroundColor: `color-mix(in srgb, ${rowRisk.color} 14%, transparent)`, boxShadow: `inset 0 0 0 1.5px color-mix(in srgb, ${rowRisk.color} 45%, transparent)` }}>
+                          {rowRisk.grade}
+                        </span>
+                        <span className="text-[12px] text-muted-foreground tabular-nums">{rowRisk.score}</span>
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3.5 text-muted-foreground" title={scan.started_at ?? undefined}>{relativeTime(scan.started_at, now)}</td>
+                    <td className="px-3 py-3.5">
+                      <div className="mb-1.5 flex h-1.5 w-[168px] overflow-hidden rounded-full bg-surface-2">
+                        {open > 0 && SEVERITY_KEYS.filter((k) => sev[k] > 0).map((k) => <span key={k} style={{ width: `${(sev[k] / open) * 100}%`, backgroundColor: `var(--sev-${k})` }} />)}
+                      </div>
+                      <div className="flex items-center gap-1 text-[11px] tabular-nums">
+                        <span className="w-9 text-[13px] font-semibold text-foreground">{open}</span>
                         {(["critical", "high", "medium", "low"] as const).map((k) => (
                           <span key={k} title={`${SEVERITY_LABEL[k]}: ${sev[k]}`}
-                            className={`rounded px-1.5 py-0.5 ${sev[k] ? "font-semibold" : "opacity-40"}`}
+                            className={`rounded-md px-1.5 py-0.5 ${sev[k] ? "font-semibold" : "opacity-35"}`}
                             style={{ color: `var(--sev-${k})`, backgroundColor: `var(--sev-${k}-bg)` }}>
                             {SEVERITY_LABEL[k][0]}{sev[k]}
                           </span>
                         ))}
                       </div>
                     </td>
-                    <td className="px-3 py-3">{delta === null ? <span className="text-muted-foreground">first scan</span> : <Delta value={delta} compact />}</td>
-                    <td className="px-3 py-3 font-mono text-foreground">{review || "—"}</td>
-                    <td className="px-5 py-3">
+                    <td className="px-3 py-3.5">{delta === null ? <span className="text-muted-foreground">first scan</span> : <Delta value={delta} compact />}</td>
+                    <td className="px-3 py-3.5 font-semibold text-foreground tabular-nums">{review || "—"}</td>
+                    <td className="px-5 py-3.5">
                       <div className="flex justify-end gap-1.5">
                         <button type="button" onClick={() => onOpenScan?.(scan.scan_id, project.id)}
                           className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-[12px] font-medium text-foreground hover:bg-surface-2">
@@ -495,7 +592,8 @@ export function DashboardOverviewPage({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
