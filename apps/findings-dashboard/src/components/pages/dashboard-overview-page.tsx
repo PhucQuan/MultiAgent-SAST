@@ -10,8 +10,6 @@ import {
   Layers,
   Minus,
   ScanLine,
-  ShieldAlert,
-  Sparkles,
 } from "lucide-react";
 import {
   Area,
@@ -116,7 +114,7 @@ function shortDate(value: string | null): string {
 
 function Card({ title, hint, action, children, className = "" }: { title?: string; hint?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`min-w-0 rounded-2xl border border-border bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.06),0_8px_24px_-12px_rgba(16,24,40,0.12)] ${className}`}>
+    <section className={`min-w-0 rounded-xl border border-border bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.05)] ${className}`}>
       {title && (
         <header className="flex items-center justify-between gap-3 px-5 pt-5">
           <div className="min-w-0">
@@ -167,7 +165,7 @@ function RiskGauge({ score, grade, color }: { score: number; grade: string; colo
       <svg viewBox="0 0 184 104" className="h-[104px] w-[184px]" aria-hidden="true">
         <path d="M 22 92 A 70 70 0 0 1 162 92" fill="none" stroke="rgb(255 255 255 / 12%)" strokeWidth="14" strokeLinecap="round" />
         <path d="M 22 92 A 70 70 0 0 1 162 92" fill="none" stroke={color} strokeWidth="14" strokeLinecap="round"
-          strokeDasharray={`${Math.max(score, 1) / 100 * half} ${half}`} style={{ filter: `drop-shadow(0 0 6px ${color}66)` }} />
+          strokeDasharray={`${Math.max(score, 1) / 100 * half} ${half}`} />
       </svg>
       <div className="absolute inset-x-0 bottom-0 flex flex-col items-center">
         <p className="text-[34px] font-semibold leading-none tracking-tight text-white tabular-nums">{score}<span className="text-[14px] font-medium text-white/50">/100</span></p>
@@ -179,9 +177,9 @@ function RiskGauge({ score, grade, color }: { score: number; grade: string; colo
 
 function HeroTile({ label, value, sub, accent }: { label: string; value: ReactNode; sub?: ReactNode; accent?: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 backdrop-blur-sm">
+    <div className="min-w-0 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-3">
       <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-white/60">
-        {accent && <i className="h-2 w-2 rounded-full" style={{ backgroundColor: accent, boxShadow: `0 0 8px ${accent}` }} />}
+        {accent && <i className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />}
         {label}
       </p>
       <p className="mt-1 text-[26px] font-semibold leading-none tracking-tight text-white tabular-nums">{value}</p>
@@ -190,14 +188,12 @@ function HeroTile({ label, value, sub, accent }: { label: string; value: ReactNo
   );
 }
 
-function IconCard({ icon: Icon, tint, title, hint, children }: { icon: typeof ScanLine; tint: string; title: string; hint?: string; children: ReactNode }) {
+function MetricCard({ title, hint, aside, children }: { title: string; hint?: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-2xl border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.06),0_8px_24px_-12px_rgba(16,24,40,0.12)]" title={hint}>
-      <header className="flex items-center gap-2.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ color: tint, backgroundColor: `color-mix(in srgb, ${tint} 13%, transparent)` }}>
-          <Icon className="h-4 w-4" strokeWidth={1.9} />
-        </span>
+    <section className="min-w-0 rounded-xl border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05)]" title={hint}>
+      <header className="flex items-center justify-between gap-3 border-b border-border pb-3">
         <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
+        {aside}
       </header>
       {children}
     </section>
@@ -377,13 +373,10 @@ export function DashboardOverviewPage({
     <main className="min-h-0 flex-1 overflow-y-auto bg-background px-4 py-6 sm:px-8">
       <div className="mx-auto w-full max-w-[1320px] space-y-6">
         {/* ---- hero: title, risk gauge and headline numbers on the navy brand band ---- */}
-        <section aria-label="Security posture" className="relative overflow-hidden rounded-2xl bg-[image:var(--rail-bg)] text-white shadow-[0_12px_40px_-16px_rgba(11,21,51,0.65)]">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.35),transparent_65%)]" />
-          <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.18),transparent_65%)]" />
+        <section aria-label="Security posture" className="relative overflow-hidden rounded-xl bg-[image:var(--rail-bg)] text-white shadow-sm">
           <div className="relative flex flex-wrap items-start justify-between gap-4 px-6 pt-6 sm:px-7">
             <div className="min-w-0">
-              <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--rail-accent)]">Aegis security posture</p>
-              <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.02em]">Security overview</h1>
+              <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Security overview</h1>
               <p className="mt-1 text-[13px] text-white/60">
                 Latest scan of each repository · {scopedProjects.length} {scopedProjects.length === 1 ? "repository" : "repositories"}
                 {lastScanAt ? ` · last scan ${relativeTime(lastScanAt, now)}` : ""}
@@ -444,7 +437,7 @@ export function DashboardOverviewPage({
         {latest.length > 0 && <>
         {/* ---- breakdown cards ---- */}
         <section aria-label="Key metrics" className="grid gap-4 md:grid-cols-3">
-          <IconCard icon={ShieldAlert} tint="var(--sev-critical)" title="Open findings by severity" hint="Latest completed scan of each repository in scope.">
+          <MetricCard title="Open findings by severity" hint="Latest completed scan of each repository in scope.">
             <div className="mt-4 flex items-end justify-between gap-3">
               <p className="text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">{total}</p>
               {hasPrevious && <Delta value={deltaTotal} compact label={comparable.length < latest.length ? `${comparable.length}/${latest.length} repos` : undefined} />}
@@ -462,9 +455,9 @@ export function DashboardOverviewPage({
                 </li>
               ))}
             </ul>
-          </IconCard>
+          </MetricCard>
 
-          <IconCard icon={Sparkles} tint="var(--accent)" title="AI triage" hint="How the findings of the latest scans were judged.">
+          <MetricCard title="AI triage" hint="How the findings of the latest scans were judged.">
             {aiVerdicts > 0 ? (
               <>
                 <div className="mt-4 flex items-baseline gap-2">
@@ -488,13 +481,13 @@ export function DashboardOverviewPage({
                 <p className="text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">{triage["needs-review"] || total}<span className="ml-2 text-[13px] font-normal text-muted-foreground">need review</span></p>
                 <p className="mt-3 text-[12.5px] leading-5 text-muted-foreground">No AI verdicts yet: the latest scans ran without AI triage, so every finding waits for a human.</p>
                 <button type="button" onClick={() => onNavigateTab("new-scan")} className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent hover:underline">
-                  <Sparkles className="h-3.5 w-3.5" /> Scan again with AI triage
+                  Scan again with AI triage →
                 </button>
               </div>
             )}
-          </IconCard>
+          </MetricCard>
 
-          <IconCard icon={Layers} tint="#7C3AED" title="Coverage">
+          <MetricCard title="Coverage">
             <div className="mt-4 flex items-baseline gap-2">
               <p className="text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">{latest.length}<span className="text-[18px] text-muted-foreground">/{scopedProjects.length}</span></p>
               <p className="text-[12.5px] text-muted-foreground">repositories scanned</p>
@@ -511,7 +504,7 @@ export function DashboardOverviewPage({
                 </span>
               ))}
             </div>
-          </IconCard>
+          </MetricCard>
         </section>
 
         {/* ---- repositories at a glance ---- */}
@@ -669,7 +662,7 @@ export function DashboardOverviewPage({
 
         {/* ---- where the risk is ---- */}
         <section aria-label="Where the risk is" className="grid gap-4 min-[1000px]:grid-cols-2">
-          <Card title="Most common weaknesses" hint="Open findings by CWE" action={<Layers className="h-4 w-4 text-muted-foreground" />}>
+          <Card title="Most common weaknesses" hint="Open findings by CWE">
             {insights.cwe.length ? (
               <ul className="space-y-4 px-5 pb-5 pt-4">
                 {insights.cwe.map(([cwe, n]) => (
