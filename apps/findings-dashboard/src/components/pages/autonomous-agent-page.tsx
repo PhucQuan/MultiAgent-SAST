@@ -18,6 +18,7 @@ import {
   Square,
   Target,
   Terminal,
+  Workflow,
   Wrench,
   X,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import { Markdown } from "@/components/copilot/markdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { KnowledgeGraphView } from "@/components/pages/knowledge-graph-view";
+import { AgentProcessView } from "@/components/agent-process-view";
 import {
   askCopilot,
   getAutonomousRun,
@@ -212,7 +214,7 @@ export function AutonomousAgentPage({
   const [prompt, setPrompt] = useState("");
   const [chatMode, setChatMode] = useState<"hunt" | "ask" | "continue">("hunt");
   const modeInitRef = useRef(false);
-  const [activeTab, setActiveTab] = useState<"chat" | "graph" | "findings" | "report">("chat");
+  const [activeTab, setActiveTab] = useState<"chat" | "process" | "graph" | "findings" | "report">("chat");
   // "graph_updated" follows every step; hidden by default so the stream reads as decisions and results.
   const [showGraphEvents, setShowGraphEvents] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
@@ -552,6 +554,7 @@ export function AutonomousAgentPage({
               {(
                 [
                   ["chat", "Chat & Agent Stream", MessageSquare],
+                  ["process", "Process", Workflow],
                   [
                     "graph",
                     graph
@@ -947,6 +950,10 @@ export function AutonomousAgentPage({
           )}
 
           {/* TAB 2: Knowledge Graph */}
+          {activeTab === "process" && (
+            <AgentProcessView steps={run?.steps ?? []} status={run?.status ?? null} />
+          )}
+
           {activeTab === "graph" && (
             <div className="min-h-[540px] p-5">
               {graph ? (

@@ -194,7 +194,7 @@ def _start(target: Path, enable_ai: bool, language: str | None = None, *, name: 
     job = {"scan_id": sid, "status": "queued", "started_at": _now(), "finished_at": None, "target": str(target),
            "project_id": pid, "project_name": label, "source": source, "enable_ai": enable_ai, "language": language,
            "git_branch": git_branch,
-           "progress": [*(events or []), {"stage": "queued", "message": "Scan queued.", "level": "info", "timestamp": _now()}],
+           "progress": [*(events or []), {"stage": "queued", "message": "Scan queued.", "level": "info", "timestamp": _now(), "node": "intake"}],
            "result": None, "error": None, "config": {"max_analysis_depth": max_analysis_depth}}
     with _LOCK:
         _write(sid, job)
@@ -249,7 +249,7 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
                          "counts": {"total": len(items), "kept": kept, "dropped": len(items) - kept,
                                     "traditional_alerts": sum(1 for f, _ in items if f.engine == "semgrep")}}
         job["status"] = "completed"
-        job["progress"].append({"stage": "complete", "level": "warning" if health["status"] == "partial" else "success",
+        job["progress"].append({"stage": "complete", "node": "report", "level": "warning" if health["status"] == "partial" else "success",
                                 "timestamp": _now(),
                                 "message": f"Done: {len(items)} finding(s), {kept} kept, {len(items) - kept} dismissed. "
                                            "Reports written (SARIF, Markdown, JSON)."
@@ -494,8 +494,8 @@ def start_upload_scan(file: UploadFile = File(...), strategy: str | None = Form(
         archive.unlink(missing_ok=True)
     note = f"; skipped {res.skipped} (links, .git, node_modules, caches)" if res.skipped else ""
     events = [
-        {"stage": "upload", "message": f"Received {name} ({size / 2**20:.1f} MB).", "level": "info", "timestamp": _now()},
-        {"stage": "upload", "message": f"Unpacked {res.files} file(s), {res.bytes / 2**20:.1f} MB in "
+        {"stage": "upload", "node": "intake", "message": f"Received {name} ({size / 2**20:.1f} MB).", "level": "info", "timestamp": _now()},
+        {"stage": "upload", "node": "intake", "message": f"Unpacked {res.files} file(s), {res.bytes / 2**20:.1f} MB in "
                                        f"{time.time() - started:.1f}s{note}.", "level": "success", "timestamp": _now()},
     ]
     enable_ai = strategy == "S1"
@@ -556,6 +556,7 @@ def start_snippet_scan(req: SnippetScanRequest):
     events = [
         {
             "stage": "upload",
+            "node": "intake",
             "message": f"Prepared code snippet {safe_name} ({len(encoded)} bytes, {len(raw_code.splitlines())} lines).",
             "level": "success",
             "timestamp": _now(),
@@ -641,6 +642,7 @@ def start_git_scan(req: GitScanRequest):
     events = [
         {
             "stage": "upload",
+            "node": "intake",
             "message": f"Cloned {url}" + (f" (branch {branch})" if branch else "") + f" in {time.time() - started:.1f}s.",
             "level": "success",
             "timestamp": _now(),

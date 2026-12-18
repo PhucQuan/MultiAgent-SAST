@@ -279,6 +279,10 @@ def test_upload_zip_scans_and_streams_log(tmp_path, monkeypatch):
     assert stages[:2] == ["upload", "upload"] and {"detect", "evidence", "triage", "complete"} <= set(stages)
     assert all("level" in e for e in done["progress"])
     assert any(e["stage"] == "triage" and e.get("total") == e.get("triaged") for e in done["progress"])
+    # process graph contract: every pipeline event names the graph node it belongs to
+    nodes = [e.get("node") for e in done["progress"]]
+    assert None not in nodes, [e for e in done["progress"] if not e.get("node")]
+    assert {"intake", "profile", "rules_taint", "merge", "evidence", "ai", "report"} <= set(nodes)
     res = c.get(f"/api/v1/scan/{job['scan_id']}/results").json()
     assert done["config"]["max_analysis_depth"] == res["workflow_metadata"]["max_analysis_depth"] == 2
     assert any(f["type"] == "COMMAND_INJECTION" and f["file"] == "app.py" for f in res["findings"])

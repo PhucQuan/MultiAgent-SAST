@@ -249,3 +249,15 @@ th {
 .theme-switching * {
   transition: none !important;
 }
+
+/* Process graph (scan pipeline and agent run) */
+.process-graph .react-flow__pane { cursor: default; }
+.process-graph .react-flow__node { cursor: pointer; }
+.process-node-running { animation: process-pulse 1.6s ease-in-out infinite; }
+@keyframes process-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 35%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .process-node-running { animation: none; }
+}

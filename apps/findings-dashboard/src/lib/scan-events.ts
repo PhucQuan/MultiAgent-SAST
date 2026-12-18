@@ -8,6 +8,8 @@ export interface ScanEvent {
   triaged: number | null;
   total: number | null;
   findings: number | null;
+  /** Process-graph node id sent by newer backends. */
+  node?: string | null;
 }
 
 export type StepState = "pending" | "active" | "done" | "failed";
@@ -34,6 +36,7 @@ export function toScanEvents(raw: Array<Record<string, unknown>> | undefined | n
       triaged: num(item.triaged),
       total: num(item.total),
       findings: num(item.findings),
+      node: typeof item.node === "string" ? item.node : null,
     }];
   });
 }

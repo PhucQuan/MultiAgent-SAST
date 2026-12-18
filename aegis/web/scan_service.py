@@ -118,6 +118,7 @@ def run_scan(
         "request",
         f"Target: {target.name} ({all_files} source files). Detected: {profile_str}. "
         f"Triage: {'Evidence-Grounded AI (S1, parallel x' + str(effective_workers) + ')' if enable_ai else 'Static Only (S0)'}.",
+        node="profile",
     )
 
     ai_requested = enable_ai
@@ -128,7 +129,7 @@ def run_scan(
             llm = OpenAICompatLLM.from_env(max_tokens=8192)
         except KeyError:
             ai_error = "AI is not configured. The scan will continue with static analysis."
-            say("triage", ai_error, level="warning")
+            say("triage", ai_error, level="warning", node="ai")
     enable_ai = llm is not None
     strategy = "S1" if enable_ai else "S0"
     primary_cfg, extra_cfgs = _select_semgrep_configs(lang_profile, req_lang)
@@ -149,17 +150,17 @@ def run_scan(
     engines = ["polyglot"]
     if lang_profile or req_lang not in {"auto", "all"}:
         active_pack_count = 1 + len(extra_cfgs)
-        say("detect", f"Running Semgrep AST & taint analysis ({active_pack_count} rule pack(s): {profile_str})...")
+        say("detect", f"Running Semgrep AST & taint analysis ({active_pack_count} rule pack(s): {profile_str})...", node="rules_taint")
         findings.extend(pipe.detect(target))
         if "semgrep" not in pipe.stats["skipped"]:
             engines.insert(0, "semgrep")
         if "trace_routes" in pipe.stats:
             engines.append("trace-routes")
     for engine, reason in pipe.stats["skipped"].items():
-        say("detect", f"{engine}: {reason}", level="warning")
+        say("detect", f"{engine}: {reason}", level="warning", node="rules_taint")
 
     # 2. Run complementary Polyglot Secrets + IaC fallback detector
-    say("detect", "Running complementary Polyglot Secrets & IaC scanner...")
+    say("detect", "Running complementary Polyglot Secrets & IaC scanner...", node="secrets_iac")
     poly_findings = scan_polyglot(
         target,
         requested_language=None if req_lang in {"auto", "all"} else req_lang,
@@ -187,7 +188,7 @@ def run_scan(
     by_engine = Counter(f.engine for f in merged)
     engine_summary = ", ".join(f"{n} {e}" for e, n in sorted(by_engine.items())) or "0 candidates"
     test_note = f" (excluded {skipped_tests} unit-test candidate(s) for speed)" if skipped_tests else ""
-    say("detect", f"Detection finished: {len(merged)} candidate(s) ({engine_summary}){test_note}.", findings=len(merged))
+    say("detect", f"Detection finished: {len(merged)} candidate(s) ({engine_summary}){test_note}.", findings=len(merged), node="merge")
 
     trace = pipe.stats.get("trace_routes")
     if trace and "resolved_calls" in trace:
@@ -196,9 +197,10 @@ def run_scan(
             f"Call graph: {trace['files']} files, {trace['resolved_calls']} resolved calls, "
             f"{trace.get('unresolved_calls', 0)} unresolved. Route candidates: {trace['candidates']} "
             f"(maximum {trace['max_hops']} calls).",
+            node="rules_taint",
         )
     for cwe, n in Counter(f.cwe or "unknown" for f in merged).most_common(6):
-        say("detect", f"  {cwe}: {n}", level="debug")
+        say("detect", f"  {cwe}: {n}", level="debug", node="merge")
 
     # 4. Budgeted AI Triage: triage top Critical/High candidates in parallel; overflow stays needs-review
     to_triage = merged[:max_ai_budget] if enable_ai else merged
@@ -211,14 +213,15 @@ def run_scan(
             level="info",
         )
 
-    say("evidence", f"Building evidence packs for {len(to_triage)} candidate(s)...")
+    say("evidence", f"Building evidence packs for {len(to_triage)} candidate(s)...", node="evidence")
     packs = pipe.evidence(target, to_triage)
-    say("evidence", f"Evidence packs ready: {len(packs)}.")
+    say("evidence", f"Evidence packs ready: {len(packs)}.", node="evidence")
     say(
         "triage",
         "AI Triage: verifying exploitability with real code citations."
         if enable_ai
         else "AI Triage off: reporting all candidates for analyst review.",
+        node="ai",
     )
 
     total, done, lock = len(to_triage), [0], threading.Lock()
@@ -243,6 +246,7 @@ def run_scan(
             level=level,
             triaged=n,
             total=total,
+            node="ai",
         )
 
     pipe.on_verdict = on_verdict
@@ -269,6 +273,7 @@ def run_scan(
         else f"{len(items)} finding(s) ready for review.",
         triaged=total,
         total=total,
+        node="ai",
     )
 
     surface = pipe._trace_surface
@@ -283,7 +288,7 @@ def run_scan(
     if overflow:
         health["reasons"].append(f"{len(overflow)} lower-priority finding(s) exceeded the AI budget and were kept for manual review")
     for r in health["reasons"]:
-        say("triage", r, level="warning")
+        say("triage", r, level="warning", node="deferred" if "exceeded the AI budget" in r else "ai")
     report = build_report(items, target, routes, surface, time.time() - started, all_files, pipe.stats)
     return {
         "report": report,

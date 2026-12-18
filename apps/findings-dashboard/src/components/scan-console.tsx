@@ -1,52 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Circle,
-  ClipboardCopy,
-  Clock,
-  LoaderCircle,
-  Radio,
-  Terminal,
-} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ClipboardCopy, Clock, Radio, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import {
   estimatePercent,
   parseEventTime,
-  pipelineSteps,
   type ScanEvent,
   type ScanEventLevel,
 } from "@/lib/scan-events";
-
-const STAGE_META: Record<string, { label: string; desc: string; tag: string }> = {
-  upload: {
-    label: "Source intake",
-    desc: "Prepare the ZIP file, Git repository or snippet",
-    tag: "INGEST",
-  },
-  detect: {
-    label: "Static analysis",
-    desc: "Syntax trees, call graph, data-flow routes and Semgrep rules",
-    tag: "DETECT",
-  },
-  evidence: {
-    label: "Evidence collection",
-    desc: "Attach related code and locations to each finding",
-    tag: "EVIDENCE",
-  },
-  triage: {
-    label: "Finding triage",
-    desc: "Keep candidates for review, or triage them when AI is available",
-    tag: "TRIAGE",
-  },
-  report: {
-    label: "Save and export report",
-    desc: "Store results for reopening and download",
-    tag: "REPORT",
-  },
-};
+import { buildScanGraph, scanNodeFor } from "@/lib/process-graph";
+import { ProcessGraph } from "@/components/process-graph";
 
 const LEVEL_BADGE: Record<ScanEventLevel, string> = {
   debug: "text-muted-foreground",
@@ -76,7 +40,7 @@ interface ScanConsoleProps {
   uploadPercent: number | null;
 }
 
-/** Enterprise Split-Pane Execution Monitor: vertical stage tree + structured event stream. */
+/** Scan monitor: progress counters, process graph and a log filtered by the selected node. */
 export function ScanConsole({
   events = [],
   status,
@@ -85,7 +49,7 @@ export function ScanConsole({
   uploadPercent,
 }: ScanConsoleProps) {
   const [showDebug, setShowDebug] = useState(false);
-  const [selectedStage, setSelectedStage] = useState<string>("all");
+  const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const logRef = useRef<HTMLDivElement | null>(null);
 
@@ -97,9 +61,13 @@ export function ScanConsole({
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
-  }, [events.length, showDebug, selectedStage]);
+  }, [events.length, showDebug, selectedNode]);
 
-  const steps = pipelineSteps(events, status, withUpload);
+  const graph = useMemo(
+    () => buildScanGraph(events, status, { withUpload, aiEnabled: null, running }),
+    [events, status, withUpload, running],
+  );
+  const selectedLabel = graph.nodes.find((node) => node.id === selectedNode)?.label ?? null;
   const percent =
     uploadPercent !== null
       ? Math.round(uploadPercent * 0.08)
@@ -107,9 +75,8 @@ export function ScanConsole({
 
   const visible = events.filter((event) => {
     if (!showDebug && event.level === "debug") return false;
-    if (selectedStage === "all") return true;
-    if (selectedStage === "report") return event.stage === "complete" || event.stage === "report";
-    return event.stage === selectedStage;
+    if (!selectedNode) return true;
+    return scanNodeFor(event) === selectedNode;
   });
 
   const last = [...events].reverse().find((event) => event.triaged !== null);
@@ -246,79 +213,25 @@ export function ScanConsole({
         </div>
       </div>
 
-      {/* Vertical Agent/Stage Execution Tree (DeepAudit-inspired) */}
-      <div className="border-b border-border px-4 py-3">
-        <div className="mb-2 flex items-center justify-between">
+      {/* Process graph: one node per pipeline step, click to filter the log */}
+      <div className="border-b border-border px-3 pt-2.5 pb-1">
+        <div className="mb-1 flex items-center justify-between px-1">
           <span className="text-[10.5px] font-semibold tracking-wider text-muted-foreground uppercase">
-            Scan stages
+            Process graph
           </span>
-          {selectedStage !== "all" && (
+          {selectedNode ? (
             <button
               type="button"
-              onClick={() => setSelectedStage("all")}
+              onClick={() => setSelectedNode(null)}
               className="text-[10.5px] font-medium text-primary hover:underline"
             >
               Show all logs
             </button>
+          ) : (
+            <span className="text-[10.5px] text-muted-foreground">Click a node to see its log</span>
           )}
         </div>
-        <ol className="space-y-1" aria-label="Scan stages">
-          {steps.map((step) => {
-            const meta = STAGE_META[step.id] ?? {
-              label: step.label,
-              desc: "",
-              tag: step.id.toUpperCase(),
-            };
-            const stageCount = events.filter((e) =>
-              step.id === "report"
-                ? e.stage === "complete" || e.stage === "report"
-                : e.stage === step.id,
-            ).length;
-            const isSelected = selectedStage === step.id;
-            return (
-              <li key={step.id}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedStage(isSelected ? "all" : step.id)
-                  }
-                  className={`flex w-full items-start gap-2.5 rounded px-2 py-1.5 text-left transition-colors ${
-                    isSelected
-                      ? "bg-primary/10 text-foreground"
-                      : "hover:bg-surface-muted"
-                  }`}
-                >
-                  <span className="mt-0.5 shrink-0">
-                    {step.state === "done" ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#079455]" />
-                    ) : step.state === "active" ? (
-                      <LoaderCircle className="h-3.5 w-3.5 animate-spin text-primary" />
-                    ) : step.state === "failed" ? (
-                      <AlertCircle className="h-3.5 w-3.5 text-[#d92d20]" />
-                    ) : (
-                      <Circle className="h-3.5 w-3.5 text-muted-foreground/40" />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[12px] font-medium text-foreground">
-                        {meta.label}
-                      </span>
-                      {stageCount > 0 && (
-                        <span className="rounded bg-surface-muted px-1.5 py-0.2 font-mono text-[10px] text-muted-foreground num">
-                          {stageCount}
-                        </span>
-                      )}
-                    </div>
-                    <p className="truncate text-[10.5px] text-muted-foreground">
-                      {meta.desc}
-                    </p>
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+        <ProcessGraph model={graph} selectedId={selectedNode} onSelect={setSelectedNode} />
       </div>
 
       {/* Structured Event Stream */}
@@ -326,7 +239,7 @@ export function ScanConsole({
         <div className="flex items-center justify-between border-b border-border px-4 py-1.5 text-[10.5px] text-muted-foreground">
           <span className="flex items-center gap-1.5 font-semibold uppercase tracking-wider">
             <Terminal className="h-3 w-3" />
-            Log {selectedStage !== "all" ? `(${STAGE_META[selectedStage]?.label ?? selectedStage})` : ""}
+            Log {selectedLabel ? `(${selectedLabel})` : ""}
           </span>
           <label className="flex cursor-pointer items-center gap-1.5">
             <input
@@ -368,7 +281,7 @@ export function ScanConsole({
             </div>
           ) : (
             <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
-              <p className="text-[11.5px] font-medium">No events for this stage yet.</p>
+              <p className="text-[11.5px] font-medium">No events for this step yet.</p>
             </div>
           )}
         </div>
