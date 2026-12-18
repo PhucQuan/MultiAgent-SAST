@@ -3,6 +3,8 @@ import time
 from pathlib import Path
 from threading import Event
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from aegis.web import server
@@ -531,3 +533,25 @@ def test_finding_without_traced_source_does_not_invent_one(tmp_path):
     ev = _evidence(tmp_path, f, None)
     assert ev["source"] is None  # trước đây nguồn bị sao chép từ điểm nguy hiểm
     assert ev["sink"]["line"] == 3 and "exec.Command" in ev["sink"]["snippet"]
+
+
+def test_upload_limits_are_configurable_and_ignore_skipped_dirs(tmp_path, monkeypatch):
+    from aegis.web.upload import UploadError, extract_zip, max_zip_bytes
+    assert max_zip_bytes() == 1024 * 2**20                     # 1 GB by default
+    big = "x" * (2 * 2**20)
+    data = _zip_bytes({"app/main.py": "print(1)\n", "app/node_modules/pkg/big.js": big, "app/.git/objects/blob": big})
+    archive = tmp_path / "src.zip"
+    archive.write_bytes(data)
+    # node_modules and .git are skipped, so they do not count toward the unpacked limit
+    monkeypatch.setenv("AEGIS_MAX_UNPACKED_MB", "1")
+    res = extract_zip(archive, tmp_path / "out1")
+    assert res.files == 1 and res.skipped == 2
+    # the limits come from the environment at call time
+    monkeypatch.setenv("AEGIS_MAX_FILES", "1")
+    (tmp_path / "two.zip").write_bytes(_zip_bytes({"a.py": "1", "b.py": "2"}))
+    with pytest.raises(UploadError, match="AEGIS_MAX_FILES"):
+        extract_zip(tmp_path / "two.zip", tmp_path / "out2")
+    monkeypatch.setenv("AEGIS_MAX_ZIP_MB", "1")
+    (tmp_path / "large.zip").write_bytes(b"0" * (2 * 2**20))
+    with pytest.raises(UploadError, match="AEGIS_MAX_ZIP_MB"):
+        extract_zip(tmp_path / "large.zip", tmp_path / "out3")

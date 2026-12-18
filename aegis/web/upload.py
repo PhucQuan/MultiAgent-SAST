@@ -5,15 +5,40 @@ giải nén (đo cả khi tiêu đề tệp khai sai), số tệp. Không chạy
 """
 from __future__ import annotations
 
+import os
 import stat
 import zipfile
 import zlib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-MAX_ZIP_BYTES = 100 * 1024 * 1024
-MAX_UNPACKED_BYTES = 500 * 1024 * 1024
-MAX_FILES = 20_000
+def _env_int(name: str, default: int) -> int:
+    try:
+        value = int(os.environ.get(name, "") or default)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+def max_zip_bytes() -> int:
+    """Dung lượng tối đa của tệp zip tải lên (mặc định 1 GB, đổi bằng AEGIS_MAX_ZIP_MB)."""
+    return _env_int("AEGIS_MAX_ZIP_MB", 1024) * 1024 * 1024
+
+
+def max_unpacked_bytes() -> int:
+    """Tổng dung lượng các tệp được giải nén (mặc định 4 GB, đổi bằng AEGIS_MAX_UNPACKED_MB)."""
+    return _env_int("AEGIS_MAX_UNPACKED_MB", 4096) * 1024 * 1024
+
+
+def max_files() -> int:
+    """Số tệp tối đa được giải nén (mặc định 200.000, đổi bằng AEGIS_MAX_FILES)."""
+    return _env_int("AEGIS_MAX_FILES", 200_000)
+
+
+def zip_too_large_message() -> str:
+    return f"The zip is too large (limit {max_zip_bytes() // 2**20} MB; raise AEGIS_MAX_ZIP_MB on the server)."
+
+
 _SKIP_DIRS = {".git", "__MACOSX", "node_modules", ".venv", "venv", "__pycache__"}
 
 
@@ -46,18 +71,15 @@ def extract_zip(zip_path: Path, dest: Path) -> Extracted:
 
 
 def _extract(zip_path: Path, dest: Path) -> Extracted:
-    if zip_path.stat().st_size > MAX_ZIP_BYTES:
-        raise UploadError(f"The zip is too large (limit {MAX_ZIP_BYTES // 2**20} MB).")
+    if zip_path.stat().st_size > max_zip_bytes():
+        raise UploadError(zip_too_large_message())
+    unpacked_limit, files_limit = max_unpacked_bytes(), max_files()
     try:
         zf = zipfile.ZipFile(zip_path)
     except zipfile.BadZipFile as e:
         raise UploadError("The uploaded file is not a valid zip archive.") from e
     with zf:
         infos = [i for i in zf.infolist() if not i.is_dir()]
-        if len(infos) > MAX_FILES:
-            raise UploadError(f"Too many files in the zip (limit {MAX_FILES}).")
-        if sum(i.file_size for i in infos) > MAX_UNPACKED_BYTES:
-            raise UploadError(f"The unpacked size exceeds {MAX_UNPACKED_BYTES // 2**20} MB.")
         entries: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
         skipped = 0
         for info in infos:
@@ -73,6 +95,11 @@ def _extract(zip_path: Path, dest: Path) -> Extracted:
             entries.append((info, rel))
         if not entries:
             raise UploadError("The zip contains no files.")
+        # chỉ tính các tệp thật sự giải nén: .git, node_modules, venv... đã bị bỏ ở trên
+        if len(entries) > files_limit:
+            raise UploadError(f"Too many files in the zip (limit {files_limit}; raise AEGIS_MAX_FILES on the server).")
+        if sum(i.file_size for i, _ in entries) > unpacked_limit:
+            raise UploadError(f"The unpacked size exceeds {unpacked_limit // 2**20} MB (raise AEGIS_MAX_UNPACKED_MB on the server).")
         # nếu mọi tệp nằm trong đúng một thư mục bọc ngoài thì coi thư mục đó là gốc
         tops = {rel.parts[0] for _, rel in entries if len(rel.parts) > 1}
         single = len(tops) == 1 and all(len(rel.parts) > 1 for _, rel in entries)
@@ -87,8 +114,8 @@ def _extract(zip_path: Path, dest: Path) -> Extracted:
             with zf.open(info) as src, open(out, "wb") as dst:
                 while chunk := src.read(1 << 20):
                     written += len(chunk)
-                    if written > MAX_UNPACKED_BYTES:     # tiêu đề tệp có thể khai sai kích thước
-                        raise UploadError(f"The unpacked size exceeds {MAX_UNPACKED_BYTES // 2**20} MB.")
+                    if written > unpacked_limit:     # tiêu đề tệp có thể khai sai kích thước
+                        raise UploadError(f"The unpacked size exceeds {unpacked_limit // 2**20} MB (raise AEGIS_MAX_UNPACKED_MB on the server).")
                     dst.write(chunk)
         root = base / next(iter(tops)) if single else base
         return Extracted(root=root, files=len(entries), bytes=written, skipped=skipped)

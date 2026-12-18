@@ -466,7 +466,7 @@ def start_upload_scan(file: UploadFile = File(...), strategy: str | None = Form(
                       language: str | None = Form(None),
                       max_analysis_depth: int = Form(DEFAULT_MAX_HOPS, ge=1, le=20)):
     """Quét mã nguồn tải lên dưới dạng zip: lưu, giải nén an toàn rồi xếp hàng như một lượt quét thường."""
-    from .upload import MAX_ZIP_BYTES, UploadError, extract_zip
+    from .upload import UploadError, extract_zip, max_zip_bytes, zip_too_large_message
 
     if strategy is not None and strategy not in STRATEGIES:
         raise HTTPException(400, "Invalid strategy")
@@ -479,12 +479,12 @@ def start_upload_scan(file: UploadFile = File(...), strategy: str | None = Form(
     work.mkdir(parents=True, exist_ok=True)
     archive, started = work / "upload.zip", time.time()
     try:
-        size = 0
+        size, limit = 0, max_zip_bytes()
         with open(archive, "wb") as out:
             while chunk := file.file.read(1 << 20):
                 size += len(chunk)
-                if size > MAX_ZIP_BYTES:
-                    raise UploadError(f"The zip is too large (limit {MAX_ZIP_BYTES // 2**20} MB).")
+                if size > limit:
+                    raise UploadError(zip_too_large_message())
                 out.write(chunk)
         res = extract_zip(archive, work / "src")
     except UploadError as e:
@@ -1738,7 +1738,7 @@ def start_autonomous_upload_run(
     skill_packs: str | None = Form(None),
 ):
     """Upload a .zip directly in the Autonomous Agent chat and launch the multi-agent run."""
-    from .upload import MAX_ZIP_BYTES, UploadError, extract_zip
+    from .upload import UploadError, extract_zip, max_zip_bytes, zip_too_large_message
 
     name = Path(file.filename or "upload.zip").name
     if not name.lower().endswith(".zip"):
@@ -1748,12 +1748,12 @@ def start_autonomous_upload_run(
     work.mkdir(parents=True, exist_ok=True)
     archive = work / "upload.zip"
     try:
-        size = 0
+        size, limit = 0, max_zip_bytes()
         with open(archive, "wb") as out:
             while chunk := file.file.read(1 << 20):
                 size += len(chunk)
-                if size > MAX_ZIP_BYTES:
-                    raise UploadError(f"The zip is too large (limit {MAX_ZIP_BYTES // 2**20} MB).")
+                if size > limit:
+                    raise UploadError(zip_too_large_message())
                 out.write(chunk)
         res = extract_zip(archive, work / "src")
     except UploadError as e:

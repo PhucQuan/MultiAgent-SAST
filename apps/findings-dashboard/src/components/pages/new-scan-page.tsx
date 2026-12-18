@@ -70,7 +70,9 @@ interface NewScanPageProps {
   onOpenResults: () => void;
 }
 
-const MAX_ZIP_MB = 100;
+// Default server limit (AEGIS_MAX_ZIP_MB); the backend stays the authority and reports its own limit.
+const MAX_ZIP_MB = 1024;
+const MAX_ZIP_LABEL = "1 GB";
 
 const PYTHON_SAMPLE = `import os
 import sqlite3
@@ -171,7 +173,7 @@ export function NewScanPage({
       return;
     }
     if (file.size > MAX_ZIP_MB * 1024 * 1024) {
-      setFileError(`Archive is ${formatSize(file.size)}. Maximum supported size is ${MAX_ZIP_MB} MB.`);
+      setFileError(`Archive is ${formatSize(file.size)}. Maximum supported size is ${MAX_ZIP_LABEL}.`);
       return;
     }
     setFileError(null);
@@ -308,7 +310,7 @@ export function NewScanPage({
                       Drop a .zip archive here, or click to select a file
                     </p>
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      Polyglot source archives (Python, Java, JS/TS, Go, PHP, C/C++, C#, Ruby, Rust, IaC) up to {MAX_ZIP_MB} MB. Extracted statically with zip-slip protection.
+                      Polyglot source archives (Python, Java, JS/TS, Go, PHP, C/C++, C#, Ruby, Rust, IaC) up to {MAX_ZIP_LABEL}. Extracted statically with zip-slip protection.
                     </p>
                   </div>
                 )}
