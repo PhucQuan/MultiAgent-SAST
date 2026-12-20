@@ -1,0 +1,357 @@
+{
+ "totals": {
+  "percent_covered": 81.18,
+  "covered_lines": 6321,
+  "num_statements": 7786
+ },
+ "files": {
+  "aegis\\__main__.py": {
+   "percent": 0.0,
+   "statements": 2
+  },
+  "aegis\\eval\\provenance.py": {
+   "percent": 0.0,
+   "statements": 17
+  },
+  "aegis\\witness\\shannon.py": {
+   "percent": 41.8,
+   "statements": 67
+  },
+  "aegis\\detect\\codeql.py": {
+   "percent": 45.7,
+   "statements": 46
+  },
+  "aegis\\spec\\taint_labeler.py": {
+   "percent": 48.1,
+   "statements": 27
+  },
+  "aegis\\remediate\\agent.py": {
+   "percent": 55.9,
+   "statements": 188
+  },
+  "aegis\\eval\\owasp.py": {
+   "percent": 58.9,
+   "statements": 95
+  },
+  "aegis\\db\\store.py": {
+   "percent": 59.3,
+   "statements": 273
+  },
+  "aegis\\spec\\verifier.py": {
+   "percent": 63.9,
+   "statements": 36
+  },
+  "aegis\\web\\server.py": {
+   "percent": 64.3,
+   "statements": 1292
+  },
+  "aegis\\variant\\extractor.py": {
+   "percent": 65.0,
+   "statements": 123
+  },
+  "aegis\\detect\\semgrep.py": {
+   "percent": 66.7,
+   "statements": 45
+  },
+  "aegis\\autonomous\\run_chat.py": {
+   "percent": 68.8,
+   "statements": 96
+  },
+  "aegis\\ci\\gitbot.py": {
+   "percent": 71.8,
+   "statements": 78
+  },
+  "aegis\\pipeline.py": {
+   "percent": 76.7,
+   "statements": 270
+  },
+  "aegis\\trace\\java_routes.py": {
+   "percent": 77.2,
+   "statements": 180
+  },
+  "aegis\\research\\mcp.py": {
+   "percent": 80.4,
+   "statements": 51
+  },
+  "aegis\\triage\\strategies\\agent_tools.py": {
+   "percent": 80.6,
+   "statements": 108
+  },
+  "aegis\\spec\\call_edges.py": {
+   "percent": 81.4,
+   "statements": 59
+  },
+  "aegis\\detect\\polyglot.py": {
+   "percent": 81.9,
+   "statements": 83
+  },
+  "aegis\\llm\\client.py": {
+   "percent": 82.4,
+   "statements": 187
+  },
+  "aegis\\skills\\synth.py": {
+   "percent": 83.8,
+   "statements": 148
+  },
+  "aegis\\skills\\registry.py": {
+   "percent": 86.0,
+   "statements": 121
+  },
+  "aegis\\web\\chat.py": {
+   "percent": 86.0,
+   "statements": 221
+  },
+  "aegis\\web\\upload.py": {
+   "percent": 86.3,
+   "statements": 73
+  },
+  "aegis\\variant\\engine.py": {
+   "percent": 86.7,
+   "statements": 75
+  },
+  "aegis\\trace\\routes.py": {
+   "percent": 88.6,
+   "statements": 167
+  },
+  "aegis\\evidence\\builder.py": {
+   "percent": 88.8,
+   "statements": 89
+  },
+  "aegis\\autonomous\\engine.py": {
+   "percent": 88.8,
+   "statements": 483
+  },
+  "aegis\\eval\\run.py": {
+   "percent": 88.9,
+   "statements": 45
+  },
+  "aegis\\triage\\strategies\\pathgate.py": {
+   "percent": 89.1,
+   "statements": 64
+  },
+  "aegis\\autonomous\\investigator.py": {
+   "percent": 89.3,
+   "statements": 159
+  },
+  "aegis\\variant\\matcher.py": {
+   "percent": 89.6,
+   "statements": 164
+  },
+  "aegis\\triage\\policy.py": {
+   "percent": 90.5,
+   "statements": 42
+  },
+  "aegis\\trace\\surface.py": {
+   "percent": 91.1,
+   "statements": 224
+  },
+  "aegis\\skills\\runtime.py": {
+   "percent": 91.3,
+   "statements": 23
+  },
+  "aegis\\evidence\\slice.py": {
+   "percent": 91.7,
+   "statements": 108
+  },
+  "aegis\\knowledge\\agentgg.py": {
+   "percent": 92.0,
+   "statements": 100
+  },
+  "aegis\\autonomous\\graph.py": {
+   "percent": 92.2,
+   "statements": 281
+  },
+  "aegis\\cli.py": {
+   "percent": 92.5,
+   "statements": 146
+  },
+  "aegis\\trace\\catalog.py": {
+   "percent": 92.7,
+   "statements": 41
+  },
+  "aegis\\autonomous\\explorer.py": {
+   "percent": 93.0,
+   "statements": 86
+  },
+  "aegis\\trace\\multi_surface.py": {
+   "percent": 93.4,
+   "statements": 305
+  },
+  "aegis\\workdir.py": {
+   "percent": 93.8,
+   "statements": 32
+  },
+  "aegis\\context\\sca.py": {
+   "percent": 94.3,
+   "statements": 88
+  },
+  "aegis\\trace\\verify.py": {
+   "percent": 94.4,
+   "statements": 108
+  },
+  "aegis\\autonomous\\kg_build.py": {
+   "percent": 95.3,
+   "statements": 64
+  },
+  "aegis\\triage\\base.py": {
+   "percent": 96.0,
+   "statements": 50
+  },
+  "aegis\\web\\scan_service.py": {
+   "percent": 96.1,
+   "statements": 152
+  },
+  "aegis\\hunt\\agent.py": {
+   "percent": 96.9,
+   "statements": 64
+  },
+  "aegis\\autonomous\\obligations.py": {
+   "percent": 97.7,
+   "statements": 44
+  },
+  "aegis\\eval\\metrics.py": {
+   "percent": 97.9,
+   "statements": 47
+  },
+  "aegis\\web\\legacy_report.py": {
+   "percent": 97.9,
+   "statements": 97
+  },
+  "aegis\\autonomous\\coverage.py": {
+   "percent": 98.1,
+   "statements": 53
+  },
+  "aegis\\__init__.py": {
+   "percent": 100.0,
+   "statements": 2
+  },
+  "aegis\\autonomous\\__init__.py": {
+   "percent": 100.0,
+   "statements": 3
+  },
+  "aegis\\autonomous\\planner.py": {
+   "percent": 100.0,
+   "statements": 49
+  },
+  "aegis\\ci\\__init__.py": {
+   "percent": 100.0,
+   "statements": 2
+  },
+  "aegis\\context\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\db\\__init__.py": {
+   "percent": 100.0,
+   "statements": 3
+  },
+  "aegis\\db\\models.py": {
+   "percent": 100.0,
+   "statements": 99
+  },
+  "aegis\\detect\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\detect\\sarif.py": {
+   "percent": 100.0,
+   "statements": 30
+  },
+  "aegis\\eval\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\evidence\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\hunt\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\ir\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\ir\\models.py": {
+   "percent": 100.0,
+   "statements": 62
+  },
+  "aegis\\knowledge\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\knowledge\\cwe.py": {
+   "percent": 100.0,
+   "statements": 8
+  },
+  "aegis\\llm\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\remediate\\__init__.py": {
+   "percent": 100.0,
+   "statements": 2
+  },
+  "aegis\\report.py": {
+   "percent": 100.0,
+   "statements": 48
+  },
+  "aegis\\research\\__init__.py": {
+   "percent": 100.0,
+   "statements": 2
+  },
+  "aegis\\skills\\__init__.py": {
+   "percent": 100.0,
+   "statements": 2
+  },
+  "aegis\\spec\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\spec\\emitter.py": {
+   "percent": 100.0,
+   "statements": 15
+  },
+  "aegis\\trace\\__init__.py": {
+   "percent": 100.0,
+   "statements": 4
+  },
+  "aegis\\triage\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\triage\\strategies\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\triage\\strategies\\cascade.py": {
+   "percent": 100.0,
+   "statements": 23
+  },
+  "aegis\\triage\\strategies\\court.py": {
+   "percent": 100.0,
+   "statements": 48
+  },
+  "aegis\\triage\\strategies\\simple.py": {
+   "percent": 100.0,
+   "statements": 37
+  },
+  "aegis\\variant\\__init__.py": {
+   "percent": 100.0,
+   "statements": 6
+  },
+  "aegis\\variant\\models.py": {
+   "percent": 100.0,
+   "statements": 54
+  },
+  "aegis\\web\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  },
+  "aegis\\witness\\__init__.py": {
+   "percent": 100.0,
+   "statements": 0
+  }
+ }
+}
