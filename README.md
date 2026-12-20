@@ -1,93 +1,207 @@
 # Aegis-SAST
 
-Aegis-SAST là nền tảng phân tích mã nguồn tĩnh (SAST) đa ngôn ngữ kết hợp **AI giảm báo nhầm có bằng chứng**, **Đa tác tử tự trị (Autonomous Multi-Agent)** và **Tự động vá lỗi có kiểm chứng (AI Auto-Fix + Git Auto-PR)**. Lõi phân tích chuyên sâu nhất cho **Python và Java** (có số đo OWASP Benchmark), đồng thời mở rộng **12 ngôn ngữ & hạ tầng** (`Python, Java, TypeScript/JS, Go, PHP, C, C++, C#, Ruby, Rust, Dockerfile/K8s/Terraform` + Secrets) qua **378 luật Semgrep AST/Taint**.
+Static application security testing for Python and Java that uses a language model to triage findings, and only lets it dismiss a finding when it can cite the code that proves it safe.
 
-## Cách hoạt động
+Aegis runs Semgrep rules and its own source-to-sink route analysis, packs the relevant code for each candidate into an evidence pack, and asks the model for a verdict. A false-positive verdict without a grounded citation is turned into "needs review" instead of being dropped. The same core powers a CLI, a CI gate, a web dashboard and an autonomous multi-agent audit mode.
 
-Tài liệu bảo vệ khóa luận gồm [thiết kế hệ thống và danh mục chức năng](docs/thesis/150-thiet-ke-he-thong-va-chuc-nang-aegis-sast.md) và [kịch bản trình bày, demo và nghiệm thu](docs/thesis/151-kich-ban-bao-cao-va-nghiem-thu.md).
+Developed as an undergraduate thesis project at HCMC University of Technology and Education (HCMUTE), 2026.
+
+![Security overview](docs/images/dashboard-overview.png)
+
+## Contents
+
+- [How it works](#how-it-works)
+- [Results](#results)
+- [Quick start](#quick-start)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Repository layout](#repository-layout)
+- [Development](#development)
+- [Limitations](#limitations)
+- [Documentation](#documentation)
+
+## How it works
 
 ```mermaid
 flowchart LR
-    A[Mã nguồn dự án] --> B[Bộ dò Semgrep]
-    A --> C[Đề cử tuyến: nguồn dữ liệu người dùng tới điểm nguy hiểm]
-    A --> S[Tự sinh kỹ năng theo dự án: vai trò bảo mật của hàm tiện ích]
-    B --> D[Gộp cảnh báo và đóng gói bằng chứng]
-    C --> D
-    S --> D
-    D --> E{Loại lỗi cần theo dõi luồng dữ liệu?}
-    E -- Không --> F[Luật kiểm tra thuật toán, cờ bảo mật]
-    E -- Có --> G[Bộ lọc có bằng chứng bằng mô hình ngôn ngữ]
-    F --> H[Báo cáo JSON, Markdown, SARIF và bảng điều khiển web]
-    G --> H
+    SRC[Source code] --> SG[Semgrep rules]
+    SRC --> TR[Route analysis<br/>Python: cross-file call graph<br/>Java: method + callees]
+    SRC --> PS[Secrets and IaC checks]
+    SG --> M[Merge and deduplicate]
+    TR --> M
+    PS --> M
+    M --> EV[Evidence pack per candidate]
+    EV --> Q{Needs data-flow reasoning?}
+    Q -- no --> R[Deterministic rule<br/>weak hash, cipher, random, cookie flags]
+    Q -- yes --> LLM[Model triage]
+    LLM --> P[Policy: FP verdict kept only<br/>with grounded citations]
+    R --> OUT[JSON, Markdown, SARIF, dashboard]
+    P --> OUT
 ```
 
-1. **Đề cử tuyến bằng phân tích cấu trúc mã.** Python: đồ thị lời gọi giữa các hàm và tệp. Java: cây cú pháp, theo dõi dữ liệu trong phương thức, kể cả qua bộ sưu tập và lớp bọc yêu cầu, và đọc cấu hình `.properties` của dự án.
-2. **Tự sinh kỹ năng theo dự án.** Trước khi lọc, mô hình đọc mã thật của các hàm tiện ích dùng chung và các tệp chúng dùng, rồi ghi lại vai trò bảo mật của từng hàm (nguồn, làm sạch, chuyển tiếp, điểm nguy hiểm, trung tính). Mỗi mục được kiểm chứng bằng mã; mục không qua bị hạ mức. Bước này không đọc nhãn benchmark.
-3. **Phân loại có bằng chứng.** Mô hình chỉ được loại một cảnh báo khi trích dẫn được vị trí có thật trong gói bằng chứng. Thiếu căn cứ thì cảnh báo vẫn được giữ để người xem.
-4. **Luật cho loại lỗi không cần luồng dữ liệu** (băm yếu, mã hóa yếu, số ngẫu nhiên yếu, cookie thiếu cờ secure).
+1. **Candidate detection.** Semgrep rule packs per language, plus route proposals from a tree-sitter call graph (cross-file for Python, method with callees for Java), plus a polyglot scanner for hard-coded secrets and infrastructure files.
+2. **Evidence packs.** Each candidate carries the source, sink and the code along the route, with file and line references.
+3. **Grounded triage.** The model returns TP, FP or ABSTAIN with citations. The policy layer checks every citation against the evidence pack. An FP verdict with missing or invalid citations, low confidence, or (in product mode) High/Critical severity becomes ABSTAIN, so the finding stays visible.
+4. **Budget.** At most `AEGIS_MAX_AI_FINDINGS` candidates (default 80) go to the model per scan; the rest are kept as "needs review" and the scan is marked partial.
 
-## Cài đặt
+The autonomous mode adds a planner agent that decides the next step from a typed knowledge graph (recon, graph build, hybrid scan, pattern hunt, dependency check, explorer, investigators) and stops when its objectives are covered. Each step is visible as a process graph in the dashboard:
 
-Python 3.10 trở lên; Node.js nếu muốn dùng bảng điều khiển web.
+![Autonomous agent process graph](docs/images/agent-process-graph.png)
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-dev.txt
-python -m pytest tests_v3 -q
+## Results
+
+All numbers below come from runs stored in this repository. Each row links to the raw output.
+
+**OWASP Benchmark, held-out test split** (cases split once into dev and test by hashing the case name; tuning used only dev; labels were read only for scoring). Source: [docs/thesis/129](docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md).
+
+| Benchmark | Cases | Precision | Recall | F1 (95% bootstrap CI) | OWASP score |
+|---|---:|---:|---:|---:|---:|
+| Python | 887 | 0.859 | 0.981 | 0.916 (0.89–0.94) | +88.9% |
+| Java | 1,931 | 0.741 | 0.971 | 0.840 (0.82–0.86) | +60.2% |
+
+A rerun with the locked configuration differed by at most two cases (the model is not fully deterministic).
+
+**Same model, different harness** (20 balanced OWASP cases, 10 Python + 10 Java, rerun on 17 Dec 2026). Source: [artifacts/aegis_v3/owasp_rerun_20261217](artifacts/aegis_v3/owasp_rerun_20261217), [docs/thesis/149](docs/thesis/149-bang-tong-hop-thuc-nghiem-raids-2027.md).
+
+| Seed | System | F1 | Tokens | LLM calls |
+|---|---|---:|---:|---:|
+| 42 | Aegis (grounded triage) | 0.857 | 36,920 | 21 |
+| 42 | Generic ReAct agent | 0.952 | 50,255 | 65 |
+| 99 | Aegis (grounded triage) | 0.900 | 34,022 | 20 |
+| 99 | Generic ReAct agent | 0.900 | 53,913 | 65 |
+
+Aegis reaches similar accuracy with 27–37% fewer tokens and a third of the model calls. On these 20 cases the generic agent is slightly more accurate on seed 42.
+
+**Real CVEs, blind audit** (10 open-source repositories, 6 Python and 4 Java, vulnerable and fixed versions). Source: [artifacts/aegis_v3/real_cve_vs_harness](artifacts/aegis_v3/real_cve_vs_harness).
+
+| System | Hit fix location (±30 lines, any CWE) | Hit fixed file | Still reports on fixed version (±30 lines) | Tokens |
+|---|---:|---:|---:|---:|
+| Semgrep 1.168 | 5/10 | 5/10 | 5/10 | 0 |
+| Generic ReAct agent | 1/10 | 2/10 | 0/10 | 616,193 |
+| Aegis autonomous | 7/10 | 8/10 | 6/10 | ≥ 947,653 |
+| Aegis variant (given the fix diff) | 7/10 | 7/10 | 5/10 | 0 |
+
+This shows Aegis can localise real vulnerabilities much better than a tool-less agent. It does not yet show that it can tell a vulnerable version from a fixed one.
+
+To reproduce, see [docs/HUONG-DAN-CHAM-BENCHMARK.md](docs/HUONG-DAN-CHAM-BENCHMARK.md) and `scripts/run_trace_e2e.py`, `scripts/run_java_benchmark.py`, `scripts/eval_owasp_vs_codex.py`, `scripts/eval_real_cve_vs_codex.py`.
+
+## Quick start
+
+Requirements: Python 3.10+, Semgrep (installed with the Python requirements), Node.js 20+ for the dashboard. A model server is optional; without one Aegis runs as a static scanner.
+
+```bash
+git clone https://github.com/PhucQuan/MultiAgent-SAST.git
+cd MultiAgent-SAST
+python -m venv .venv
+. .venv/bin/activate            # Windows: .\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+cp .env.example .env.local      # then set the model server, key and model name
+python -m aegis scan examples/cross_file_rce --strategy S0 -o out
 ```
 
-Sao chép `.env.example` thành `.env.local` và điền máy chủ mô hình (địa chỉ kết thúc bằng `/v1`), khóa và tên mô hình. Không có mô hình vẫn quét được, chỉ không có bước lọc.
+With Docker (backend, dashboard and PostgreSQL):
 
-## Dùng
-
-**Giao diện web** (lần đầu chạy `npm.cmd install` trong `apps/findings-dashboard`):
-
-```powershell
-scripts\chay_web.cmd
+```bash
+docker compose up --build       # dashboard on http://localhost:3000
 ```
 
-Mở `http://localhost:3000`, bấm **New scan**, nhập thư mục dự án và bật "Enable AI triage overlay" để dùng bộ lọc có bằng chứng. Bảng điều khiển hiện cảnh báo, đường đi dữ liệu, mã nguồn, lập luận và gợi ý sửa; xuất được SARIF và Markdown. Không có Node.js thì `python -m aegis serve` mở trang gọn ở `http://localhost:8000`.
+## Usage
 
-**Dòng lệnh:**
+### Web dashboard
 
-```powershell
-python -m aegis scan "D:\du-an" --strategy S1 --trace-routes --config rules/semgrep-oss-full -o "D:\aegis_work\ket-qua"
+```bash
+python -m aegis serve --port 8000
+npm --prefix apps/findings-dashboard install
+npm --prefix apps/findings-dashboard run dev -- --port 3000
 ```
 
-## Chấm OWASP Benchmark
+On Windows, `scripts\chay_web.cmd` starts both. From the dashboard you can scan a local folder, a Git URL, a ZIP upload or a code snippet. You can then follow each scan as a process graph, review findings with their data-flow route and evidence, export SARIF, Markdown or JSON, and start an autonomous audit.
 
-Chạy một lệnh để chấm cả Python và Java rồi in bảng scorecard: `scripts\cham_benchmark.cmd test D:\BenchmarkPython D:\BenchmarkJava`. Hướng dẫn từng bước cho người chấm: [docs/HUONG-DAN-CHAM-BENCHMARK.md](docs/HUONG-DAN-CHAM-BENCHMARK.md).
+### CLI
 
-```powershell
-python scripts/run_trace_e2e.py dev --benchmark-root "D:\BenchmarkPython" --routes-per-cwe --project-skills
-python scripts/run_java_benchmark.py dev --benchmark-root "D:\BenchmarkJava" --project-skills
+```bash
+# static scan only
+python -m aegis scan path/to/project --strategy S0 -o out
+
+# with route analysis and grounded model triage
+python -m aegis scan path/to/project --strategy S1 --trace-routes -o out
+
+# hunt for variants of a known fix
+python -m aegis variant path/to/project --patch fix.diff --verify -o out
 ```
 
-Mỗi bộ benchmark được chia cố định thành tập phát triển (`dev`) và tập thi (`test`) theo băm tên ca. Chỉ chỉnh trên `dev`; `test` chạy một lần sau khi khóa cấu hình. Việc chọn tuyến không đọc nhãn chuẩn; nhãn chỉ dùng để chấm sau cùng. Lượt chạy có lỗi gọi API bị đánh dấu không hợp lệ.
+Output goes to `out/`: `aegis-report.json`, `aegis-report.md`, `aegis.sarif` and `scan-summary.json`.
 
-Kết quả trên hai tập thử nghiệm (0 lỗi gọi dịch vụ) đạt F1 0,916 trên 887 ca Python và 0,840 trên 1.931 ca Java. Score OWASP (TPR − FPR) là +88,9% cho Python và +60,2% cho Java. Lượt đo Python dùng bộ chạy đã sửa trên tập ca từng được dùng để dò lỗi phương pháp, nên tập này thiếu tính độc lập. Kết quả trên mẫu cân bằng 20 ca riêng được lưu theo hồ sơ `seed=99`. [Hồ sơ OWASP](docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md), [kết quả mẫu 20 ca](artifacts/aegis_v3/owasp_heldout_seed99/summary.md)
+### CI gate
 
-## Cấu trúc kho mã
+`--fail-on {low,medium,high,critical}` makes the scan exit with code 1 when a kept finding reaches that severity. A partial scan (a detector failed, or every model call failed) exits with code 3 unless `--allow-partial` is set. The repository's own pipeline is in [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
-| Thư mục | Nội dung |
+## Configuration
+
+Settings are read from the environment or from `.env.local` (ignored by Git).
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `OPENAI_COMPATIBLE_BASE_URL` | Model server, OpenAI-compatible, ending in `/v1` | none (static mode) |
+| `OPENAI_COMPATIBLE_API_KEY` | Key for the model server | none |
+| `OPENAI_COMPATIBLE_MODEL` | Model name | none |
+| `AEGIS_WORK` | Working directory for scans, uploads and the model cache | current directory (`.aegis_cache`) |
+| `AEGIS_MAX_AI_FINDINGS` | Candidates sent to the model per scan | 80 |
+| `AEGIS_TRIAGE_WORKERS` | Parallel triage requests in the web server | 6 |
+| `AEGIS_MAX_ZIP_MB` / `AEGIS_MAX_UNPACKED_MB` / `AEGIS_MAX_FILES` | Upload limits | 1024 / 4096 / 200000 |
+| `AEGIS_DATABASE_URL` | SQLAlchemy URL (PostgreSQL in Docker) | SQLite |
+| `AEGIS_ALLOWED_ORIGINS` | CORS origins for the API | localhost:3000, 3100 |
+| `AEGIS_WEBHOOK_SECRET` | HMAC secret for Git webhooks | none (see limitations) |
+
+## Repository layout
+
+| Path | Contents |
 |---|---|
-| `aegis/` | Lõi v3: bộ dò Semgrep + Polyglot (`detect/`), đề cử tuyến Python/Java (`trace/`), 208 kỹ năng bảo mật (`skills/`), lọc có bằng chứng (`triage/`), tự động vá lỗi & Verification Gate (`remediate/`), đa tác tử tự trị ARTEN (`autonomous/`), tích hợp Git/CI (`ci/`), CSDL SQLAlchemy (`db/`), máy chủ web FastAPI (`web/`) |
-| `apps/findings-dashboard/` | Bảng điều khiển Web Enterprise (Next.js 16, Light/Dark mode, 9 phân hệ vận hành) |
-| `rules/semgrep-oss-full/` | 335 luật Semgrep AST cho Python (dùng cho cả OWASP Benchmark & quét thực tế) |
-| `rules/polyglot-semgrep/` | 9 bộ luật Semgrep AST & Taint-mode (43 luật) cho Java, JS/TS, Go, PHP, C/C++, C#, Ruby, Rust và IaC |
-| `docker-compose.yml` | Cấu hình FastAPI, Next.js, PostgreSQL 15 và Redis 7. Lượt quét web hiện chạy bằng luồng nền trong FastAPI. |
-| `scripts/` | Lệnh chạy web, quét, chấm benchmark |
-| `tests_v3/` | Kiểm thử đơn vị & tích hợp (backend, remediation, CI HMAC, autonomous, polyglot) |
-| `examples/` | Mã có lỗ hổng để thử nhanh |
-| `datasets_manifest/`, `scripts/datasets/` | Danh sách và script tải tập CVE thật (Python, CWE-Bench-Java) dùng để kiểm chứng |
-| `docs/thesis/` | Tài liệu khóa luận, kịch bản bảo vệ và bản nộp trong thư mục `nop-bai/` |
+| `aegis/detect/` | Semgrep and polyglot detectors |
+| `aegis/trace/` | Route analysis for Python and Java |
+| `aegis/evidence/`, `aegis/triage/` | Evidence packs, model triage and the citation policy |
+| `aegis/autonomous/` | Planner, knowledge graph, explorer and investigator agents |
+| `aegis/variant/` | Patch-delta variant analysis (Python, Java, PHP) |
+| `aegis/remediate/`, `aegis/ci/` | Patch generation with verification, Git and CI integration |
+| `aegis/web/` | FastAPI server and job runner |
+| `apps/findings-dashboard/` | Next.js dashboard |
+| `rules/` | Semgrep rule packs (`semgrep-oss-full` for Python, `polyglot-semgrep` for other languages and IaC) |
+| `tests_v3/` | Unit and integration tests |
+| `scripts/` | Benchmark, evaluation and helper scripts |
+| `artifacts/aegis_v3/` | Stored outputs of the evaluations above |
+| `docs/thesis/` | Thesis documents (Vietnamese) |
 
-Mã của các phiên bản cũ (`aegis_sast`, `backend`, `ai`, tích hợp AgentGG...) đã được gỡ khỏi nhánh chính; bản lưu ở thẻ Git `legacy-truoc-don-dep`.
+Code of earlier versions was removed from `main`; it is kept under the tag `legacy-truoc-don-dep`.
 
-## Giới hạn
+## Development
 
-- Kết quả benchmark là trên OWASP Benchmark, bộ mã sinh tự động có cấu trúc lặp lại; thí điểm sơ bộ trên 16 CVE Python cho thấy hiệu quả thấp hơn nhiều (xem [docs/thesis/132-du-lieu-kiem-chung-cve.md](docs/thesis/132-du-lieu-kiem-chung-cve.md)), nên kết quả benchmark không nên suy ra cho dự án thật.
-- Phân tích Java hiện theo dõi dữ liệu trong phạm vi một phương thức; Python có phân tích liên tệp.
-- Đề cử tuyến Java đã gắn vào `aegis scan` (dùng `--language java --trace-routes`), nhưng điểm Java F1 0,840 là kết quả của `scripts/run_java_benchmark.py`. Đường `aegis scan` giữ mọi tuyến trong mỗi ca thay vì tuyến điểm cao nhất cho từng loại lỗi, nên chưa được đo đầy đủ; thử trên 100 ca dev cho F1 0,717 (mẫu nhỏ, độ tin cậy thấp).
-- Kết quả phụ thuộc mô hình ngôn ngữ và không hoàn toàn tất định; hồ sơ chạy ghi tên mô hình và dấu vân tay lời nhắc.
+```bash
+python -m pytest tests_v3 -q                       # 137 tests
+ruff check aegis tests_v3 scripts
+cd apps/findings-dashboard && npx tsc --noEmit && npx eslint src
+```
+
+## Limitations
+
+- **The web API has no authentication.** User and token records exist, but requests are not checked against them. Run the server only on a trusted machine or behind an authenticating proxy.
+- Git webhooks accept unsigned requests when `AEGIS_WEBHOOK_SECRET` is not set.
+- Route analysis is cross-file only for Python. Java analysis follows a method and its direct callees, and false positives remain high for SQL injection and path traversal.
+- OWASP Benchmark is generated code with repetitive structure. Results on real CVEs are much lower, so benchmark scores should not be read as real-world accuracy.
+- Model verdicts are not fully deterministic. Every run records the model name and a prompt fingerprint.
+- Large repositories are limited by the AI budget. Candidates over the budget are reported as "needs review", not triaged.
+
+## Documentation
+
+The thesis documents are in Vietnamese:
+
+- System design and features: [docs/thesis/150](docs/thesis/150-thiet-ke-he-thong-va-chuc-nang-aegis-sast.md)
+- Evaluation summary: [docs/thesis/129](docs/thesis/129-tong-ket-nghiem-thu-giam-false-positive.md), [docs/thesis/149](docs/thesis/149-bang-tong-hop-thuc-nghiem-raids-2027.md)
+- Product review and roadmap: [docs/thesis/155](docs/thesis/155-danh-gia-va-thiet-ke-hoan-thien-san-pham.md)
+
+## Authors
+
+Trần Hoàng Phúc Quân and Phạm Thị Vân Ánh, Faculty of Information Technology, HCMUTE. Advisor: Dr. Lê Vĩnh Thịnh.
+
+## License
+
+[MIT](LICENSE)

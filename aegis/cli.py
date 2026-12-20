@@ -42,7 +42,16 @@ def cmd_scan(a) -> int:
         print(f"Error: scan target directory does not exist: {root}", file=sys.stderr)
         return 2
     llm = _llm(a) if (a.strategy != "S0" or a.spec) else None
-    cfg = Config(semgrep_config=a.config, extra_rules=a.rules, agentgg_regex_lane=a.agentgg_lane,
+    config, rules = a.config, list(a.rules or [])
+    if not config:
+        # Bundled rule packs for the languages found in the target. Semgrep's own "auto" config needs metrics,
+        # which Aegis always disables, so it cannot be the default.
+        from .detect.polyglot import profile_repository
+        from .web.scan_service import _select_semgrep_configs
+        lang = (a.language or "auto").lower()
+        config, extra = _select_semgrep_configs(profile_repository(root), lang)
+        rules = extra + rules
+    cfg = Config(semgrep_config=config, extra_rules=rules, agentgg_regex_lane=a.agentgg_lane,
                  agentgg_playbooks=not a.no_playbook, spec_cwes=a.spec, hunt=a.hunt, mode=a.mode,
                  shannon_report=a.shannon_report, workers=a.workers, language=a.language,
                  trace_routes=a.trace_routes, verify_paths=a.verify_paths, max_analysis_depth=a.max_analysis_depth)
@@ -143,7 +152,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("scan")
     s.add_argument("path")
     s.add_argument("--strategy", default="S3", choices=["S0", "S1", "S2", "S3", "S4", "S5"])
-    s.add_argument("--config", default="auto", help="Semgrep config (rule dir/registry)")
+    s.add_argument("--config", default=None,
+                   help="Semgrep config (rule dir or registry id); default: bundled rule packs for the detected languages")
     s.add_argument("--rules", nargs="*", default=[], help="extra Semgrep rules")
     s.add_argument("--language", default="python")
     s.add_argument("--trace-routes", action="store_true", help="add source-to-sink routes for Python or Java")

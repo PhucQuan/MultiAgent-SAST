@@ -293,6 +293,53 @@ def _run_codex_owasp_case(cdir: Path, timeout_s: int = 120) -> dict[str, Any]:
     return {"pred": pred, "elapsed": round(time.perf_counter() - t0, 2), "tokens": tokens, "error": err}
 
 
+CLAUDE_MODEL = os.environ.get("AEGIS_CLAUDE_BASELINE_MODEL", "sonnet")
+
+
+def _run_claude_owasp_case(cdir: Path, timeout_s: int = 300) -> dict[str, Any]:
+    """Baseline: Claude Code chạy trực tiếp trên cùng tệp, chỉ được đọc (Read/Glob/Grep), không MCP, không skill.
+
+    Token tính đủ mọi phần model xử lý: input + cache_creation + cache_read + output (gồm cả system prompt
+    của Claude Code). Chi phí lấy từ total_cost_usd mà CLI báo.
+    """
+    claude_bin = shutil.which("claude") or "claude"
+    # Bỏ biến của phiên Claude Code cha (nếu script chạy bên trong nó), để CLI con dùng đăng nhập của người dùng.
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE" and not k.startswith("CLAUDE_CODE_")}
+    t0 = time.perf_counter()
+    pred, tokens, cost, turns, err = False, 0, 0.0, 0, ""
+    cmd = [
+        claude_bin, "-p",
+        "--output-format", "json",
+        "--model", CLAUDE_MODEL,
+        "--allowedTools", "Read", "Glob", "Grep",
+        "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+        "--permission-mode", "dontAsk",
+    ]
+    try:
+        # Prompt đi qua stdin: claude là tệp .cmd trên Windows, cmd.exe làm hỏng đối số nhiều dòng có | và ".
+        proc = subprocess.run(cmd, cwd=str(cdir), input=CODEX_OWASP_PROMPT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout_s)
+        data = extract_json(proc.stdout) if proc.stdout.strip() else None
+        if not isinstance(data, dict):
+            err = f"no json (rc={proc.returncode}): {proc.stderr[-200:]}"
+        elif data.get("is_error"):
+            err = f"claude error: {str(data.get('result', ''))[:200]}"
+        else:
+            u = data.get("usage") or {}
+            tokens = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"))
+            cost = float(data.get("total_cost_usd") or 0.0)
+            turns = int(data.get("num_turns") or 0)
+            parsed = extract_json(str(data.get("result") or ""))
+            if isinstance(parsed, dict) and "vulnerable" in parsed:
+                pred = bool(parsed["vulnerable"])
+            else:
+                err = "unparseable verdict"
+    except subprocess.TimeoutExpired:
+        err = f"timeout>{timeout_s}s"
+    except Exception as e:  # noqa: BLE001
+        err = f"{type(e).__name__}: {e}"
+    return {"pred": pred, "elapsed": round(time.perf_counter() - t0, 2), "tokens": tokens, "llm_calls": turns, "cost_usd": round(cost, 4), "error": err}
+
+
 def _metrics(tp: int, fp: int, tn: int, fn: int) -> dict[str, Any]:
     prec = tp / (tp + fp) if (tp + fp) else 0.0
     rec = tp / (tp + fn) if (tp + fn) else 0.0
@@ -304,7 +351,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--per-cwe", type=int, default=1, help="số ca mỗi lớp (TP/TN) mỗi CWE mỗi ngôn ngữ (1 -> 20 ca tổng)")
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--harness", choices=["react", "codex"], default="react")
+    ap.add_argument("--harness", choices=["react", "codex", "claude"], default="react")
     ap.add_argument("-o", "--output", default="artifacts/aegis_v3/owasp_vs_harness")
     args = ap.parse_args()
 
@@ -324,13 +371,13 @@ def main() -> int:
     out_dir = Path(args.output)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    h_key = "codex_cli" if args.harness == "codex" else "generic_react_agent"
+    h_key = {"codex": "codex_cli", "claude": "claude_code"}.get(args.harness, "generic_react_agent")
     keys = ("semgrep", "aegis_grounded", h_key)
     counts = {k: {"tp": 0, "fp": 0, "tn": 0, "fn": 0} for k in keys}
-    perf = {k: {"elapsed_seconds": 0.0, "tokens": 0, "llm_calls": 0, "errors": 0} for k in keys}
+    perf = {k: {"elapsed_seconds": 0.0, "tokens": 0, "llm_calls": 0, "errors": 0, "cost_usd": 0.0} for k in keys}
     rows: list[dict[str, Any]] = []
 
-    with tempfile.TemporaryDirectory() as master_td:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as master_td:
         master = Path(master_td)
         case_dirs: dict[str, Path] = {}
         for c in cases:
@@ -346,7 +393,12 @@ def main() -> int:
         for idx, c in enumerate(cases, 1):
             cdir = case_dirs[c["id"]]
             ag = _run_aegis_owasp_case(c, cdir, llm)
-            hr = _run_codex_owasp_case(cdir) if args.harness == "codex" else _run_react_owasp_case(cdir, llm)
+            if args.harness == "codex":
+                hr = _run_codex_owasp_case(cdir)
+            elif args.harness == "claude":
+                hr = _run_claude_owasp_case(cdir)
+            else:
+                hr = _run_react_owasp_case(cdir, llm)
             perf["aegis_grounded"]["elapsed_seconds"] += ag["elapsed"]
             perf["aegis_grounded"]["tokens"] += ag["tokens"]
             perf["aegis_grounded"]["llm_calls"] += ag.get("llm_calls", 0)
@@ -355,6 +407,7 @@ def main() -> int:
             perf[h_key]["tokens"] += hr["tokens"]
             perf[h_key]["llm_calls"] += hr.get("llm_calls", 0)
             perf[h_key]["errors"] += int(bool(hr["error"]))
+            perf[h_key]["cost_usd"] += float(hr.get("cost_usd") or 0.0)
 
             preds = {"semgrep": sg_preds[c["id"]], "aegis_grounded": ag["pred"], h_key: hr["pred"]}
             truth = c["expected_vulnerable"]
@@ -381,10 +434,13 @@ def main() -> int:
 
     methods = {
         k: {**_metrics(**counts[k]), "elapsed_seconds": round(perf[k]["elapsed_seconds"], 2),
-            "tokens": perf[k]["tokens"], "llm_calls": perf[k]["llm_calls"], "errors": perf[k]["errors"]}
+            "tokens": perf[k]["tokens"], "llm_calls": perf[k]["llm_calls"], "errors": perf[k]["errors"],
+            "cost_usd": round(perf[k]["cost_usd"], 4)}
         for k in keys
     }
     summary = {"total_cases": len(cases), "seed": args.seed, "model": llm.model, "harness": h_key, "methods": methods, "cases": rows}
+    if args.harness == "claude":
+        summary["harness_model"] = CLAUDE_MODEL
     summary["provenance"] = provenance(model=llm.model)
     (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 

@@ -4,7 +4,6 @@ from pathlib import Path
 from threading import Event
 
 import pytest
-
 from fastapi.testclient import TestClient
 
 from aegis.web import server

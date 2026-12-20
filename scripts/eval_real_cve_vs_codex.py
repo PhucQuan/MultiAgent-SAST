@@ -452,6 +452,67 @@ def _run_codex_cli(target_dir: Path, timeout_s: int = 240) -> dict[str, Any]:
     }
 
 
+CLAUDE_MODEL = os.environ.get("AEGIS_CLAUDE_BASELINE_MODEL", "sonnet")
+
+
+def _run_claude_repo(target_dir: Path, timeout_s: int = 900) -> dict[str, Any]:
+    """Baseline: Claude Code kiểm toán mù cả kho mã, chỉ được đọc (Read/Glob/Grep), không MCP, không skill.
+
+    Token tính đủ input + cache_creation + cache_read + output; chi phí lấy từ total_cost_usd của CLI.
+    """
+    claude_bin = shutil.which("claude") or "claude"
+    # Bỏ biến của phiên Claude Code cha (nếu script chạy bên trong nó), để CLI con dùng đăng nhập của người dùng.
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE" and not k.startswith("CLAUDE_CODE_")}
+    t0 = time.perf_counter()
+    findings: list[dict[str, Any]] = []
+    input_tokens = output_tokens = turns = 0
+    cost = 0.0
+    err = ""
+    cmd = [
+        claude_bin, "-p", "--output-format", "json", "--model", CLAUDE_MODEL,
+        "--allowedTools", "Read", "Glob", "Grep",
+        "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+        "--permission-mode", "dontAsk",
+    ]
+    try:
+        # Prompt đi qua stdin: claude là tệp .cmd trên Windows, cmd.exe làm hỏng đối số nhiều dòng.
+        proc = subprocess.run(cmd, cwd=str(target_dir), input=CODEX_PROMPT, env=env, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=timeout_s)
+        data = extract_json(proc.stdout) if proc.stdout.strip() else None
+        if not isinstance(data, dict):
+            err = f"no json (rc={proc.returncode}): {proc.stderr[-200:]}"
+        elif data.get("is_error"):
+            err = f"claude error: {str(data.get('result', ''))[:200]}"
+        else:
+            u = data.get("usage") or {}
+            input_tokens = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+            output_tokens = int(u.get("output_tokens") or 0)
+            cost = float(data.get("total_cost_usd") or 0.0)
+            turns = int(data.get("num_turns") or 0)
+            parsed = extract_json(str(data.get("result") or ""))
+            if isinstance(parsed, dict) and isinstance(parsed.get("findings"), list):
+                for item in parsed["findings"]:
+                    if isinstance(item, dict):
+                        findings.append({
+                            "file": _norm_path(item.get("file", ""), target_dir),
+                            "line": int(item.get("line") or 0),
+                            "cwe": str(item.get("cwe") or ""),
+                            "severity": str(item.get("severity") or ""),
+                            "reasoning": str(item.get("reasoning") or "")[:200],
+                        })
+            else:
+                err = "unparseable findings"
+    except subprocess.TimeoutExpired:
+        err = f"timeout>{timeout_s}s"
+    except Exception as e:  # noqa: BLE001
+        err = f"{type(e).__name__}: {e}"
+    return {
+        "findings": findings, "elapsed_seconds": round(time.perf_counter() - t0, 2),
+        "input_tokens": input_tokens, "output_tokens": output_tokens, "tokens": input_tokens + output_tokens,
+        "llm_calls": turns, "cost_usd": round(cost, 4), "error": err,
+    }
+
+
 def _run_aegis_variant(target_dir: Path, diff_text: str, cwe: str, lang: str) -> dict[str, Any]:
     t0 = time.perf_counter()
     rep = VariantEngine().run_from_diff(target_dir, diff_text, cwe=cwe, language=lang)
@@ -471,7 +532,8 @@ def _run_aegis_variant(target_dir: Path, diff_text: str, cwe: str, lang: str) ->
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=10)
-    ap.add_argument("--harness", choices=["react", "codex"], default="react")
+    ap.add_argument("--harness", choices=["react", "codex", "claude"], default="react")
+    ap.add_argument("--harness-only", action="store_true", help="chỉ chạy baseline, bỏ qua Semgrep/Aegis (so với kết quả Aegis đã lưu)")
     ap.add_argument("--codex-timeout", type=int, default=240)
     ap.add_argument("--resume", action="store_true", help="giữ lại các ca đã chạy trong summary.json")
     ap.add_argument("-o", "--output", default="artifacts/aegis_v3/real_cve_vs_harness")
@@ -480,7 +542,7 @@ def main() -> int:
     out_dir = Path(args.output)
     out_dir.mkdir(parents=True, exist_ok=True)
     llm = OpenAICompatLLM.from_env(max_tokens=4096)
-    h_key = "codex_cli" if args.harness == "codex" else "generic_react_agent"
+    h_key = {"codex": "codex_cli", "claude": "claude_code"}.get(args.harness, "generic_react_agent")
 
     existing: dict[str, dict[str, Any]] = {}
     sum_path = out_dir / "summary.json"
@@ -516,6 +578,14 @@ def main() -> int:
 
         for side, sdir in (("vulnerable", vdir), ("fixed", fdir)):
             side_key = "old" if side == "vulnerable" else "new"
+            if args.harness_only:
+                print(f"  -> {side}: {h_key}...", end=" ", flush=True)
+                cx = _run_claude_repo(sdir) if args.harness == "claude" else (
+                    _run_codex_cli(sdir, timeout_s=args.codex_timeout) if args.harness == "codex" else _run_react_repo(sdir, llm))
+                cx_eval = _eval_findings(cx["findings"], case["cwe"], gt_files, side_key, sdir)
+                print(f"hit={cx_eval['file_hit_cwe']} any={cx_eval['file_hit_any_cwe']} n={cx_eval['total_findings']} ({cx['elapsed_seconds']}s, tok={cx['tokens']}, err={cx['error'] or 'none'})", flush=True)
+                row[side] = {h_key: {**cx_eval, **{k: v for k, v in cx.items() if k != "findings"}}}
+                continue
             print(f"  -> {side}: Semgrep...", end=" ", flush=True)
             sg = _run_semgrep(sdir, case["lang"])
             sg_eval = _eval_findings(sg["findings"], case["cwe"], gt_files, side_key, sdir)
@@ -527,7 +597,12 @@ def main() -> int:
             print(f"hit={ag_eval['file_hit_cwe']} any={ag_eval['file_hit_any_cwe']} kept={ag_eval['total_findings']} ({ag['elapsed_seconds']}s, tok={ag['tokens']})", flush=True)
 
             print(f"  -> {side}: {h_key}...", end=" ", flush=True)
-            cx = _run_codex_cli(sdir, timeout_s=args.codex_timeout) if args.harness == "codex" else _run_react_repo(sdir, llm)
+            if args.harness == "claude":
+                cx = _run_claude_repo(sdir)
+            elif args.harness == "codex":
+                cx = _run_codex_cli(sdir, timeout_s=args.codex_timeout)
+            else:
+                cx = _run_react_repo(sdir, llm)
             cx_eval = _eval_findings(cx["findings"], case["cwe"], gt_files, side_key, sdir)
             print(f"hit={cx_eval['file_hit_cwe']} any={cx_eval['file_hit_any_cwe']} n={cx_eval['total_findings']} ({cx['elapsed_seconds']}s, tok={cx['tokens']}, err={cx['error'] or 'none'})", flush=True)
 
@@ -556,7 +631,7 @@ def main() -> int:
         (out_dir / "summary.json").write_text(json.dumps({"model": llm.model, "harness": h_key, "cases": results,
                     "provenance": provenance(model=llm.model, resumed_cases=sorted(existing))}, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    systems = ("semgrep", "aegis_autonomous", h_key, "aegis_variant_patch_informed")
+    systems = (h_key,) if args.harness_only else ("semgrep", "aegis_autonomous", h_key, "aegis_variant_patch_informed")
     md = [
         f"# Real-World CVE Head-to-Head Evaluation (Model={llm.model}, {len(results)} Real CVEs)",
         "",
@@ -581,6 +656,9 @@ def main() -> int:
             f"| `{sys_name}` | {mode} | {v_cwe}/{len(results)} | {v_line}/{len(results)} | {v_line_any}/{len(results)} | {v_any}/{len(results)} | "
             f"{f_flag}/{len(results)} | {f_line_any}/{len(results)} | {avg_f:.1f} | {tot_t:.1f} | {tot_tok} | {errs} |"
         )
+    cost = sum(float(r[s][h_key].get("cost_usd") or 0.0) for r in results for s in ("vulnerable", "fixed"))
+    if cost:
+        md.append(f"\n`{h_key}` reported cost: ${cost:.2f} (model {CLAUDE_MODEL}).")
     (out_dir / "summary.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n" + "\n".join(md))
     return 0

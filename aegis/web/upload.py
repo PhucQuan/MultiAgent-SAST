@@ -12,6 +12,7 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+
 def _env_int(name: str, default: int) -> int:
     try:
         value = int(os.environ.get(name, "") or default)
