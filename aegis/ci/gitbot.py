@@ -38,12 +38,22 @@ def _github_repo_from_remote(remote_url: str) -> str | None:
     return m.group(1) if m else None
 
 
+_AEGIS_IDENT = ["-c", "user.name=Aegis-SAST", "-c", "user.email=aegis-sast@localhost"]
+
+
+def _commit_ident(repo_dir: Path) -> list[str]:
+    """Use the repository's own author identity; fall back to Aegis-SAST only when none is configured (CI runners, fresh servers)."""
+    has_name = _run_git(repo_dir, ["config", "--get", "user.name"]).returncode == 0
+    has_email = _run_git(repo_dir, ["config", "--get", "user.email"]).returncode == 0
+    return [] if has_name and has_email else _AEGIS_IDENT
+
+
 def init_local_repo(repo_dir: Path) -> None:
     """Tạo kho Git cục bộ cho bản sao do Aegis giải nén (ZIP đã tải lên, không có .git) và ghi nhận trạng thái gốc làm commit đầu tiên.
 
     Chỉ dùng cho thư mục do Aegis quản lý; người gọi phải bảo đảm đây không phải thư mục gốc của người dùng.
     """
-    ident = ["-c", "user.name=Aegis-SAST", "-c", "user.email=aegis-sast@localhost"]
+    ident = _AEGIS_IDENT
     steps = (
         ("init", ["init"]),
         ("add", ["add", "-A"]),
@@ -106,7 +116,7 @@ def apply_patch_and_commit(
     if add.returncode != 0:
         raise RuntimeError(f"git add failed: {(add.stderr or add.stdout).strip()}")
 
-    commit = _run_git(repo_dir, ["commit", "-m", commit_message])
+    commit = _run_git(repo_dir, [*_commit_ident(repo_dir), "commit", "-m", commit_message])
     if commit.returncode != 0:
         raise RuntimeError(f"git commit failed: {(commit.stderr or commit.stdout).strip()}")
 
