@@ -1,0 +1,19 @@
+{
+ "S0_none": {
+  "n": 443,
+  "tp": 231,
+  "fp": 212,
+  "fn": 0,
+  "tn": 0,
+  "precision": 0.5214446952595937,
+  "recall": 0.5110619469026548,
+  "f1": 0.5162011173184358,
+  "fp_reduction": 0.0,
+  "recall_loss": 0.0,
+  "abstain_rate": 0.0,
+  "prompt_tokens": 0,
+  "completion_tokens": 0,
+  "llm_calls": 0,
+  "tokens_per_finding": 0.0
+ }
+}

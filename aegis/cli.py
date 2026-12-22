@@ -194,6 +194,8 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--limit", type=int, default=0, help="limit the number of findings (stratified by CWE)")
     b.add_argument("--no-playbook", action="store_true")
     b.add_argument("--dataflow", action="store_true", help="add an AST backward data-flow slice to the evidence pack")
+    b.add_argument("--with-bandit", action="store_true",
+                   help="add Bandit as a second detection engine (matches the product pipeline's detector set)")
     b.add_argument("--rounds", type=int, default=1)
     b.add_argument("-o", "--output", default="artifacts/aegis_v3/bench")
     b.set_defaults(fn=cmd_bench)

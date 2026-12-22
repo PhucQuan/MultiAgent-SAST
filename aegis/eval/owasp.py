@@ -33,11 +33,12 @@ def load_expected(path: Path) -> dict[str, dict]:
     return out
 
 
-def build_cases(sarif_path: Path, expected: dict[str, dict]) -> tuple[list[Finding], dict[str, bool], int, dict[str, str]]:
+def build_cases(sarif_path: Path, expected: dict[str, dict],
+                extra: list[Finding] | None = None) -> tuple[list[Finding], dict[str, bool], int, dict[str, str]]:
     doc = json.loads(sarif_path.read_text(encoding="utf-8"))
     raw = parse_sarif(doc, "semgrep")
     findings, truth, cat_of, seen = [], {}, {}, set()
-    for f in raw:
+    for f in [*raw, *(extra or [])]:  # extra engines (e.g. Bandit) share the (test, CWE) dedup below
         name = re.search(r"(BenchmarkTest\d+)", f.file)
         if not name or name.group(1) not in expected:
             continue
@@ -83,7 +84,13 @@ def run_owasp_benchmark(a, llm, make_strategies) -> int:
         from ..detect.semgrep import run_to_sarif
         print(f"Chạy Semgrep trên {root / 'testcode'} (luật: {a.rules}) ...", flush=True)
         run_to_sarif(root / "testcode", a.rules, sarif)
-    findings, truth, _missed_all, cat_of = build_cases(sarif, expected)
+    extra = None
+    if getattr(a, "with_bandit", False):  # match the product pipeline's detector set (Semgrep + Bandit)
+        from ..detect.bandit import BanditDetector
+        print(f"Chạy Bandit trên {root / 'testcode'} (engine thứ hai) ...", flush=True)
+        extra = BanditDetector().run(str(root / "testcode"))
+        print(f"Bandit: {len(extra)} finding thô")
+    findings, truth, _missed_all, cat_of = build_cases(sarif, expected, extra)
     print(f"Detector: {len(findings)} finding khớp CWE test case; {sum(truth.values())} thật / {len(truth) - sum(truth.values())} giả")
 
     dev, test = split(sorted(expected))  # split trên TOÀN BỘ test case, không phụ thuộc detector

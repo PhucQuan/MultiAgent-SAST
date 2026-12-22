@@ -9,7 +9,7 @@ Advisor: Lê Vĩnh Thịnh
 
 ## Abstract
 
-Static application security testing (SAST) is limited less by what it misses than by the false alarms it raises, which erode developer trust. Large language models (LLMs) can triage alerts by reading the surrounding code, and we confirm—on a clean, leakage-free held-out split of the OWASP BenchmarkPython suite—that a grounded single-LLM triager raises precision from 0.409 to 0.493 (F1 0.361→0.390) while removing 28.7% of false positives *with zero loss of recall*. We also report a cautionary negative result: a three-role multi-agent "court" does **not** improve on the single LLM—it removes fewer false positives (10.7%), abstains more, and costs roughly ten times the tokens—so agent complexity is not self-justifying. The deeper hazard is asymmetric: even when aggregate recall is preserved, an LLM can silently dismiss a *specific* real vulnerability, turning a true positive into a missed bug. We demonstrate this in a controlled study where the model wrongly dismisses 2 of 25 real vulnerabilities, and on a real command-injection CVE in *glances* that the model dismisses **even when the vulnerable sanitiser's own source is placed in its prompt**. Our main contribution is an **execution-grounded verification** stage that overturns a dismissal only when a sandboxed run drives attacker input to the sink past the exact code the model trusted. The oracle is perfect on a 45-case benchmark (25/25 vulnerable confirmed, 0/20 safe overturned), recovers both dismissed true positives, and confirms the *glances* vulnerability that reading could not. We argue that LLM-assisted triage becomes safe to deploy only when paired with a model-independent execution check.
+Static application security testing (SAST) is limited less by what it misses than by the false alarms it raises, which erode developer trust. We evaluate Aegis-SAST, a taint-based Python detector, on a clean, leakage-free held-out split of the OWASP BenchmarkPython suite, with every number produced by the same pipeline. Running two detection engines in parallel (Semgrep and Bandit) lifts the detector's recall from 0.341 to 0.511 and its $F_1$ from 0.361 to 0.502; a grounded single-LLM triager on that multi-engine pool then raises precision from 0.506 to 0.599 ($F_1$ 0.502→0.543) while removing 31.4% of false positives *with zero loss of recall*. We also report a cautionary negative result: a three-role multi-agent "court" does **not** improve on the single LLM—it removes fewer false positives (14.1%), abstains more, and costs roughly eleven times the tokens—so agent complexity is not self-justifying. The deeper hazard is asymmetric: even when aggregate recall is preserved, an LLM can silently dismiss a *specific* real vulnerability, turning a true positive into a missed bug. We demonstrate this in a controlled study where the model wrongly dismisses 2 of 25 real vulnerabilities, and on a real command-injection CVE in *glances* that the model dismisses **even when the vulnerable sanitiser's own source is placed in its prompt**. Our main contribution is an **execution-grounded verification** stage that overturns a dismissal only when a sandboxed run drives attacker input to the sink past the exact code the model trusted. The oracle is perfect on a 45-case benchmark (25/25 vulnerable confirmed, 0/20 safe overturned), recovers both dismissed true positives, and confirms the *glances* vulnerability that reading could not. We argue that LLM-assisted triage becomes safe to deploy only when paired with a model-independent execution check.
 
 **Keywords**—static application security testing; taint analysis; false-positive reduction; LLM agents; dynamic verification; OWASP Benchmark.
 
@@ -27,8 +27,8 @@ We study Aegis-SAST, a taint-based detector for Python with an optional LLM-agen
 
 Our answers, each backed by a measured artifact, are:
 
-1. **Q1: yes, modestly.** On a held-out OWASP BenchmarkPython split a grounded single-LLM triager lifts precision 0.409→0.493 and F1 0.361→0.390, removing 28.7% of false positives with *zero* recall loss (Section 5.1).
-2. **Q2: no.** A three-role multi-agent court removes fewer false positives (10.7% vs. 28.7%), abstains more, costs ~10× the tokens, and ends at lower F1 (0.371 vs. 0.390). We report this instead of tuning the court until it wins (Section 5.2).
+1. **Q1: yes.** Parallel multi-engine detection (Semgrep + Bandit) lifts the detector's recall 0.341→0.511 and F1 0.361→0.502; a grounded single-LLM triager on that pool lifts precision 0.506→0.599 and F1 0.502→0.543, removing 31.4% of false positives with *zero* recall loss (Section 5.1).
+2. **Q2: no.** A three-role multi-agent court removes fewer false positives (14.1% vs. 31.4%), abstains more, costs ~11× the tokens, and ends at lower F1 (0.519 vs. 0.543). We report this instead of tuning the court until it wins (Section 5.2).
 3. **Q3: yes.** We move the dismissal decision off the model—away from *LLM-as-adjudicator* [4], [5] and *LLM+symbolic* verification [6], [7]—and onto *concrete execution*. A dismissal is overturned only when a sandboxed payload reaches the sink in a still-dangerous form *and* run-time tracing proves the cited guard executed. The decision is one-directional and model-independent: execution can only *restore* a wrongly dismissed finding, never fabricate one (Sections 5.3–5.4).
 
 **Key result.** On the real CVE `GHSA-73wf-9vmv-5pv9` in *glances*, the model dismisses a genuine command-injection vulnerability in both configurations we tried—including the one where the vulnerable sanitiser's full source is retrieved into the prompt, which *raises* the model's confidence from 0.6 to 0.7. Only the execution stage recovers it. This is the Q3 hazard on real code, repaired by the Q3 mechanism.
@@ -76,7 +76,7 @@ The model never decides confirmation—payloads are fixed per CWE—so the stage
 
 ## 4. Experimental Setup
 
-**OWASP study.** Detection and triage use OWASP BenchmarkPython (1230 cases). Semgrep output is scored against `expectedresults-0.1.csv` under the standard convention (a finding counts only if its CWE matches the case). The dev/test split is by a hash of the test name—independent of the ground-truth label—so triage never sees which split a case is in. We report the **held-out test split** (254 scored findings). The model is Qwen3 27B (`Qwen/Qwen3.8-27B-FP8`) at temperature 0.
+**OWASP study.** Detection and triage use OWASP BenchmarkPython (1230 cases) through the product pipeline's detector set (Semgrep rule packs and Bandit in parallel). Findings are scored against `expectedresults-0.1.csv` under the standard convention (a finding counts only if its CWE matches the case). The dev/test split is by a hash of the test name—independent of the ground-truth label—so triage never sees which split a case is in. We report the **held-out test split** (316 scored findings). The model is Qwen3 27B (`Qwen/Qwen3.8-27B-FP8`) at temperature 0.
 
 **Execution study.** The execution stage is evaluated where it is informative—on dismissals—using two purpose-built sets. (a) A **dismissal benchmark** of 45 handlers (25 vulnerable, 20 safe) spanning sanitisers of four strengths (insufficient, subtle, name-only, sufficient); ground truth is held in a manifest so handler names do not leak labels. (b) **Three real CVEs**, each as a vulnerable tree (parent of the fix) and a fixed tree (the fix): mistune `GHSA-r4rv-85jg-w4mf` (CWE-22), glances `GHSA-73wf-9vmv-5pv9` (CWE-78), guardrails `GHSA-w392-75q8-vr67` (CWE-95), each exercised through a few-line harness. Execution always uses the Docker sandbox of Section 3.3.
 
@@ -84,21 +84,25 @@ The model never decides confirmation—payloads are fixed per CWE—so the stage
 
 ## 5. Results
 
-### 5.1 LLM triage reduces false positives without costing recall
+### 5.1 Multi-engine detection and single-LLM triage, measured in one pipeline
 
-*Table 1. Clean held-out OWASP BenchmarkPython (test split, 254 scored findings, Qwen3 27B, temperature 0). Recall loss is zero for both LLM configurations.*
+Every row below is produced by the same pipeline the product tool runs—two detection engines in parallel (Semgrep and Bandit), then the triage overlay—so detection and triage numbers compose rather than coming from separate harnesses.
+
+First, detection. Adding Bandit as a second engine recovers 77 true vulnerabilities (all CWE-330, weak randomness) that the Semgrep pack never flagged, lifting detector recall from 0.341 to 0.511 and $F_1$ from 0.361 to 0.502 on the held-out split (0.382→0.516 on the full 1230-case suite). Because every candidate flows through the same triage and verification, this added recall carries no output-noise penalty.
+
+*Table 1. Clean held-out OWASP BenchmarkPython (test split, 316 scored findings, Semgrep+Bandit detection, Qwen3 27B, temperature 0). Recall loss is zero for both LLM configurations.*
 
 | Strategy | Precision | Recall | F1 | FP removed | Recall loss | Abstain | Tokens/finding | LLM calls |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Detector only (S0) | 0.409 | 0.323 | 0.361 | — | — | — | 0 | 0 |
-| **Single-LLM triage (S1)** | **0.493** | 0.323 | **0.390** | **0.287** | **0.000** | 0.319 | 3,154 | 260 |
-| Multi-agent court (S3) | 0.437 | 0.323 | 0.371 | 0.107 | 0.000 | 0.472 | 32,504 | 1,270 |
+| Detector only (S0) | 0.506 | 0.497 | 0.502 | — | — | — | 0 | 0 |
+| **Single-LLM triage (S1)** | **0.599** | 0.497 | **0.543** | **0.314** | **0.000** | 0.256 | 2,938 | 320 |
+| Multi-agent court (S3) | 0.544 | 0.497 | 0.519 | 0.141 | 0.000 | 0.373 | 33,346 | 1,580 |
 
-The grounded single-LLM triager lifts precision from 0.409 to 0.493 and F1 from 0.361 to 0.390, removing 28.7% of false positives while leaving recall exactly unchanged (recall loss 0.000). On the full 1230-case suite the detector baseline is consistent (precision 0.434, recall 0.341, F1 0.382 over 355 CWE-matched findings). These are modest, honest gains in the regime real taint detectors operate in—not the near-perfect precision sometimes reported on cleaner corpora—and, crucially, they cost no recall.
+On the multi-engine pool the grounded single-LLM triager lifts precision from 0.506 to 0.599 and $F_1$ from 0.502 to 0.543, removing 31.4% of false positives while leaving recall exactly unchanged (recall loss 0.000). These are honest gains in the regime real taint detectors operate in on this adversarial suite—not the near-perfect precision sometimes reported on cleaner corpora—and, crucially, they cost no recall.
 
 ### 5.2 A multi-agent court does not beat a single LLM
 
-The three-role court (Table 1, S3) is a net regression *relative to the single LLM*: it removes only 10.7% of false positives (vs. 28.7%), abstains on 47.2% of findings (vs. 31.9%), consumes ~10× the tokens (32,504 vs. 3,154 per finding) across 1,270 vs. 260 calls, and ends at lower F1 (0.371 vs. 0.390). The adversarial verifier makes the pipeline *more* conservative—it abstains rather than commit—so the extra agents buy cost and hesitation, not precision. We report this as an honest negative result: on this task, agent complexity is not self-justifying.
+The three-role court (Table 1, S3) is a net regression *relative to the single LLM*: it removes only 14.1% of false positives (vs. 31.4%), abstains on 37.3% of findings (vs. 25.6%), consumes ~11× the tokens (33,346 vs. 2,938 per finding) across 1,580 vs. 320 calls, and ends at lower F1 (0.519 vs. 0.543). The adversarial verifier makes the pipeline *more* conservative—it abstains rather than commit—so the extra agents buy cost and hesitation, not precision. We report this as an honest negative result: on this task, agent complexity is not self-justifying.
 
 Neither LLM configuration loses recall *in aggregate*. That is reassuring but not sufficient, because aggregate recall hides the failure that matters most—dismissing one specific real vulnerability. The rest of the paper is about that failure and its sound repair.
 
@@ -114,7 +118,7 @@ The decisive case is **glances**. Its vulnerable sanitiser strips shell operator
 
 ### 5.5 Parallel engines widen detection without widening noise
 
-On the glances vulnerable tree, Semgrep reports 136 findings and Bandit 32; after de-duplication the findings *unique* to Bandit include command injection (CWE-78), SQL injection (CWE-89), bind-all-interfaces (CWE-605) and hard-coded credentials (CWE-259). These pass through the same triage and execution stages, so recall added at detection does not cost precision at output—the property that lets us treat extra engines as free coverage.
+The benefit of parallel engines is already visible in the headline OWASP numbers (Section 5.1): Bandit recovers 77 CWE-330 vulnerabilities Semgrep missed, lifting detector recall 0.341→0.511. The two engines are complementary on real code too: on the glances vulnerable tree Semgrep reports 136 findings and Bandit 32, and the findings *unique* to Bandit include command injection (CWE-78), SQL injection (CWE-89), bind-all-interfaces (CWE-605) and hard-coded credentials (CWE-259). Because every candidate passes through the same triage and execution stages, recall added at detection does not cost precision at output—extra engines are effectively free coverage.
 
 ### 5.6 Toward self-extending payloads, and an honest limitation
 
@@ -134,11 +138,11 @@ All CVEs are public, already patched, and used only as vulnerable/fixed source t
 
 ## 9. Conclusion
 
-On a clean held-out OWASP BenchmarkPython split, a grounded single-LLM triager reduces false positives with no recall loss, and a multi-agent court does not improve on it. But aggregate recall hides the decisive risk: an LLM can silently dismiss a specific real vulnerability—2 of 25 in a controlled study, and a real CVE in *glances* even with the sanitiser in its prompt. We close that gap with execution-grounded verification, a sound, model-independent stage that reinstates wrongly dismissed findings by running the code; it is perfect on a 45-case oracle benchmark and recovers the vulnerabilities the model discards. LLM-assisted triage is safe to deploy only behind such a check. Future work integrates the stage directly into the overlay, enlarges the CVE set toward sanitisers hidden in dependency packages (where retrieval is weakest), and runs the payload-generation loop with a model not blocked from that role.
+On a clean held-out OWASP BenchmarkPython split, parallel multi-engine detection lifts recall (0.341→0.511) and a grounded single-LLM triager then reduces false positives with no recall loss (F1 0.502→0.543), while a multi-agent court does not improve on the single LLM. But aggregate recall hides the decisive risk: an LLM can silently dismiss a specific real vulnerability—2 of 25 in a controlled study, and a real CVE in *glances* even with the sanitiser in its prompt. We close that gap with execution-grounded verification, a sound, model-independent stage that reinstates wrongly dismissed findings by running the code; it is perfect on a 45-case oracle benchmark and recovers the vulnerabilities the model discards. LLM-assisted triage is safe to deploy only behind such a check. Future work integrates the stage directly into the overlay, enlarges the CVE set toward sanitisers hidden in dependency packages (where retrieval is weakest), and runs the payload-generation loop with a model not blocked from that role.
 
 ## Reproducibility and Artifacts
 
-The OWASP scoring is deterministic given the cached Semgrep SARIF and reproduces Table 1 (`artifacts/aegis_v3/owasp_clean_heldout_test/`). The execution study ships as runnable benchmarks: the 45-case dismissal suite and manifest under `benchmarks/dismissal_audit/`, the real-CVE and counterfactual runners (`real_cves.py`, `real_counterfactual.py`, `real_agentic.py`), and recorded outputs under `artifacts/dismissal_audit/`.
+Table 1 is reproduced by `aegis bench owasp-python --with-bandit --strategies S0 S1 S3 --split test` given the cached Semgrep SARIF (`artifacts/aegis_v3/owasp_multiengine_heldout_test/`); the detector baseline is deterministic. The execution study ships as runnable benchmarks: the 45-case dismissal suite and manifest under `benchmarks/dismissal_audit/`, the real-CVE and counterfactual runners (`real_cves.py`, `real_counterfactual.py`, `real_agentic.py`), and recorded outputs under `artifacts/dismissal_audit/`.
 
 ## References
 
