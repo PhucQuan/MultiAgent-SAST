@@ -15,6 +15,7 @@ SYSTEM = (
     '  {"action":"slice","file":"...","line":N}   (các dòng ảnh hưởng tới giá trị tại dòng N)\n'
     '  {"action":"callers","name":"ten_ham"}   (nơi hàm được gọi)\n'
     '  {"action":"function","file":"...","name":"ten_ham"}   (toàn bộ thân hàm)\n'
+    '  {"action":"sast","file":"..."}   (chạy một engine SAST khác (Bandit) trên tệp để đối chiếu)\n'
     '  {"action":"final","label":"true_positive|false_positive","confidence":0-1,"reasoning":"...","cited_refs":["file:a-b"]}\n'
     'false_positive phải trích ref có trong bằng chứng (kể cả bằng chứng từ tool).'
 )
@@ -64,6 +65,35 @@ class ToolBox:
                 return self.read_file(rel, n.lineno, n.end_lineno or n.lineno)
         return None
 
+    def sast(self, rel: str) -> Evidence | None:
+        """Second opinion from another SAST engine (Bandit) on one file. Lets the agent cross-check a finding against
+        an independent rule set instead of only reading code. Returns the engine's hits on that file, or None."""
+        import json
+        import shutil
+        import subprocess
+        import sys
+
+        p = self._safe(rel)
+        if not p:
+            return None
+        from ...detect.bandit import parse_bandit
+        args = ["-f", "json", "-q", "--confidence-level", "low", str(p)]
+        exe = shutil.which("bandit")
+        cmd = [exe, *args] if exe else [sys.executable, "-m", "bandit", *args]
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=120, encoding="utf-8",
+                                 errors="replace")
+            report = json.loads(out.stdout) if out.stdout.strip() else {"results": []}
+        except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+            return None
+        hits = parse_bandit(report, str(self.root))
+        if not hits:
+            return Evidence(kind="tool_result", ref=f"{rel}:1-1",
+                            content=f"bandit reported no findings in {rel}")
+        lines = [f"{h.rule_id} {h.cwe or '?'} at {rel}:{h.line} — {h.message[:120]}" for h in hits[: 20]]
+        return Evidence(kind="tool_result", ref=f"{rel}:{hits[0].line}-{hits[0].line}",
+                        content="bandit (second SAST engine) findings:\n" + "\n".join(lines))
+
     def grep(self, pattern: str, limit: int = 15) -> Evidence | None:
         try:
             rx = re.compile(pattern)
@@ -93,6 +123,7 @@ class ToolBox:
 
 class AgentWithTools:
     name = "S2_agent_tools"
+    system = SYSTEM
 
     def __init__(self, llm: LLM, toolbox: ToolBox, max_steps: int = 4):
         self.llm, self.tools, self.max_steps = llm, toolbox, max_steps
@@ -105,11 +136,11 @@ class AgentWithTools:
             force = step == self.max_steps
             user = f"{finding_header(finding)}\n\n{pack.render()}"
             if force:
-                user += "\n\nHết ngân sách tool: bắt buộc trả action=final."
-            data = ask_json(self.llm, SYSTEM, user) or {}
+                user += "\n\nTool budget exhausted: you must return action=final now."
+            data = ask_json(self.llm, self.system, user) or {}
             trace.append(data)
             act = data.get("action")
-            if act == "final" or force or act not in {"read_file", "grep", "slice", "callers", "function"}:
+            if act == "final" or force or act not in {"read_file", "grep", "slice", "callers", "function", "sast"}:
                 label, conf, why, refs = parse_label(data)
                 v = Verdict(finding_id=finding.id, label=label, confidence=conf, reasoning=why,
                             cited_refs=refs, strategy=self.name, transcript=trace)
@@ -125,6 +156,8 @@ class AgentWithTools:
                     ev = self.tools.callers(data.get("name", ""))
                 elif act == "function":
                     ev = self.tools.function(data.get("file", ""), str(data.get("name", "")))
+                elif act == "sast":
+                    ev = self.tools.sast(data.get("file", ""))
                 else:
                     ev = self.tools.grep(str(data.get("pattern", "")))
             except (ValueError, TypeError):
@@ -134,3 +167,33 @@ class AgentWithTools:
             else:
                 trace.append({"note": "tool không trả bằng chứng mới"})
         raise AssertionError("unreachable")
+
+
+VERIFIER_SYSTEM = (
+    "You are an independent security verifier. A scout reported the finding below with a traced route from an entry "
+    "point to a dangerous sink. Do not trust the scout. Your job is to try to prove the finding is NOT exploitable.\n"
+    "Read the whole call chain: the entry point, every function on the route, and the functions the sink line calls "
+    "(guards often live one call deeper). Look for authentication or permission checks, validation, allow-lists, "
+    "path containment (resolve + relative_to), parameter binding, escaping, and values that are constants.\n"
+    "Each turn, return ONE JSON object:\n"
+    '  {"action":"read_file","file":"...","start":N,"end":M}\n'
+    '  {"action":"function","file":"...","name":"func_name"}   (full body of a function)\n'
+    '  {"action":"callers","name":"func_name"}\n'
+    '  {"action":"slice","file":"...","line":N}   (lines that influence the value at line N)\n'
+    '  {"action":"grep","pattern":"regex"}\n'
+    '  {"action":"sast","file":"..."}   (run a second SAST engine (Bandit) on the file for an independent opinion)\n'
+    '  {"action":"final","label":"true_positive|false_positive|abstain","confidence":0-1,"reasoning":"...",'
+    '"cited_refs":["file:a-b"]}\n'
+    "true_positive only if you can name the source line, the sink line and show that no guard on the path stops the "
+    "attacker value; cite those lines. false_positive must cite the guard or the constant you found. If you could not "
+    "read enough code to decide, answer abstain. Every cited ref must come from the evidence shown to you."
+)
+
+
+class RouteVerifier(AgentWithTools):
+    """Critic for traced routes: same tools as S2, adversarial instructions, a larger read budget."""
+    name = "S2_route_verifier"
+    system = VERIFIER_SYSTEM
+
+    def __init__(self, llm: LLM, toolbox: ToolBox, max_steps: int = 6):
+        super().__init__(llm, toolbox, max_steps)

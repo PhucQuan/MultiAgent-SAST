@@ -3,6 +3,7 @@ pydantic>=2.0
 pyyaml>=6.0
 openai>=1.0
 semgrep>=1.50
+bandit>=1.8
 tree-sitter>=0.22
 tree-sitter-java>=0.21
 fastapi>=0.100

@@ -83,7 +83,13 @@ class Pipeline:
                  knowledge: AgentGGKnowledge | None = None):
         self.strategy, self.cfg, self.llm = strategy, cfg or Config(), llm
         self.backend, self.knowledge = query_backend, knowledge
-        self.detectors = detectors if detectors is not None else [SemgrepDetector(self.cfg.semgrep_config, self.cfg.extra_rules)]
+        if detectors is not None:
+            self.detectors = detectors
+        else:
+            self.detectors = [SemgrepDetector(self.cfg.semgrep_config, self.cfg.extra_rules)]
+            if (self.cfg.language or "").lower() == "python":
+                from .detect.bandit import BanditDetector
+                self.detectors.append(BanditDetector())   # second Python engine; skips itself if not installed
         self.stats: dict = {"skipped": {}}
         self._trace_surface = None
         self._python_routes: dict = {}
