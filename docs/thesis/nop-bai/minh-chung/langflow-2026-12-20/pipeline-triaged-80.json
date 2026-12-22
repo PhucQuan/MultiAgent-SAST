@@ -1,0 +1,802 @@
+[
+ {
+  "file": "src/backend/base/langflow/alembic/versions/7c8e9f0a1b2d_add_sso_config_invariant_checks.py",
+  "line": 453,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.9,
+  "explanation": "The flagged sa.text() calls interpolate only module-level developer-defined constants (_SLUG_TRIGGER, _CONFIG_TABLE, _POSTGRES_TRIGGER_FUNCTION) into DDL statements (CREATE/DROP TRIGGER, CREATE FUNCTION) inside an Alembic migration. There is no taint source: no request data, no function parameter, no environment/user-supplied value flows into the f-string — the interpolated names are static identifiers defined in the migration module itself. Additionally, DDL identifiers (trigger names, table names) cannot be bound with SQL parameters in SQLAlchemy/SQLite/PostgreSQL, so the suggested remediation ('use bound parameters') is not applicable. The call path shown (upgrade() -> _create_slug_trigger(conn)) confirms the only argument is the migration connection, not user input. This is a classic pattern-based false positive from a taint rule that treats any f-string inside text() as user-controlled."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/7c8e9f0a1b2d_add_sso_config_invariant_checks.py",
+  "line": 468,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.9,
+  "explanation": "The flagged sa.text() calls in _create_slug_trigger interpolate only module-level, hard-coded identifier constants (_SLUG_TRIGGER, _CONFIG_TABLE, _POSTGRES_TRIGGER_FUNCTION) into DDL statements (CREATE TRIGGER / CREATE OR REPLACE FUNCTION / DROP TRIGGER). No request data, function parameter, or environment-derived value reaches the f-string: the only argument to _create_slug_trigger is the SQLAlchemy Connection, and the call path shows it invoked from upgrade() with no external input. Additionally, these are DDL object/function names, which cannot be expressed as bound parameters in SQL at all — bind parameters only work for values, so the suggested remediation is not applicable. This is a static-migration script, not a request-handling code path, so there is no user-controlled taint source. Clear evidence to refute the SQL injection claim."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/7c8e9f0a1b2d_add_sso_config_invariant_checks.py",
+  "line": 483,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The flagged sink is an Alembic migration DDL statement, not a request-handling code path. The f-string interpolates only SCREAMING_CASE module-level constants ({_SLUG_TRIGGER}, {_CONFIG_TABLE}, {_POSTGRES_TRIGGER_FUNCTION}) that name a trigger, a table, and a plpgsql function; no request data, function parameter, or environment-derived value reaches the string. The call path shows the only argument passed to _create_slug_trigger is `conn` (the migration connection), and the surrounding code branches solely on `conn.dialect.name`, which selects between two hard-coded SQLite/PostgreSQL DDL blocks. Additionally, these are object identifiers in CREATE TRIGGER / CREATE FUNCTION statements, which cannot be passed as bound parameters in SQLAlchemy anyway — the standard remediation suggested by the rule is not applicable. The migration is executed by an operator running `alembic upgrade`, not by untrusted input, so there is no attacker-controlled taint source. This is a classic false positive from a taint rule that treats any f-string inside sa.text() as user-controlled."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 270,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The flagged sa.text() call is inside an Alembic migration helper that builds a CREATE TRIGGER DDL statement. Every interpolated value is a developer-controlled, hard-coded identifier: {_SQLITE_CONFIG_INSERT_TRIGGER}, {_CONFIG_TABLE}, {_SETTINGS_TABLE} are module-level constants, and the f-string fragments come from a literal tuple of column names ('display_name', 'provider_name', 'protocol', 'provider', 'provider_settings', *_PROVIDER_SETTING_COLUMNS) plus the internal helper _sqlite_insert_assignments(). The call path shows the only argument is a sa.Connection supplied by the migration runner (_create_compatibility_triggers -> _create_sqlite_compatibility_triggers), so there is no request/HTTP/CLI-derived data reaching the string. DDL cannot be parameterized with bind params anyway, and interpolating fixed schema identifiers is the standard, safe pattern. No untrusted taint source is present, so the 'user-controlled string' premise of the rule does not hold here."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 290,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.82,
+  "explanation": "The flagged `sa.text(f\"...\")` at line 290 is inside an Alembic migration script, not a request-handling code path. Every interpolated value is an internal, developer-defined identifier or helper: `{_SQLITE_CONFIG_UPDATE_TRIGGER}`, `{_CONFIG_TABLE}`, `{update_columns}`, `{changed}`, and `{_sqlite_update_assignments()}` (plus `{_SETTINGS_TABLE}` in the adjacent block). None of them originate from request parameters, request body, query args, or any external/untrusted source — the only runtime input visible is `conn.dialect.name`, which is used solely to branch between the SQLite and PostgreSQL trigger-creation helpers (`_create_compatibility_triggers`, lines 533-541). Additionally, the interpolated fragments are DDL elements (trigger name, table name, column list, WHEN clause), which cannot be passed as bound parameters in SQLAlchemy `text()`; identifier interpolation from trusted constants is the standard, accepted pattern for migrations. There is no taint path from user input to the SQL string, so the CWE-89 signal is a false positive from the f-string heuristic."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 305,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.93,
+  "explanation": "The flagged `sa.text()` call is inside an Alembic migration script, and the f-string interpolations are exclusively module-level constants: `_SQLITE_CONFIG_ENFORCE_TRIGGER` (trigger name), `_CONFIG_TABLE`, and `_SETTINGS_TABLE` (table names). No request data, environment variable, or function parameter flows into the SQL string. The provided call path confirms this: `_create_compatibility_triggers(conn)` dispatches to `_create_sqlite_compatibility_triggers()` with no arguments, so there is no untrusted source anywhere in the taint chain. Additionally, DDL statements such as CREATE TRIGGER cannot accept bind parameters for identifiers in most dialects, so the 'use bound parameters' remediation is not applicable. This is developer-controlled static SQL executed at migration time, not user-controlled input, so CWE-89 does not apply."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 321,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.8,
+  "explanation": "The flagged sink is `sa.text(f\"\"\"CREATE TRIGGER {_SQLITE_SETTINGS_ENFORCE_TRIGGER} ... ON {_SETTINGS_TABLE} ... UPDATE {_CONFIG_TABLE} ...\"\"\")` inside an Alembic migration. The only interpolated values are UPPER_SNAKE_CASE, underscore-prefixed module-level identifiers (table/trigger names), not request-derived data. The provided call path shows `_create_compatibility_triggers(conn)` dispatching to `_create_sqlite_compatibility_triggers()` with no arguments at all, so no external/user value can flow into the f-string; the values must come from constants defined in the migration module. Additionally, the statement is DDL (CREATE TRIGGER / UPDATE inside a trigger body), which SQLAlchemy cannot parameterize — identifiers cannot be bound parameters, so the recommended remediation ('use bound parameters') is not even applicable. There is no evidence of untrusted input reaching the string, so this is a rule-matching false positive on a static migration script."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 371,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.82,
+  "explanation": "The flagged `sa.text()` call is inside an Alembic migration script, and every interpolated value comes from module-level constants defined in the same file, not from request/user input. Specifically, the f-string interpolates `_POSTGRES_CONFIG_FUNCTION` (a fixed function name), `_PROVIDER_SETTING_COLUMNS` (a hardcoded list of column names used to build the trigger body), and locally computed values `legacy_settings_changed` / `settings_json` derived from internal helper functions. The call path shows the only entry point is the migration's upgrade routine, which selects `_create_postgres_compatibility_triggers()` purely based on `conn.dialect.name` ('postgresql' vs 'sqlite'); no HTTP parameter, environment-supplied data, or database-stored user value flows into the SQL string. Alembic migrations are developer-authored, executed at deploy time, and DDL such as `CREATE OR REPLACE FUNCTION` cannot be parameterized with bind params anyway. There is no untrusted taint source, so the CWE-89 signal is a pattern match on f-string SQL without an actual attacker-controlled input."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 453,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The flagged sa.text() call is inside an Alembic migration (upgrade path) and the f-string interpolates only module-level, developer-defined identifiers: {_POSTGRES_CONFIG_TRIGGER}, {_POSTGRES_CONFIG_FUNCTION}, {_CONFIG_TABLE} and \", \".join(_PROVIDER_SETTING_COLUMNS) — a static tuple of column names declared in the same migration file. No value originates from request data, user input, or any runtime-untrusted source; the call path shows it is reached only from the migration's own _create_postgres_compatibility_triggers(conn) helper, invoked by the migration runner. Additionally, the statement is DDL (CREATE TRIGGER), for which SQLAlchemy bind parameters cannot be used at all — identifiers must be composed, and they are composed from trusted constants. The rule's 'user-controlled string' premise is therefore not supported by the evidence, making this a false positive."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 465,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The flagged code is inside an Alembic migration script, not a request-handling path. The f-string interpolation at lines 453-477 only substitutes module-level constants (_POSTGRES_CONFIG_TRIGGER, _POSTGRES_CONFIG_FUNCTION, _POSTGRES_CONFIG_ENFORCE_FUNCTION, _CONFIG_TABLE, _SETTINGS_TABLE) and a join over the static tuple _PROVIDER_SETTING_COLUMNS. None of these originate from request parameters, user input, or any external/untrusted source; they are hard-coded identifiers in the migration file. The call path shown (_upgrade dispatching on conn.dialect.name to _create_postgres_compatibility_triggers) confirms the values are internal, dialect-driven, and executed at migration/deploy time. Additionally, this is DDL (CREATE TRIGGER / CREATE OR REPLACE FUNCTION), which cannot be expressed with bound parameters in the first place, so the rule's suggested remediation is not applicable. The Semgrep rule matched purely on the syntactic pattern of sa.text() with an f-string, without evidence of taint from user-controlled data, so this is a false positive."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 487,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.9,
+  "explanation": "The flagged sa.text() call is inside an Alembic migration (8d9e0f1a2b3c_complete_sso_expand_compatibility.py) and the only interpolated values are module-level constants: {_POSTGRES_CONFIG_ENFORCE_TRIGGER}, {_CONFIG_TABLE}, {_POSTGRES_CONFIG_ENFORCE_FUNCTION}, {_SETTINGS_TABLE}. These are hardcoded identifiers defined in the migration file, not request-derived data; the call path shows the function is invoked from the migration's upgrade flow (_create_postgres_compatibility_triggers(conn) selected by conn.dialect.name), with no untrusted input entering the string. Additionally, the statements are DDL (CREATE TRIGGER / CREATE OR REPLACE FUNCTION), where table/function names cannot be supplied via bound parameters anyway — SQLAlchemy bind params only work for values, not identifiers. There is no evidence of user-controlled data reaching the f-string, so the CWE-89 signal is a false positive from the generic taint heuristic."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 496,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.9,
+  "explanation": "The flagged sa.text() call is inside an Alembic migration (8d9e0f1a2b3c_complete_sso_expand_compatibility.py) and the only values interpolated into the f-string are module-level constants: {_POSTGRES_CONFIG_ENFORCE_FUNCTION}, {_CONFIG_TABLE}, {_POSTGRES_CONFIG_ENFORCE_TRIGGER}. The call path shows the string is produced by internal migration helpers (_create_postgres_compatibility_triggers / _drop_compatibility_triggers) invoked from the migration's upgrade/downgrade flow, with no request-derived or user-supplied data reaching the string. Additionally, the statements are DDL (CREATE TRIGGER / CREATE OR REPLACE FUNCTION), which cannot be expressed with bound parameters in SQLAlchemy — identifiers and function bodies must be literal SQL. There is no taint source, so this is a rule false positive on constant interpolation."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 514,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.85,
+  "explanation": "The flagged code is an Alembic migration script, not a request-handling path. The f-string interpolation inside sa.text() only inserts module-level uppercase constants ({_POSTGRES_SETTINGS_ENFORCE_TRIGGER}, {_SETTINGS_TABLE}, {_POSTGRES_SETTINGS_ENFORCE_FUNCTION}, {_CONFIG_TABLE}), which are hardcoded schema/identifier names defined in the migration file itself — not values derived from request input, query parameters, or any external source. The provided call path (_create_compatibility_triggers dispatching on conn.dialect.name to _create_postgres_compatibility_triggers) confirms the only runtime input is the SQLAlchemy connection/dialect name, which is used for a branch decision, not concatenated into SQL. DDL statements (CREATE TRIGGER / DROP TRIGGER) cannot be parameterized with bind params in SQLAlchemy anyway, so the rule's suggested remediation is not applicable. There is no evidence of untrusted data reaching the interpolated expressions, so the CWE-89 signal is a false positive from a taint rule that treats any f-string in text() as user-controlled."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 560,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.93,
+  "explanation": "The sa.text() f-string interpolates only two values: the module-level constant _CONFIG_TABLE and the loop variable `name`, which is drawn from the module-level constant tuple _TIMESTAMP_COLUMNS and additionally filtered by `if name not in columns: continue` (columns being the actual column names read from the database). Neither value originates from request/user input; the call path shows only Alembic migration entry points (upgrade()/downgrade() -> _convert_timestamps(conn, ...)) with no external parameters. Additionally, the statement is DDL (ALTER TABLE ... ALTER COLUMN ... TYPE), which cannot be parameterized with bind variables in the first place — identifiers are not bindable. There is no attacker-controlled taint reaching the SQL string, so the CWE-89 signal is a false positive from the generic 'sqlalchemy.text with f-string' rule."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+  "line": 568,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.93,
+  "explanation": "The flagged sa.text() call is inside an Alembic migration helper _convert_timestamps(). The only interpolated values are _CONFIG_TABLE (a module-level constant table name) and `name`, which iterates over the hardcoded _TIMESTAMP_COLUMNS tuple and is additionally filtered by `if name not in columns: continue` against the actual catalog column list. No request data, user input, or externally supplied value reaches the f-string; the call path is upgrade()/downgrade(), which are invoked by the migration runner at deploy time, not by user-controlled input. DDL identifiers cannot be bound as parameters anyway, so this is the standard, safe pattern for schema migrations. There is no taint source, hence no CWE-89 SQL injection."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/b7c4d8e9f012_rename_deployment_name_to_display_name.py",
+  "line": 103,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.9,
+  "explanation": "The only value interpolated into the sa.text() f-string is `id_to_text`, which is assigned a hard-coded literal `\"CAST(id AS TEXT)\"` at line 95 of the same function. No request data, database row value, configuration value, or function parameter reaches the f-string; the surrounding table/column names (DEPLOYMENT_TABLE, OLD_NAME_COLUMN, DISPLAY_NAME_COLUMN) are also module-level constants. The code is an Alembic migration `downgrade()` executed by the migration runner against the application's own schema, not a user-facing query path, and the interpolated fragment is a SQL expression (CAST) that cannot be parameterized as a value anyway. The `# noqa: S608` comment documents the same reasoning. There is no attacker-controlled taint source, so CWE-89 does not apply here."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/b7c4d8e9f012_rename_deployment_name_to_display_name.py",
+  "line": 116,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.93,
+  "explanation": "The interpolated value in the flagged sa.text() call is `id_to_text`, which is assigned a hard-coded literal at line 95 of the same function (`id_to_text = \"CAST(id AS TEXT)\"`). It is a migration-local constant containing a SQL fragment (CAST expression), not data; there is no request input, environment variable, database row, or function parameter flowing into it. The f-string is used to inject a SQL expression into the CASE statement, which cannot be parameterized as a value. The surrounding code only reads schema metadata (table_exists, column_exists) and executes a fixed UPDATE. The call path shown (alembic migration runner / database service downgrade) only supplies the revision target and DB URL, not any value reaching this string. Therefore there is no attacker-controlled data reaching the query and CWE-89 does not apply."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/d306e5c17c41_add_api_key_hash_column_to_apikey_table.py",
+  "line": 51,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.72,
+  "explanation": "The f-string interpolation at line 51 (and line 90) only injects TABLE_NAME, a module-level constant naming the table in this Alembic migration; no request/user data reaches it. The call path shows _backfill_hashes is invoked from the migration's upgrade routine with a migration connection and a decrypt helper, i.e. a developer-controlled, offline schema/data-migration context, not a user-facing request handler. The actual row data (plaintext key hash and row id) is passed correctly as bound parameters ({\"hash\": ..., \"id\": ids[0]}) at lines 89-92, and the SELECT at line 51 has no interpolated values other than the constant table name. The rule fired purely on the presence of an f-string inside sa.text() (the '# noqa: S608' comment confirms a static bandit-style string-SQL heuristic), which is a classic false positive for constant table identifiers in migrations. No untrusted taint source is demonstrated anywhere in the provided evidence."
+ },
+ {
+  "file": "src/backend/base/langflow/alembic/versions/d306e5c17c41_add_api_key_hash_column_to_apikey_table.py",
+  "line": 90,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.82,
+  "explanation": "The only value interpolated into the SQL string at line 90 is `TABLE_NAME`, a module-level constant identifier used consistently in the migration (also at line 51 for the SELECT). It is not derived from any request, user input, or external data. The actual dynamic data — the hashed key and the row id — are passed as bound parameters via the dict `{\"hash\": _hash_key(plaintext), \"id\": ids[0]}`, which is the safe parameterized form described in the rule's own guidance. Table names cannot be bound parameters in SQLAlchemy, so interpolating a hardcoded constant is the standard, accepted pattern (hence the `# noqa: S608` suppression). The call path shows `_backfill_hashes` is invoked from `upgrade()` with `op.get_bind()` and a decrypt callback; no untrusted string reaches the SQL text. There is no attacker-controlled taint path into the f-string, so the CWE-89 finding is not substantiated."
+ },
+ {
+  "file": "src/backend/base/langflow/services/auth/external.py",
+  "line": 365,
+  "type": "CWE-287",
+  "severity": "HIGH",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.62,
+  "explanation": "The Semgrep pattern fires on `\"verify_signature\": False` at external.py:365, but the surrounding evidence shows this is an intentional, opt-in trust decision rather than an accidental verification bypass. (1) The unverified decode is reachable only inside `if auth_settings.EXTERNAL_AUTH_TRUSTED_JWT_DECODE:` (line 361) — a dedicated, explicitly named configuration flag, not the default code path. (2) The docstring at lines 343-354 documents the trust model: when the flag is enabled, signature verification is skipped because the deployment has stated that an upstream proxy already validated the token; this is the standard 'trust the gateway' architecture, not a coding mistake. (3) The developers did not simply drop all validation in that branch: `_validate_trusted_time_claims(claims)` is still invoked (line 372), and the docstring states `exp` is verified on both paths (a token omitting it is rejected) and `nbf` is verified when present — so replay/expiry protection is retained. (4) The secure default path is intact and strict: when the flag is off, the code requires `EXTERNAL_AUTH_JWKS_URL` (lines 375-377) and performs full JWKS-based verification with `kid` selection that rejects ambiguous keys (lines 339-340). (5) The call path (JwtExternalIdentityResolver.resolve -> decode_external_jwt) contains no additional weakening; the only condition that disables signature checking is the operator's explicit configuration. Nothing in the provided evidence shows the flag is enabled by default, that the service is exposed without the assumed proxy, or that an attacker can influence the setting. Residual risk exists only if an operator deliberately enables trusted-decode mode while exposing the service directly, which is a deployment/configuration choice documented in the code, not a defect in this code path. Therefore the rule hit is a pattern match on intentional, gated, documented behavior and is refuted as a vulnerability in the reviewed code."
+ },
+ {
+  "file": "src/backend/base/langflow/services/auth/service.py",
+  "line": 1656,
+  "type": "CWE-287",
+  "severity": "HIGH",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.55,
+  "explanation": "The flagged code at src/backend/base/langflow/services/auth/service.py:1656 does call jwt.decode(token, options={\"verify_signature\": False}), so the Semgrep pattern match is factually accurate: the 'sub' claim is read from an unverified token and returned as a UUID. Whether this is an exploitable authentication/authorization weakness, however, depends entirely on how the returned user ID is consumed, and no call sites for get_user_id_from_token() are included in the provided evidence. The only mitigating evidence is the developer docstring (lines 1636-1653), which states the helper is for non-security contexts (logging/debugging), returns UUID(int=0) as a failure sentinel, and directs real authentication to get_current_user_from_access_token(). That is an intent statement, not a technical control, and a public method on the auth service could be invoked from anywhere in the codebase. I therefore cannot confirm a security-relevant sink (authorization decision, data scoping, session binding) to justify true_positive, nor can I prove the value never reaches a trust decision to justify false_positive. Additional evidence needed: all call sites of get_user_id_from_token(), and confirmation that its result is used only for logging/telemetry and never for access control, plus confirmation that get_current_user_from_access_token() performs proper signature/algorithm verification."
+ },
+ {
+  "file": "src/backend/base/langflow/services/database/sqlite_to_postgres.py",
+  "line": 318,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.7,
+  "explanation": "The only values interpolated into the sa.text() statement are (a) `table.name` and (b) the result of `_where(models.get(table.name), drop_orphans=drop_orphans)`. Per the code slice at lines 306-324, `tables` is built from `copy_order(metadata)` where `metadata` is produced by `metadata.reflect(bind=target)` and filtered by `sa.inspect(source).get_table_names()` — i.e., the identifiers come from the database schema itself (reflection of the target/source engines), not from request or user-controlled data. The table names are also emitted as quoted identifiers (`\"{table.name}\"`), and the same names are used elsewhere with the SQLAlchemy expression API (`sa.select(sa.func.count()).select_from(table)` at line 351), confirming they are schema objects rather than free-form user strings. The second fragment comes from `_where(...)`, which is driven by the static `models: Mapping[str, sa.Table]` mapping plus a boolean flag (`drop_orphans`), i.e., developer-defined model metadata, not user input. The call path shown (lines 182-190) passes engines and the models mapping into `_convert` with no user-supplied data in the flow. No evidence in the provided material shows untrusted input (HTTP parameters, request bodies, filenames, etc.) reaching the f-string, so the CWE-89 taint premise is not satisfied; this is a schema-derived identifier in an internal SQLite→Postgres migration utility, which the rule flags only because it is an audit-style pattern match on `sa.text` with an f-string."
+ },
+ {
+  "file": "src/backend/base/langflow/services/database/sqlite_to_postgres.py",
+  "line": 463,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The f-string interpolation at line 463-464 only embeds SQL identifiers, not data values: `table.name` comes from iterating `models.values()` (line 445), which is the developer-defined SQLAlchemy metadata mapping, and is additionally filtered against `sa.inspect(conn).get_table_names()` (line 444/446); `quoted` is built from `column.name` of `table.columns` (lines 449-454) and is only used after being confirmed present in the inspected source columns (line 451); `primary_key` is built from `table.primary_key.columns` (line 461). None of these originate from request/user input — there is no tainted source in the call path (line 277-285 passes internal `models` and connections). The only runtime data, the `bad` value list, is passed as a bound parameter via `sa.bindparam(\"bad\", expanding=True)` with `{\"bad\": bad}` (lines 465-466), i.e., properly parameterized. The `# noqa: S608` comments indicate the identifier interpolation was a deliberate, reviewed decision. Therefore no user-controlled string reaches the SQL text and CWE-89 does not apply."
+ },
+ {
+  "file": "src/backend/base/langflow/services/database/sqlite_to_postgres.py",
+  "line": 624,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.75,
+  "explanation": "The interpolated fragments in the two sa.text() calls are not user-controlled data. `selected` is built at line 610 from `column.name` values of the reflected SQLAlchemy Table objects, `table.name` comes from the source database schema metadata, and `where` is produced by `_where(model, drop_orphans=...)` from foreign-key/model metadata (lines 611-618). The call path (lines 337-345) shows the tables are obtained by iterating over reflected schema tables during the SQLite->Postgres migration, with no request/user input flowing into table or column identifiers. Actual row data is never concatenated: rows are read via the generated SELECT and written through parameterized `insert(table).values(batch)` (line 639) and `table.update()` with `sa.bindparam` (lines 652-659). The `# noqa: S608` comments indicate the hardcoded-SQL check was already reviewed. This is identifier interpolation from trusted schema metadata, not CWE-89 taint from an untrusted source."
+ },
+ {
+  "file": "src/backend/base/langflow/services/database/sqlite_to_postgres.py",
+  "line": 626,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.72,
+  "explanation": "The f-string passed to sa.text() at line 626 (and the analogous one at line 624) interpolates only schema metadata, not request/user data. The interpolated pieces are: (1) `selected`, built at line 610 as `{name: f'\"{name}\"' for name in names}` where `names = [column.name for column in columns]` (line 605) — identifiers taken from SQLAlchemy Column objects; (2) `table.name`, the reflected/metadata table name; (3) `where`, produced by `_where(model, drop_orphans=...)` from the target model's foreign-key constraints; and (4) the `CASE WHEN ... END` expression at line 618 built from `_dangling(foreign_key)`, again derived from constraint metadata. The call path (lines 337-345) shows `table` and `columns` come from iterating over the reflected table set of the source database, i.e. internal schema objects, not from HTTP input or any user-supplied string. These are SQL identifiers, which cannot be expressed as bound parameters anyway, and the code deliberately annotates the lines with `# noqa: S608`. Notably, the parts of the routine that do carry row data are properly parameterized: the insert uses `insert(table).values(batch)` (line 639) and the self-parent update uses `sa.bindparam(\"row_key\")` / `sa.bindparam(\"parent_key\")` with a batch dict (lines 652-659). No taint source reaching the interpolated values is shown in the provided evidence, so the 'user-controlled string' premise of the rule is not substantiated here."
+ },
+ {
+  "file": "src/backend/base/langflow/services/database/sqlite_to_postgres.py",
+  "line": 699,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.72,
+  "explanation": "The flagged statement interpolates only `table_name`, `column_name`, and `sequence` into the SQL string. Tracing their origin in the same function (lines 688-694), all three values are returned by a static, hard-coded query against `information_schema.columns` filtered by `table_schema = current_schema()` — i.e., they are the actual Postgres catalog identifiers of tables/sequences that the migration itself created in the target database, not request-derived data. The call path (line 365) shows `_reset_sequences(tgt)` is invoked internally by the SQLite->Postgres migration routine after the row copy, with no HTTP/request parameter reaching it. No user-controlled input (request args/body, path params, config from an untrusted source) is shown flowing into the f-string. Additionally, the interpolated identifiers are wrapped in double quotes and the only genuinely dynamic value (`sequence`) is passed as a bind parameter (`:sequence` with `{\"sequence\": sequence}`). Identifiers such as table/column names cannot be bound as parameters in SQL, so quoting plus catalog-sourced values is the standard mitigation here. The remaining `sa.text` usages in the slice (lines 689-693 and 711) are fully static strings or reference an internal module constant (`_VERSION_TABLE`). Therefore there is no evidence of attacker-controlled data reaching the raw SQL, and the finding is a false positive of the audit-style rule."
+ },
+ {
+  "file": "src/lfx/src/lfx/base/knowledge_bases/backends/postgres.py",
+  "line": 479,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.5,
+  "explanation": "The flagged statement interpolates two values into a DDL string: `dim` and `table`. `dim` is explicitly coerced with `int(dim)` and validated as positive (lines 464-467), so it cannot carry injected SQL — that part is safe. `table = self.table_name` is interpolated as a quoted identifier, which cannot be bound as a bind parameter, so `text()` is the only practical option here; the real question is whether `table_name` is attacker-controlled or sanitized. The provided evidence does not include the definition/derivation of `self.table_name` (or `kb_name`), any identifier validation/quoting helper, or a taint path from an HTTP/flow-supplied value to this attribute. The call path shown is truncated (lines 447-455 and 620-628) and only shows `self.table_name` being passed as a bound parameter elsewhere, which neither proves nor disproves sanitization. Because there is no evidence establishing user control (needed for true_positive) and no evidence of validation/allow-listing (needed to confidently refute), the finding cannot be resolved either way from the supplied material."
+ },
+ {
+  "file": "src/lfx/src/lfx/base/knowledge_bases/backends/postgres.py",
+  "line": 496,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.45,
+  "explanation": "The flagged statement interpolates `table` (i.e., `self.table_name`) into a `CREATE INDEX` DDL string executed via `sqlalchemy.text()`. Two things are unclear from the supplied evidence. (1) Taint source: the provided slices never show how `self.table_name` / `self.kb_name` are derived, so I cannot confirm whether the identifier originates from user-supplied input (e.g., a user-chosen knowledge base name) or from an operator-controlled/derived constant. (2) Sanitization: there is no visible validation or identifier-quoting/escaping helper applied to the name; the code only wraps it in double quotes, which mitigates but does not fully prevent breakout if a `\"` could be present. Notably, the surrounding code does validate the other interpolated value (`dim = int(dim)` at line 464) and uses a bound parameter for the advisory-lock key (line 474), which suggests the authors are parameter-aware, but that says nothing about the table name. Also, the rule's suggested remediation ('use bound parameters') is not directly applicable since SQL identifiers cannot be bound parameters; the only safe fix would be strict identifier validation/whitelisting, which may exist elsewhere in the class but is not shown. Because the evidence neither establishes a user-controlled source nor a clear sanitizer, I cannot responsibly label this true_positive or false_positive."
+ },
+ {
+  "file": "src/lfx/src/lfx/base/knowledge_bases/backends/postgres.py",
+  "line": 502,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.55,
+  "explanation": "The flagged sink is real in form: `text()` is used with an f-string that interpolates `self.table_name` into DDL (`CREATE INDEX IF NOT EXISTS \"{table}_hnsw\" ...`), and identifiers cannot be parameterized, so any attacker control over the table name would be a genuine SQL injection. However, the provided evidence does not establish the taint source. The call path only shows `_ensure_embedding_table(dim)` being invoked from an insert path with `dim = len(vectors[0])`; nothing shows how `self.table_name` / `self.kb_name` is derived (user-supplied KB name, config value, or a slug/identifier that is validated or generated internally). There is also no visible sanitizer or identifier-quoting/whitelist validation in the supplied slices, and no evidence that the value is provably safe (e.g., a regex-validated slug or a server-generated name). Conversely, there is no evidence of an untrusted source reaching it either. Because the vulnerability hinges entirely on the provenance of `table_name`, which is not in the provided context, I cannot confirm or refute the finding."
+ },
+ {
+  "file": "src/lfx/src/lfx/base/knowledge_bases/backends/postgres.py",
+  "line": 906,
+  "type": "SQL_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.55,
+  "explanation": "The flagged line interpolates `source` (a staging table name) directly into a `text()` SQL string: `text(f'SELECT EXISTS (SELECT 1 FROM \"{source}\")')`. Table identifiers cannot be bound as parameters, so the only defense is upstream validation/whitelisting of the name. The evidence provided does not show that validation: `source = staged.table_name` comes from `self.staging(token)`, and the only related snippet (base.py:212-214) merely shows that owner/token must be non-empty before calling `staging_storage_name(owner_id, self.kb_name, self.staging_token)`. The implementation of `staging_storage_name` (and of `staging()`/`table_name`) is not included, so I cannot confirm whether owner_id / kb_name / token are sanitized to a safe identifier charset, nor can I confirm they are attacker-controlled. The inline `# noqa: S608 — names validated` comments are developer assertions, not verifiable evidence, and the `to_regclass(:name)` check at line 890 only confirms existence, not the absence of injectable characters. Because there is neither sufficient evidence of an exploitable taint path nor clear evidence of effective sanitization, I abstain rather than label it."
+ },
+ {
+  "file": "src/lfx/src/lfx/cli/_extension_commands.py",
+  "line": 781,
+  "type": "COMMAND_INJECTION",
+  "severity": "CRITICAL",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.72,
+  "explanation": "The flagged sink is `os.execvpe(cmd[0], cmd, env)` at line 781, which is an exec-family call taking an argv list, not a shell invocation. No shell (sh -c / cmd.exe) is spawned, so shell metacharacters (;, |, &&, $(), backticks) in any element of `cmd` are passed verbatim as a single argv entry to the kernel and are never parsed by an interpreter — the classic CWE-78 injection primitive is absent. The sibling branch at line 779 uses `subprocess.run(cmd, ...)` with a list (no `shell=True`), which has the same property. The cited 'sanitizer' at line 770 is only a display-time `shlex.quote` for the echo output and is not what neutralizes the sink, but it is not needed: the argv-list exec form is already non-interpreting. Additionally, the code path is a local developer CLI (`langflow` dev launch) that builds `cmd` from `sys.executable` and CLI-provided arguments, so there is no untrusted external input channel reaching it. The residual concern (an attacker controlling `cmd[0]` could cause an arbitrary program to be exec'd) is a different class of issue (uncontrolled executable path / CWE-427-like), not OS command injection via special characters, and is not what this rule/CWE describes. Note: the `# noqa: S606` suppression is consistent with this being a deliberate, non-shell exec of a locally resolved interpreter."
+ },
+ {
+  "file": "src/lfx/src/lfx/utils/util_strings.py",
+  "line": 109,
+  "type": "LDAP_INJECTION",
+  "severity": "HIGH",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.95,
+  "explanation": "The flagged location (src/lfx/src/lfx/utils/util_strings.py:109) is inside `_mask_sensitive_query_value`, a helper that masks credential-like query parameters in a URL string. The only operations are `match.group(1)` on a regex match, `unquote_plus(key)` for percent-decoding, and a regex `search` against `_SENSITIVE_QUERY_KEY`; the result is used solely to decide whether to replace the value with a mask token. There is no LDAP library import, no LDAP connection/bind, and no construction of an LDAP search filter (e.g., `(uid=...)`) anywhere in the surrounding code (lines 97-121). The data never reaches an LDAP query sink, so CWE-90 cannot apply. The rule name (`aegis-ldap-injection`) appears to be a mis-mapped/generic pattern match on string handling rather than an actual LDAP sink; the provided reference doc even concerns XPath injection, further indicating a rule mismatch. No user-controlled value is concatenated into any query language filter, so the finding is refuted by the code evidence."
+ },
+ {
+  "file": "src/backend/base/langflow/__init__.py",
+  "line": 61,
+  "type": "CWE-706",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-semgrep",
+  "status": "suppressed",
+  "confidence": 0.72,
+  "explanation": "The flagged call is inside a private meta-path finder (_LangflowComponentsAliasFinder) in the package's own __init__.py. Its purpose, per the class docstring at lines 67-73, is to bridge legacy 'langflow.components.<rest>' import paths to the renamed 'lfx.components.<rest>' package. The value passed to importlib.import_module() is self.lfx_name, which is set only by the constructor of this internal alias class (lines 56-58) by the library itself during module initialization; it is not derived from request data, config, or any user-supplied string. The import target is also constrained to the lfx package namespace by the fixed langflow->lfx mapping, so no arbitrary module can be loaded from untrusted input. This is a static, developer-controlled package-rename shim, which is exactly the benign pattern the non-literal-import audit rule is meant to filter out. The attached exposure/PII documentation is unrelated to this rule and provides no evidence of untrusted input reaching the import call."
+ },
+ {
+  "file": "src/backend/base/langflow/__init__.py",
+  "line": 61,
+  "type": "CODE_INJECTION",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.9,
+  "explanation": "The flagged sink is `importlib.import_module(self.lfx_name)` inside a custom meta-path finder (`create_module`) in src/backend/base/langflow/__init__.py. The imported name is not attacker-controlled: it is a module name supplied to the finder's constructor by the package itself (a fixed 'langflow' -> 'lfx' alias, or a 'langflow.components.<rest>' -> 'lfx.components.<rest>' bridge derived from the import spec name), i.e. a static/developer-controlled string, not user input. The scanner's own metadata confirms this: tainted_data=False, 0 calls, entry-point score 0.00. Additionally, importing an already-installed Python module by a fixed name is normal package-aliasing behavior, not dynamic code evaluation (no eval/exec/compile of a string, no template rendering, no deserialization of code). There is no reachable path from untrusted input to the import argument, so CWE-94 does not apply. The provided Terraform ingress document is unrelated to this Python finding and offers no supporting evidence."
+ },
+ {
+  "file": "src/backend/base/langflow/__init__.py",
+  "line": 128,
+  "type": "CWE-706",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.72,
+  "explanation": "The flagged sink `importlib.import_module(self._lfx_module_name)` receives a value that is assigned once in `LangflowCompatibilityModule.__init__` from a constructor argument (`self._lfx_module_name = lfx_module_name`, line 121) and is never reassigned. The class is a backwards-compatibility shim that lazily forwards attribute access from the legacy `langflow` module namespace to the corresponding `lfx` module; the module name is therefore a fixed, developer-supplied constant at instantiation time, not request data. The only dynamic value in the shown call paths is the attribute `name` in `__getattr__`/`__dir__`, which is passed to `getattr()`/`dir()` on the already-imported module, not to `import_module()`. No taint source (HTTP parameter, file, env var, deserialized payload) appears anywhere in the provided code slices or call paths, and the CWE-706 'untrusted input' premise is unsupported. The attached documentation concerns government-ID/PII exposure patterns and is unrelated to dynamic imports, so it provides no corroborating evidence. This is a generic non-literal-import audit rule firing on an internal, constant-valued compatibility mapping."
+ },
+ {
+  "file": "src/backend/base/langflow/__init__.py",
+  "line": 128,
+  "type": "CODE_INJECTION",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.82,
+  "explanation": "The flagged sink is `importlib.import_module(self._lfx_module_name)` inside `LangflowCompatibilityModule._get_lfx_module` (src/backend/base/langflow/__init__.py:128). This is a backwards-compatibility shim whose only purpose is to lazily resolve a fixed, developer-controlled module name (the `lfx_module_name` passed at construction time in the same package's `__init__.py`) and cache it. The imported name is not derived from any request, file, environment, or other external input: the surrounding code shows the value is only read from `self._lfx_module_name`, set once in `__init__` (line 121), and never reassigned from external data. The scanner's own metadata corroborates this: 0 callers, taint score 0.00, tainted_data=False, i.e. no reachable user-controlled path to the argument. Additionally, `importlib.import_module` on a constant module name is not CWE-94 code injection — it does not evaluate attacker-supplied source code (no eval/exec/compile of dynamic strings); at worst it could load a module whose name is attacker-chosen, which is not the case here. The provided Terraform public-ingress document is unrelated to this Python finding and offers no supporting evidence. Therefore the alert is a false positive."
+ },
+ {
+  "file": "src/backend/base/langflow/__init__.py",
+  "line": 271,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.93,
+  "explanation": "The flagged sink at line 271 is `base_dir = Path(__file__).parent`, and the only file operation downstream (line 274-276) builds the path from that constant plus hardcoded literal segments: `base_dir / \"base\" / \"data\" / \"kb_utils.py\"`. The loop variable `langflow_name` comes from the fixed dictionary `langflow_only_modules` defined at lines 260-263 (only two literal keys), and the branch at line 273 selects a constant filename; no request data, environment value, config value, or user-controlled string is concatenated into the path. `__file__` is a module-level constant resolved by the interpreter, not attacker-controlled. There is no traversal component (no `..`, no absolute-path override, no user-supplied segment), so CWE-22 does not apply. The scanner's own metadata confirms this: tainted data = False, 0 call-path hops, sink score 0.00. The provided Terraform doc is unrelated to this Python code and does not change the analysis."
+ },
+ {
+  "file": "src/backend/base/langflow/__init__.py",
+  "line": 275,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.95,
+  "explanation": "The path used at the sink is fully constant. Line 271 sets base_dir = Path(__file__).parent, and line 274 builds kb_utils_file = base_dir / \"base\" / \"data\" / \"kb_utils.py\" using only literal string segments. The branch is guarded by an exact equality check on the loop variable (langflow_name == \"langflow.base.data.kb_utils\"), and langflow_name comes from the hardcoded langflow_only_modules list, not from any request or external input. No user-controlled component (no filename, no join with external data, no '..' segment) reaches Path.exists() or spec_from_file_location. The scanner itself reports tainted_data=False and 0 call-graph entries, and the call path shown is just the module-level invocation of _setup_compatibility_modules(). There is no CWE-22 exposure here."
+ },
+ {
+  "file": "src/backend/base/langflow/__init__.py",
+  "line": 290,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The flagged sink is `kb_init_file.exists()` at src/backend/base/langflow/__init__.py:290. Reconstructing the value at that line: `kb_dir = base_dir / \"base\" / \"knowledge_bases\"` (line 288) and `kb_init_file = kb_dir / \"__init__.py\"` (line 289). Every appended component is a hard-coded string literal; the only variable part is `base_dir`, which is the package's own installation directory (module-relative), not a request/parameter/user-controlled value. There is no concatenation of external input, no index into a list/dict from untrusted data, no string slicing of user data, and no branch that could substitute an attacker-controlled path. The scanner itself reports tainted_data=False, 0 calls, and sink score -1.00, i.e. no taint source reaches the operation. Additionally, the operation is only an existence check plus a local import of that fixed file, and it is guarded by `if kb_init_file.exists():` before `spec_from_file_location`. Therefore no CWE-22 path traversal is possible here. The attached Terraform public-ingress document is unrelated to this Python code and provides no supporting evidence."
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 20,
+  "type": "COMMAND_INJECTION",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.9,
+  "explanation": "The flagged sink is `os.execv(_sys.executable, [_sys.executable, \"-m\", \"langflow.__main__\", *_sys.argv[1:]])` at src/backend/base/langflow/__main__.py:20. This is not an OS command injection vector: (1) `os.execv` performs a direct process-image replacement with an explicit argv list — no shell is spawned (no `shell=True`, no `/bin/sh -c`, no `os.system`/`subprocess` with a string command), so shell metacharacters in arguments are never interpreted; (2) the executable path is `sys.executable`, i.e. the interpreter already running the process, not attacker-influenced data; (3) the only externally supplied values are `sys.argv[1:]`, which are the CLI arguments of the very same local invocation being re-exec'd — the caller already has full control of the process and its environment, so there is no privilege or trust boundary crossed; (4) the block is guarded by `if __name__ == \"__main__\"` plus a Darwin-specific check, so it only runs on direct CLI invocation, not on import or in a server request path. The scanner's own metadata corroborates this: 0 call sites, trace point score 0.00, and tainted data = False, meaning no untrusted source reaches the sink. The attached reference document concerns Terraform public ingress rules and is unrelated to this Python code path, so it provides no supporting evidence. The `# noqa: S606` comment shows the bandit 'unsystem-exec-with-python-executable' style warning was already reviewed and intentionally suppressed."
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 445,
+  "type": "SSRF",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The httpx.get call at line 445 is a local readiness poll inside wait_for_server_ready(). The URL components (protocol, health_check_host, port) are derived only from the CLI-provided bind host/port/protocol of the server process that this same command just spawned in-process (process_manager.webapp_process, line 750-753); health_check_host is even hard-normalized to 'localhost' when host is '0.0.0.0' (line 437). There is no remote/attacker-controlled input (no HTTP request parameter, no user-supplied file, no API payload) reaching the URL, and the request is issued by a local CLI process against its own child server, not by a server acting on untrusted input. The scanner metadata itself confirms this: 0 call-graph edges, taint score 0.00, tainted data = False. The only response consumed is .status_code, and the loop exits when the server dies. This does not meet CWE-918 criteria (server-side request to an attacker-controllable destination). The attached Terraform public-ingress document is unrelated to this Python code path and provides no supporting evidence."
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 616,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.86,
+  "explanation": "The flagged sink at src/backend/base/langflow/__main__.py:616 is only the construction of a pathlib.Path object (`static_files_dir: Path | None = Path(frontend_path) if frontend_path else None`). No filesystem access (open, read, write, stat, join-then-open, static-file mount) occurs at or after this point in the provided evidence, so there is no traversal-reachable file operation to exploit. The value `frontend_path` is read at line 606 from `settings_service.settings.frontend_path`, i.e. a local operator-supplied CLI flag / configuration value for the LangFlow server's static frontend directory, not attacker-controlled request data; the scanner itself reports tainted_data=False and taint score 0.00 with 0 calls. The surrounding code (lines 604-613) only resolves worker_timeout, log_level, backend_only and SSL cert/key paths from the same settings object, and the call-path frames shown (uvicorn.run launch sites, preload master) contain no user input flowing into the path. The attached Terraform public-ingress document is unrelated to this Python finding. There is no evidence of a user-controlled path escaping an allowed directory, so the alert is a false positive."
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 1696,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.93,
+  "explanation": "The flagged sink is `config.set_main_option(\"script_location\", str(Path(langflow.__file__).parent / \"alembic\"))` at src/backend/base/langflow/__main__.py:1696. The path component is built entirely from `langflow.__file__`, i.e. the on-disk location of the already-imported langflow package module, with a hard-coded literal suffix \"alembic\". There is no user-, request-, environment-, or file-derived input in the expression, and the scanner itself reports tainted_data=False with 0 call-path hops. The enclosing function `_schema_mismatch()` takes no parameters (line 1687) and is invoked with no arguments at line 1728, so no external value can reach the Path construction. The resulting value is only passed to Alembic's Config as the script_location option for reading migration revision heads; it is not an open/read/write of an attacker-chosen file, and no traversal sequence can be injected because no segment is variable. This is a fixed, developer-controlled path, so CWE-22 does not apply."
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 1846,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.86,
+  "explanation": "The value read at line 1846 is `target_secret_key_file`, a Typer CLI option (also settable via the LANGFLOW_TARGET_SECRET_KEY_FILE env var) declared with `exists=True, dir_okay=False`. It is an operator-supplied administrative input for a local, read-only CLI command, not untrusted remote input. The path is used directly as a file to read; there is no joining of untrusted components into a base directory, no traversal semantics, and no allowed-directory boundary being escaped. Typer additionally validates existence and that it is not a directory. Reading an explicitly specified file path is the intended feature, so this is not CWE-22. The finding's own metadata (tainted_data=False, 0 call paths, sink score -1.00) corroborates the absence of an untrusted flow."
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 1967,
+  "type": "COMMAND_INJECTION",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.92,
+  "explanation": "The flagged sink at src/backend/base/langflow/__main__.py:1967 is a subprocess.Popen call whose command is a hard-coded argv list: [sys.executable, \"-m\", \"langflow.upgrade_check.command\"]. No shell is used (no shell=True, no shell string), so no shell metacharacter interpretation can occur, and no user-controlled value is concatenated into the executable or its arguments. The potentially dynamic data (the `options` dict, which is resolved via resolve_input_paths) is never placed in the command line; it is serialized with json.dumps and written to the child's stdin via child.communicate(...) at line 1976, i.e., data is kept strictly on the data channel. The environment is derived from os.environ plus a temporary config dir, and cwd is a TemporaryDirectory — none of these introduce attacker-controlled command content. The scanner itself reports 0 call-graph paths, 0.00 tainted-point score, and tainted_data=False, which corroborates that no user input reaches the command. The `# noqa: S603` comment is a suppression of a generic bandit warning about starting a subprocess, not evidence of injection. Therefore CWE-78 (OS Command Injection) is not substantiated; this is a false positive. (The attached Terraform public-ingress documentation is unrelated to this Python subprocess finding and provides no supporting evidence.)"
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 2012,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.93,
+  "explanation": "The flagged sink is `cache_dir = Path(user_cache_dir(\"langflow\"))` in the `copy_db` CLI command. Every component of the resulting paths is a compile-time constant: `user_cache_dir(\"langflow\")` returns a fixed per-user cache directory from platformdirs (no request/CLI/env-derived user string is passed), and the appended segments are the literals \"langflow.db\" and \"langflow-pre.db\". The destination is `Path(__file__).parent`, also a constant. There is no user-controlled input, no concatenation of external data, and no attacker-influenced segment that could introduce `..` traversal; the scanner itself reports tainted_data=False and 0 call-graph hops. The unrelated Terraform ingress document provides no evidence about this Python code path. Therefore the CWE-22 report is a false positive."
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 2017,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.93,
+  "explanation": "The flagged sink is `destination_folder = Path(__file__).parent` at line 2017, which is a compile-time constant derived from the module's own location, not from any request or user-controlled input. The source paths are `Path(user_cache_dir(\"langflow\")) / \"langflow.db\"` and `... / \"langflow-pre.db\"` (lines 2012-2014), where the only variable component is the fixed application name string \"langflow\" and the fixed file names; `platformdirs.user_cache_dir` returns a per-user cache directory chosen by the OS, not by an external actor. The `copy_db` command takes no CLI arguments (line 1998: `def copy_db() -> None`), so there is no parameter that could carry traversal sequences. The `shutil.copy` calls at lines 2019 and 2024 therefore operate on fully constant paths, and no user-controlled string reaches any path construction. The scanner itself reports tainted data = False and 0 call-graph points, consistent with a false positive. The unrelated Terraform ingress document provided has no bearing on this Python code path."
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 2018,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.95,
+  "explanation": "The flagged sink is `db_path.exists()` at src/backend/base/langflow/__main__.py:2018. Reconstructing the value: `cache_dir = Path(user_cache_dir(\"langflow\"))` (line 2012) derives from the platformdirs library using a hard-coded application name, and `db_path = cache_dir / \"langflow.db\"` (line 2013) appends a fixed literal filename. There is no request parameter, CLI argument, environment variable, or any other attacker-controllable input flowing into either component; the function `copy_db()` takes no parameters at all (line 1998). The resulting path is a constant, fully-determined location under the OS user cache directory, so no traversal outside an allowed directory is possible. The subsequent `shutil.copy(db_path, destination_folder)` (line 2019) also uses the constant source and a destination derived from `Path(__file__).parent` (line 2017), which is likewise not user-controlled. The scanner itself reports 0 taint calls and tainted_data=False, consistent with this analysis. The provided Terraform public-ingress document is unrelated to this Python path-handling code and offers no supporting evidence."
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 2019,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.93,
+  "explanation": "The sink at line 2019 is shutil.copy(db_path, destination_folder), and both arguments are fully constant within the function. db_path is built as Path(user_cache_dir(\"langflow\")) / \"langflow.db\" (lines 2012-2013) — a fixed application name plus a hard-coded filename, with no concatenation of any request/CLI/user-supplied value. destination_folder is Path(__file__).parent (line 2017), a compile-time constant relative to the source file. The only branch condition is db_path.exists() (line 2018), which merely gates whether the copy runs; it does not influence the path content. The same holds for the second copy at line 2024 with the hard-coded \"langflow-pre.db\". There is no user-controlled component, no traversal sequence, and no attacker-influenced input anywhere in the function signature (copy_db takes no parameters). The finding metadata itself reports 0 taint calls and tainted_data=False. The attached Terraform public-ingress document is unrelated to this Python file-operation finding and provides no evidence of path traversal. Therefore CWE-22 is not applicable here."
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 2023,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.93,
+  "explanation": "The flagged sink is `pre_db_path.exists()` at src/backend/base/langflow/__main__.py:2023. Reconstructing the value: `cache_dir = Path(user_cache_dir(\"langflow\"))` (line 2012) derives from the platformdirs library, which returns a fixed per-user OS cache directory; it is then joined with the hard-coded literal \"langflow-pre.db\" (line 2014). No CLI argument, request parameter, environment variable, or other attacker-controllable value flows into either component of the path — the `copy_db()` command takes no parameters at all (line 1998). The subsequent `shutil.copy(pre_db_path, destination_folder)` also uses a fixed destination derived from `Path(__file__).parent`. There is no user-controlled path component, no traversal sequence possible, and the scanner itself reports tainted_data=False with a -1.00 taint score. This is a benign existence check on a constant filename inside a fixed cache directory, not CWE-22."
+ },
+ {
+  "file": "src/backend/base/langflow/__main__.py",
+  "line": 2024,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.93,
+  "explanation": "The sink at line 2024 is shutil.copy(pre_db_path, destination_folder). Reconstructing the actual values: cache_dir = Path(user_cache_dir(\"langflow\")) is a fixed platform cache directory derived from a hard-coded application name; pre_db_path = cache_dir / \"langflow-pre.db\" appends a hard-coded literal filename with no user input, no request/CLI parameter, and no reassignment between lines 2012-2024. destination_folder = Path(__file__).parent is likewise a compile-time constant (the directory of the source file). The only dynamic element is the existence check `if pre_db_path.exists():`, which merely gates whether the copy runs and does not influence the path. There is no user-controlled component in either the source or destination path, so no traversal outside an allowed directory is possible. The rule's own metadata also reports tainted_data=False and 0 taint points, consistent with this analysis. The unrelated Terraform ingress document provides no evidence for this Python finding."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/files_router.py",
+  "line": 91,
+  "type": "PATH_TRAVERSAL",
+  "severity": "HIGH",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.9,
+  "explanation": "The flagged sink at line 91 is `Path(relative_path).name`, which only extracts the final path component (basename) and never opens or reads a file. The result is further filtered to printable characters excluding quotes and CR/LF, then interpolated into a Content-Disposition header. No filesystem access occurs at this point, so CWE-22 (path traversal to access files outside an allowed directory) does not apply. The actual file access happens elsewhere (the sandboxed read path), and the basename extraction here is a sanitization step, not a traversal sink. The provided doc reference concerns dev auth bypass, which is unrelated to this finding."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/files_router.py",
+  "line": 151,
+  "type": "PATH_TRAVERSAL",
+  "severity": "HIGH",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.55,
+  "explanation": "The sink at files_router.py:151 is `resolved.exists()` / `resolved.is_dir()`, a stat-style operation on a Path derived from the user-supplied `path` query parameter (files_router.py:95-100). The evidence provided does not include the body of the handler that computes `resolved`, nor the implementations of `_validate_root` / `_validate_path` that the surrounding comment (lines 139-149) claims raise PermissionError on sandbox boundary violations. Without those, I cannot determine whether `resolved` is confined to the allowed root (e.g., resolved against a fixed root and compared with component-boundary checks such as `Path.is_relative_to` / `relative_to`), whether the user path is joined naively (allowing `..` or absolute-path escape), or whether the validation runs before line 151 on the executed branch. The only 'sanitizer' reference supplied is line 141, which is a code comment, not executable sanitization, so it cannot be treated as a real boundary check. The call-path entries shown (api/v1/files.py, api/v2/files.py) are unrelated storage-service helpers and do not establish the taint flow into this handler. The other call-path fragments also do not demonstrate an escape. Because the supporting function bodies are missing and the branch/validation logic is undetermined, I cannot confirm a traversal nor clearly refute it, so I abstain rather than guess."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/files_router.py",
+  "line": 157,
+  "type": "PATH_TRAVERSAL",
+  "severity": "HIGH",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.55,
+  "explanation": "The reported sink is `resolved.exists()` at files_router.py:157, which is only a stat/existence probe inside a logger.warning call, executed after the guard at line 151 that raises HTTP 404. To decide CWE-22 I would need the code that derives `resolved` from the user-controlled `path` query parameter (roughly lines 100-145), i.e. whether it is joined against a fixed base directory and then validated with a component-boundary containment check (e.g. `resolved.relative_to(base)` / `is_relative_to`) or only a naive string prefix check. That body is not present in the supplied evidence: the slice starts at line 145 inside an exception handler, and the visible `try/except` at 145-149 only shows a 404 fallback without revealing the resolution logic. The supplied call_path entries point to unrelated modules (api/v1/files.py, api/v2/files.py storage helpers) that do not touch this router, and the attached document is about Terraform ingress rules, so neither corroborates a taint path. The finding also reports 0 calls, indicating weak/absent call-graph support. Because the containment logic is neither proven present nor proven absent, I cannot conclude true_positive, and I lack concrete evidence to refute it as false_positive."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/files_router.py",
+  "line": 158,
+  "type": "PATH_TRAVERSAL",
+  "severity": "HIGH",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.55,
+  "explanation": "The flagged sink is `resolved.is_dir()` at files_router.py:158, reached only inside the `if not resolved.exists() or resolved.is_dir():` branch that immediately raises HTTP 404 (line 160); no file content is opened or returned at that point. However, the decisive question for CWE-22 is whether `resolved` is confined to an allowed root, and the evidence provided does not include the code that builds `resolved` from the user-controlled `path` query parameter (roughly lines 100-145 of the same handler). That region is where any containment check (resolve + relative_to against a per-user base directory, rejection of absolute paths/`..`, symlink handling) would live, and it is absent. The preceding fragment at lines 146-149 only shows a logging/404 error path with an `exc`, which hints at a guarded resolution but does not prove the guard exists or that it is correct. The supplied call_path entries (api/v1/files.py `_get_file_with_legacy_fallback`/`_get_flow_file` and api/v2/files.py zip export) are in different modules and operate on `storage_service.get_file(flow_id=..., file_name=...)` with `Path(file.path).name`; they are not demonstrably part of the taint flow into this handler, so they neither confirm nor refute the finding. Because the branch/containment logic cannot be reconstructed from the given evidence, I cannot conclude either that traversal reaches a file operation or that it is properly blocked."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/files_router.py",
+  "line": 193,
+  "type": "XSS",
+  "severity": "HIGH",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.82,
+  "explanation": "The flagged sink is a Starlette Response whose content type is hard-coded, not attacker-influenced: the download branch sets media_type=\"application/octet-stream\" with Content-Disposition: attachment, and the non-download branch sets media_type=\"text/plain; charset=utf-8\". Neither can be rendered as HTML by a browser, so user-controlled file bytes (body_bytes) cannot execute script — the core XSS precondition (response served as HTML/HTML-like content type) is absent. The only other user-influenced element is the filename interpolated into the Content-Disposition header, and it passes through _safe_filename_for_disposition, which at line 92 filters out non-printable characters and explicitly excludes '\"', '\\r' and '\\n', so neither header-value breakout nor CRLF/response splitting is possible. The remaining taint (path/body_bytes) is file content served as an opaque download, which is a data-exposure/authorization concern at most, not CWE-79. The supplied call-path frames (storage_service.get_file lookups) contain no HTML rendering or template sink, and the attached doc about debug/test header bypass is unrelated to this rule. Therefore there is clear evidence to refute the XSS classification."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/files_router.py",
+  "line": 198,
+  "type": "XSS",
+  "severity": "HIGH",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.82,
+  "explanation": "The flagged sink at files_router.py:198 returns a Starlette Response with an explicit, non-renderable content type: media_type=\"text/plain; charset=utf-8\". Browsers do not execute script in a text/plain response, so reflected/stored content from the file body cannot be interpreted as HTML — the core XSS precondition (attacker-controlled markup rendered in an HTML context) is absent. The body is opaque file bytes read from the storage service (files.py:63-85, v2/files.py:864-872), not user input echoed into a page template. The sibling download branch (lines 191-196) is also hardened: the filename is passed through _safe_filename_for_disposition, which at line 92 keeps only printable characters and strips '\"', '\\r' and '\\n', preventing Content-Disposition header injection / response splitting. The path parameter is additionally constrained by Query(min_length=1, max_length=_MAX_PATH_LENGTH) and the endpoint requires an authenticated CurrentActiveUser. The only residual concern would be MIME sniffing on very old browsers, which is a hardening note (X-Content-Type-Options: nosniff), not a demonstrable CWE-79 vulnerability. The provided doc reference concerns debug/test header bypasses, which is unrelated to this finding and does not support it."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/router.py",
+  "line": 150,
+  "type": "XSS",
+  "severity": "HIGH",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.82,
+  "explanation": "The flagged 'sink' at src/backend/base/langflow/agentic/api/router.py:150 is not an HTTP response or HTML rendering point. It is a plain `return _AssistantContext(...)` inside the internal helper `_resolve_assistant_context` (defined at router.py:69-73), constructing a Python dataclass (fields declared at router.py:65-67: provider, model_name, api_key_name, session_id, global_vars, max_retries). The call paths shown (router.py:203, 352, 387 and assistant_runner.py:236) only consume this object to select a provider/model and to drive an assistant/flow run; none of them write the tainted value into an HTML document, template, or response body without escaping. There is no evidence of a browser-facing rendering sink, so the CWE-79 (XSS) classification is unsupported — the taint merely flows from a request model into an internal configuration object. Additionally, the only supplied reference (agentgg:misconfiguration/test-header-bypass) concerns debug/test header security bypasses, which is a different vulnerability class and provides no evidence for XSS here. The message itself notes '0 lời gọi' (0 calls) for the return value, further indicating no concrete tainted-to-response path was demonstrated."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/router.py",
+  "line": 215,
+  "type": "XSS",
+  "severity": "HIGH",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.72,
+  "explanation": "The flagged sink is the return value of a FastAPI JSON endpoint, not an HTML response. The handler `execute_named_flow` is declared with an explicit `-> dict` return annotation (router.py:190) and returns the result of `execute_flow_file(...)`, which FastAPI serializes as `application/json`. There is no template rendering, no `HTMLResponse`, no `text/html` content type, and no string concatenation into markup anywhere in the shown code — so there is no browser-executable sink for CWE-79. The 'tainted' data (`request.input_value`, `request.component_id`, `request.field_name`, `flow_name`) is only passed as structured arguments into flow execution and into `global_vars`, never echoed into a document context. Additionally, the route is protected by `_ASSISTANT_EXECUTION_DEPENDENCIES` and requires an authenticated `CurrentActiveUser`, further reducing exploitability. The supplied documentation (agentgg:misconfiguration/test-header-bypass) concerns debug/test header security bypasses and is unrelated to this finding; no `x-test*`/`x-debug*`/`x-bypass*` header is read in the code slice, so it provides no support for the XSS claim. The rule message itself is generic ('return value of handler; 0 calls') and shows no concrete HTML sink, indicating a heuristic false positive."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/router.py",
+  "line": 327,
+  "type": "XSS",
+  "severity": "HIGH",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The sink is a FastAPI route handler (GET /check-config, declared `-> dict`) that returns a plain Python dict, which FastAPI serializes to a JSON response body with Content-Type application/json. JSON responses are not parsed as HTML by browsers, so there is no script-execution context; reflected/stored XSS requires the tainted value to be rendered into an HTML document (or a text/html response), which is not the case here. Additionally, the returned values are not attacker-controlled request data: `enabled`, `configured_providers`, `providers`, `default_provider`, and `default_model` are derived from server-side assistant/provider configuration (provider names and default model strings), and the handler takes no request parameters other than the authenticated user and DB session. The endpoint is also behind authentication dependencies. The supplied reference document concerns debug/test header security bypasses, which is unrelated to CWE-79 and provides no evidence supporting an XSS sink. Therefore the taint report is a generic 'handler return value' heuristic with no real HTML sink."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/router.py",
+  "line": 360,
+  "type": "XSS",
+  "severity": "HIGH",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The flagged sink is a FastAPI JSON API endpoint (`@router.post(\"/assist\")`) whose return value is a `dict` produced by `execute_flow_with_validation(...)`. FastAPI serializes this to JSON (Content-Type: application/json), so there is no HTML/template rendering and no browser-executed context for the tainted data. The tainted input `request.input_value` is only passed as a flow input parameter for backend execution, not reflected into a web page. The endpoint is also gated by authentication/authorization dependencies (`_ASSISTANT_EXECUTION_DEPENDENCIES`, `CurrentActiveUser`, `_validate_flow_access`), so it is not an unauthenticated reflection point. The supplied documentation reference concerns test/debug header security bypasses, which is unrelated to this code path and provides no evidence of XSS. No CWE-79 sink exists here."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/router.py",
+  "line": 417,
+  "type": "XSS",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.82,
+  "explanation": "The flagged sink is the `return StreamingResponse(...)` at router.py:417, which is not an HTML-rendering sink. Evidence: (1) the response is explicitly declared with `media_type=\"text/event-stream\"` (lines 419-423) — an SSE event stream is not parsed/rendered as HTML by a browser, so script execution via reflected markup is not achievable through this response body; (2) the scanner's own metadata states '0 calls; taint point score 0.00; tainted data = False', i.e. no user-controlled data was proven to reach the sink — the streamed payload comes from `execute_flow_with_validation_streaming(...)` over a server-side flow file (`LANGFLOW_ASSISTANT_FLOW`), not from a directly echoed request field; (3) the endpoint is not unauthenticated: it is bound by `_ASSISTANT_EXECUTION_DEPENDENCIES` and requires `current_user: CurrentActiveUser` plus `_validate_flow_access(request.flow_id, current_user.id, session)` (lines 373-381), so the content is returned only to the authenticated owner of the flow, further weakening any reflected-XSS scenario. The headers set are only Cache-Control/Connection with no Content-Type override to text/html. No evidence of unescaped user input being written into an HTML document exists in the provided code, so the CWE-79 classification is not supported."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/router.py",
+  "line": 499,
+  "type": "XSS",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.82,
+  "explanation": "The flagged sink is the return of a StreamingResponse at router.py:499-503, which is not an HTML document sink. The response is explicitly declared with media_type=\"text/event-stream\" (SSE), a non-renderable content type that browsers do not parse as an HTML document, so injected markup cannot be executed as script in a browser context. The streamed payloads are JSON-serialized event dicts (line 483: f\"data: {json.dumps(event)}\\n\\n\") and formatter-produced events, not raw HTML templates. The endpoint is also authenticated (dependencies=_ASSISTANT_EXECUTION_DEPENDENCIES, current_user: CurrentActiveUser) and flow access is validated (line 445-446), further limiting exposure. The scanner's own metadata confirms there is no evidence of a vulnerability: '0 calls', 'sink score 0.00', and 'tainted data = False' — i.e., no user-controlled data was traced into the response. The provided documentation reference concerns Terraform public ingress rules and is unrelated to CWE-79, so it offers no supporting evidence. There is no basis in the code for a cross-site scripting finding here."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/api/sessions_router.py",
+  "line": 70,
+  "type": "XSS",
+  "severity": "HIGH",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.88,
+  "explanation": "The flagged sink is a FastAPI route handler that returns a plain Python dict ({\"status\": \"ok\", \"components_cleared\": <int>, \"session_id\": <str|null>}). FastAPI/Starlette serializes dict return values to JSON with Content-Type: application/json, not text/html, so the echoed session_id query parameter cannot be interpreted as script by a browser; there is no HTML template, no HTMLResponse, and no text/html content type in the shown code. The only tainted value reflected is session_id, which is also constrained by Query(max_length=128) and is used solely as a key for clearing conversation history, never written into a document context. The taint trace ends at a JSON API response with 0 downstream calls, which is a typical false positive for a generic 'return value from request handler' XSS rule. The supplied documentation concerns test/debug header security bypasses and is unrelated to CWE-79, so it provides no support for this finding."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/helpers/assistant_workspace.py",
+  "line": 34,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.93,
+  "explanation": "The flagged sink at src/backend/base/langflow/agentic/helpers/assistant_workspace.py:34 is a module-level constant assignment: DEFAULT_BASE_SUBPATH = Path(\".langflow\") / \"fs_tool\" / \"fs_sandbox\". Every component of the path is a hardcoded string literal; there is no environment variable read, request parameter, function argument, or other attacker-influenced value flowing into it. The scanner itself reports 0 calls, taint score 0.00, and tainted_data=False, and the line performs no file open/read/write operation at all — it only constructs a relative Path object (the surrounding docstring notes the directory is created idempotently elsewhere, and the actual base directory can be overridden via the LANGFLOW_FS_TOOL_BASE_DIR env var, which is operator-controlled configuration, not user input). With no user-controlled data reaching a filesystem access operation on the executed path, CWE-22 path traversal is not substantiated."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/helpers/assistant_workspace.py",
+  "line": 64,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The flagged sink at assistant_workspace.py:64 constructs a Path from `raw = os.environ.get(BASE_DIR_ENV, \"\").strip()`, i.e. a server-side environment variable set by the deployer, not by an end user. There is no request/API/user-controlled input in the shown code or call path; the scanner itself reports tainted_data=False and 0 taint points. The value is only resolved and used as a sandbox root directory (mkdir) that is later injected as a configuration value in flow_preparation.py, with no user-supplied path segment concatenated into a file open. Environment-based configuration is a trusted source for CWE-22, so there is no evidence of a path traversal vulnerability."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/helpers/validation.py",
+  "line": 350,
+  "type": "CODE_INJECTION",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The flagged sink is `compile(ast.Module(...), \"<string>\", \"exec\")` at validation.py:350. `compile()` only performs syntax checking / bytecode generation and returns a code object; it does not run the code. Execution would require a subsequent `exec()`/`eval()` on that code object, and no such call exists anywhere in `validate_component_code` (lines 327-405): the function only parses the AST, inspects input/output names, checks reserved names, and verifies return statements, then returns a `ValidationResult`. The docstring explicitly documents the security intent: 'This function MUST NOT execute the code via exec() or eval(). All validation is performed via AST parsing and compile() checks.' The scanner itself reports 0 calls, taint score 0.00, and tainted_data=False, i.e. no user-controlled data reaches an actual execution primitive. The callers (assistant_service.py:416 and :1550) only consume the boolean/validation result and additionally run a separate security scan (`scan_code_security`) on the generated code. Therefore there is no code-injection sink here; the finding is a rule-level false positive on the `compile` keyword."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/assistant_service.py",
+  "line": 678,
+  "type": "CWE-532",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-semgrep",
+  "status": "needs-review",
+  "confidence": 0.92,
+  "explanation": "The Semgrep rule fired on the literal log format string because it contains the word 'tokens', but the string is a plain structured log template, not a credential. Inspecting the call at lines 678-686, the interpolated arguments are: `phase` (a literal phase label such as 'intent' or 'main', per the call sites at lines 758 and 1170), `user_id`, `session_id`, and three integer token *counts* produced by `int(tokens.get('input_tokens'|'output_tokens'|'total_tokens', 0) or 0)`. These are LLM usage/cost metrics, not API keys, passwords, or session credentials. The surrounding code (`_accumulate`, lines 664-673) only sums numeric usage counters into `total_usage`, confirming the data class is telemetry. No secret value, env-var fallback, or credential material appears in the logged payload, so CWE-532 (write to log of sensitive information) does not apply. The only arguably identifying values are user_id/session_id, which are opaque identifiers and not credentials, and the provided reference doc concerns hardcoded env-var fallbacks, which is a different pattern not present here."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/flow_preparation.py",
+  "line": 247,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.93,
+  "explanation": "The flagged sink at flow_preparation.py:247 is not a filesystem access at all. `absolute_path = str(Path(lfx.__file__).parent / \"components\")` merely constructs a string path from the installed `lfx` package's own `__file__` attribute (a trusted, install-time constant) joined with the literal \"components\". No user-controlled input participates: the only tainted-looking input, `flow_data`, is never used to build this path. The rest of the function only walks `flow_data[\"data\"][\"nodes\"]` and, for nodes whose type is \"Directory\" and whose template `path.value` exactly equals the constant `LFX_COMPONENTS_PATH_SENTINEL`, overwrites that value with the derived absolute path — i.e., it replaces a hardcoded relative sentinel with a fixed trusted path, which reduces rather than introduces traversal risk. There is no open/read/write/stat call, no directory-escape check to bypass, and the scanner itself reports 0 taint propagation points and tainted_data=False. The rule fired purely on the presence of the `pathlib.Path` constructor, which is a false positive for CWE-22."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/flow_preparation.py",
+  "line": 310,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.78,
+  "explanation": "The flagged sink (flow_path.read_text at line 310) is only a fallback inside _load_flow_template, and the path value is the function parameter flow_path: Path passed in by the internal caller load_and_prepare_flow. The evidence shows no user-controlled source: no request handler, no query/body/form parameter, no path concatenation or normalization, and no attacker-influenced filename. The scanner itself reports tainted_data=False and 0 call-path hops, and the only call site shown (line 330) simply forwards its own flow_path parameter. There is no evidence of any traversal-relevant transformation (no join with user input, no '..' handling, no external input reaching the Path). Without a demonstrated untrusted source reaching the file operation, the CWE-22 claim is unsupported and the finding is a false positive."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/flow_preparation.py",
+  "line": 314,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.45,
+  "explanation": "The sink is flow_path.read_text() inside _load_flow_template, where flow_path is a Path parameter. The provided evidence only shows the helper function and its immediate caller load_and_prepare_flow, which also receives flow_path as a parameter. No evidence shows where flow_path originates (e.g., an HTTP request parameter, a config constant, or a hardcoded template path), nor any validation/normalization applied to it. The finding metadata itself reports tainted_data=False and 0 call traces, so there is no demonstrated user-controlled source reaching the sink. Without the upstream caller chain or the definition of allowed template directories, I can neither confirm a path traversal nor clearly refute it, so I abstain."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/flow_run.py",
+  "line": 263,
+  "type": "CWE-532",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-semgrep",
+  "status": "suppressed",
+  "confidence": 0.95,
+  "explanation": "The flagged logger call at src/backend/base/langflow/agentic/services/flow_run.py:263-268 logs only a static format string plus three non-sensitive values: flow_id (an identifier), the elapsed duration in seconds, and a total token count. There is no hardcoded secret, API key, password, token, or credential literal anywhere in the call, and no user-supplied secret-bearing variable is interpolated. The rule matched purely on the presence of a logger.warning call with a string literal, which is a generic audit pattern, not evidence of credential disclosure. CWE-532 (write to log of sensitive information) is not substantiated by the code slice."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/flow_run.py",
+  "line": 290,
+  "type": "CWE-532",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-semgrep",
+  "status": "suppressed",
+  "confidence": 0.95,
+  "explanation": "The flagged string is a logging format template, not a credential. At lines 290-295 the logger.info call passes the literal 'assistant.run_flow.completed flow_id=%s duration_s=%s total_tokens=%s' as the message pattern with %s placeholders, and the interpolated arguments are flow_id (an identifier), metrics['duration_seconds'] (a wall-clock float from perf_counter()), and metrics['total_tokens'] (a token count from extract_graph_token_usage). None of these are secrets, keys, tokens-as-credentials, passwords, or PII; the rule appears to have matched on the word 'tokens' in the message text. There is no hardcoded secret literal anywhere in the call, and no sensitive data flows into the log statement, so CWE-532 (write to log of sensitive information) does not apply."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/flow_static_validation.py",
+  "line": 87,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.93,
+  "explanation": "The path used at line 87 is derived solely from `tmp.name`, where `tmp` is created by `tempfile.NamedTemporaryFile(mode=\"w\", suffix=\".json\", delete=False, encoding=\"utf-8\")` at lines 84-86. No `dir`, `prefix`, or `suffix` value comes from the caller; the filename is generated by the OS in the system temp directory with a random component. The only attacker-influenced data (`flow`) is serialized with `json.dumps` and written into the file body (line 89), never into the path. The subsequent uses — `validate_flow_file(tmp_path, ...)` and `tmp_path.unlink(missing_ok=True)` — therefore operate on a fixed, non-user-controlled location, so there is no traversal component (no `..`, no separator, no concatenation of external input). The rule's own metadata also reports tainted_data=False and 0 taint points, consistent with this analysis. The provided Terraform ingress document is unrelated to this Python code and offers no evidence of a path traversal."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/flow_static_validation.py",
+  "line": 100,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.93,
+  "explanation": "The sink `tmp_path.unlink(missing_ok=True)` at line 100 operates on `tmp_path`, which is assigned at line 87 as `Path(tmp.name)` where `tmp` is created at lines 84-86 by `tempfile.NamedTemporaryFile(mode=\"w\", suffix=\".json\", delete=False, encoding=\"utf-8\")`. The path is therefore generated by the Python tempfile module inside the system temp directory with only a fixed `.json` suffix; no part of it derives from the `flow` dict or any other user-controlled input. The only attacker-influenced data is `serialized = json.dumps(flow)` (line 80), which is written as file *content* via `tmp.write(serialized)` (line 89), never used to build the path. There is no string concatenation, join, basename extraction, or index into a user-supplied value that could introduce `..` or an absolute path. The `finally` block also runs unconditionally but only deletes the same self-created temp file, which is the intended cleanup. The rule's own metadata confirms 0 taint calls and tainted_data=False. No CWE-22 path traversal is possible here."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/flow_types.py",
+  "line": 12,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "suppressed",
+  "confidence": 0.95,
+  "explanation": "The flagged sink is the module-level constant `FLOWS_BASE_PATH = Path(__file__).parent.parent / \"flows\"` at src/backend/base/langflow/agentic/services/flow_types.py:12. Reconstructing the value: `__file__` is the interpreter-resolved location of this source file itself (not attacker input), `.parent.parent` walks two directories up from that fixed location, and the only appended component is the literal string \"flows\". There is no request parameter, environment variable, config value, or any other untrusted source in the expression, and no user-controlled segment is concatenated into the path. The scanner's own metadata corroborates this: 0 calls at the sink point, trace score 0.00, and tainted_data=False. Additionally, this line only constructs a Path object; no file open/read/write occurs here, and the constant is a fixed base directory rather than a resolved user-supplied path, so no traversal outside an allowed directory can be introduced at this point. The attached documentation concerns Terraform public ingress rules and is unrelated to this Python path-handling finding, so it provides no supporting evidence. Clear grounds to reject: the path is fully constant-derived."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/helpers/flow_loader.py",
+  "line": 53,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.86,
+  "explanation": "The flagged sink at flow_loader.py:53 is only the construction of `Path(resolved)`; it performs no filesystem access itself, and the value it wraps is the output of the containment check immediately above it. Reconstructing the executed branch: line 49 computes `base_resolved = os.path.realpath(str(FLOWS_BASE_PATH))` and line 50 computes `resolved = os.path.realpath(str(flow_path))` (realpath collapses `..`, symlinks and absolute components, so the comparison is done on the canonical form). Line 51 then rejects the value unless `resolved == base_resolved` or `resolved.startswith(base_resolved + os.sep)`; because the prefix compared includes the trailing `os.sep`, a sibling directory such as `<base>_evil` cannot pass the check, so this is a true component-boundary containment test rather than a naive string prefix match. On failure the function raises HTTPException 400 and never reaches line 53, so no escape path can return a value. Upstream, resolve_flow_path additionally rejects any filename containing `..` or `\\` at lines 72-73 before any `_safe_resolved_path` call, and every call site (lines 76, 82, 90, 94, 99) joins the name onto `FLOWS_BASE_PATH` and passes the result through `_safe_resolved_path` before use; the returned path is the already-validated canonical path, not the raw user input. The scanner metadata itself reports 0 calls, route score 0.00 and tainted data = False, consistent with the sanitiser being recognised. The supplied Terraform public-ingress document is unrelated to this Python path-handling code and provides no supporting evidence. Therefore there is no exploitable CWE-22 condition here."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/helpers/flow_loader.py",
+  "line": 77,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.6,
+  "explanation": "The sink at line 77 (flow_path.exists()) is reached only after the denylist guard at lines 72-73, which rejects any flow_filename containing '..' or '\\\\', and after every candidate path is passed through _safe_resolved_path(FLOWS_BASE_PATH / ...). Two decisive facts are missing from the evidence. First, the body of _safe_resolved_path is not provided, so I cannot verify whether it performs component-boundary containment against FLOWS_BASE_PATH (safe) or merely calls .resolve() (unsafe). This matters because the guard is only a denylist: it does not block an absolute path, and in Python Path('/base') / '/etc/passwd.json' evaluates to '/etc/passwd.json', which would escape the base directory if _safe_resolved_path does not re-check containment. Second, no evidence shows that flow_filename is attacker-controlled: the call paths shown (flow_executor.py:123 and :220) are internal callers, and the finding's own metadata reports 0 taint calls, taint point -1.00 and tainted data = False, i.e. no source was identified. Because the sanitizing helper's body is absent and the taint source is unproven, I cannot confirm a traversal nor cleanly refute it, so I abstain rather than guess."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/helpers/flow_loader.py",
+  "line": 83,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.55,
+  "explanation": "The sink at line 83 (flow_path.exists) is reached only when flow_filename ends with '.py', and the value comes from FLOWS_BASE_PATH / flow_filename wrapped in _safe_resolved_path. Two pieces of evidence are missing to decide. First, the body of _safe_resolved_path is not provided, so I cannot verify whether it enforces a component-boundary containment check against FLOWS_BASE_PATH (a plain string-prefix check would allow sibling-directory escapes) or whether it rejects absolute inputs. This matters because the guard at line 72 is only a denylist for '..' and '\\\\'; it does not block an absolute flow_filename (e.g. '/etc/passwd'), which pathlib would let override FLOWS_BASE_PATH entirely, nor other separators/encodings. Second, the supplied call path (flow_executor.py:123 and :220) only shows resolve_flow_path being called with a parameter named flow_filename; there is no evidence tying that parameter to an untrusted request source, and the tool itself reports taintable=False with 0 calls. Since the sanitizer implementation is unknown and the source of flow_filename is unproven, I can neither substantiate a traversal nor clearly refute it, so I abstain rather than guess."
+ },
+ {
+  "file": "src/backend/base/langflow/agentic/services/helpers/flow_loader.py",
+  "line": 91,
+  "type": "PATH_TRAVERSAL",
+  "severity": "MEDIUM",
+  "engine": "aegis-v3-trace",
+  "status": "needs-review",
+  "confidence": 0.62,
+  "explanation": "The sink at line 91 is `py_path.exists()` where `py_path = _safe_resolved_path(FLOWS_BASE_PATH / f\"{base_name}.py\")`. Two decisive pieces of evidence are missing. (1) The body of `_safe_resolved_path` is not provided; it is the only construct that could enforce containment under FLOWS_BASE_PATH (e.g., resolve + relative_to check). Without it I cannot confirm whether the path is confined to the allowed directory. (2) The only visible guard is the denylist at line 72 rejecting \"..\" and \"\\\\\". That denylist does not block absolute paths: in pathlib, `FLOWS_BASE_PATH / \"/etc/passwd\"` yields `/etc/passwd`, so a value like `/etc/passwd` (or a symlink/absolute component) would still reach the sink unless `_safe_resolved_path` rejects it. Since a denylist matching only those two patterns cannot be treated as general sanitization, I cannot declare a clear false positive. (3) There is also no evidence in the provided slices that `flow_filename` is attacker-controlled: the call sites (flow_executor.py:123 and :220) merely forward a parameter, and the scanner itself reports tainted_data=False with 0 calls and sink score -1.00. Because the helper body and the taint source are both undetermined, the correct outcome is abstain rather than guessing."
+ }
+]

@@ -1,0 +1,37 @@
+{
+ "target": "langflow-ai/langflow @ 28adacade959d86f06041b86154a5cdefc86b3f1 (2026-12-17)",
+ "scope": "src/backend/base/langflow + src/lfx (2717 Python files, tests excluded from triage)",
+ "scan_id": "langflow_core_1797762585_85043d",
+ "strategy": "S1 (evidence-grounded single-LLM triage), AI budget 80",
+ "model": "Qwen/Qwen3.8-27B-FP8",
+ "started": "2026-12-20 17:29:45",
+ "finished": "2026-12-20 17:34:54",
+ "health": "complete",
+ "candidates": 3431,
+ "by_engine": {
+  "aegis-v3-semgrep": 1009,
+  "aegis-v3-trace": 2421,
+  "aegis-v3-polyglot-iac": 1
+ },
+ "status": {
+  "needs-review": 3415,
+  "suppressed": 16
+ },
+ "triaged": 80,
+ "triaged_status": {
+  "needs-review": 64,
+  "suppressed": 16
+ },
+ "triaged_types": {
+  "SQL_INJECTION": 28,
+  "CWE-287": 2,
+  "COMMAND_INJECTION": 3,
+  "LDAP_INJECTION": 1,
+  "CWE-706": 2,
+  "CODE_INJECTION": 3,
+  "PATH_TRAVERSAL": 28,
+  "SSRF": 1,
+  "XSS": 9,
+  "CWE-532": 3
+ }
+}

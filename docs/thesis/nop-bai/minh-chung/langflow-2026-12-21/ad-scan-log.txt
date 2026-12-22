@@ -1,0 +1,70 @@
+Scan queued.
+Target: langflow-core (2723 source files). Detected: python (2717), iac (6). Triage: Evidence-Grounded AI (S1, parallel x6).
+Running Semgrep AST & taint analysis (2 rule pack(s): python (2717), iac (6))...
+Running complementary Polyglot Secrets & IaC scanner...
+Detection finished: 3431 candidate(s) (1 polyglot-iac, 1009 semgrep, 2421 trace) (excluded 1712 unit-test candidate(s) for speed).
+Call graph: 2717 files, 27019 resolved calls, 115635 unresolved. Route candidates: 4294 (maximum 4 calls).
+  CWE-22: 1062
+  unknown: 908
+  CWE-79: 668
+  CWE-89: 488
+  CWE-94: 171
+  CWE-706: 41
+Constant-argument check: 445 candidate(s) dismissed with proof (every value reaching the sink is a literal defined in the code).
+Tiers: 528 traced route(s), 946 other vulnerability candidate(s), 1512 hotspot(s) (sink matched, no source traced).
+Prioritizing top 80 candidate(s) for AI triage (traced routes first); 2906 lower-priority candidate(s) queued for manual review.
+Building evidence packs for 80 candidate(s)...
+Evidence packs ready: 80.
+AI Triage: verifying exploitability with real code citations.
+Route verifier: 40 traced route(s) reviewed by an independent critic agent that reads the call chain and tries to disprove each one.
+[1/80] CWE-22 src/backend/base/langflow/agentic/api/files_router.py:151 -> dismissed
+[2/80] CWE-22 src/backend/base/langflow/agentic/api/files_router.py:157 -> needs review
+[3/80] CWE-22 src/backend/base/langflow/agentic/api/files_router.py:91 -> needs review
+[4/80] CWE-22 src/backend/base/langflow/agentic/api/files_router.py:158 -> dismissed
+[5/80] CWE-79 src/backend/base/langflow/agentic/api/files_router.py:198 -> needs review
+[6/80] CWE-79 src/backend/base/langflow/agentic/api/files_router.py:193 -> needs review
+[7/80] CWE-79 src/backend/base/langflow/agentic/api/router.py:150 -> needs review
+[8/80] CWE-79 src/backend/base/langflow/agentic/api/router.py:215 -> dismissed
+[9/80] CWE-79 src/backend/base/langflow/agentic/api/router.py:360 -> dismissed
+[10/80] CWE-79 src/backend/base/langflow/agentic/api/sessions_router.py:70 -> needs review
+[11/80] CWE-79 src/backend/base/langflow/agentic/api/router.py:327 -> needs review
+[12/80] CWE-79 src/backend/base/langflow/api/log_router.py:72 -> needs review
+[13/80] CWE-79 src/backend/base/langflow/api/log_router.py:109 -> needs review
+[14/80] CWE-79 src/backend/base/langflow/api/v1/a2a.py:191 -> dismissed
+[15/80] CWE-79 src/backend/base/langflow/api/v1/a2a.py:209 -> dismissed
+[16/80] CWE-22 src/backend/base/langflow/api/utils/kb_helpers.py:466 -> dismissed
+[17/80] CWE-79 src/backend/base/langflow/api/v1/a2a.py:994 -> needs review
+[18/80] CWE-79 src/backend/base/langflow/api/v1/a2a.py:1040 -> dismissed
+[19/80] CWE-79 src/backend/base/langflow/api/v1/a2a.py:1076 -> needs review
+[20/80] CWE-79 src/backend/base/langflow/api/v1/agentic_mcp.py:111 -> dismissed
+[21/80] CWE-79 src/backend/base/langflow/api/v1/api_key.py:48 -> needs review
+[22/80] CWE-79 src/backend/base/langflow/api/v1/api_key.py:51 -> needs review
+[23/80] CWE-79 src/backend/base/langflow/api/v1/api_key.py:53 -> needs review
+[24/80] CWE-79 src/backend/base/langflow/api/v1/api_key.py:35 -> needs review
+[25/80] CWE-79 src/backend/base/langflow/api/v1/api_key.py:113 -> needs review
+[26/80] CWE-79 src/backend/base/langflow/api/v1/audit_reads.py:144 -> needs review
+[27/80] CWE-79 src/backend/base/langflow/api/v1/audit_reads.py:218 -> dismissed
+[28/80] CWE-79 src/backend/base/langflow/api/v1/audits.py:368 -> needs review
+[29/80] CWE-79 src/backend/base/langflow/api/v1/audits.py:158 -> needs review
+[30/80] CWE-79 src/backend/base/langflow/api/v1/audits.py:444 -> dismissed
+[31/80] CWE-79 src/backend/base/langflow/api/v1/authz_capabilities.py:71 -> needs review
+[32/80] CWE-79 src/backend/base/langflow/api/v1/authz_me.py:182 -> needs review
+[33/80] CWE-79 src/backend/base/langflow/api/v1/authz_audit.py:189 -> needs review
+[34/80] CWE-79 src/backend/base/langflow/api/v1/authz_me.py:214 -> needs review
+[35/80] CWE-79 src/backend/base/langflow/api/v1/authz_role_assignments.py:216 -> needs review
+[36/80] CWE-79 src/backend/base/langflow/api/v1/authz_role_assignments.py:427 -> needs review
+[37/80] CWE-79 src/backend/base/langflow/api/v1/authz_roles.py:190 -> needs review
+[38/80] CWE-79 src/backend/base/langflow/api/v1/authz_roles.py:343 -> needs review
+[39/80] CWE-79 src/backend/base/langflow/api/v1/authz_role_assignments.py:533 -> needs review
+[40/80] CWE-79 src/backend/base/langflow/api/v1/authz_roles.py:202 -> dismissed
+[45/80] CWE-79 src/backend/base/langflow/api/v1/authz_shares.py:590 -> needs review
+[50/80] CWE-79 src/backend/base/langflow/api/v1/authz_teams.py:355 -> needs review
+[55/80] CWE-79 src/backend/base/langflow/api/v1/catalog_policy.py:323 -> needs review
+[60/80] CWE-79 src/backend/base/langflow/api/v1/chat.py:1338 -> dismissed
+[65/80] CWE-79 src/backend/base/langflow/api/v1/connections.py:331 -> needs review
+[70/80] CWE-79 src/backend/base/langflow/api/v1/connections.py:499 -> dismissed
+[75/80] CWE-79 src/backend/base/langflow/api/v1/connections.py:853 -> dismissed
+[80/80] CWE-79 src/backend/base/langflow/api/v1/data_subjects.py:171 -> dismissed
+Triage finished: 2958 kept, 473 dismissed.
+2906 lower-priority finding(s) exceeded the AI budget and were kept for manual review
+Done: 3431 finding(s), 2958 kept, 473 dismissed. Reports written (SARIF, Markdown, JSON).

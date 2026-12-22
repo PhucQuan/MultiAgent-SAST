@@ -2,7 +2,7 @@
 
 Static application security testing for Python and Java that uses a language model to triage findings, and only lets it dismiss a finding when it can cite the code that proves it safe.
 
-Aegis runs Semgrep rules and its own source-to-sink route analysis, packs the relevant code for each candidate into an evidence pack, and asks the model for a verdict. A false-positive verdict without a grounded citation is turned into "needs review" instead of being dropped. The same core powers a CLI, a CI gate, a web dashboard and an autonomous multi-agent audit mode.
+Aegis runs Semgrep and Bandit in parallel plus its own source-to-sink route analysis, packs the relevant code for each candidate into an evidence pack, and asks the model for a verdict. A false-positive verdict without a grounded citation is turned into "needs review" instead of being dropped. The same core powers a CLI, a CI gate, a web dashboard and an autonomous multi-agent audit mode.
 
 Developed as an undergraduate thesis project at HCMC University of Technology and Education (HCMUTE), 2026.
 
@@ -30,19 +30,27 @@ flowchart LR
     SG --> M[Merge and deduplicate]
     TR --> M
     PS --> M
-    M --> EV[Evidence pack per candidate]
-    EV --> Q{Needs data-flow reasoning?}
-    Q -- no --> R[Deterministic rule<br/>weak hash, cipher, random, cookie flags]
-    Q -- yes --> LLM[Model triage]
-    LLM --> P[Policy: FP verdict kept only<br/>with grounded citations]
-    R --> OUT[JSON, Markdown, SARIF, dashboard]
-    P --> OUT
+    M --> C[Constant-argument check<br/>no model, proof = definition lines]
+    C -- dismissed --> OUT
+    C --> T{Tier}
+    T -- source traced --> RV[Route verifier agent<br/>reads the call chain, tries to disprove]
+    T -- vulnerability --> LLM[Model triage]
+    T -- sink only --> H[Hotspot<br/>LOW, separate tab]
+    RV --> P[Policy: FP kept only<br/>with grounded citations]
+    LLM --> P
+    P --> POC[Optional PoC witness<br/>canary payload in a sandbox]
+    POC --> OUT[JSON, Markdown, SARIF, dashboard]
+    H --> OUT
 ```
 
-1. **Candidate detection.** Semgrep rule packs per language, plus route proposals from a tree-sitter call graph (cross-file for Python, method with callees for Java), plus a polyglot scanner for hard-coded secrets and infrastructure files.
-2. **Evidence packs.** Each candidate carries the source, sink and the code along the route, with file and line references.
-3. **Grounded triage.** The model returns TP, FP or ABSTAIN with citations. The policy layer checks every citation against the evidence pack. An FP verdict with missing or invalid citations, low confidence, or (in product mode) High/Critical severity becomes ABSTAIN, so the finding stays visible.
-4. **Budget.** At most `AEGIS_MAX_AI_FINDINGS` candidates (default 80) go to the model per scan; the rest are kept as "needs review" and the scan is marked partial.
+1. **Candidate detection.** Semgrep rule packs per language and, for Python, Bandit as a second engine running in parallel; plus route proposals from a tree-sitter call graph (cross-file for Python, method with callees for Java), plus a polyglot scanner for hard-coded secrets and infrastructure files. Findings from every engine are de-duplicated by (file, line, CWE) and go through the same triage and verification.
+2. **Constant-argument check.** Before any model call, a sink whose arguments are all literals or module/class constants (including the receiver for path and file sinks) is dismissed. The proof is the definition lines, so the reviewer can check it in seconds. Bound SQL parameters are recognised.
+3. **Tiers.** A finding is a *vulnerability* when a source-to-sink route was traced, or when the weakness needs no source (weak hash, hard-coded secret). A pattern that only matched a sink is a *hotspot*: shown as LOW in its own tab and not counted as actionable.
+4. **Evidence packs.** Each candidate carries the source, sink, the functions on the route, the callees of the sink line (two levels) and the definitions of names used on it, with file and line references.
+5. **Grounded triage.** Traced routes go to a verifier agent with code-reading tools whose prompt is to *disprove* the finding; it may only say TP when it can name the source line, the sink line and the missing guard. Other candidates go to single-call triage. The policy layer checks every citation against the evidence pack. An FP verdict with missing or invalid citations, low confidence, or (in product mode) High/Critical severity becomes ABSTAIN, so the finding stays visible.
+6. **Execution-audited dismissals (opt-in, Python).** A false-positive verdict that relies on a guard is checked by running the code: the function is called with payload variants for the CWE (e.g. `....//`, absolute paths, `&&`, decimal IPs) and, if one still reaches the sink with its dangerous part intact, the dismissal is overturned with the run as evidence. Benchmark: [benchmarks/dismissal_audit](benchmarks/dismissal_audit).
+7. **PoC witness (opt-in, Python).** `AEGIS_POC=docker` calls the entry function of each traced route with a canary payload inside a container with no network, a read-only file system and 512 MB of memory. Audit hooks and recording mocks watch the sink. A payload that reaches the sink with its metacharacters intact marks the finding confirmed with the run as evidence; any other outcome leaves the verdict alone, because a miss in a mocked run does not prove the code safe. `AEGIS_POC=local` is a light mode for your own code only.
+8. **Budget and coverage.** The first `AEGIS_MAX_AI_FINDINGS` candidates (default 80, traced routes first) get per-finding triage or the verifier agent. Every remaining candidate is still read by the model in batches (`AEGIS_BATCH_SIZE`, default 8 per call), each with its own code context and the same citation check. Only candidates beyond `AEGIS_MAX_BATCH_FINDINGS` stay "needs review" unread, and the scan says so.
 
 The autonomous mode adds a planner agent that decides the next step from a typed knowledge graph (recon, graph build, hybrid scan, pattern hunt, dependency check, explorer, investigators) and stops when its objectives are covered. Each step is visible as a process graph in the dashboard:
 
@@ -87,7 +95,7 @@ To reproduce, see [docs/HUONG-DAN-CHAM-BENCHMARK.md](docs/HUONG-DAN-CHAM-BENCHMA
 
 ## Quick start
 
-Requirements: Python 3.10+, Semgrep (installed with the Python requirements), Node.js 20+ for the dashboard. A model server is optional; without one Aegis runs as a static scanner.
+Requirements: Python 3.10+, Semgrep and Bandit (installed with the Python requirements), Node.js 20+ for the dashboard. A model server is optional; without one Aegis runs as a static scanner.
 
 ```bash
 git clone https://github.com/PhucQuan/MultiAgent-SAST.git
@@ -151,13 +159,19 @@ Settings are read from the environment or from `.env.local` (ignored by Git).
 | `AEGIS_MAX_ZIP_MB` / `AEGIS_MAX_UNPACKED_MB` / `AEGIS_MAX_FILES` | Upload limits | 1024 / 4096 / 200000 |
 | `AEGIS_DATABASE_URL` | SQLAlchemy URL (PostgreSQL in Docker) | SQLite |
 | `AEGIS_ALLOWED_ORIGINS` | CORS origins for the API | localhost:3000, 3100 |
+| `AEGIS_SEMGREP_JOBS` / `AEGIS_SEMGREP_MAX_MEMORY` | Semgrep workers and per-file memory cap in MB (0 = no cap) | 2 / 1500 |
+| `AEGIS_MAX_ROUTE_VERIFIER` | Traced routes reviewed by the verifier agent per scan | 40 |
+| `AEGIS_POC` | PoC witness: `off`, `docker`, or `local` (light mode, local folders only) | off |
+| `AEGIS_MAX_DISMISSAL_AUDIT` | Dismissed findings re-checked by execution per scan (needs `AEGIS_POC`) | 30 |
+| `AEGIS_MAX_BATCH_FINDINGS` / `AEGIS_BATCH_SIZE` | Candidates past the per-finding budget reviewed in batches / per call | 4000 / 8 |
+| `AEGIS_POC_IMAGE` / `AEGIS_MAX_POC` | Sandbox image (build with [docker/poc.Dockerfile](docker/poc.Dockerfile)) / routes run per scan | python:3.12-slim / 15 |
 | `AEGIS_WEBHOOK_SECRET` | HMAC secret for Git webhooks | none (see limitations) |
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `aegis/detect/` | Semgrep and polyglot detectors |
+| `aegis/detect/` | Semgrep, Bandit (Python) and polyglot detectors; CodeQL backend for the opt-in Hunt agent |
 | `aegis/trace/` | Route analysis for Python and Java |
 | `aegis/evidence/`, `aegis/triage/` | Evidence packs, model triage and the citation policy |
 | `aegis/autonomous/` | Planner, knowledge graph, explorer and investigator agents |
@@ -188,7 +202,8 @@ cd apps/findings-dashboard && npx tsc --noEmit && npx eslint src
 - Route analysis is cross-file only for Python. Java analysis follows a method and its direct callees, and false positives remain high for SQL injection and path traversal.
 - OWASP Benchmark is generated code with repetitive structure. Results on real CVEs are much lower, so benchmark scores should not be read as real-world accuracy.
 - Model verdicts are not fully deterministic. Every run records the model name and a prompt fingerprint.
-- Large repositories are limited by the AI budget. Candidates over the budget are reported as "needs review", not triaged.
+- The PoC witness covers Python entry functions only. It calls the function directly, not over HTTP, so it shows that input reaches the sink, not that an unauthenticated request can. Without the project's dependencies in the sandbox image, third-party code is mocked and some routes end as inconclusive.
+- Large repositories cost model calls: every candidate is reviewed, but past the per-finding budget several share one call, so those verdicts get less context than the first `AEGIS_MAX_AI_FINDINGS`.
 
 ## Documentation
 

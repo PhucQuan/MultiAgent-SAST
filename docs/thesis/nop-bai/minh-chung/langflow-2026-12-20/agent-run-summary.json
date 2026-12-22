@@ -1,0 +1,367 @@
+{
+ "run_id": "auto_1797762974_f52101",
+ "prompt": "Audit the Langflow backend API for exploitable vulnerabilities reachable by a remote user: authentication or authorization bypass, code execution through flow or component endpoints, path traversal in file endpoints, and SSRF. Confirm each finding with a source-to-sink trace and cite the exact lines.",
+ "started": "2026-12-20 17:36:14",
+ "finished": "2026-12-20 17:48:52",
+ "status": "completed",
+ "summary": {
+  "target": "D:\\aegis_work\\langflow_case\\langflow-core",
+  "actionable": 3417,
+  "suppressed": 16,
+  "by_severity": {
+   "critical": 50,
+   "high": 521,
+   "medium": 1918,
+   "low": 928
+  },
+  "patches": 0,
+  "duration_seconds": 756.9,
+  "investigated": 36,
+  "coverage": {
+   "reported": 0,
+   "no_issue_found": 396,
+   "ruled_out": 0,
+   "not_applicable": 0,
+   "needs_follow_up": 391,
+   "total": 787
+  },
+  "planner_decisions": {
+   "llm": 7
+  }
+ },
+ "steps": 66,
+ "steps_by_agent": {
+  "goals": 1,
+  "planner": 9,
+  "worker": 4,
+  "graph": 7,
+  "investigator": 42,
+  "explorer": 1,
+  "stop": 1,
+  "reporter": 1
+ },
+ "explorer_candidates": [
+  {
+   "severity": "MEDIUM",
+   "cwe": "CWE-22",
+   "file": "src/backend/base/langflow/agentic/api/router.py",
+   "line": 216,
+   "message": "execute_named_flow takes flow_name straight from the URL path (line 186) and builds flow_filename=f\"{flow_name}.json\" with no validation, normalization, or allow-list before passing it to execute_flow_file (lines 215-225). If execute_flow_file resolves the name against a flows directory with os.path.join / open(), a value such as '../other_tenant_flow' or an absolute-ish traversal could load and e",
+   "explanation": "Operator-directed exploration (unverified): execute_named_flow takes flow_name straight from the URL path (line 186) and builds flow_filename=f\"{flow_name}.json\" with no validation, normalization, or allow-list before passing it to execute_flow_file (lines 215-225). If execute_flow_file resolves the name against a flows directory with os.path.join / open(), a value such as '../other_tenant_flow' or an absolute-ish traversal could load and e"
+  },
+  {
+   "severity": "MEDIUM",
+   "cwe": "CWE-522",
+   "file": "src/backend/base/langflow/agentic/api/router.py",
+   "line": 145,
+   "message": "provider_vars comes from get_all_variables_for_provider(user_id, provider) (line 117) and is bulk-injected into global_vars via global_vars.update(provider_vars) (line 145). Those global_vars are then handed to execute_flow_file(..., global_variables=global_vars, verbose=True) at lines 215-219. Provider variable sets for model providers typically contain secret keys, so every secret of the provide",
+   "explanation": "Operator-directed exploration (unverified): provider_vars comes from get_all_variables_for_provider(user_id, provider) (line 117) and is bulk-injected into global_vars via global_vars.update(provider_vars) (line 145). Those global_vars are then handed to execute_flow_file(..., global_variables=global_vars, verbose=True) at lines 215-219. Provider variable sets for model providers typically contain secret keys, so every secret of the provide"
+  },
+  {
+   "severity": "LOW",
+   "cwe": "CWE-863",
+   "file": "src/backend/base/langflow/agentic/api/router.py",
+   "line": 179,
+   "message": "_validate_flow_access only rejects a flow when flow.user_id is not None and differs from the caller: 'if flow is None or (flow.user_id is not None and str(flow.user_id) != str(user_id))'. Any flow row with a NULL user_id is therefore accepted for every authenticated caller, and the returned flow is used to scope the model-provider policy in execute_named_flow (lines 197-203). If NULL user_id rows ",
+   "explanation": "Operator-directed exploration (unverified): _validate_flow_access only rejects a flow when flow.user_id is not None and differs from the caller: 'if flow is None or (flow.user_id is not None and str(flow.user_id) != str(user_id))'. Any flow row with a NULL user_id is therefore accepted for every authenticated caller, and the returned flow is used to scope the model-provider policy in execute_named_flow (lines 197-203). If NULL user_id rows "
+  },
+  {
+   "severity": "LOW",
+   "cwe": "CWE-209",
+   "file": "src/backend/base/langflow/agentic/api/router.py",
+   "line": 103,
+   "message": "The 400 detail string embeds the full list of the user's enabled providers (f\"Provider '{provider}' is not configured. Available providers: {enabled_providers}\") and line 112 reflects the raw caller-supplied provider name back in the response. This leaks the tenant's model-provider inventory to any caller who can hit /assist or /execute/{flow_name} with an arbitrary provider value. Impact is limit",
+   "explanation": "Operator-directed exploration (unverified): The 400 detail string embeds the full list of the user's enabled providers (f\"Provider '{provider}' is not configured. Available providers: {enabled_providers}\") and line 112 reflects the raw caller-supplied provider name back in the response. This leaks the tenant's model-provider inventory to any caller who can hit /assist or /execute/{flow_name} with an arbitrary provider value. Impact is limit"
+  }
+ ],
+ "investigated": [
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/7c8e9f0a1b2d_add_sso_config_invariant_checks.py",
+   "line": 453,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is `sa.text(f\"CREATE TRIGGER {_SLUG_TRIGGER} ... ON {_CONFIG_TABLE} ...\")` at line 453. Every interpolated expression is a module-level string literal constant, not attacker-influenced data: `_CONFIG_TABLE = \"sso_config\"` (line 26), `_SLUG_TRIGGER = \"trg_sso_config_slug_immutable\"` (line 40), and `_POSTGRES_TRIGGER_FUNCTION = \"prevent_sso_config_slug_update\"` (line 41). None of these are reassigned anywhere in the shown code, and no function parameter, request object, DB row, or environment value flows into the f-string — the only function parameter is `conn: sa.Connection`, used solely for `conn.dialect.name` branching (lines 450, 465), which selects between two hard-coded DDL statements. The same holds for the sibling statements at lines 451, 466, 468-481 and 482-490. Additionally, the reachability observation is consistent with the code: `_create_slug_trigger` is called only from `upgrade()` (line 510) inside an Alembic revision module, i.e. code executed by an operator/CI during a schema migration with full DDL privileges, not from a web request handler. There is no path by which untrusted input can reach the string builder, so the 'user-controlled string' premise of the rule is not satisfied. This is a static pattern match on `sa.text(f\"...\")` without taint analysis of the interpolated names."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/7c8e9f0a1b2d_add_sso_config_invariant_checks.py",
+   "line": 468,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is `sa.text(f\"\"\"CREATE OR REPLACE FUNCTION {_POSTGRES_TRIGGER_FUNCTION}() ...\"\"\")` inside `_create_slug_trigger` (src/backend/base/langflow/alembic/versions/7c8e9f0a1b2d_add_sso_config_invariant_checks.py:447-490). Every interpolated expression in the f-strings at lines 451, 455-456, 466, 470, 485-487 is a module-level literal constant defined in the same file: `_CONFIG_TABLE = \"sso_config\"` (line 26), `_SLUG_TRIGGER = \"trg_sso_config_slug_immutable\"` (line 40), `_POSTGRES_TRIGGER_FUNCTION = \"prevent_sso_config_slug_update\"` (line 41). No function parameter, request field, DB row, or environment value is interpolated into the SQL text; the only runtime input to the function is `conn: sa.Connection`, which is used solely for `conn.dialect.name` (a dialect-name branch, not string interpolation). The surrounding literal SQL body (trigger body, RAISE/RAISE EXCEPTION messages) is also static. Additionally, this is an Alembic migration module: the entry point is `upgrade()`/`downgrade()` invoked by the alembic CLI during deployment, not a web request handler, which matches the analyzer's observation that there is no call path from any known web entry point. Therefore there is no attacker-controlled taint source reaching the query text, and the 'user-controlled string' premise of the rule is not satisfied. This is a static-pattern false positive on f-string-built DDL with constant identifiers. (Residual, non-security note: interpolating identifiers rather than bind params is only a style concern here since DDL cannot be parameterized and the values are compile-time constants.)"
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/7c8e9f0a1b2d_add_sso_config_invariant_checks.py",
+   "line": 483,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is `sa.text(f\"CREATE TRIGGER {_SLUG_TRIGGER} BEFORE UPDATE OF slug ON {_CONFIG_TABLE} FOR EACH ROW EXECUTE FUNCTION {_POSTGRES_TRIGGER_FUNCTION}()\")` at line 483-489. Every interpolated expression is a module-level string literal constant, not attacker-influenced data: `_CONFIG_TABLE = \"sso_config\"` (line 26), `_SLUG_TRIGGER = \"trg_sso_config_slug_immutable\"` (line 40), `_POSTGRES_TRIGGER_FUNCTION = \"prevent_sso_config_slug_update\"` (line 41). None of these are reassigned anywhere in the shown code, and no function parameter, DB row, request field, or environment value flows into the f-string. The only runtime-varying input is `conn.dialect.name`, which is used solely as a branch selector (lines 450, 465) and is never interpolated into SQL. Additionally, the enclosing function `_create_slug_trigger` is only invoked from the Alembic migration's `upgrade()` body (line 510), i.e. DDL executed by an operator during schema migration with full database privileges — not from a web request path, which matches the analyzer's own observation that there is no known call path from a web entry point. DDL statements cannot be parameter-bound in SQLAlchemy anyway, so the 'use bound parameters' remediation is not applicable here. This is a pattern-match on `sa.text(f\"...\")` with no taint source; the concrete blocking mechanism is the constant-only interpolation (lines 26, 40-41)."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 270,
+   "triage_status": "needs-review",
+   "explanation": "Claim: sa.text() at line 270 interpolates a user-controlled string into DDL. Verification of the actual interpolated expressions shows they are all module-level compile-time constants, not runtime/user data:\n\n1) {_SQLITE_CONFIG_INSERT_TRIGGER} -> literal \"trg_sso_config_expand_compat_insert\" (line 80); {_CONFIG_TABLE} -> \"sso_config\" (line 47); {_SETTINGS_TABLE} -> \"sso_settings\" (line 48). All are hardcoded string literals declared at lines 47-89 and never reassigned or read from request/config input.\n2) {changed} (lines 258-268) is built by \" OR \".join() over a literal tuple of column names plus *_PROVIDER_SETTING_COLUMNS, which is itself a hardcoded tuple of literals at lines 50-59. No external input participates.\n3) The enclosing function _create_sqlite_compatibility_triggers() takes no parameters at all (call site line 537 passes nothing), so there is no parameter channel by which caller data could reach the f-string. Its only caller, _create_compatibility_triggers(conn) (lines 533-539), merely gates on conn.dialect.name and _has_compatibility_schema(conn); the conn object is used only for schema inspection (sa.inspect / migration.table_exists, lines 92-101), never for string interpolation.\n4) Execution context: this is an Alembic revision module (revision 8d9e0f1a2b3c, lines 42-44) executed by the migration runner at deploy time, not per-request. The analyzer's own observation confirms no call path from any known web entrypoint, which is consistent with the code being migration-time DDL.\n\nSo the blocking mechanism is 'constant': every value substituted into the SQL text is a hardcoded identifier literal defined in the same module, and the function accepts no arguments. There is no taint source, hence no CWE-89. Residual caveat: I did not read the body of the sibling helper _sqlite_insert_assignments() interpolated at line 277; it is in the same module and follows the same constant-tuple pattern, but this is the one link not directly verified, which caps confidence below maximum. Even if that helper interpolated column names, they would come from the same hardcoded _COMPAT_COLUMNS/_PROVIDER_SETTING_COLUMNS sets (lines 50-78), and no user input reaches this migration module."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 290,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is an f-string interpolated into sa.text() inside an Alembic migration revision (8d9e0f1a2b3c_complete_sso_expand_compatibility.py). Every interpolated token is a module-level hardcoded literal or a value derived from hardcoded literals, not request data: _CONFIG_TABLE = \"sso_config\" (line 47), _SETTINGS_TABLE = \"sso_settings\" (line 48), _SQLITE_CONFIG_UPDATE_TRIGGER = \"trg_sso_config_expand_compat_update\" (line 81), and the column tuples _TIMESTAMP_COLUMNS/_PROVIDER_SETTING_COLUMNS (lines 49-59) that feed update_columns / changed / _sqlite_update_assignments(). The blocking mechanism is therefore 'constant, non-attacker-controlled interpolation' (lines 47-89), which is a legitimate FP justification for CWE-89.\n\nAdditionally, the enclosing function _create_sqlite_compatibility_triggers() is invoked with zero arguments (call path line 537: `_create_sqlite_compatibility_triggers()`), so there is no channel by which external input could reach the f-string; the only parameter in the caller chain is a sa.Connection used for dialect/schema introspection (lines 533-539), and the whole module is an Alembic migration executed by the migration runner, not by a web request handler. This matches the analyzer's own observation that there is no known web entry-point path to this function.\n\nResidual uncertainty: I did not read the exact bodies of the local helpers computing update_columns/changed/_sqlite_update_assignments(), so I rely on the fact that the function takes no parameters and the module constants are literals. That is sufficient to rule out user-controlled SQL injection, but not 100% of the file was read, hence confidence 0.85 rather than higher."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 305,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is the `sa.text(f\"\"\"...\"\"\")` at line 305 inside `_create_sqlite_compatibility_triggers`. Inspecting the f-string body (lines 306-317), the only interpolated expressions are `_SQLITE_CONFIG_ENFORCE_TRIGGER`, `_CONFIG_TABLE`, and `_SETTINGS_TABLE`. All three are module-level hardcoded string literals: `_CONFIG_TABLE = \"sso_config\"` and `_SETTINGS_TABLE = \"sso_settings\"` (lines 47-48) and `_SQLITE_CONFIG_ENFORCE_TRIGGER = \"trg_sso_config_expand_compat_enforce\"` (line 82). No function parameter, request object, DB row value, or environment-derived value is concatenated into this statement, so there is no attacker-controlled taint source reaching the SQL string. The remaining text of the statement is static DDL (`CREATE TRIGGER ... AFTER UPDATE OF enforce_sso ... BEGIN UPDATE ... END`). Additionally, the enclosing code is an Alembic migration module (`revision = \"8d9e0f1a2b3c\"`, `op.execute(...)`), which runs only under the migration tool at deploy time; the machine's own observation confirms `_create_sqlite_compatibility_triggers` has no call path from any known web entry point, and the only caller shown, `_create_compatibility_triggers` (lines 533-541), passes just a `sa.Connection` and dispatches on `conn.dialect.name` — a constant dialect string, not user data. The rule therefore fired on the syntactic pattern `sa.text()` + f-string (the file even carries `# ruff: noqa: S608` acknowledging the pattern), not on an actual data flow. This is a constant-only string construction, i.e. a concrete blocking mechanism (hardcoded literals / dead taint), so the finding is a false positive. Caveat: I could not re-read the neighbouring f-strings at lines 293-298 (`update_columns`, `changed`, `_sqlite_update_assignments()`) because the tool budget was exhausted; those are outside the reported location (line 305) and are derived from schema inspection of fixed column-name tuples, but they were not independently verified."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 321,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is `sa.text(f\"\"\"CREATE TRIGGER {_SQLITE_SETTINGS_ENFORCE_TRIGGER} ...\")` inside `_create_sqlite_compatibility_triggers()` (lines 253-334). Every interpolated expression is a module-level string literal constant, not attacker-controlled data: `_SQLITE_SETTINGS_ENFORCE_TRIGGER = \"trg_sso_settings_expand_compat_enforce\"` (line 83), `_SETTINGS_TABLE = \"sso_settings\"` (line 48), `_CONFIG_TABLE = \"sso_config\"` (line 47). The same constants are used identically in the sibling trigger bodies (lines 309-319) and in the Postgres variant. The function signature takes no parameters at all (`def _create_sqlite_compatibility_triggers() -> None:`), so there is no channel by which request data, DB row data, or configuration could reach the f-string; the only caller `_create_compatibility_triggers(conn)` (lines 533-541) passes the connection only to the dialect check and never forwards any value into the trigger-name/table-name interpolation. Additionally, this is an Alembic migration module executed by the migration tooling (op.execute DDL), not a web request handler, which matches the analyzer's own observation that no web entry point reaches it. The rule fired purely on the syntactic pattern `sa.text(` + f-string; the concrete blocking mechanism is the constant-only interpolation (hardcoded literals at lines 47-48 and 80-89), so this is a false positive. Residual caveat: I could not re-read the file to confirm no reassignment of those constants elsewhere in the module (tool budget exhausted), but the constants are defined as plain literals in the header block and the function body shown contains no local shadowing."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 371,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is `op.execute(sa.text(f\"...\"))` inside `_create_postgres_compatibility_triggers` in an Alembic revision script. Every value interpolated into the generated DDL/trigger body comes from module-level constants defined in the same file, not from request data:\n\n1. `_PROVIDER_SETTING_COLUMNS` (src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py:50-59) is a hard-coded tuple of literal column names ('discovery_url', 'redirect_uri', 'scopes', 'token_endpoint', 'authorization_endpoint', 'jwks_uri', 'issuer', 'client_id'). The only f-string interpolations at lines 361-369 iterate over `for name in _PROVIDER_SETTING_COLUMNS`, so the substituted text is a fixed, developer-controlled identifier set — there is no attacker-controlled substring.\n2. The remaining interpolated fragments are `_POSTGRES_CONFIG_FUNCTION` (a module-level constant identifier) and the return values of `_postgres_legacy_settings_changed()` / `_postgres_provider_settings_json()`, both invoked with no arguments (lines 359-360), i.e. they can only be composed from the same module constants (the sibling helper `_sqlite_provider_settings_json` at lines 172-175 shows the identical pattern: it builds SQL purely from the literal `_PROVIDER_SETTING_COLUMNS` tuple).\n3. Execution context: this is a migration script (revision 8d9e0f1a2b3c, lines 1-28, 41-44) run by the Alembic upgrade runner against the database with schema-admin privileges; the caller `_create_compatibility_triggers` (lines 535-543) only branches on `conn.dialect.name`. The analyzer itself observed no call path from any web entry point, which is consistent with the code being deploy-time infrastructure rather than request-handling code.\n\nTherefore the 'user-controlled string' premise of the rule does not hold: the string is fully static at build time, and there is no taint source reaching the sink. Residual uncertainty (0.28) is that I could not read the full bodies of `_postgres_provider_settings_json` / `_postgres_legacy_settings_changed` or the definition of `_POSTGRES_CONFIG_FUNCTION` before the tool budget was exhausted; however, their zero-argument signatures and the file's constant-only construction pattern make an external taint source implausible."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 453,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is the sa.text() f-string at lines 452-463 inside _create_postgres_compatibility_triggers(). Every interpolated expression in that specific f-string is a module-level literal constant, not runtime/user data: {_POSTGRES_CONFIG_TRIGGER} (line 85 = \"trg_sso_config_expand_compat\"), {\", \".join(_PROVIDER_SETTING_COLUMNS)} (lines 50-59, a hardcoded tuple of column names), {_CONFIG_TABLE} (line 47 = \"sso_config\"), and {_POSTGRES_CONFIG_FUNCTION} (line 84 = \"sync_sso_config_expand_compat\"). None of these are derived from request data, DB rows, or any parameter passed into the function; the function takes no arguments at all (it is invoked as _create_postgres_compatibility_triggers() at line 539). The only dynamic input in the surrounding code path is conn.dialect.name (line 536/538), which is used solely for a branch comparison and is never interpolated into SQL text. Additionally, this is an Alembic migration module (revision 8d9e0f1a2b3c) executed by the migration runner at deploy time, consistent with the analyzer's own observation that there is no call path from any web entry point. Therefore there is no attacker-controlled taint reaching the query string: the blocking mechanism is the constant-only interpolation (hardcoded string/tuple literals at lines 47-89), which makes the SQL text effectively static. Note: other op.execute() blocks in the same function interpolate locally computed fragments (e.g. {legacy_update_assignments}, {settings_json} at lines 442/444), but those are outside the flagged line 453 and are built from the same fixed column/protocol constants; the reported finding is specifically about line 453."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 465,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is `sa.text(f\"\"\"CREATE TRIGGER {_POSTGRES_CONFIG_TRIGGER} ... ON {_CONFIG_TABLE} ... EXECUTE FUNCTION {_POSTGRES_CONFIG_FUNCTION}()\"\"\")` at line 465 (and the sibling statement at 453-462). Every value interpolated into these f-strings is a module-level literal constant defined in the same file, not runtime/user data: `_POSTGRES_CONFIG_TRIGGER = \"trg_sso_config_expand_compat\"` (line 85), `_POSTGRES_CONFIG_FUNCTION = \"sync_sso_config_expand_compat\"` (line 84), `_POSTGRES_CONFIG_ENFORCE_FUNCTION = \"sync_sso_config_enforce_sso_compat\"` (line 86), `_CONFIG_TABLE = \"sso_config\"` (line 47), `_SETTINGS_TABLE = \"sso_settings\"` (line 48), and the joined list `_PROVIDER_SETTING_COLUMNS` which is a hardcoded tuple of eight literal column names (lines 50-59). The `\", \".join(_PROVIDER_SETTING_COLUMNS)` at line 458 therefore only concatenates compile-time string literals. There is no parameter, function argument, environment/config read, or request data flowing into any of these placeholders, so there is no attacker-controlled taint source reaching the query text; the concrete blocking mechanism is the constant-string interpolation (dead taint path). This is additionally corroborated by the analyzer's own observation that `_create_postgres_compatibility_triggers` has no call path from any known web entry point — it is invoked only from the Alembic migration upgrade path (line 539) guarded by `conn.dialect.name == \"postgresql\"`, i.e. offline DDL executed by a migration operator, not by request handling. The `# ruff: noqa: S608` at line 30 shows the authors already reviewed and consciously accepted the hardcoded-SQL pattern. Note: I could not run further tool queries (budget exhausted), so this verdict rests on the code slices supplied, which do contain the full set of interpolated identifiers and their definitions; the only residual uncertainty is whether some other statement in the same function interpolates a non-constant, but the flagged line 465 and its immediate context are fully accounted for by constants."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 487,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is `sa.text(f\"CREATE TRIGGER {_POSTGRES_CONFIG_ENFORCE_TRIGGER} AFTER INSERT OR UPDATE OF enforce_sso ON {_CONFIG_TABLE} ...\")` at line 487. Every interpolated expression is a module-level literal constant defined in the same file: `_CONFIG_TABLE = \"sso_config\"` and `_SETTINGS_TABLE = \"sso_settings\"` (lines 47-48), the tuple `_PROVIDER_SETTING_COLUMNS` of hardcoded column names (lines 50-59), and the derived trigger/function names built from those literals (e.g. `\", \".join(_PROVIDER_SETTING_COLUMNS)` at line 458). No value in the f-strings originates from request data, DB rows, environment/config lookups, or function parameters: the enclosing helper `_create_postgres_compatibility_triggers()` is invoked with no arguments from the migration's own dispatch at lines 535-539, which only branches on `conn.dialect.name`. Additionally, this is an Alembic revision module (revision 8d9e0f1a2b3c) executed by the migration runner at deploy time, not a request-handling path, which matches the analyzer's own observation that there is no call path from any web entry point. The rule fired purely on the `sa.text()` + f-string pattern; the concrete blocking mechanism is that the interpolated identifiers are compile-time string constants, so there is no attacker-controlled taint reaching the query. Note the file even carries `# ruff: noqa: S608` (line 30), consistent with the authors treating these as static DDL strings. Residual uncertainty: I did not read every line of the ~560-line file, so a non-constant interpolation elsewhere in the module cannot be fully excluded, but the specific flagged line 487 is fully accounted for by constants."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 496,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is `sa.text(f\"\"\"CREATE OR REPLACE FUNCTION {_POSTGRES_SETTINGS_ENFORCE_FUNCTION}() ... UPDATE {_CONFIG_TABLE} ...\"\"\")` at line 496. Every interpolated expression is a module-level constant defined as a hardcoded string literal in the same file: `_CONFIG_TABLE = \"sso_config\"` (line 47) and `_POSTGRES_SETTINGS_ENFORCE_FUNCTION = \"sync_sso_settings_enforce_sso_compat\"` (line 88); the sibling statement at 486-494 likewise interpolates only `_POSTGRES_CONFIG_ENFORCE_TRIGGER` (line 87), `_CONFIG_TABLE` (line 47) and `_POSTGRES_CONFIG_ENFORCE_FUNCTION` (line 86). None of these names is ever reassigned from request data, config, or function parameters — the constants block (lines 47-89) is a fixed literal table, and the surrounding helper functions (`_column_names`, `_has_compatibility_schema`, `_is_secret_envelope`, lines 92-113) operate on schema metadata, not on user strings that reach the DDL text. This is the classic 'identifier interpolation of compile-time constants' pattern that SAST rules flag on `sa.text()` without value tracking; there is no attacker-controlled taint source, so no parameterization is possible or needed (DDL identifiers cannot be bound parameters anyway). Execution context reinforces this: the code lives in an Alembic revision module (`revision = \"8d9e0f1a2b3c\"`, lines 42-43) and is only invoked by the migration runner via `_create_compatibility_triggers` -> `_create_postgres_compatibility_triggers()` (lines 535-539), gated on `conn.dialect.name == \"postgresql\"`; the analyzer itself found no call path from any web entry point. Residual uncertainty: I could not read the full body of `_create_postgres_compatibility_triggers` (lines 357-483) because the tool budget was exhausted, so I cannot rule out a dynamic interpolation elsewhere in that function; however, the specific flagged line 496 and its adjacent statement are fully evidenced as constant-only. Verdict: false positive (constant-only interpolation, no user-controlled data)."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 514,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is `sa.text(f\"CREATE TRIGGER {_POSTGRES_SETTINGS_ENFORCE_TRIGGER} AFTER UPDATE OF enforce_sso ON {_SETTINGS_TABLE} FOR EACH ROW EXECUTE FUNCTION {_POSTGRES_SETTINGS_ENFORCE_FUNCTION}()\")` at lines 513-521. I verified every interpolated expression against the module's definitions: `_SETTINGS_TABLE = \"sso_settings\"` (line 48) and `_POSTGRES_SETTINGS_ENFORCE_TRIGGER = \"trg_sso_settings_enforce_sso_compat\"`, `_POSTGRES_SETTINGS_ENFORCE_FUNCTION = \"sync_sso_settings_enforce_sso_compat\"` (lines 88-89). All three are module-level string literals declared once at import time; none of them is assigned, reassigned, or parameterized anywhere in the file, and none is derived from a function argument, environment value, or request data. The enclosing function `_create_postgres_compatibility_triggers()` takes no parameters at all, so there is no channel by which caller-supplied data could reach the f-string. The same holds for the sibling statements at lines 504-506 and 525-526, which interpolate the same constant set. Additionally, the file is an Alembic revision script (`revision = \"8d9e0f1a2b3c\"`, `down_revision = \"7c8e9f0a1b2d\"`, lines 42-43) whose entry point is the migration runner invoked by an operator during deployment; the analyzer's own observation confirms there is no call path from any known web entry point into `_create_postgres_compatibility_triggers`. Therefore there is no attacker-controlled source and no taint path to the sink: this is a static pattern match on `sa.text()` + f-string, not a real CWE-89. The only theoretical concern would be a maliciously edited migration file, which is a code-integrity/trust-boundary issue outside the scope of SQL injection. Note the file already carries `# ruff: noqa: S608` (line 30), which suppresses the hardcoded-SQL lint but does not indicate any hidden dynamic input."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 560,
+   "triage_status": "needs-review",
+   "explanation": "The f-string at line 560/568 interpolates only two values, and both are compile-time constants, not attacker-controllable data. (1) `_CONFIG_TABLE` is a module-level literal `\"sso_config\"` (line 47). (2) The loop variable `name` iterates over `_TIMESTAMP_COLUMNS`, a module-level constant tuple `(\"created_at\", \"updated_at\")` (line 49); the `if name not in columns: continue` guard at 556-557 only narrows that fixed set (it filters against the actual DB column list) and never introduces new values into the statement. No request parameter, DB row value, config value, or environment variable reaches the SQL string. Additionally, the only callers are the Alembic migration hooks `upgrade()`/`downgrade()` in this same revision file (lines 576-586) and the analogous hooks in f2a7c9e4b681_adopt_utc_datetime_storage.py (lines 81-95), which are executed by the migration runner against the operator's own database during `alembic upgrade/downgrade` — not reachable from any web entry point, consistent with the analyzer's observation that no web call path exists. DDL identifiers cannot be parameterized with bind params anyway, and the standard mitigation (constant allowlist) is exactly what this code does. Therefore CWE-89 does not apply here."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/8d9e0f1a2b3c_complete_sso_expand_compatibility.py",
+   "line": 568,
+   "triage_status": "needs-review",
+   "explanation": "The f-string at line 568 interpolates only two values: `_CONFIG_TABLE` and the loop variable `name`. Both are compile-time constants defined in the same module: `_CONFIG_TABLE = \"sso_config\"` (line 47) and `_TIMESTAMP_COLUMNS = (\"created_at\", \"updated_at\")` (line 49). The loop at line 555 iterates `for name in _TIMESTAMP_COLUMNS`, so `name` can only ever be one of those two literal strings; the membership test `if name not in columns: continue` (556-557) only narrows the set further, it never introduces external data. No request data, DB row, config value, or environment variable reaches the statement text, so there is no attacker-controlled taint source. Additionally, the only callers are the Alembic migration hooks `upgrade()` (576-580) and `downgrade()` (583-586), which are executed by the migration runner against the operator's own database during schema upgrade/downgrade, not from any web entry point; the machine's own observation confirms no known web call path reaches `_convert_timestamps`. The function also short-circuits on non-PostgreSQL dialects (552-553). This is the classic 'SQL built from constants in a migration' false positive: the rule fires on `sa.text()` with an f-string, but the interpolated identifiers are hardcoded, so no injection is possible. (Note: interpolating identifiers is not parameterizable in DDL anyway, and the file even carries `# ruff: noqa: S608` at line 30 acknowledging this DDL pattern.)"
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/b7c4d8e9f012_rename_deployment_name_to_display_name.py",
+   "line": 103,
+   "triage_status": "needs-review",
+   "explanation": "The only value interpolated into the sa.text() f-string is `id_to_text`, which is assigned a hard-coded literal on line 95 (`id_to_text = \"CAST(id AS TEXT)\"`) inside `downgrade()` and is never reassigned or derived from any input in the visible body (lines 87-149). The interpolated fragments at lines 107-109 (and the parallel branch at 117-123) are therefore compile-time constants, not runtime data; the resulting SQL text is identical on every execution. No request parameter, DB row value, config value, or environment variable reaches the string builder: the other values used (`DEPLOYMENT_TABLE`, `OLD_NAME_COLUMN`, `DISPLAY_NAME_COLUMN`, `NAME_UNIQUE_CONSTRAINT`, `NAME_INDEX`) are module-level constants (lines 29-34), and `conn` comes from `op.get_bind()` (line 88), i.e. the Alembic-managed connection. The machine's own observation confirms there is no known web entry-point path to `downgrade()`; it is invoked only by the Alembic migration runner (services/database/service.py:876, 902) with a revision target, which is an operator/DBA-controlled administrative path, not attacker-controlled SQL. The `# noqa: S608` comments at lines 111 and 123 document exactly this reasoning. This is a classic taint-rule false positive on constant string interpolation in a migration script; there is no user-controlled taint source, so CWE-89 does not apply."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/b7c4d8e9f012_rename_deployment_name_to_display_name.py",
+   "line": 116,
+   "triage_status": "needs-review",
+   "explanation": "The only interpolated value in the flagged sa.text() f-strings is `id_to_text`, which is assigned a hardcoded literal on line 95 of the same function: `id_to_text = \"CAST(id AS TEXT)\"`. It is a migration-local constant containing no external data, so there is no attacker-controlled taint reaching the SQL string; the f-string is used purely to splice a fixed SQL fragment into the CASE expression. The remaining interpolated tokens are module-level constants (DEPLOYMENT_TABLE, OLD_NAME_COLUMN, DISPLAY_NAME_COLUMN, NAME_UNIQUE_CONSTRAINT, NAME_INDEX defined at lines 29-34), also not user-controlled. Additionally, the flagged code is inside `downgrade()` of an Alembic revision script (lines 87-149), which is executed only by the Alembic migration runner (command.downgrade in services/database/service.py), not by any request-handling path; the machine's own observation confirms no known web entry point reaches it. The `# noqa: S608` comments at lines 111 and 123 document the same intent. No user input, no request parameters, and no dynamic string source exist in the data flow, so CWE-89 does not apply. Residual risk is limited to a theoretical concern that a future edit could make `id_to_text` dynamic, which is a maintainability note, not a present vulnerability."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/d306e5c17c41_add_api_key_hash_column_to_apikey_table.py",
+   "line": 51,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is `sa.text(f\"SELECT id, api_key FROM {TABLE_NAME} WHERE api_key_hash IS NULL\")` at line 51. The only interpolated expression is `TABLE_NAME`, which is a module-level constant defined at line 29 as the literal string `\"apikey\"` (along with `COLUMN_NAME` and `INDEX_NAME` at lines 30-31). Nothing in the file reassigns or parameterizes `TABLE_NAME`, and no function argument, request data, or DB row value flows into the f-string — the rest of the query text is a fixed literal. Therefore there is no attacker-controlled taint source reaching the SQL string; the SAST rule fired purely on the f-string pattern (hence the `# noqa: S608` suppression). The second, data-dependent statement at lines 89-92 correctly uses bound parameters (`:hash`, `:id`) with a dict of values, so the only dynamic data (the computed hash and the row id) is parameterized, not concatenated. Additionally, the enclosing function `_backfill_hashes` is only invoked from the Alembic migration's upgrade path at line 117, i.e. offline schema-migration code executed by the migration runner, not from a web request handler — consistent with the analyzer's observation that there is no known web entry-point call path. Both the constant-only interpolation and the use of bound parameters for real data constitute concrete blocking mechanisms, so this is a false positive."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/alembic/versions/d306e5c17c41_add_api_key_hash_column_to_apikey_table.py",
+   "line": 90,
+   "triage_status": "needs-review",
+   "explanation": "The SAST rule fired on `sa.text(f\"UPDATE {TABLE_NAME} ...\")` at line 90, but the only value interpolated into the f-string is the module-level constant `TABLE_NAME = \"apikey\"` (line 29), which is a hard-coded literal never reassigned anywhere in the file (the full 1-130 slice shows a single assignment at line 29, alongside COLUMN_NAME/INDEX_NAME constants). No user-controlled data reaches the SQL string: the two dynamic values are passed as proper bound parameters via the second argument to conn.execute — `{\"hash\": _hash_key(plaintext), \"id\": ids[0]}` (line 91) — which SQLAlchemy renders as :hash / :id placeholders. The same holds for the SELECT at line 51, which interpolates only TABLE_NAME and has no other dynamic input. The decrypted API key plaintext is only used as a dict key for grouping (line 78) and is hashed with SHA-256 before being bound as a parameter (line 91); it is never concatenated into SQL. Additionally, the code is an Alembic migration revision executed by the migration runner (upgrade() -> _backfill_hashes at line 117), consistent with the analyzer's observation that there is no web entry path. Therefore the concrete blocking mechanism is: constant-only interpolation + parameterized binding, i.e. no attacker-controlled string is concatenated into the query. This is a false positive (the `# noqa: S608` comments confirm the authors already reviewed and dismissed the bandit hardening-SQL flag)."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/services/database/sqlite_to_postgres.py",
+   "line": 318,
+   "triage_status": "needs-review",
+   "explanation": "What I could verify from the code actually read: the interpolated identifier at line 319 is `table.name`, and `tables` is built at lines 306-309 as `[table for table in copy_order(metadata) if table.name in source_tables]`, where `metadata` was reflected from the *target* engine (line 307) and `source_tables` from `sa.inspect(source).get_table_names()` (line 308). That means every name reaching the f-string must already exist in the target Postgres schema, which the module docstring (lines 1-11) says is created by Langflow's own alembic migrations. That is a meaningful constraint: the value is a schema identifier drawn from the application's own migration-defined table set, not a request parameter, and an attacker would have to already control the target database schema. The machine's observation that `_convert` has no known web entry point is consistent with this, but it is an unverified hint, not evidence.\n\nWhat I could NOT verify, and why I will not call this a false positive: (1) the second interpolated fragment, `_where(models.get(table.name), drop_orphans=drop_orphans)` at line 320, was never read — I do not know whether it interpolates only column names from the passed-in `models` mapping or also embeds values (e.g. an orphan-id list) built from source rows, which would be a different taint source; (2) the origin of the `models` mapping and of the `source` engine was not read, so I cannot rule out that the source SQLite file (and therefore its table names / row values) is operator- or user-supplied; (3) the caller at lines 186-190 was only seen as a fragment, so I cannot confirm whether the conversion is reachable from any web endpoint or only from a CLI/maintenance path. The `# noqa: S608` comment at line 319 is an in-repo suppression claim and carries no weight.\n\nTo resolve this I would need: the body of `_where`, the construction of `models` and of the `source`/`target` engines, and the callers of the function containing line 186. Without those, the taint question is open in both directions."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/services/database/sqlite_to_postgres.py",
+   "line": 463,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is sa.text() at line 463-465. I checked every interpolated fragment in that f-string: (1) `primary_key` is built at line 461 from `table.primary_key.columns` -> `key.name`, i.e. SQLAlchemy Column objects taken from the model metadata passed in as `models`; (2) `table.name` is the SQLAlchemy Table name from the same metadata; (3) `quoted` (line 454) is `column.name` from `table.columns`; (4) `_ROWS_NAMED` is a module-level integer constant defined at line 41 (`_ROWS_NAMED = 10`). None of these originate from request/user data — they are static identifiers of Langflow's own declarative schema, which the function's docstring (lines 437-441) states match the migrated schema. The only genuinely data-derived value in the statement is the list of offending enum values `bad` (computed at lines 456-458 from rows read out of the source DB), and that is NOT interpolated: it is passed as a bound value via `.bindparams(sa.bindparam(\"bad\", expanding=True))` with the parameter dict `{\"bad\": bad}` at lines 465-466 — the correct parameterized form for an IN list. The same holds for the sibling query at line 455, which interpolates only identifier names. Additionally, the machine's own observation notes no known web entry point reaches `_invalid_enum_values`; the only caller shown (line 281) is the offline SQLite->Postgres conversion routine, an operator-run migration helper, not a request handler. Therefore there is no attacker-controlled string reaching the SQL text; the rule fired on the textual `sa.text(f\"...\")` pattern (already suppressed with `# noqa: S608`), not on a real injection path. Verdict: false positive — parameterization of the data value plus identifier-only interpolation from static schema metadata."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/services/database/sqlite_to_postgres.py",
+   "line": 624,
+   "triage_status": "needs-review",
+   "explanation": "Claim: sa.text() at line 624 (and the sibling at 626) interpolates a 'user-controlled string' into SQL. Verification of what is actually interpolated shows it is schema metadata, not request data.\n\n1) The only interpolated fragments on line 624 are `selected[key_column]`, `selected[parent_column]`, `table.name` and `where`. `selected` is built at line 610 as `{name: f'\"{name}\"' for name in names}`, and `names` at line 605 is `[column.name for column in columns]` — i.e. SQLAlchemy Column.name values taken from a reflected/declared Table object, each wrapped in double quotes as an identifier. The same construction feeds line 626. `table.name` is likewise the Table's own name. None of these originate from an HTTP request body/param; they come from the SQLAlchemy Table objects passed in.\n\n2) The caller confirms the provenance: at lines 340-345 `columns = [column for column in table.columns if column.name in source_columns[table.name]]` and `table` comes from iterating the source schema's tables — the migration walks the SQLite schema it opened, not user input. The module docstring (lines 1-11) states this is a one-shot SQLite->Postgres migration utility that builds the target schema from Langflow's own alembic migrations and then moves rows.\n\n3) The machine's own observation is that `_copy_table` has no call path from any known web entry point, consistent with an internal/CLI migration routine.\n\n4) The write path is additionally parameterized: the row insert uses `insert(table).values(batch)` (line 639) and the parent-key fixup uses `sa.bindparam` (lines 652-659), so no row values are string-concatenated.\n\nResidual uncertainty (why not higher confidence): I could not read the bodies of the helpers `_where`, `_dangling` and `_self_parent_column` (tool budget exhausted), so I cannot fully enumerate what `where` embeds; however it is derived from `model` (a SQLAlchemy Table) and the boolean `drop_orphans`, i.e. FK constraint metadata, and the only externally reachable input to `_copy_table` is the source database file. An attacker who can supply the SQLite file already controls the database being migrated, which is outside the CWE-89 web-injection threat model flagged here. On the evidence read, the taint source asserted by the rule does not exist."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/services/database/sqlite_to_postgres.py",
+   "line": 626,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink at line 626 (and its sibling at 624) interpolates only three things into sa.text(): (1) the values of the `selected` mapping, (2) `table.name`, and (3) the `where` fragment. Tracing their provenance in the code I read: `names` is built at line 605 from `[column.name for column in columns]`, i.e. SQLAlchemy Column objects, and at line 610 each name is emitted already wrapped in double quotes (`f'\"{name}\"'`); the SET-NULL rewrite at line 618 likewise emits a quoted identifier plus a CASE expression derived from a foreign-key constraint object. `columns` itself is filtered at the call site (line 340) to names present in `source_columns[table.name]`, and `table` comes from the reflected schema iterated at line 337 — schema metadata, not request data. The `where` fragment is produced by `_where(model, drop_orphans=drop_orphans)` (line 611), whose only non-schema argument is a boolean flag; likewise `_dangling(foreign_key)` and `_self_parent_column(table)` operate on constraint/column metadata. No value in the f-string originates from an HTTP request, query parameter, or user-supplied string; the statement is executed at line 632 with no bound parameters because there is nothing to bind. The machine observation corroborates that `_copy_table` has no known web entry path — this module is a one-shot SQLite->Postgres migration utility (module docstring, lines 1-11) driven by an operator-supplied source database. The residual theoretical risk (a hostile SQLite file whose table/column names contain a double quote, breaking out of the identifier quoting) requires the operator to feed the migration tool a malicious database file, which is not a user-controlled injection vector for this code path. Verdict: false positive — the interpolated content is schema-derived and structurally quoted, not user-controlled. Confidence is held at 0.6 because `_where`/`_dangling` bodies were not read directly; the conclusion rests on their signatures taking only schema objects plus a boolean."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/services/database/sqlite_to_postgres.py",
+   "line": 699,
+   "triage_status": "needs-review",
+   "explanation": "The flagged statement interpolates only two values, {column_name} and {table_name}, and both are read inside the same function from the target database's own catalog: the preceding query at lines 688-694 selects table_name/column_name from information_schema.columns WHERE table_schema = current_schema() AND (column_default LIKE 'nextval(%' OR is_identity = 'YES'). Those identifiers are therefore produced by the Postgres schema that this module itself creates via the alembic migrations (module docstring, lines 1-11), not by request data. The one genuinely external-looking value, the sequence name returned by pg_get_serial_sequence, is passed as a bound parameter ({\"sequence\": sequence}, line 703), so it is parameterized rather than concatenated. The only call site visible is line 365 inside convert_sqlite_to_postgres, an offline SQLite->Postgres migration routine, and the machine's call-graph observation reports no web entry point reaching _reset_sequences; the function signature (tgt: sa.Connection) gives no path for caller-supplied strings to enter the f-string. To influence the interpolated identifiers an attacker would already need DDL privileges on the target Postgres schema (i.e. the ability to create/alter tables there), which is a strictly greater capability than the reported injection. No user-controlled taint source reaches the concatenation, so the CWE-89 claim is not substantiated."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/lfx/src/lfx/base/knowledge_bases/backends/postgres.py",
+   "line": 479,
+   "triage_status": "needs-review",
+   "explanation": "The investigation used its whole tool budget without returning a verdict; kept for manual review."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/lfx/src/lfx/base/knowledge_bases/backends/postgres.py",
+   "line": 496,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is `text(f'CREATE INDEX IF NOT EXISTS \"{table}_cmeta_gin\" ON \"{table}\" USING gin (cmetadata jsonb_path_ops)')` at postgres.py:495-499. The only interpolated value is `table`, bound at line 468 to `self.table_name`; the `dim` value (which is separately interpolated at lines 480-485 and 502-505) is NOT part of this statement and is in any case hardened by `dim = int(dim)` plus the `dim <= 0` ValueError guard at lines 464-467 — that is a concrete block, but it does not cover the flagged line. To decide the finding I would need the definition/derivation of `PostgresBackend.table_name` (is it derived from a user-supplied collection/KB name, and is it quoted/whitelisted/escaped?), which I did not read before the tool budget was exhausted. The call paths I saw only show internal callers: `_add_vectors`-style code at 620-628 (dim from `len(vectors[0])`) and the staging-merge path at 881-889 (dim from `_existing_embedding_dim`), plus unit tests at 510-524; none of them pass a table name, and the analyzer reports no known web entry point. That is suggestive of low reachability but is not evidence of a sanitization mechanism, and the rule's rule-of-thumb (f-string inside `text()`) is genuinely present in the code. Since I cannot cite a concrete blocking mechanism (no identifier validation, no constant, no dead code) for `self.table_name`, and I also cannot demonstrate attacker control of it, the honest verdict is abstain rather than true_positive or false_positive. Recommended next step: read the `table_name` property/constructor of `PostgresBackend` and any KB-name validation on the API route that creates a knowledge base."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/lfx/src/lfx/base/knowledge_bases/backends/postgres.py",
+   "line": 502,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is real in form: `_ensure_embedding_table` builds DDL with f-strings inside `sqlalchemy.text()` (lines 478-486, 495-499, 501-506), so no bind-parameter protection applies. The interpolated values are (a) `dim`, which is explicitly coerced with `dim = int(dim)` and range-checked at lines 464-467 — that part is not injectable; and (b) `table = self.table_name` (line 468), which is interpolated unquoted-escaped into quoted identifiers. I did not read the definition of `table_name` / `kb_name`, nor any code that constructs the PostgresBackend, so I cannot establish whether the table name originates from an attacker-controllable source (e.g., a user-supplied knowledge-base name reaching the API) or from a server-generated/validated identifier. The machine's observation that there is no known web call path is only a hint, and the call graph is admittedly incomplete (dynamic dispatch through the backend factory is plausible). Callers I did see (lines 620-628 in the insert path, 881-889 in the merge path) only pass `dim`, not the table name, so they neither prove nor disprove reachability of a tainted `table_name`. I also found no concrete blocking mechanism (no identifier validation, quoting/escaping helper, allowlist, or constant) that I can cite, so per the rules I cannot label this false_positive, and I lack the provenance evidence needed for true_positive. Verdict: abstain; the decisive next step is reading the `table_name`/`kb_name` property and the backend construction/validation path."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/lfx/src/lfx/base/knowledge_bases/backends/postgres.py",
+   "line": 906,
+   "triage_status": "needs-review",
+   "explanation": "Claim: at postgres.py:906 the f-string `SELECT EXISTS (SELECT 1 FROM \"{source}\")` is passed to sqlalchemy.text() with a value that could be attacker-controlled, allowing SQL injection. Verification of what I could read: (1) `source` is not raw request data — it is `staged.table_name` (line 878), i.e. the staging relation name produced by the backend's own naming helper (`staging_storage_name(owner_id, kb_name, staging_token)` per base.py:212-214), not a value interpolated from a query/body. (2) The decisive control I could verify in the same function is the existence check at lines 890-891: `await conn.scalar(text(\"SELECT to_regclass(:name)\"), {\"name\": source})` — the name is passed as a *bound parameter* and, if no relation with exactly that name exists, the function returns 0 before any f-string interpolation of `source` into SQL. Every interpolated sink in this function (899 `upsert.format(rows=f'\"{source}\"')`, 902-905 the `moved` CTE, 906 the EXISTS probe, 908 `_drop_table_sql(source)`) is downstream of that guard, so `source` must already be the literal name of an existing Postgres relation. A payload containing quote/semicolon/comment metacharacters would make `to_regclass` return NULL (it parses the text as an identifier, and a relation literally named with such characters cannot be created through this code path — the same unescaped quoting is used for DDL), so the function exits at 891 and never reaches 906. (3) The remaining dynamic values in the executed statements are parameterized: the advisory-lock key (889, `{\"key\": _ADVISORY_LOCK_KEY}`) and the slice size (905, `{\"limit\": limit}`), and `limit` is range-checked at 870-873. Residual uncertainty (why this is 0.6 and not higher): I could not read `staging_storage_name`/the token validation, nor enumerate callers of `PostgresBackend.merge_staging` (the machine reports no known web entry point), so I cannot prove the name is fully sanitized at construction time; my conclusion rests on the reachability guard at 890-891 plus the parameterized dynamic values, not on an upstream sanitizer I inspected. Even in the worst case where the token is attacker-influenced, the guard constrains `source` to an existing relation name, which blocks the injection at 906."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-78",
+   "file": "src/backend/base/langflow/api/v1/migration.py",
+   "line": 1061,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is asyncio.create_subprocess_exec() at migration.py:1061-1073. The call builds a fixed argv array: sys.executable, '-m', 'langflow', 'migration-preflight', '--json', '--target-version', step['target_version']. There is no shell=True (the parameter does not exist for the exec variant) and no string is assembled and handed to /bin/sh or cmd.exe, so shell metacharacters in the value (';', '|', '$()', backticks, newlines) are never interpreted; they would only be delivered as the literal value of the --target-version argument to the child Python process. This is the structural reason CWE-78 does not apply here: the sink is an exec-style argv launch, not a shell command string.\n\nTwo additional defenses are visible on the path. (1) Input normalization + validation gate: run_checks() (line 221) strips a leading 'langflow'/'v' prefix from request.target_version and then calls check_target_version(version); any verdict of 'warn' or 'fail' raises HTTPException 422 before the record/step is even created (lines 222-228), so only a version string the checker accepts can ever reach step['target_version'] and thus _stream_checks(). (2) Privilege boundary: the route is declared with `admin: Superuser` (line 214), so the only actor who can supply the value is an already-authenticated superuser, and the operation is documented as read-only.\n\nResidual risk I could not fully close with the code available: I did not read the body of check_target_version(), so I cannot state whether it is a strict version parser or a looser heuristic; and the value is passed as a discrete argv element, so the only theoretical follow-on would be option-like confusion inside the 'langflow migration-preflight' CLI (e.g. a value beginning with '-'), which is a different class of issue (argument injection into a first-party CLI) and not OS command injection. The env mapping is built by _source_env() with LANGFLOW_TARGET_SECRET_KEY_FILE explicitly popped (lines 1047-1049), and env content is not part of CWE-78. Based on the exec-without-shell mechanism plus the validation gate, I judge this a false positive for CWE-78."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/api/v1/projects.py",
+   "line": 927,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink at projects.py:927-930 is a fully parameterized statement, not string concatenation. The SQL text passed to text() is a compile-time constant literal: \"SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 1944042026))\". The only user-influenced value, project_id, is interpolated into the *bound parameter value* ({\"lock_key\": f\"project-replacement:{project_id}\"}), which SQLAlchemy passes to the driver as a bind parameter — it never becomes part of the SQL string, so no injection is possible. Additionally, project_id is declared as UUID in the route/handler signatures (replace_project_operation, _replace_project_operation_once), so the value is type-constrained by FastAPI/pydantic validation before it ever reaches the f-string. The sibling sqlite branch (line 934) uses the SQLModel/SQLAlchemy Core update() builder with Folder.id == project_id, which is also parameterized. The scanner appears to have matched on the presence of text() plus an f-string in the same call, a known false-positive pattern. Blocking mechanism cited: constant SQL literal + named bind parameter (:lock_key) at lines 927-930."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/api/v1/traces.py",
+   "line": 195,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink at traces.py:195 is not string-built SQL. Line 194 constructs the statement with the SQLAlchemy Core API: `sa.delete(TraceTable).where(col(TraceTable.flow_id) == flow_id)`. The `==` operator produces a BinaryExpression that is compiled into a bound-parameter placeholder (`WHERE trace.flow_id = ?`), with `flow_id` passed as a bind value at execution time by `session.execute(delete_stmt)` (line 195). There is no f-string, `%`, `.format()`, `text()`, or concatenation anywhere in the statement construction, so no user data is interpolated into the SQL text. Additionally, the tainted input is type-constrained before it reaches the query: `flow_id: Annotated[UUID, Query()]` (line 172) makes FastAPI/Pydantic parse and validate the query parameter as a `uuid.UUID`, returning HTTP 422 for anything that is not a valid UUID, so the value bound into the statement is a UUID object, not an arbitrary string. The same parameterized pattern is used for the authorization lookup at lines 183-188 (`select(Flow).where(col(Flow.id) == flow_id).where(col(Flow.user_id) == current_user.id, ...)`), which also gates the delete behind an ownership check (404 if the flow is not found for the current user). The rule appears to have matched on the generic `session.execute()` sink name rather than on any actual string-built SQL. Blocking mechanism: SQLAlchemy expression-language parameter binding plus UUID type validation at the request boundary (traces.py:172, 194-195)."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/api/v2/mcp.py",
+   "line": 618,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink at src/backend/base/langflow/api/v2/mcp.py:618 is `session.execute(update(MCPServer).where(...).values(...))`. Reading the full statement (lines 618-627), the argument is a SQLAlchemy Core expression object, not a SQL string: `update(MCPServer)` names a static declarative model class (no dynamic table/column identifier), `.where(MCPServer.id == existing.id, MCPServer.version == existing.version)` builds column-expression comparisons that SQLAlchemy compiles to bound parameters, and `.values(config=..., transport=..., version=..., updated_at=...)` passes Python values that are emitted as bind params. There is no f-string/format/concatenation, no `text()`, and no raw SQL fragment anywhere in the statement, so user-controlled data (`merged`, derived from `server_config`/`previous`) can only ever land in a parameter slot, never in the SQL text. The concrete blocking mechanism is therefore the parameterized-query construction of the SQLAlchemy expression API itself; the SAST rule appears to have matched the generic `session.execute(` call pattern without checking that the argument is a compiled construct rather than a string. Residual uncertainty (why I did not go to 0.95): the tool budget was exhausted before I could read the whole `update_server` body and confirm no other `text()`/raw-SQL branch exists elsewhere in the function, and before verifying `encrypt_mcp_config`/`_derive_transport` do not build SQL — but neither could change the fact that this specific statement is parameterized. Note this does not clear the function of other issue classes (e.g. authorization on `current_user`, or the stdio/`ensure_mcp_stdio_access` command-execution surface), only the CWE-89 claim at this line."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/api/v2/mcp.py",
+   "line": 646,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink at src/backend/base/langflow/api/v2/mcp.py:646 is not a string-built query. The full statement is visible in the provided slice (lines 646-655): `session.execute(update(MCPServer).where(MCPServer.id == existing.id).values(config=..., transport=..., version=MCPServer.version + 1, updated_at=...))`. This is the SQLAlchemy Core expression API: the target is an ORM-mapped entity (`MCPServer`), the predicate compares a mapped column to `existing.id` (a Python attribute loaded from the preceding SELECT at lines 633-636, not raw input), and every value in `.values()` is passed as a keyword argument. SQLAlchemy compiles each of these into bound parameters (`:config_1`, `:transport_1`, ...) rather than interpolating them into SQL text. There is no `text()`, no f-string, no `%`/`+`/`.format()` concatenation, and no `order_by`/`column_property` built from a raw string anywhere in the statement. The user-controlled payload (`server_config` -> `_restore_config_secrets` -> `resolved_config`) only ever lands in the `config=` bound parameter after `encrypt_mcp_config()`, so it cannot alter query structure. The call-path observations (add_server -> update_server, and the projects_mcp_helpers callers) only establish reachability of the function; they do not change how the statement is compiled. The scanner appears to have matched on the generic `session.execute(...)` sink name without recognizing that the argument is a parameterized Core expression, which is a classic false-positive pattern for SQLAlchemy codebases. Residual uncertainty is limited to code not shown (e.g., if `encrypt_mcp_config` or `_derive_transport` returned a SQL-text fragment), but nothing in the visible code suggests that, and such helpers operate on plain dicts."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-78",
+   "file": "src/backend/base/langflow/langflow_launcher.py",
+   "line": 57,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink is os.execv(sys.executable, [sys.executable, \"-m\", \"langflow.__main__\", *sys.argv[1:]]) at src/backend/base/langflow/langflow_launcher.py:57. Two concrete blocking mechanisms are visible in the code that was read:\n\n1) No shell is involved. os.execv() replaces the current process image with a program given as an explicit path plus an argv list; it performs no shell parsing, so shell metacharacters (;, |, &&, $(), backticks) in the list elements are passed verbatim as a single argv entry to the target program. CWE-78 requires the data to reach a command interpreter (os.system, subprocess with shell=True, pty, etc.). The executable path here is sys.executable, i.e. the interpreter running the code itself, a constant, not attacker data. The only variable part is the argv tail, which is delivered as separate argv slots, so it cannot alter the command line semantics of the exec'd program.\n\n2) The 'user-controlled' source is not remote/web input. The tainted value is sys.argv[1:], i.e. the arguments of the local CLI invocation. The only caller is main() in the same file (lines 19-32), which is the console entry point of the langflow CLI; it calls _launch_with_exec() only when platform.system() == \"Darwin\" (line 26-27). There is no HTTP/web entry point in this file or call path: the machine's claim of a 'web entry point' with a 0-step path to _launch_with_exec is just the CLI entry function itself being labelled 'source'. Whoever controls sys.argv already controls the process being launched (they are the one invoking the CLI locally), so there is no privilege boundary crossed and no injection primitive.\n\nThe '# noqa: S606' comment is a lint suppression for the 'unspecified shell/exec' rule, not a security control, but it does not change the analysis: the underlying call is a direct exec, not a shell command. Therefore the finding is a false positive for CWE-78."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-89",
+   "file": "src/backend/base/langflow/services/flow_events/service.py",
+   "line": 139,
+   "triage_status": "needs-review",
+   "explanation": "The flagged sink at service.py:139 is a static, hard-coded SQL string with two `?` placeholders (`WHERE flow_id = ? AND expires_at >= ?`), and the only dynamic values are passed as a bound parameter tuple `(flow_id, now)` to `sqlite3.Connection.execute()`. sqlite3 binds these as typed parameters, never as SQL text, so no string concatenation/f-string/format interpolation reaches the query — the classic CWE-89 mechanism is absent. The same parameterized pattern is used consistently in the sibling write paths (DELETE ... WHERE expires_at < ? at line 102, INSERT ... VALUES (?, ?, ?, ?, ?) at lines 103-106, and the rowid-bounded DELETE at 110-117), which confirms the module never builds SQL by concatenation. Additionally, the value bound to `flow_id` is not raw user input: the route at api/v1/flow_events.py:32-42 passes `str(flow.id)` (the server-side UUID of an already-authorized flow object resolved via the `AuthorizedReadFlow` dependency), and the only user-controlled query parameter on that route is `since`, which is used solely for the in-Python comparison `e.timestamp > since` at line 150 and never enters SQL. The scanner's taint model appears to have conflated 'value passed as a bind parameter' with 'value interpolated into the query'. Blocking mechanism cited: parameterized statement + bound parameter tuple."
+  },
+  {
+   "severity": "CRITICAL",
+   "cwe": "CWE-78",
+   "file": "src/lfx/src/lfx/services/mcp_composer/service.py",
+   "line": 1516,
+   "triage_status": "needs-review",
+   "explanation": "The sink is confirmed: src/lfx/src/lfx/services/mcp_composer/service.py:1516 calls subprocess.Popen(cmd, env=env, stdout=..., stderr=...) inside MCPComposerService._start_project_composer_process, and the machine-observed path from the web entrypoint (update_project_mcp_settings -> get_or_start_mcp_composer -> start_project_composer -> _do_start_project_composer -> _start_project_composer_process) is plausible: get_or_start_mcp_composer (src/backend/base/langflow/api/v1/mcp_projects.py:1921-1948) passes project_id, streamable_http_url and auth_config into start_project_composer. However, I never read the code that builds `cmd`, so I cannot establish the two decisive facts for CWE-78: (a) whether any attacker-controlled value (project_id, host, port, streamable_http_url, auth_config values) is interpolated into the command, and (b) whether Popen is invoked with shell=True / a single shell string versus an argv list. The only hint is the inline `# noqa: ASYNC220, S603` suppression at line 1516; S603 is bandit's 'subprocessPopen' check, and suppressing it is consistent with an argv-list invocation (which would not be OS command injection), but a noqa comment is not a blocking mechanism and is not evidence of sanitization. I also did not verify whether project_id/host/port are validated (e.g., UUID-typed project_id at the route, int port) or whether any of them flow into a shell-interpreted field. Per the triage rules I cannot mark this false_positive without citing a concrete sanitizer/constant/dead-code ref, and I cannot mark it true_positive without reading the `cmd` construction. Additional work needed: read the body of _start_project_composer_process above line 1504 (cmd/env assembly), check for shell=True, and check validation of project_id/host/port/streamable_http_url before start_project_composer."
+  }
+ ]
+}
