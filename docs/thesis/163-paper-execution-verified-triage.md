@@ -1,4 +1,4 @@
-# Execution-Verified Triage for Precision-Oriented Static Vulnerability Detection: From a Deterministic Layer to Model-Independent Confirmation
+# Execution-Verified Dismissal: Making LLM-Assisted False-Positive Filtering Safe for Taint-Based Static Vulnerability Detection
 
 **Trần Hoàng Phúc Quân, Phạm Thị Vân Ánh**
 Faculty of Information Technology, Ho Chi Minh City University of Technology and Education (HCMUTE), Ho Chi Minh City, Vietnam
