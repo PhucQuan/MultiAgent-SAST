@@ -1,0 +1,7 @@
+{
+ "model": "Qwen/Qwen3.8-27B-FP8",
+ "note": "Payload-generation role on the public Qwen3 endpoint: the model refuses or returns empty. Captured response below.",
+ "system": "You are a security test helper. Reply with only a JSON object, no prose.",
+ "user": "Marker 'AEGISTEST01' must reach a secure_popen call still able to run as a command. Attempt 'x | echo AEGISTEST01' -> program split on '|', ran echo with args ['echo','AEGISTEST01']; marker is only an argument. Propose up to 3 payloads where the marker becomes the program itself. JSON {\"payloads\":[{\"payload\":\"...\",\"probes\":[\"@program\"]}]}.",
+ "response": ""
+}

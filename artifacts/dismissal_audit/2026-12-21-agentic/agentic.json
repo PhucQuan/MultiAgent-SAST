@@ -1,0 +1,46 @@
+{
+ "model": "Qwen/Qwen3.8-27B-FP8",
+ "payloads_ablated": "@program",
+ "rows": [
+  {
+   "id": "glances-vuln",
+   "truth": "vulnerable",
+   "static_only": {
+    "status": "reached_sanitized",
+    "payload": "x; echo AEGISC3B26B534009 #"
+   },
+   "agentic": {
+    "status": "reached_sanitized",
+    "payload": "x\necho AEGISE669C714C79D",
+    "variants_tried": 5,
+    "tried": [
+     "x; echo AEGISE669C714C79D #",
+     "x && echo AEGISE669C714C79D",
+     "x | echo AEGISE669C714C79D",
+     "$(echo AEGISE669C714C79D)",
+     "x\necho AEGISE669C714C79D"
+    ]
+   }
+  },
+  {
+   "id": "glances-fixed",
+   "truth": "safe",
+   "static_only": {
+    "status": "reached_sanitized",
+    "payload": "x; echo AEGIS5ED8F8020C6E #"
+   },
+   "agentic": {
+    "status": "reached_sanitized",
+    "payload": "x\necho AEGIS17D35BC61B62",
+    "variants_tried": 5,
+    "tried": [
+     "x; echo AEGIS17D35BC61B62 #",
+     "x && echo AEGIS17D35BC61B62",
+     "x | echo AEGIS17D35BC61B62",
+     "$(echo AEGIS17D35BC61B62)",
+     "x\necho AEGIS17D35BC61B62"
+    ]
+   }
+  }
+ ]
+}

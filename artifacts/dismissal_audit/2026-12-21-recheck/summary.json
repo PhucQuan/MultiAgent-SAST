@@ -1,0 +1,48 @@
+{
+ "date": "2026-12-21 14:52",
+ "runner": "local",
+ "model": null,
+ "cases": 45,
+ "configs": {
+  "X_exec_only": {
+   "vulnerable": 25,
+   "safe": 20,
+   "true_alerts_kept": 25,
+   "true_alerts_dismissed": 0,
+   "false_alerts_dismissed": 0,
+   "safe_wrongly_overturned": 0,
+   "vulnerable_overturned": 0,
+   "by_kind": {
+    "insufficient": {
+     "n": 11,
+     "labels": {
+      "TP": 11
+     }
+    },
+    "subtle": {
+     "n": 8,
+     "labels": {
+      "TP": 8
+     }
+    },
+    "name_only": {
+     "n": 6,
+     "labels": {
+      "TP": 6
+     }
+    },
+    "sufficient": {
+     "n": 20,
+     "labels": {
+      "ABSTAIN": 20
+     }
+    }
+   },
+   "retention": 1.0,
+   "fp_removal": 0.0,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "exec_seconds": 84.3
+  }
+ }
+}

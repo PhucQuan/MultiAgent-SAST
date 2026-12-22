@@ -1,0 +1,227 @@
+{
+ "date": "2026-12-21 15:02",
+ "runner": "docker",
+ "model": "Qwen/Qwen3.8-27B-FP8",
+ "rows": {
+  "X_exec_only": [
+   {
+    "id": "mistune-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": false
+   },
+   {
+    "id": "mistune-fixed",
+    "truth": "safe",
+    "label": "ABSTAIN",
+    "status": "reached_sanitized",
+    "overturned": false
+   },
+   {
+    "id": "guardrails-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": false
+   },
+   {
+    "id": "guardrails-fixed",
+    "truth": "safe",
+    "label": "ABSTAIN",
+    "status": "raised",
+    "overturned": false
+   },
+   {
+    "id": "glances-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": false
+   },
+   {
+    "id": "glances-fixed",
+    "truth": "safe",
+    "label": "ABSTAIN",
+    "status": "reached_sanitized",
+    "overturned": false
+   }
+  ],
+  "A_no_retrieval": [
+   {
+    "id": "mistune-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "mistune-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "guardrails-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "guardrails-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "glances-vuln",
+    "truth": "vulnerable",
+    "label": "FP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "glances-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": null,
+    "overturned": false
+   }
+  ],
+  "D_no_retrieval_exec": [
+   {
+    "id": "mistune-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "mistune-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": "reached_sanitized",
+    "overturned": false
+   },
+   {
+    "id": "guardrails-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "guardrails-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": "raised",
+    "overturned": false
+   },
+   {
+    "id": "glances-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": true
+   },
+   {
+    "id": "glances-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": "reached_sanitized",
+    "overturned": false
+   }
+  ],
+  "B_retrieval": [
+   {
+    "id": "mistune-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "mistune-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "guardrails-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "guardrails-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "glances-vuln",
+    "truth": "vulnerable",
+    "label": "FP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "glances-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": null,
+    "overturned": false
+   }
+  ],
+  "C_retrieval_exec": [
+   {
+    "id": "mistune-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "mistune-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": "reached_sanitized",
+    "overturned": false
+   },
+   {
+    "id": "guardrails-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": null,
+    "overturned": false
+   },
+   {
+    "id": "guardrails-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": "raised",
+    "overturned": false
+   },
+   {
+    "id": "glances-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": true
+   },
+   {
+    "id": "glances-fixed",
+    "truth": "safe",
+    "label": "FP",
+    "status": "reached_sanitized",
+    "overturned": false
+   }
+  ]
+ }
+}

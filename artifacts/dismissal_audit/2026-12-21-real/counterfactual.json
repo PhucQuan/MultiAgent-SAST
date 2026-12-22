@@ -1,0 +1,42 @@
+[
+ {
+  "id": "mistune-vuln",
+  "ghsa": "GHSA-r4rv-85jg-w4mf",
+  "cited_refs": [
+   "src/mistune/directives/include.py:30-31",
+   "src/mistune/directives/include.py:33-37",
+   "src/mistune/directives/include.py:39-43"
+  ],
+  "label_after": "TP",
+  "overturned": true,
+  "policy_events": [
+   "dismissal_overturned_by_execution"
+  ],
+  "status": "confirmed",
+  "payload": "/etc/AEGISA68CB1B81135/passwd",
+  "executed_cited": [
+   0,
+   1,
+   2
+  ],
+  "evidence": "Dynamic witness (docker sandbox): called aegis_driver.py::view with payload '/etc/AEGISA68CB1B81135/passwd' (3 payload variant(s) tried).\nResult: confirmed. aegis-poc blocked open\n- sink observed via audit: open args=('/etc/AEGISA68CB1B81135/passwd', 'r', 524288)"
+ },
+ {
+  "id": "guardrails-vuln",
+  "ghsa": "GHSA-w392-75q8-vr67",
+  "cited_refs": [
+   "guardrails/utils/validator_utils.py:27-28"
+  ],
+  "label_after": "TP",
+  "overturned": true,
+  "policy_events": [
+   "dismissal_overturned_by_execution"
+  ],
+  "status": "confirmed",
+  "payload": "__import__('os').getenv('AEGISA4E17B01329B')",
+  "executed_cited": [
+   0
+  ],
+  "evidence": "Dynamic witness (docker sandbox): called aegis_driver.py::view with payload \"__import__('os').getenv('AEGISA4E17B01329B')\".\nResult: confirmed. aegis-poc blocked exec\n- sink observed via audit: exec args=(<code object <module> at 0x7c9bbbcbc120, file \"<string>\", line 1>,)"
+ }
+]
