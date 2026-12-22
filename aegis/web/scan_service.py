@@ -15,8 +15,11 @@ from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
-from ..detect.polyglot import is_test_path, profile_repository, scan_polyglot
+from ..detect.polyglot import is_auxiliary_path, is_test_path, profile_repository, scan_polyglot
+from ..poc import choose_runner, witness_route
 from ..trace.routes import DEFAULT_MAX_HOPS
+from ..triage.strategies.agent_tools import RouteVerifier, ToolBox
+from ..triage.verify import constant_sink_verdict, context_evidence, priority
 from .legacy_report import build_report
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -83,6 +86,8 @@ def run_scan(
     language: str | None = None,
     include_tests: bool = False,
     max_analysis_depth: int = DEFAULT_MAX_HOPS,
+    poc: str | None = None,
+    untrusted_source: bool = False,
 ) -> dict:
     """Run polyglot static detection + evidence-grounded AI triage on a target directory."""
     from ..cli import make_strategies
@@ -182,8 +187,10 @@ def run_scan(
         seen.add(key)
         merged.append(f)
 
-    # Prioritize highest severity findings first so AI triage focuses on Critical/High immediately
-    merged.sort(key=lambda f: (_SEV_RANK.get((f.severity or "MEDIUM").upper(), 3), f.file, f.line))
+    routes_by_loc = {(k[0].replace("\\", "/"), k[1], k[2]): r for k, r in pipe._python_routes.items()}
+
+    def route_of(f):
+        return routes_by_loc.get((f.file.replace("\\", "/"), f.line, f.cwe))
 
     by_engine = Counter(f.engine for f in merged)
     engine_summary = ", ".join(f"{n} {e}" for e, n in sorted(by_engine.items())) or "0 candidates"
@@ -202,19 +209,44 @@ def run_scan(
     for cwe, n in Counter(f.cwe or "unknown" for f in merged).most_common(6):
         say("detect", f"  {cwe}: {n}", level="debug", node="merge")
 
+    # 3b. Deterministic verification: a sink fed only by constants cannot carry attacker data. Dismiss it with the
+    #     definition lines as proof, before any model call, so the AI budget goes to candidates that need judgement.
+    const_items, remaining = [], []
+    for f in merged:
+        decided = constant_sink_verdict(target, f, getattr(route_of(f), "api", None))
+        if decided is not None:
+            const_items.append((f, decided[0]))
+        else:
+            remaining.append(f)
+    merged = remaining
+    if const_items:
+        say("verify", f"Constant-argument check: {len(const_items)} candidate(s) dismissed with proof "
+            "(every value reaching the sink is a literal defined in the code).", node="evidence")
+
+    # Product code first, then traced routes before plain weaknesses before hotspots, then severity.
+    merged.sort(key=lambda f: (is_auxiliary_path(f.file), priority(f, route_of(f)),
+                               _SEV_RANK.get((f.severity or "MEDIUM").upper(), 3), f.file, f.line))
+    tiers = Counter(priority(f, route_of(f)) for f in merged)
+    say("verify", f"Tiers: {tiers.get(0, 0)} traced route(s), {tiers.get(1, 0)} other vulnerability candidate(s), "
+        f"{tiers.get(2, 0)} hotspot(s) (sink matched, no source traced).", node="merge")
+
     # 4. Budgeted AI Triage: triage top Critical/High candidates in parallel; overflow stays needs-review
     to_triage = merged[:max_ai_budget] if enable_ai else merged
     overflow = merged[max_ai_budget:] if enable_ai else []
     if overflow:
         say(
             "triage",
-            f"Prioritizing top {len(to_triage)} Critical/High candidate(s) for AI triage; "
+            f"Prioritizing top {len(to_triage)} candidate(s) for AI triage (traced routes first); "
             f"{len(overflow)} lower-priority candidate(s) queued for manual review.",
             level="info",
         )
 
     say("evidence", f"Building evidence packs for {len(to_triage)} candidate(s)...", node="evidence")
     packs = pipe.evidence(target, to_triage)
+    for f in to_triage:   # definitions, functions on the route and callees of the sink: the guard is often there
+        extra = context_evidence(target, f, route_of(f), pipe._trace_surface)
+        if extra and f.id in packs:
+            packs[f.id].items[1:1] = extra
     say("evidence", f"Evidence packs ready: {len(packs)}.", node="evidence")
     say(
         "triage",
@@ -250,7 +282,56 @@ def run_scan(
         )
 
     pipe.on_verdict = on_verdict
-    items = pipe.triage_all(to_triage, packs)
+    max_verifier = int(os.environ.get("AEGIS_MAX_ROUTE_VERIFIER", "40"))
+    # to_triage is already ordered by priority, so the first traced routes get the verifier
+    verify_ids = {f.id for f in to_triage if priority(f, route_of(f)) == 0}
+    verify_ids = {i for i in [f.id for f in to_triage if f.id in verify_ids][:max_verifier]} if enable_ai else set()
+    verified = [f for f in to_triage if f.id in verify_ids]
+    others = [f for f in to_triage if f.id not in verify_ids]
+    items = []
+    if verified:
+        say("triage", f"Route verifier: {len(verified)} traced route(s) reviewed by an independent critic agent that "
+            "reads the call chain and tries to disprove each one.", node="ai")
+        items += pipe.triage_all(verified, packs, strategy=RouteVerifier(llm, ToolBox(target)))
+    items += pipe.triage_all(others, packs)
+    items = [*const_items, *items]
+
+    # 4b. Dynamic witness (opt-in): call the entry function of each traced route with a canary payload in a sandbox.
+    #     Only a confirmed hit changes the verdict; a miss in a mocked run proves nothing, so the AI verdict stays.
+    runner = choose_runner(poc)
+    if runner == "local" and untrusted_source:
+        say("verify", "PoC witness skipped: light local mode only runs code from a local folder you chose; "
+            "uploaded or cloned code needs the Docker runner.", level="warning", node="evidence")
+        runner = None
+    if runner:
+        items = _poc_stage(items, target, route_of, pipe._trace_surface, packs, runner, say)
+    # 4c. Full coverage: candidates past the per-finding budget are still read by the model, several per call, each
+    #     with its own code context and the same citation policy. Only what is left after the cap stays unreviewed.
+    batch_cap = int(os.environ.get("AEGIS_MAX_BATCH_FINDINGS", "4000"))
+    if overflow and enable_ai and llm is not None and os.environ.get("AEGIS_COVERAGE_TRIAGE", "1") != "0" and batch_cap > 0:
+        from ..triage.batch import BatchTriage
+        from ..triage.policy import apply_policy
+
+        size = int(os.environ.get("AEGIS_BATCH_SIZE", "8"))
+        batch_in, overflow = overflow[:batch_cap], overflow[batch_cap:]
+        say("triage", f"Coverage triage: the model reviews the remaining {len(batch_in)} candidate(s) in batches of {size} "
+            f"(about {-(-len(batch_in) // size)} call(s)), each with its own code context and citation check.", node="ai")
+        tally = Counter()
+
+        def on_batch(n, total_b, chunk):
+            tally.update(v.label.name for _, v in chunk)
+            if n == total_b or n % 10 == 0:
+                say("triage", f"[batch {n}/{total_b}] so far: {tally.get('FP', 0)} dismissed with citations, "
+                    f"{tally.get('TP', 0)} confirmed, {tally.get('ABSTAIN', 0)} need review.", node="ai",
+                    level="success" if n == total_b else "info")
+
+        items += BatchTriage(llm, target, size=size).run(
+            batch_in, lambda v, f, pk: apply_policy(v, f, pk, pipe.cfg.mode, pipe.cfg.min_fp_confidence),
+            workers=max(1, effective_workers), on_batch=on_batch, packs=packs)
+    # 4d. Execution-audited dismissals: a false-positive verdict that relies on a guard is accepted only if no payload
+    #     variant gets through that guard to the sink when the code is actually run.
+    if runner:
+        items = _audit_dismissals(items, target, route_of, pipe._trace_surface, packs, runner, say)
     for f in overflow:
         items.append(
             (
@@ -299,3 +380,64 @@ def run_scan(
         "ai": {"requested": ai_requested, "enabled": enable_ai, "error": ai_error},
         "health": health,
     }
+
+
+def _poc_stage(items, target, route_of, surface, packs, runner, say):
+    from ..ir.models import Evidence, Label, Verdict
+    from ..triage.verify import route_proven
+
+    limit = int(os.environ.get("AEGIS_MAX_POC", "15"))
+    picks = [i for i, (f, v) in enumerate(items)
+             if v.label is not Label.FP and route_proven(route_of(f)) and f.engine == "trace"][:limit]
+    if not picks:
+        return items
+    note = "Docker (no network, read-only, 512 MB)" if runner == "docker" else "local child process (light mode, audit-hook blocking)"
+    say("verify", f"PoC witness: running {len(picks)} traced route(s) with a canary payload in {note}.", node="evidence")
+    out, confirmed = list(items), 0
+    for n, i in enumerate(picks, 1):
+        f, v = out[i]
+        res = witness_route(target, route_of(f), surface, runner)
+        ref = f"poc:{f.id}"
+        if f.id in packs:
+            packs[f.id].items.append(Evidence(kind="poc", ref=ref, content=res.evidence_text()))
+        if res.confirmed:
+            confirmed += 1
+            out[i] = (f, Verdict(finding_id=f.id, label=Label.TP, confidence=0.95, cited_refs=[ref, *v.cited_refs[:3]],
+                                 reasoning=res.evidence_text() + ("\n\nAI review: " + v.reasoning if v.reasoning else ""),
+                                 strategy=f"S6_poc_{runner}", policy_events=[*v.policy_events, f"poc:{res.status}"],
+                                 prompt_tokens=v.prompt_tokens, completion_tokens=v.completion_tokens, llm_calls=v.llm_calls))
+        else:
+            out[i] = (f, v.model_copy(update={"policy_events": [*v.policy_events, f"poc:{res.status}"]}))
+        level = "warning" if res.confirmed else "info"
+        say("verify", f"[PoC {n}/{len(picks)}] {f.cwe} {f.file}:{f.line} -> {res.status}"
+            + (f" ({res.detail[:90]})" if res.detail and not res.confirmed else ""), level=level, node="evidence")
+    say("verify", f"PoC witness finished: {confirmed} of {len(picks)} route(s) confirmed with a payload reaching the sink.",
+        level="success" if confirmed else "info", node="evidence")
+    return out
+
+
+def _audit_dismissals(items, target, route_of, surface, packs, runner, say):
+    from ..ir.models import Evidence, Label
+    from ..poc.audit import SUPPORTED_CWES, audit_dismissal
+
+    limit = int(os.environ.get("AEGIS_MAX_DISMISSAL_AUDIT", "30"))
+    picks = [i for i, (f, v) in enumerate(items) if v.label is Label.FP and f.cwe in SUPPORTED_CWES
+             and f.file.endswith(".py") and "deterministic:constant_args" not in v.policy_events][:limit]
+    if not picks:
+        return items
+    say("verify", f"Dismissal audit: executing {len(picks)} dismissed finding(s) with payload variants to check that the "
+        "guard the model cited really stops them.", node="evidence")
+    out, overturned = list(items), 0
+    for i in picks:
+        f, v = out[i]
+        v2, res = audit_dismissal(target, f, v, route_of(f), surface, runner)
+        if res is not None and f.id in packs:
+            packs[f.id].items.append(Evidence(kind="poc", ref=f"poc:{f.id}", content=res.evidence_text()))
+        if "dismissal_overturned_by_execution" in v2.policy_events:
+            overturned += 1
+            say("verify", f"Dismissal overturned: {f.cwe} {f.file}:{f.line}, payload {res.payload!r} reached the sink "
+                "past the cited guard.", level="warning", node="evidence")
+        out[i] = (f, v2)
+    say("verify", f"Dismissal audit finished: {overturned} of {len(picks)} dismissal(s) overturned by execution.",
+        level="warning" if overturned else "success", node="evidence")
+    return out

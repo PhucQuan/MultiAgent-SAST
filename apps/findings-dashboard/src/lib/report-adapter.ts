@@ -865,6 +865,8 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
     getPath(rawFinding, ["evidence", "metadata", "detection", "sink_function"]),
     getPath(rawFinding, ["metadata", "detection", "sink_function"]),
   ]);
+  const tier: "vulnerability" | "hotspot" =
+    firstString([rawFinding.tier, getPath(rawFinding, ["metadata", "tier"])]) === "hotspot" ? "hotspot" : "vulnerability";
   const analysisEngine = firstString([
     getPath(rawFinding, ["evidence", "metadata", "analysis_engine"]),
     getPath(rawFinding, ["metadata", "dataflow_metadata", "analysis_engine"]),
@@ -1046,6 +1048,7 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
     line,
     sourceType,
     sinkFunction,
+    tier,
     analysisEngine,
     pathLength,
     intermediateStepCount,

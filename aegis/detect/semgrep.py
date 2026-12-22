@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -29,11 +30,29 @@ def run_to_sarif(target: str | Path, config: str, out_file: str | Path, rule_tim
     return out_file
 
 
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(0, int(os.environ.get(name, default)))
+    except ValueError:
+        return default
+
+
+def _resource_flags(jobs: int | None) -> list[str]:
+    """Số luồng và trần bộ nhớ cho mỗi tệp. Mặc định 2 luồng, 1.5 GB/tệp để quét kho lớn trên máy 16 GB không bị OOM;
+    máy chủ CI có nhiều RAM đặt AEGIS_SEMGREP_JOBS / AEGIS_SEMGREP_MAX_MEMORY lớn hơn (0 = không giới hạn bộ nhớ)."""
+    j = jobs if jobs is not None else _env_int("AEGIS_SEMGREP_JOBS", 2)
+    flags = ["--jobs", str(max(1, j))]
+    mem = _env_int("AEGIS_SEMGREP_MAX_MEMORY", 1500)
+    if mem:
+        flags += ["--max-memory", str(mem)]
+    return flags
+
+
 class SemgrepDetector:
     name = "semgrep"
 
     def __init__(self, config: str = "auto", extra_rules: list[str] | None = None, timeout: int = 600,
-                 rule_timeout: int = 20, jobs: int = 4):
+                 rule_timeout: int = 20, jobs: int | None = None):
         self.config, self.extra_rules, self.timeout = config, extra_rules or [], timeout
         self.rule_timeout, self.jobs = rule_timeout, jobs
 
@@ -43,7 +62,7 @@ class SemgrepDetector:
             raise BackendUnavailable("semgrep is not on PATH")
         # giới hạn thời gian mỗi luật/file và số tiến trình: không có hai tham số này một số luật có thể treo rất lâu
         cmd = [exe, "--sarif", "--quiet", "--metrics=off", "--disable-version-check",
-               "--timeout", str(self.rule_timeout), "--jobs", str(self.jobs)]
+               "--timeout", str(self.rule_timeout), *_resource_flags(self.jobs)]
         for c in [self.config, *self.extra_rules]:
             cmd += ["--config", c]
         cmd.append(target)

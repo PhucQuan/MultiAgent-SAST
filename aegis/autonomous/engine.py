@@ -234,7 +234,7 @@ class AutonomousOrchestrator:
         """Cảnh báo còn dở và chưa điều tra, xếp theo mức nghiêm trọng rồi độ phơi bày trong đồ thị."""
         sev = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
         pool = [f for f in self.graph.findings if f.get("triage_status") == "needs-review" and str(f.get("id")) not in self._investigated]
-        pool.sort(key=lambda f: (sev.get(str(f.get("severity", "")).upper(), 4), -self.graph.exposure(f)))
+        pool.sort(key=lambda f: (f.get("tier") == "hotspot", sev.get(str(f.get("severity", "")).upper(), 4), -self.graph.exposure(f)))
         return pool
 
     def _allowed(self) -> list[str]:
@@ -367,6 +367,7 @@ class AutonomousOrchestrator:
                 "triage_status": str(f.get("triage_status") or "needs-review"), "confidence": f.get("confidence"),
                 "explanation": str(f.get("explanation") or ""), "recommendation": str(f.get("recommendation") or ""),
                 "engine": str(f.get("tool") or "aegis-v3"), "evidence": f.get("evidence"),
+                "tier": str(f.get("tier") or (f.get("metadata") or {}).get("tier") or "vulnerability"),
             })
         self.graph.add_fact("static_scan", f"Hybrid SAST + Triage produced {added} finding(s) across {res.get('files', 0)} file(s).")
         pending = sum(1 for f in self.graph.findings if f.get("triage_status") == "needs-review")
@@ -604,14 +605,17 @@ class AutonomousOrchestrator:
 
     # ---- 4. Reporter ----------------------------------------------------------------------------------
     def _run_reporter_agent(self, elapsed_s: float) -> dict[str, Any]:
-        active = [f for f in self.graph.findings if f.get("triage_status") != "suppressed"]
+        open_ = [f for f in self.graph.findings if f.get("triage_status") != "suppressed"]
+        active = [f for f in open_ if f.get("tier") != "hotspot"]
+        hotspots = [f for f in open_ if f.get("tier") == "hotspot"]
         suppressed = [f for f in self.graph.findings if f.get("triage_status") == "suppressed"]
         by_sev = Counter(f.get("severity", "MEDIUM") for f in active)
         cov = self.graph.coverage.counts()
         lines = [
             f"# Autonomous Security Audit Report — {self.target.name}", "",
             f"- **Objective:** {self.prompt}", f"- **Target:** `{self.target}`", f"- **Duration:** {elapsed_s:.1f}s",
-            f"- **Findings:** {len(active)} actionable ({len(suppressed)} dismissed with grounded citations)",
+            f"- **Findings:** {len(active)} actionable, {len(hotspots)} hotspot(s) to review "
+            f"(sink pattern without a traced source), {len(suppressed)} dismissed with grounded citations",
             f"- **Severity:** Critical={by_sev.get('CRITICAL', 0)}, High={by_sev.get('HIGH', 0)}, Medium={by_sev.get('MEDIUM', 0)}, Low={by_sev.get('LOW', 0)}",
             f"- **Investigated by agents:** {len(self._investigated)}",
             f"- **Coverage ledger:** {cov['total']} surface-risk pair(s) — " + ", ".join(f"{k}={v}" for k, v in cov.items() if k != "total" and v),
@@ -638,10 +642,10 @@ class AutonomousOrchestrator:
                   "- `no_issue_found` means no cataloged sink was reached within 4 call hops, not that the code is safe."]
         markdown = "\n".join(lines)
         self._emit("reporter", "report_generated",
-                   f"[ReporterAgent] Compiled report: {len(active)} actionable, {len(suppressed)} dismissed, coverage {cov['total']} pair(s).", level="success")
+                   f"[ReporterAgent] Compiled report: {len(active)} actionable, {len(hotspots)} hotspot(s), {len(suppressed)} dismissed, coverage {cov['total']} pair(s).", level="success")
         return {
             "summary": {
-                "target": str(self.target), "actionable": len(active), "suppressed": len(suppressed),
+                "target": str(self.target), "actionable": len(active), "hotspots": len(hotspots), "suppressed": len(suppressed),
                 "by_severity": {k.lower(): v for k, v in by_sev.items()}, "patches": len(self.graph.patches),
                 "duration_seconds": round(elapsed_s, 2), "investigated": len(self._investigated), "coverage": cov,
                 "planner_decisions": dict(Counter(i.decided_by for i in self.graph.intents)),

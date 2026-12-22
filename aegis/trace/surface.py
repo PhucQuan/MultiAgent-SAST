@@ -23,6 +23,9 @@ from .catalog import (
     Rules,
 )
 
+_JSON_RESPONSES = {"jsonify", "JSONResponse", "JsonResponse", "ORJSONResponse", "UJSONResponse", "json_response"}
+_RAW_RESPONSES = {"Response", "HTMLResponse", "HttpResponse", "StreamingResponse", "PlainTextResponse",
+                  "TemplateResponse", "Markup", "HttpResponseBadRequest", "HttpResponseServerError"}
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "site-packages", ".tox", "build", "dist"}
 
 
@@ -214,9 +217,30 @@ class Surface:
                 for t in targets:
                     if isinstance(t, ast.Subscript) and self.resolve(f.file, dotted(t.value)) in SESSION_ROOTS | {"session"}:
                         f.sinks.append(Sink(SESSION_CWE, SESSION_LABEL, f.file, n.lineno, "session[...] =", True, f.id, n))
-            if isinstance(n, ast.Return) and n.value is not None and f.entry_kind and not isinstance(n.value, ast.Constant):
+            if (isinstance(n, ast.Return) and n.value is not None and f.entry_kind and not isinstance(n.value, ast.Constant)
+                    and not self._json_return(f, n.value, imports_here)):
                 f.sinks.append(Sink(ROUTE_RETURN_CWE, ROUTE_RETURN_LABEL, f.file, n.lineno, "return", True, f.id, n, weak=True))
         f.source_lines.sort()
+
+    def _json_return(self, f: Func, value: ast.AST, imports_here: set[str]) -> bool:
+        """The handler's return value is serialised as JSON, so it cannot inject HTML.
+
+        FastAPI encodes every return value as JSON unless the route declares an HTML response class or the handler
+        builds a Response itself (those are separate sinks). In any framework a dict/list literal or a call to a
+        JSON response or a model class is serialised, not rendered."""
+        if isinstance(value, (ast.Dict, ast.List, ast.ListComp, ast.DictComp)):
+            return True
+        callee = dotted(value.func) if isinstance(value, ast.Call) else None
+        last = (callee or "").split(".")[-1]
+        if last in _JSON_RESPONSES or (last[:1].isupper() and last not in _RAW_RESPONSES):
+            return True
+        if any(i == "fastapi" or i.startswith("fastapi.") for i in imports_here):
+            for d in getattr(f.node, "decorator_list", []):
+                for kw in getattr(d, "keywords", []):
+                    if kw.arg == "response_class" and "HTML" in (dotted(kw.value) or "") + ast.unparse(kw.value):
+                        return False
+            return last not in _RAW_RESPONSES and last not in {"make_response", "render_template_string", "Markup"}
+        return False
 
     def _scan_call(self, f: Func, call: ast.Call, imports_here: set[str]) -> None:
         raw = dotted(call.func)

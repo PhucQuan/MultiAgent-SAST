@@ -9,6 +9,7 @@ from pathlib import Path
 from ..detect.polyglot import EXT_TO_LANG
 from ..ir.models import Finding, Label, Verdict
 from ..knowledge.cwe import CWE
+from ..triage.verify import HOTSPOT, tier_of
 
 TYPE_OF_CWE = {
     "CWE-78": "COMMAND_INJECTION", "CWE-94": "CODE_INJECTION", "CWE-95": "CODE_INJECTION", "CWE-502": "INSECURE_DESERIALIZATION",
@@ -120,7 +121,7 @@ def _evidence(root: Path, f: Finding, route, surface=None) -> dict:
 def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict | None, surface, duration: float,
                  files_scanned: int, stats: dict) -> dict:
     root = Path(root).resolve()
-    out, by_sev, triage = [], Counter(), Counter()
+    out, by_sev, triage, hotspots = [], Counter(), Counter(), 0
     for f, v in items:
         route = (routes or {}).get((f.file, f.line, f.cwe))
         evidence = _evidence(root, f, route, surface)
@@ -137,17 +138,26 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
         sev = SEVERITY_OF_CWE.get((f.cwe or "").upper(), (f.severity or "medium").upper())
         if route is not None and not route.tainted and sev in ("CRITICAL", "HIGH"):
             sev = "MEDIUM"   # dangerous call, but no user-controlled data was shown to reach it
+        tier = tier_of(f, route, v)
+        original_sev = sev
         explanation = _explain(v, f)
         message = _message(f, route)
+        if tier == HOTSPOT:
+            # A sink matched but no source was traced: a place to review, not a vulnerability.
+            sev = "LOW"
+            if f.engine != "trace":
+                message = f"{message} (pattern match at the sink; no attacker-controlled source was traced)"
         advice = ADVICE.get((f.cwe or "").upper(), "Validate and sanitize data before it reaches the dangerous call.")
         reasons = [f"strategy:{v.strategy}", f"engine:{f.engine}", *v.policy_events] + [f"cite:{r}" for r in v.cited_refs[:5]]
         out.append({
             "id": str(uuid.uuid4()), "tool": f"aegis-v3-{f.engine}", "language": _language_of(f.file), "rule_id": f.rule_id or f.engine,
             "type": TYPE_OF_CWE.get((f.cwe or "").upper(), (f.cwe or "UNKNOWN")), "severity": sev, "triage_status": status,
+            "tier": tier,
             "confidence": confidence, "file": f.file, "line": f.line, "message": message,
             "evidence": evidence, "triage_input": {"schema_version": "aegis-triage-input-v1"},
             "explanation": explanation, "recommendation": advice,
-            "metadata": {"sink_function": route.api if route is not None else None, "cross_file": len(files_involved) > 1, "files_involved": sorted(files_involved),
+            "metadata": {"tier": tier, "original_severity": original_sev,
+                         "sink_function": route.api if route is not None else None, "cross_file": len(files_involved) > 1, "files_involved": sorted(files_involved),
                          "cwe": [_cwe_label(f.cwe)] if f.cwe else [], "owasp": [OWASP_OF_CWE[f.cwe.upper()]] if f.cwe and f.cwe.upper() in OWASP_OF_CWE else [],
                          "triage": {"reviewer": v.strategy, "reason_codes": reasons,
                                     "evidence_summary": {"path_length": len(steps) + (2 if evidence["source"] else 1), "intermediate_step_count": len(steps),
@@ -161,12 +171,15 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
         })
         triage[status] += 1
         if status != "suppressed":
-            by_sev[sev.lower()] += 1
+            if tier == HOTSPOT:
+                hotspots += 1
+            else:
+                by_sev[sev.lower()] += 1
     skipped = stats.get("skipped", {})
     errors = [f"{engine}: {reason}" for engine, reason in skipped.items()]
     engines = stats.get("engines", [])
     summary = {"target": str(root), "duration_seconds": round(duration, 2), "files_scanned": files_scanned,
-               "total_vulnerabilities": sum(by_sev.values()),
+               "total_vulnerabilities": sum(by_sev.values()), "hotspots": hotspots,
                "by_severity": {k: by_sev.get(k, 0) for k in ("critical", "high", "medium", "low")}, "errors": errors}
     tri = {k: triage.get(k, 0) for k in ("confirmed", "needs-review", "likely", "suppressed")}
     return {"scan_metadata": {"tool": "aegis-sast", "version": "3.0.0", "timestamp": datetime.now().isoformat(),

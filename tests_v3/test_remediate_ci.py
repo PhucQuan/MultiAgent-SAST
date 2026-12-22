@@ -305,3 +305,13 @@ def test_scan_health_flags_all_ai_calls_failed():
     h = scan_health({"detectors": {"ran": ["semgrep"], "failed": {}},
                      "triage": {"strategy": "S1_single", "total": 4, "rule_decided": 0, "model_calls_ok": 3, "errors": 1}})
     assert h["status"] == "complete" and "1/4" in h["reasons"][0]
+
+
+def test_auxiliary_paths_rank_after_product_code():
+    from aegis.detect.polyglot import is_auxiliary_path, is_test_path
+
+    assert is_auxiliary_path("docs/docs/API-Reference/python-examples/upload-file.py")
+    assert is_auxiliary_path("examples\\demo\\app.py")
+    assert not is_auxiliary_path("src/backend/base/langflow/api/v1/files.py")
+    assert not is_auxiliary_path("docs.py")  # a file named docs is product code
+    assert not is_test_path("docs/guide/example.py")  # auxiliary is not the same as excluded

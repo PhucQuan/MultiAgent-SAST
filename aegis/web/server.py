@@ -226,7 +226,9 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
             _write(sid, job)
         _cleanup_stale_uploads()
         depth = (job.get("config") or {}).get("max_analysis_depth", DEFAULT_MAX_HOPS)
-        res = run_scan(target, enable_ai, progress, language=language, max_analysis_depth=depth)
+        # uploads, snippets and clones are someone else's code: never run them outside Docker
+        res = run_scan(target, enable_ai, progress, language=language, max_analysis_depth=depth,
+                       untrusted_source=bool(job.get("source")))
         if sid in _CANCELLED:
             raise InterruptedError("Scan cancelled by user.")
         report, items = res["report"], res["items"]
@@ -330,13 +332,13 @@ _SEV_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
 
 
 def _compute_insights(report: dict) -> dict:
-    """Tóm tắt nhỏ của một báo cáo cho trang tổng quan: CWE và tệp nhiều lỗi nhất, ngôn ngữ. Bỏ cảnh báo đã loại."""
+    """Tóm tắt nhỏ của một báo cáo cho trang tổng quan: CWE và tệp nhiều lỗi nhất, ngôn ngữ. Bỏ cảnh báo đã loại và hotspot."""
     cwe_count: dict[str, int] = {}
     file_rows: dict[str, dict] = {}
     languages: dict[str, int] = {}
     for f in report.get("findings", []):
-        if f.get("triage_status") == "suppressed":
-            continue
+        if f.get("triage_status") == "suppressed" or f.get("tier") == "hotspot":
+            continue   # dismissed findings and pattern-only hotspots are not vulnerabilities
         labels = (f.get("metadata") or {}).get("cwe") or []
         cwe = str(labels[0]).split(":")[0].strip() if labels else ""
         if cwe:

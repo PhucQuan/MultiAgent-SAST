@@ -347,7 +347,26 @@ class KnowledgeGraph:
                 keep.add(e.src)
             if e.kind in (HAS_SINK, FLAGS) and e.src in keep:
                 keep.add(e.dst)
-        ids = sorted(keep, key=lambda i: (self.nodes[i].kind != FINDING, self.nodes[i].kind != SINK, i))[:limit]
+        # Nodes on tainted routes first; then a fixed share per column so thousands of findings cannot push every
+        # entry point and function out of the view.
+        hot: set[str] = set()
+        for e in self.edges:
+            if e.kind == REACHES and (e.attrs.get("tainted") or e.attrs.get("proven")):
+                hot.update([e.src, e.dst, *e.attrs.get("path", [])])
+
+        def column(i: str) -> str:
+            n = self.nodes[i]
+            if n.kind == FUNC:
+                return "entry" if n.attrs.get("entry") else "func"
+            return n.kind
+
+        share = {"entry": 0.2, "func": 0.25, SINK: 0.25, FINDING: 0.3}
+        by_col: dict[str, list[str]] = {}
+        for i in sorted(keep, key=lambda i: (i not in hot, i)):
+            by_col.setdefault(column(i), []).append(i)
+        ids = []
+        for col, members in by_col.items():
+            ids += members[: max(1, int(limit * share.get(col, 0.1)))]
         idset = set(ids)
         return {
             "nodes": [self.nodes[i].to_dict() for i in ids],

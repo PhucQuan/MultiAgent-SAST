@@ -88,6 +88,8 @@ export function ScanResultsPage({
   const [family, setFamily] = useState("all");
   // Open = everything except findings already dismissed as false positives, the usual triage view.
   const [status, setStatus] = useState("open");
+  // Vulnerabilities = a source was traced to the sink (or none is needed). Hotspots = the sink matched a pattern only.
+  const [tier, setTier] = useState<"vulnerability" | "hotspot" | "all">("vulnerability");
   const [sorting, setSorting] = useState<SortingState>([{ id: "severity", desc: false }]);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [batchFixing, setBatchFixing] = useState(false);
@@ -130,6 +132,7 @@ export function ScanResultsPage({
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return findings.filter((finding) => {
+      if (tier !== "all" && finding.tier !== tier) return false;
       if (severity !== "all" && finding.severity !== severity) return false;
       if (family !== "all" && finding.family !== family) return false;
       if (status === "open" ? finding.status === "suppressed" : status !== "all" && finding.status !== status) return false;
@@ -146,13 +149,14 @@ export function ScanResultsPage({
         .toLowerCase()
         .includes(needle);
     });
-  }, [family, findings, search, severity, status]);
+  }, [family, findings, search, severity, status, tier]);
 
   // Counts per severity under the other active filters, so each chip says what clicking it will show.
   const severityCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     const needle = search.trim().toLowerCase();
     for (const finding of findings) {
+      if (tier !== "all" && finding.tier !== tier) continue;
       if (family !== "all" && finding.family !== family) continue;
       if (status === "open" ? finding.status === "suppressed" : status !== "all" && finding.status !== status) continue;
       if (needle && ![finding.title, finding.family, finding.cweId, finding.filePath, finding.ruleId, finding.message]
@@ -160,9 +164,18 @@ export function ScanResultsPage({
       counts[finding.severity] = (counts[finding.severity] ?? 0) + 1;
     }
     return counts;
-  }, [family, findings, search, status]);
-  const filtersActive = search.trim() !== "" || severity !== "all" || family !== "all" || status !== "open";
+  }, [family, findings, search, status, tier]);
+  const tierCounts = useMemo(() => {
+    const counts = { vulnerability: 0, hotspot: 0 };
+    for (const finding of findings) {
+      if (finding.status !== "suppressed") counts[finding.tier] += 1;
+    }
+    return counts;
+  }, [findings]);
+  const filtersActive =
+    search.trim() !== "" || severity !== "all" || family !== "all" || status !== "open" || tier !== "vulnerability";
   const clearFilters = () => {
+    setTier("vulnerability");
     setSearch("");
     setSeverity("all");
     setFamily("all");
@@ -441,7 +454,37 @@ export function ScanResultsPage({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5 text-[12px]">
+          <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2.5 text-[12px]">
+            <div role="tablist" aria-label="Finding tier" className="inline-flex overflow-hidden rounded border border-border">
+              {(
+                [
+                  ["vulnerability", "Vulnerabilities", tierCounts.vulnerability],
+                  ["hotspot", "Hotspots", tierCounts.hotspot],
+                  ["all", "All", tierCounts.vulnerability + tierCounts.hotspot],
+                ] as const
+              ).map(([value, label, count]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={tier === value}
+                  onClick={() => setTier(value)}
+                  title={
+                    value === "hotspot"
+                      ? "A dangerous call matched a pattern, but no attacker-controlled source was traced to it. Review, do not count as a vulnerability."
+                      : value === "vulnerability"
+                        ? "A source was traced to the sink, a taint rule matched, or the weakness needs no attacker input."
+                        : undefined
+                  }
+                  className={`px-3 py-1 font-medium transition-colors ${
+                    tier === value ? "bg-surface-2 text-foreground" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+                  }`}
+                >
+                  {label} <span className="font-mono num text-foreground">{count}</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
             {(["critical", "high", "medium", "low"] as const).map((level) => {
               const active = severity === level;
               const count = severityCounts[level] ?? 0;
@@ -462,6 +505,7 @@ export function ScanResultsPage({
                 </button>
               );
             })}
+            </div>
             <span className="ml-auto text-muted-foreground">
               Showing <span className="font-mono font-semibold text-foreground num">{filtered.length}</span> of{" "}
               <span className="font-mono num">{findings.length}</span>

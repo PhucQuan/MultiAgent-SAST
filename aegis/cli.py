@@ -102,6 +102,18 @@ def cmd_serve(a) -> int:
     return 0
 
 
+def cmd_poc(a) -> int:
+    from .poc import choose_runner, run_witness
+
+    runner = a.runner if a.runner != "auto" else choose_runner("auto")
+    if runner is None:
+        print("Error: Docker is not available; use --runner local only on code you trust.", file=sys.stderr)
+        return 2
+    res = run_witness(a.path, a.file, a.qual, a.cwe, a.api, runner=runner, timeout=a.timeout)
+    print(res.evidence_text())
+    return 0 if res.confirmed else 1
+
+
 def cmd_variant(a) -> int:
     from .variant import VariantEngine, write_variant_report
 
@@ -204,6 +216,17 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--verify", action="store_true", help="use the LLM to verify candidates with code citations")
     v.add_argument("-o", "--output", default="aegis-variant-out")
     v.set_defaults(fn=cmd_variant)
+
+    q = sub.add_parser("poc", help="dynamic witness: call one Python function with a canary payload in a sandbox")
+    q.add_argument("path", help="project root")
+    q.add_argument("file", help="file relative to the root, e.g. app/views.py")
+    q.add_argument("qual", help="function or Class.method to call")
+    q.add_argument("--cwe", required=True, help="e.g. CWE-89, CWE-78, CWE-22")
+    q.add_argument("--api", default="", help="sink call, e.g. db.execute")
+    q.add_argument("--runner", default="auto", choices=["auto", "docker", "local"],
+                   help="local = light mode for trusted code only (audit hooks block side effects, not an isolation boundary)")
+    q.add_argument("--timeout", type=int, default=60)
+    q.set_defaults(fn=cmd_poc)
 
     return p
 

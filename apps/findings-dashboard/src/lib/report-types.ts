@@ -147,6 +147,8 @@ export interface NormalizedFinding {
   line: number | null;
   sourceType: string | null;
   sinkFunction: string | null;
+  /** "vulnerability": source-to-sink traced, taint rule, or no source needed. "hotspot": sink matched only. */
+  tier: "vulnerability" | "hotspot";
   analysisEngine: string | null;
   pathLength: number | null;
   intermediateStepCount: number | null;

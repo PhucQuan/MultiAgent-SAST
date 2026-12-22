@@ -72,6 +72,16 @@ _TEST_FILE_RE = re.compile(r"(?:^test_.*|_test\.[^.]+|\.test\.[^.]+|\.spec\.[^.]
 _PLACEHOLDER_RE = re.compile(r"(?:example|dummy|sample|changeme|placeholder|your[_-]|test[_-]?key|xxxx|12345)", re.IGNORECASE)
 
 
+_AUX_DIR_PARTS = {"docs", "doc", "documentation", "examples", "example", "samples", "sample", "demo", "demos",
+                  "benchmarks", "benchmark", "tutorials", "cookbook"}
+
+
+def is_auxiliary_path(rel_path: str) -> bool:
+    """Docs, examples, demos and benchmarks: still reported, but ranked after product code for the AI budget."""
+    parts = Path(rel_path.replace("\\", "/")).parts
+    return any(p.lower() in _AUX_DIR_PARTS for p in parts[:-1])
+
+
 def is_test_path(rel_path: str) -> bool:
     parts = Path(rel_path.replace("\\", "/")).parts
     if any(p.lower() in _TEST_DIR_PARTS for p in parts[:-1]):
