@@ -1,0 +1,53 @@
+{
+ "S0_none": {
+  "n": 254,
+  "tp": 104,
+  "fp": 150,
+  "fn": 0,
+  "tn": 0,
+  "precision": 0.4094488188976378,
+  "recall": 0.32298136645962733,
+  "f1": 0.3611111111111111,
+  "fp_reduction": 0.0,
+  "recall_loss": 0.0,
+  "abstain_rate": 0.0,
+  "prompt_tokens": 0,
+  "completion_tokens": 0,
+  "llm_calls": 0,
+  "tokens_per_finding": 0.0
+ },
+ "S1_single": {
+  "n": 254,
+  "tp": 104,
+  "fp": 107,
+  "fn": 0,
+  "tn": 43,
+  "precision": 0.4928909952606635,
+  "recall": 0.32298136645962733,
+  "f1": 0.39024390243902446,
+  "fp_reduction": 0.2866666666666667,
+  "recall_loss": 0.0,
+  "abstain_rate": 0.3188976377952756,
+  "prompt_tokens": 482875,
+  "completion_tokens": 318296,
+  "llm_calls": 260,
+  "tokens_per_finding": 3154.216535433071
+ },
+ "S3_court": {
+  "n": 254,
+  "tp": 104,
+  "fp": 134,
+  "fn": 0,
+  "tn": 16,
+  "precision": 0.4369747899159664,
+  "recall": 0.32298136645962733,
+  "f1": 0.37142857142857144,
+  "fp_reduction": 0.10666666666666667,
+  "recall_loss": 0.0,
+  "abstain_rate": 0.47244094488188976,
+  "prompt_tokens": 3457464,
+  "completion_tokens": 4798670,
+  "llm_calls": 1270,
+  "tokens_per_finding": 32504.464566929135
+ }
+}

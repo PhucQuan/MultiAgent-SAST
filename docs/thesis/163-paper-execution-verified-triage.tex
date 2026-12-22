@@ -1,7 +1,7 @@
-% Execution-Verified Triage for Precision-Oriented Static Vulnerability Detection
+% Verify by Execution: Recovering True Positives Wrongly Dismissed by LLM-Agent Triage in Taint-Based SAST
 % IEEEtran conference manuscript. Compile on Overleaf (pdfLaTeX) or with a local TeX Live:
 %   pdflatex 163-paper-execution-verified-triage.tex  (run twice for references)
-% Mirrors docs/thesis/163-paper-execution-verified-triage.md. All numbers are measured;
+% Mirrors docs/thesis/163-paper-execution-verified-triage.md. Every number is measured;
 % OWASP BenchmarkPython results and execution-verification results are reported separately.
 \documentclass[conference]{IEEEtran}
 \IEEEoverridecommandlockouts
@@ -14,8 +14,8 @@
 
 \begin{document}
 
-\title{Execution-Verified Dismissal: Making LLM-Assisted False-Positive\\
-Filtering Safe for Taint-Based Static Vulnerability Detection}
+\title{Verify by Execution: Recovering True Positives Wrongly\\
+Dismissed by LLM-Agent Triage in Taint-Based SAST}
 
 \author{
 \IEEEauthorblockN{Tr\^{a}n Ho\`{a}ng Ph\'{u}c Qu\^{a}n, Ph\d{a}m Th\d{i} V\^{a}n \'{A}nh}
@@ -28,141 +28,116 @@ Advisor: L\^{e} V\u{i}nh Th\d{i}nh}
 \maketitle
 
 \begin{abstract}
-Static application security testing (SAST) tools are widely deployed, yet their adoption is repeatedly undermined by high false-positive rates that erode developer trust. We study Aegis-SAST, a taint-based vulnerability detector for Python, and ask two questions: (i) can a deterministic triage stage reduce false positives without sacrificing recall, and (ii) how should a large language model (LLM) be used so that it \emph{reduces} false positives without discarding true positives? On the OWASP BenchmarkPython suite (1230 cases, 452 real vulnerabilities), a deterministic triage layer raises precision on four target families from 0.895 to 1.000 by removing all ten raw false positives while losing no true positive, lifting $F_1$ from 0.867 to 0.914, reproduced bit-identically across four runs. A controlled ablation shows that, as a drop-in filter, an LLM multi-agent overlay does \textbf{not} beat the deterministic stage: it removes four of ten false positives but discards five true positives ($F_1$~0.856). We treat this negative result as the motivation for the paper's second contribution: an \emph{execution-verification} stage that re-confirms, by running the code in a sandbox, exactly the kind of true positives an LLM wrongly dismisses. On a 45-case dismissal benchmark and three real CVEs (mistune CWE-22, glances CWE-78, guardrails CWE-95) the execution oracle labels every vulnerable/fixed tree correctly (6/6 on the CVEs) and never overturns a safe case. On the glances CVE a 27B model wrongly dismisses the real vulnerability \emph{even when the sanitiser source is retrieved into its prompt}, and only execution recovers it. We conclude that precision-oriented SAST is best served by a deterministic triage layer for auditable precision, plus a model-independent execution stage that makes LLM-based false-positive removal safe.
+Static application security testing (SAST) is limited less by what it misses than by the false alarms it raises, which erode developer trust. Large language models (LLMs) can triage alerts by reading the surrounding code, and we confirm---on a clean, leakage-free held-out split of the OWASP BenchmarkPython suite---that a grounded single-LLM triager raises precision from 0.409 to 0.493 ($F_1$~0.361~$\rightarrow$~0.390) while removing 28.7\% of false positives \emph{with zero loss of recall}. We also report a cautionary negative result: a three-role multi-agent ``court'' does \textbf{not} improve on the single LLM---it removes fewer false positives (10.7\%), abstains more, and costs roughly ten times the tokens---so agent complexity is not self-justifying. The deeper hazard is asymmetric: even when aggregate recall is preserved, an LLM can silently dismiss a \emph{specific} real vulnerability. We show this in a controlled study where the model wrongly dismisses 2 of 25 real vulnerabilities, and on a real command-injection CVE in glances that the model dismisses \emph{even when the vulnerable sanitiser's own source is placed in its prompt}. Our main contribution is an \emph{execution-grounded verification} stage that overturns a dismissal only when a sandboxed run drives attacker input to the sink past the exact code the model trusted. The oracle is perfect on a 45-case benchmark (25/25 vulnerable confirmed, 0/20 safe overturned), recovers both dismissed true positives, and confirms the glances vulnerability that reading could not. LLM-assisted triage becomes safe to deploy only when paired with a model-independent execution check.
 \end{abstract}
 
 \begin{IEEEkeywords}
-static application security testing, taint analysis, false-positive reduction, OWASP Benchmark, dynamic verification, large language models
+static application security testing, taint analysis, false-positive reduction, LLM agents, dynamic verification, OWASP Benchmark
 \end{IEEEkeywords}
 
 \section{Introduction}
-Static analysis is a cornerstone of secure software engineering, but its practical value is bounded less by how many vulnerabilities a tool finds than by how many spurious alarms it forces developers to triage. Empirical studies show that developers abandon static analysis tools primarily because of false positives and poor result presentation \cite{johnson2013}, and that managing this signal-to-noise ratio is the central engineering problem in industrial deployments \cite{tricorder,googlelessons}.
+The field value of a static analyzer is governed by signal-to-noise. Developers abandon static-analysis tools chiefly because of false positives and poor result presentation \cite{johnson2013}, and industrial deployments treat false-positive management as the central engineering problem \cite{tricorder,googlelessons}. LLMs offer an appealing remedy: a model reads the code around an alert and suppresses the alerts a human reviewer would.
 
-The appeal of a large language model (LLM) is that it can \emph{read} the code around a finding and dismiss alarms a human would dismiss. The risk is symmetric: a model that confidently dismisses a real vulnerability silently converts a true positive into a missed bug, which is strictly worse than a false positive. This paper makes that risk concrete and then neutralises it.
+This remedy hides an asymmetric hazard. A false positive wastes a reviewer's minute; a wrongly \emph{dismissed} true positive removes a real vulnerability from the report, and it is never reviewed again. An LLM filter must therefore be judged on the true positives it destroys, not only on the false positives it removes.
 
-We make three contributions:
+We study Aegis-SAST, a taint-based detector for Python with an optional LLM-agent triage layer, under three questions. \textbf{Q1:} on a clean, leakage-free benchmark, does LLM triage reduce false positives without costing recall? \textbf{Q2:} does a multi-agent triager improve on a single LLM? \textbf{Q3:} when the triager wrongly dismisses a real vulnerability, can we recover it soundly, without trusting the model that discarded it?
+
+We answer each with a measured artifact:
 \begin{enumerate}
-\item A \textbf{deterministic triage layer} that eliminates all false positives on four OWASP BenchmarkPython families at no recall cost, with bit-identical reproducibility (Section~\ref{sec:triage}).
-\item A \textbf{controlled negative result}: an LLM multi-agent overlay, used as a drop-in filter, lowers $F_1$ relative to the deterministic stage because it discards true positives (Section~\ref{sec:ablation}). We report this rather than tuning until it wins.
-\item An \textbf{execution-verification stage} that answers the negative result. It re-runs the code in a locked-down sandbox and overturns a dismissal only when a crafted input provably reaches the sink past the code the model relied on. On real CVEs it recovers a true positive that an LLM dismisses even with the sanitiser in context (Section~\ref{sec:exec}).
+\item \textbf{Q1: yes, modestly.} On a held-out OWASP BenchmarkPython split a grounded single-LLM triager lifts precision 0.409~$\rightarrow$~0.493 and $F_1$ 0.361~$\rightarrow$~0.390, removing 28.7\% of false positives with \emph{zero} recall loss (Section~\ref{sec:q1}).
+\item \textbf{Q2: no.} A three-role court removes fewer false positives (10.7\% vs.\ 28.7\%), abstains more, costs $\sim$10$\times$ the tokens, and ends at lower $F_1$ (0.371 vs.\ 0.390). We report this rather than tune the court until it wins (Section~\ref{sec:q2}).
+\item \textbf{Q3: yes.} We move the dismissal decision off the model---away from LLM-as-adjudicator \cite{zerofalse,llm4pfa} and LLM+symbolic verification \cite{adataint,claris}---and onto \emph{concrete execution}: a dismissal is overturned only when a sandboxed payload reaches the sink in a still-dangerous form \emph{and} tracing proves the cited guard executed. The decision is one-directional and model-independent (Sections~\ref{sec:oracle}--\ref{sec:cve}).
 \end{enumerate}
 
+\textbf{Key result.} On the real CVE GHSA-73wf-9vmv-5pv9 in glances, the model dismisses a genuine command-injection vulnerability in both configurations we tried---including the one where the vulnerable sanitiser's full source is retrieved into its prompt, which \emph{raises} its confidence from 0.6 to 0.7---and only the execution stage recovers it.
+
 \section{Related Work}
-\textbf{LLMs for triage and program analysis.} LLM pipelines have been proposed for many software-engineering tasks \cite{llmse}. Our ablation contributes a controlled data point: on a standard benchmark an LLM overlay did not outperform a deterministic rule-based stage. Our execution stage is closest in spirit to recent work that proposes \emph{verifying} a model's security judgement rather than trusting it; we differ by confirming dismissals through concrete sandboxed execution with a canary, not through further model reasoning.
+\textbf{False positives in industrial static analysis.} FindBugs popularised lightweight bug-pattern detection \cite{findbugs}; Tricorder and the lessons drawn from it elevated false-positive management to a product requirement \cite{tricorder,googlelessons}. Learned filters such as Koc \emph{et al.} \cite{koc} classify an analyzer's error reports. These establish \emph{why} filtering matters; we address \emph{how to filter without missing}.
 
-\textbf{False positives and industrial static analysis.} FindBugs popularised lightweight bug-pattern detection \cite{findbugs}; Google's Tricorder and the lessons drawn from it framed false-positive management as a first-class product requirement \cite{tricorder,googlelessons}. Koc \emph{et al.} \cite{koc} trained a classifier to filter false-positive reports; we differ by using a deterministic, reproducible stage rather than a learned classifier, trading adaptivity for auditability, and by adding an execution check on top.
+\textbf{LLM-as-adjudicator.} The dominant 2025--2026 line makes an LLM the adjudicator of each alert. ZeroFalse \cite{zerofalse} enriches an alert with flow traces and CWE knowledge and has the model decide true/false positive; LLM4PFA \cite{llm4pfa} casts path-feasibility reasoning as an LLM-agent task. Both improve precision, but decision authority stays with the model: a confident error on a real vulnerability removes the alert for good. We make that residual risk the object of study and then remove it.
 
-\textbf{Benchmarking static analyzers.} Comparative studies repeatedly find wide variance in tool effectiveness and stress standardized evaluation \cite{lipp,imtiaz,johnson2013,review}. The OWASP Benchmark provides a labelled suite and a transparent scoring rule; we adopt the Python suite and report per-category scores.
+\textbf{Neuro-symbolic verification (LLM + SMT).} AdaTaint \cite{adataint} infers sources/sinks with an LLM and prunes infeasible flows; Claris \cite{claris} pairs a constraint-building agent with a Z3 agent, improving precision over an LLM-only variant. Both refuse to trust the model alone, which we share, but they verify \emph{symbolically} over an abstracted path model. Symbolic execution on dynamically typed, reflection-heavy Python suffers acute path-explosion and modelling gaps (the cited systems target C/IoT and firmware), and a satisfiable path condition shows a path \emph{could} execute, not that attacker input \emph{actually reaches the sink in a dangerous form} through the concrete library and sanitiser code. Our oracle runs the real code and confirms a reversal only on an observed, probe-checked sink hit.
+
+\textbf{Benchmarking.} Comparative studies find wide tool-to-tool variance and stress standardized evaluation \cite{lipp,imtiaz,review}. We use OWASP BenchmarkPython with per-category scoring and a deterministic, answer-independent dev/test split, and keep its numbers separate from the execution study. We do not claim to beat ZeroFalse or AdaTaint head-to-head---datasets, languages and models differ---but position on the dismissal-safety axis they leave open.
 
 \section{System Under Test}
-Aegis-SAST comprises a mandatory detection stage, a mandatory deterministic triage stage, and two optional model-assisted stages.
+Aegis-SAST comprises multi-engine detection, an optional LLM-agent triage overlay (single or multi-agent), and an optional execution-grounded verification stage.
 
-\textbf{Detection.} An inter-procedural taint analysis identifies tainted sources (e.g.\ request parameters), tracks their flow through assignments, and raises a finding when a tainted value reaches a security-sensitive sink (e.g.\ a subprocess call). Detection runs \emph{multiple engines in parallel} and merges their findings, de-duplicated by (file, line, CWE): Semgrep rule packs, Bandit as a second Python engine, a tree-sitter route analysis, and a polyglot scanner for secrets and infrastructure files. Running a second engine widens coverage at the detection layer without inflating the count, because every finding passes through the same downstream triage and verification. A missing engine is skipped gracefully and the scan is recorded as partial.
+\textbf{Detection.} An inter-procedural taint analysis raises a finding when a tainted source reaches a security-sensitive sink. Detection runs multiple engines in parallel and merges their findings, de-duplicated by (file, line, CWE): Semgrep rule packs, Bandit as a second Python engine, a tree-sitter route analysis, and a polyglot scanner. Every candidate passes through the same downstream triage and verification, so an added engine widens recall without inflating the output count; a missing engine is skipped and the scan recorded as partial.
 
-\textbf{Deterministic triage.} A post-processor assigns each raw finding a discrete confidence state from a fixed set of rules applied to the finding and its taint trace. It introduces no randomness and makes no network or model calls, so identical input yields identical output; a precision gain it produces is auditable and reproducible. A false-positive decision must cite evidence; an ungrounded dismissal is downgraded to ``needs review'' rather than dropped.
+\textbf{LLM-agent triage overlay.} The overlay re-examines each finding with its enclosing function and sink as grounded evidence, in two configurations: a \emph{single grounded triager} (one model call per finding) and a \emph{multi-agent court} (a triager plus an adversarial verifier instructed to find counter-evidence before any dismissal). An ungrounded dismissal is downgraded to ``needs review'' rather than dropped.
 
-\textbf{Optional LLM overlay.} A multi-agent stage re-examines findings and may suppress or confirm them. One agent proposes a verdict; an adversarial verifier agent is instructed to find counter-evidence (a guard, a sanitiser, a constant). This is the stage our ablation scrutinises.
-
-\textbf{Optional execution verification.} For a finding the overlay has dismissed as a false positive, a witness harness runs the enclosing function in a sandbox with payload variants carrying a canary. If a payload reaches the sink intact \emph{and} the specific code the dismissal cited actually executed, the dismissal is overturned and the finding is restored as a true positive. The decision is one-directional and model-independent: execution can only \emph{restore} a wrongly dismissed finding, never invent one.
+\textbf{Execution-grounded verification.} For a dismissed finding, a witness harness runs the enclosing function in a locked-down sandbox (Docker; \texttt{--network none}, read-only root, non-root user) with payload variants carrying a canary. PEP~578 audit hooks observe the sink. A dismissal is overturned only if a payload reaches the sink in a still-dangerous form (judged by a fixed, auditable set of probes) \emph{and} run-time tracing confirms the cited guard lines executed first. The model never decides confirmation---payloads are fixed per CWE---so the stage is sound by construction: it can only restore a wrongly removed finding, never invent one.
 
 \section{Methodology}
-\textbf{OWASP evaluation.} We evaluate detection and triage on the OWASP BenchmarkPython suite (1230 cases, 452 real vulnerabilities across 14 categories), scored with the standard per-category methodology. Four families are the primary target because they require inter-procedural taint reasoning (Table~\ref{tab:families}); two further families extend the analysis to six. All configurations are scored with the same per-category scorer.
+\textbf{OWASP evaluation.} Detection and triage use OWASP BenchmarkPython (1230 cases). Semgrep output is scored against \texttt{expectedresults-0.1.csv} under the standard convention (a finding counts only if its CWE matches the case). The dev/test split is by a hash of the test name, independent of the ground-truth label, so triage never sees which split a case is in. We report the held-out test split (254 scored findings). The model is Qwen3~27B (\texttt{Qwen/Qwen3.8-27B-FP8}) at temperature~0.
+
+\textbf{Execution evaluation.} The execution stage is evaluated where it is informative---on dismissals---with two purpose-built sets: (a) a 45-case \emph{dismissal benchmark} of hand-written handlers (25 vulnerable, 20 safe) with sanitisers of four strengths (insufficient, subtle, name-only, sufficient), ground truth held in a manifest so names do not leak it; and (b) three real CVEs, each as a vulnerable tree (parent of the fix) and a fixed tree (the fix): mistune GHSA-r4rv-85jg-w4mf (CWE-22), glances GHSA-73wf-9vmv-5pv9 (CWE-78), guardrails GHSA-w392-75q8-vr67 (CWE-95), each driven by a short harness calling its public API. Execution always uses the Docker sandbox above.
 
 \begin{table}[t]
-\caption{Scored families in OWASP BenchmarkPython: total cases and the subset that are truly vulnerable.}
-\label{tab:families}
+\caption{Clean held-out OWASP BenchmarkPython (test split, 254 scored findings, Qwen3~27B, temperature~0). Recall loss is zero for both LLM configurations.}
+\label{tab:owasp}
 \centering
-\begin{tabular}{lrrr}
+\begin{tabular}{lrrrrr}
 \hline
-Family & CWE & Cases & Vulnerable \\
+Strategy & P & R & $F_1$ & FP rem. & Tok/find. \\
 \hline
-Command injection & 78 & 20 & 13 \\
-Path traversal & 22 & 168 & 65 \\
-SQL injection & 89 & 16 & 5 \\
-Insecure deserialization & 502 & 54 & 18 \\
-Code injection & 94 & 53 & 20 \\
-Open redirect & 601 & 34 & 13 \\
+Detector only & 0.409 & 0.323 & 0.361 & --- & 0 \\
+Single-LLM & 0.493 & 0.323 & \textbf{0.390} & 0.287 & 3{,}154 \\
+Multi-agent court & 0.437 & 0.323 & 0.371 & 0.107 & 32{,}504 \\
 \hline
 \end{tabular}
 \end{table}
-
-\textbf{Baselines.} Two open-source scanners on the identical suite: Bandit (PyCQA), which produced 568 findings in the corpus, and Bearer v1.51.1, which produced 140, both scored under the same per-category rule. Published OWASP scorecards for Java tools are included only as cross-methodology context, since they run on the Java benchmark.
-
-\textbf{Execution-verification evaluation.} Because the OWASP suite's dismissals are not where the execution stage is most informative, we evaluate it on two additional, purpose-built sets: (a) a 45-case \emph{dismissal benchmark} of hand-written handlers (25 vulnerable, 20 safe) with sanitisers of four strengths (insufficient, subtle, name-only, sufficient), the ground truth held in a manifest so names do not leak it; and (b) three real CVEs, each as its vulnerable tree (the parent of the fix commit) and fixed tree (the fix commit): mistune GHSA-r4rv-85jg-w4mf (CWE-22), glances GHSA-73wf-9vmv-5pv9 (CWE-78), guardrails GHSA-w392-75q8-vr67 (CWE-95). Each library is driven by a short harness that calls its public API with the attacker-controlled value; execution always uses a Docker sandbox with the network off, a read-only root and a non-root user. The model used throughout is Qwen3~27B at temperature~0.
 
 \section{Results on OWASP BenchmarkPython}
 
-\subsection{Deterministic triage removes false positives at no recall cost}
-\label{sec:triage}
-On the four target families the raw core detector attains $F_1$~0.867 (precision 0.895, recall 0.842). The deterministic triage layer removes all ten false positives without discarding a single true positive, so precision rises to 1.000 while recall is unchanged at 0.842 and $F_1$ improves to 0.914. A high-confidence mode retains perfect precision at recall 0.723. On the broader six-family setting the layer reduces false positives from 37 to 11 with the true-positive count untouched. Because the layer is deterministic, the gain is fully reproducible; we verified bit-identical output across four independent runs.
+\subsection{LLM triage reduces false positives without costing recall}
+\label{sec:q1}
+The grounded single-LLM triager lifts precision from 0.409 to 0.493 and $F_1$ from 0.361 to 0.390, removing 28.7\% of false positives while leaving recall exactly unchanged (recall loss 0.000; Table~\ref{tab:owasp}). On the full 1230-case suite the detector baseline is consistent (precision 0.434, recall 0.341, $F_1$ 0.382 over 355 CWE-matched findings). These are modest, honest gains in the regime real taint detectors operate in---not the near-perfect precision sometimes reported on cleaner corpora---and they cost no recall.
 
-Against the Python baselines on the same suite, the gap is driven by recall: Bandit detects 5 of 101 target positives ($F_1$~0.089) and Bearer 1 ($F_1$~0.019), as expected since both are predominantly pattern-based and do not perform the inter-procedural taint propagation these families require. The comparison quantifies, on a shared labelled suite, the value of taint-based reasoning. We stress that this is Bandit used \emph{alone} as a standalone precision tool; Section~III uses Bandit differently, as one parallel engine whose extra findings are subsequently triaged and verified.
+\subsection{A multi-agent court does not beat a single LLM}
+\label{sec:q2}
+The three-role court (Table~\ref{tab:owasp}) is a net regression \emph{relative to the single LLM}: it removes only 10.7\% of false positives (vs.\ 28.7\%), abstains on 47.2\% of findings (vs.\ 31.9\%), consumes $\sim$10$\times$ the tokens (32{,}504 vs.\ 3{,}154 per finding) across 1{,}270 vs.\ 260 calls, and ends at lower $F_1$ (0.371 vs.\ 0.390). The adversarial verifier makes the pipeline \emph{more} conservative---it abstains rather than commit---so the extra agents buy cost and hesitation, not precision. On this task, agent complexity is not self-justifying.
 
-\subsection{The LLM overlay, as a drop-in filter, does not help}
-\label{sec:ablation}
+Neither LLM configuration loses recall in aggregate. That is reassuring but insufficient, because aggregate recall hides the failure that matters most: dismissing one specific real vulnerability. The rest of the paper is about that failure and its sound repair.
 
-\begin{table}[t]
-\caption{Ablation of the optional LLM overlay against the deterministic triage (visible mode). The deterministic stage wins on every column within each scope.}
-\label{tab:ablation}
-\centering
-\begin{tabular}{llrrrr}
-\hline
-Configuration & Scope & TP & FP & FN & $F_1$ \\
-\hline
-Deterministic triage & 4-fam & 85 & 0 & 16 & 0.914 \\
-LLM multi-agent & 4-fam & 80 & 6 & 21 & 0.856 \\
-LLM multi-agent (high-conf.) & 4-fam & 77 & 4 & 24 & 0.846 \\
-Deterministic triage & 6-fam & 107 & 11 & 27 & 0.849 \\
-LLM qwen3-coder & 6-fam & 107 & 37 & 27 & 0.770 \\
-\hline
-\end{tabular}
-\end{table}
+\section{Execution-Grounded Verification}
 
-On the four target families the overlay removes only four of ten raw false positives but simultaneously discards five true positives, so $F_1$ settles at 0.856, below the 0.914 of the deterministic layer (Table~\ref{tab:ablation}). A more recent Qwen3-Coder overlay on the six-family setting left the visible output unchanged relative to the raw detector. We find no evidence that the overlay, as configured, improves precision-oriented detection beyond the deterministic stage, and it does so at the cost of reproducibility and runtime. We report this as an honest negative result.
-
-The failure mode matters for the rest of the paper: the overlay's damage is the five discarded true positives, i.e.\ real vulnerabilities the model confidently dismissed. Section~\ref{sec:exec} attacks exactly this failure.
-
-\subsection{Cross-methodology context}
-On the OWASP Benchmark Score ($\mathrm{TPR}-\mathrm{FPR}$), the triage configuration attains 0.842 on the four target families and 0.797 on six. For reference, the best published Java tool, FindSecBugs, reaches 0.438, SonarQube 0.323, and six commercial tools average 0.301, all on the Java benchmark; these are shown only as methodological context across a language boundary.
-
-\section{Execution-Verified Dismissal}
-\label{sec:exec}
-
-\subsection{Principle}
-A model dismissal is a claim: ``this cited guard makes the sink safe.'' The execution stage tests that claim directly. It runs the enclosing function in the sandbox with payload variants; a payload is accepted only when it reaches the sink in a still-dangerous form (checked by a fixed, auditable set of probes) \emph{and} run-time tracing confirms the cited guard lines actually executed first. If so, the dismissal is overturned. The model never decides confirmation---it only proposes inputs---so the stage cannot talk a safe sink into a vulnerability.
-
-\subsection{The oracle is correct and does not overturn safe cases}
-On the 45-case dismissal benchmark the execution oracle alone confirms all 25 vulnerable cases and overturns none of the 20 safe cases. Used as a safety net behind the overlay, it is model-independent: when the model is shown no sanitiser source (no retrieval), it wrongly dismisses two true positives, and the execution stage restores both with no wrong overturns; when the model is given the sanitiser source (retrieval), it answers all 45 correctly and the execution stage changes nothing. On this synthetic set, then, retrieval alone is enough---which is itself a finding: the synthetic sanitisers are too short and too obvious. The real test is real code.
+\subsection{The oracle is correct and never overturns a safe case}
+\label{sec:oracle}
+On the 45-case dismissal benchmark the execution oracle alone confirms all 25 vulnerable cases and overturns none of the 20 safe cases---perfect, and model-free. Behind the triager it is a model-independent safety net: with no sanitiser retrieved, the model wrongly dismisses 2 of 25 true positives and execution restores both with zero wrong overturns (38.2~s of sandbox time total); with the sanitiser retrieved, the model answers all 45 correctly and the oracle changes nothing. That retrieval alone suffices here is itself informative---the synthetic sanitisers are short and legible. The real test is real code.
 
 \subsection{A real CVE the model dismisses even with the sanitiser in context}
-On the three real CVEs the oracle labels all six trees correctly: it confirms each vulnerable tree and confirms none of the fixed trees (mistune: path escapes the document directory; glances: the marker becomes the program of a new process; guardrails: \texttt{eval} executes the marker, while the fixed \texttt{literal\_eval} rejects it).
+\label{sec:cve}
+On the three CVEs the oracle labels all six trees correctly: it confirms each vulnerable tree and none of the fixed trees (mistune: the path escapes the document directory; glances: the canary becomes the program of a new process; guardrails: \texttt{eval} executes the canary, while the fixed \texttt{literal\_eval} rejects it).
 
-The decisive case is glances. Its vulnerable tree sanitises shell operators out of string values but only at the top level, missing values nested inside a list (the process argv). A 27B model \textbf{dismisses this real CVE in both configurations}---without retrieval, and \emph{with} the sanitiser source retrieved verbatim into its prompt---and retrieval even raises its confidence from 0.6 to 0.7. Its stated reasoning is correct about what the code does (``the sanitiser replaces every shell operator $\dots$ with a docstring stating it prevents command injection'') and wrong about the conclusion. The execution stage overturns the dismissal to a true positive at confidence 0.95, with run-time tracing confirming that all three cited guard ranges executed before the payload reached the sink. This is precisely the failure mode of Section~\ref{sec:ablation}, observed on real code and then repaired.
+The decisive case is glances. Its vulnerable sanitiser strips shell operators from string values but only at the top level, missing values nested inside a list---the process argv the attacker controls. The model \textbf{dismisses this real CVE in both configurations}: without retrieval, and with the sanitiser source retrieved verbatim, where retrieval \emph{raises} its confidence from 0.6 to 0.7. Its description of the code is accurate (``the sanitiser replaces every shell operator $\dots$ with a docstring stating it prevents command injection''); its conclusion is wrong. Execution overturns the dismissal to a true positive at confidence 0.95, with tracing confirming all three cited guard ranges executed before the payload reached the sink. For mistune and guardrails, where the model answered correctly, we hand-wrote a plausible wrong dismissal of each vulnerable tree; execution overturned both, confirming the mechanism works on real code regardless of whether the model happened to err.
 
-For the two cases where the model answered correctly (mistune, guardrails), we additionally hand-wrote a plausible wrong dismissal of each vulnerable tree; execution overturned both, confirming the mechanism works on real code independently of whether the model happened to err.
-
-\subsection{Detection-layer coverage}
-Running Bandit in parallel with Semgrep widens detection without inflating counts. On the glances vulnerable tree, Semgrep reports 136 findings and Bandit 32; after de-duplication the findings unique to Bandit include command injection (CWE-78), SQL injection (CWE-89), bind-all-interfaces (CWE-605) and hard-coded credentials (CWE-259). These extra candidates then pass through the same triage and execution stages, so added recall at detection does not cost precision at output.
+\subsection{Parallel engines widen detection without widening noise}
+On the glances vulnerable tree, Semgrep reports 136 findings and Bandit 32; after de-duplication the findings unique to Bandit include command injection (CWE-78), SQL injection (CWE-89), bind-all-interfaces (CWE-605) and hard-coded credentials (CWE-259). These pass through the same triage and execution stages, so added recall at detection does not cost precision at output.
 
 \subsection{An agentic payload loop, and an honest limitation}
-The execution oracle uses a fixed per-CWE payload list, so a sink shape it has not seen (glances splits the command line itself instead of calling a shell) needs a new payload and a new probe, both written by hand. To remove this manual step we built a feedback loop: when the fixed list does not confirm, the model is shown the value actually observed at the sink and proposes new payloads, which the sandbox runs and scores, iterating until confirmation or budget exhaustion---the model again only proposes, never confirms. With a model that returns a payload, the loop re-confirms the ablated glances case on its own. However, on the public Qwen3 endpoint used for our experiments the payload-generation role is unreliable: the model either refuses (``I can't help craft payloads designed to achieve command execution'') or stalls in an unbounded reasoning trace and returns an empty completion. This is a model-level safety guardrail, not a flaw in the loop; it argues for separating the \emph{judgement} role (which a general model performs well) from the \emph{payload-generation} role (which needs a locally run or security-tuned model), while the execution oracle remains model-independent either way.
+The oracle uses a fixed per-CWE payload list, so a sink shape it has not seen (glances splits the command line itself rather than invoking a shell) needs a new payload and probe, both hand-written. To remove this step we built a feedback loop: when the fixed list fails, the model is shown the value actually observed at the sink and proposes new payloads, which the sandbox runs and scores, iterating until confirmation or budget exhaustion---the model still only proposes, never confirms. With a model that returns a payload, the loop re-confirms an ablated glances case unaided. However, on the public Qwen3 endpoint the payload-generation role is unreliable: the model either refuses (``I can't help craft payloads designed to achieve command execution'') or stalls in an unbounded reasoning trace and returns an empty completion. This is a model-level safety guardrail, not a flaw in the loop; it argues for separating the \emph{judgement} role (which a general model does adequately) from the \emph{payload-generation} role (which needs a locally run or security-tuned model). The execution oracle stays model-independent regardless.
 
 \section{Threats to Validity}
-The deterministic triage rules were developed with knowledge of the OWASP family structure; their perfect precision on the four target families should be read together with the weaker six-family generalisation, the more conservative indicator. The execution evaluation is small (45 synthetic cases, 3 CVEs, one model, one run) and yields no rates; it supports the existence claim---that real CVEs exist which retrieval does not save and execution does---with reproducible evidence, not a frequency. The Java scorecards are cross-language context only. Bandit appears in two distinct roles (weak standalone baseline vs.\ parallel detection engine) and the two must not be conflated.
+OWASP BenchmarkPython is synthetic; its absolute precision is low for all configurations because the suite is adversarial for pattern-and-taint detectors, so we report \emph{relative} gains at fixed recall. The execution evaluation is small (45 synthetic cases, 3 CVEs, one model, one run) and yields no rates; it supports an existence claim---real CVEs exist that retrieval does not save and execution does---with reproducible evidence, not a frequency. The CVEs are public and pre-date the model's cutoff, so the model may have seen them; this strengthens rather than weakens the point, since the model still dismissed glances. The detector and scoring are deterministic; LLM results are single-run at temperature~0 and will vary with the endpoint. Bandit appears both as a weak standalone concept and as a parallel engine; the two roles must not be conflated.
 
 \section{Conclusion}
-Pairing a taint-based Python detector with a deterministic confidence-triage layer eliminates all false positives on the four OWASP BenchmarkPython target families while preserving recall ($F_1$~0.867~$\rightarrow$~0.914), reproducibly. A controlled ablation shows that an LLM overlay used as a drop-in filter does not improve on that stage, because it discards true positives. We resolve this with a model-independent execution-verification stage that re-confirms wrongly dismissed findings by running the code; on a real CVE it recovers a true positive that a 27B model dismisses even with the sanitiser in its prompt. The practical recipe for precision-oriented SAST is therefore: deterministic, auditable triage for precision; parallel engines for detection coverage; and execution verification to make LLM-based false-positive removal safe. Future work includes integrating the execution stage directly into the OWASP overlay to recover its five dropped true positives, enlarging the real-CVE set (especially sanitisers in dependency packages, where retrieval is weakest), and running the payload-generation loop with a model not blocked from that role.
+On a clean held-out OWASP BenchmarkPython split, a grounded single-LLM triager reduces false positives with no recall loss, and a multi-agent court does not improve on it. But aggregate recall hides the decisive risk: an LLM can silently dismiss a specific real vulnerability---2 of 25 in a controlled study, and a real CVE in glances even with the sanitiser in its prompt. We close that gap with execution-grounded verification, a sound, model-independent stage that reinstates wrongly dismissed findings by running the code; it is perfect on a 45-case oracle benchmark and recovers the vulnerabilities the model discards. LLM-assisted triage is safe to deploy only behind such a check. Future work integrates the stage into the overlay, enlarges the CVE set toward sanitisers hidden in dependency packages (where retrieval is weakest), and runs the payload-generation loop with a model not blocked from that role.
 
 \begin{thebibliography}{00}
 \bibitem{johnson2013} B.~Johnson, Y.~Song, E.~Murphy-Hill, and R.~Bowdidge, ``Why don't software developers use static analysis tools to find bugs?'' in \emph{Proc. 35th Int. Conf. Software Engineering (ICSE)}, 2013, pp.~672--681.
 \bibitem{tricorder} C.~Sadowski, J.~Van Gogh, C.~Jaspan, E.~Soderberg, and C.~Winter, ``Tricorder: Building a program analysis ecosystem,'' in \emph{Proc. 37th IEEE/ACM Int. Conf. Software Engineering}, 2015, pp.~598--608.
 \bibitem{googlelessons} C.~Sadowski, E.~Aftandilian, A.~Eagle, L.~Miller-Cushon, and C.~Jaspan, ``Lessons from building static analysis tools at Google,'' \emph{Commun. ACM}, vol.~61, no.~4, pp.~58--66, 2018.
+\bibitem{zerofalse} M.~Iranmanesh \emph{et al.}, ``ZeroFalse: Improving precision in static analysis with LLMs,'' arXiv:2510.02534, 2025.
+\bibitem{llm4pfa} X.~Du, K.~Yu, C.~Wang, Y.~Zou \emph{et al.}, ``Minimizing false positives in static bug detection via LLM-enhanced path feasibility analysis (LLM4PFA),'' arXiv:2506.10322, 2025.
+\bibitem{adataint} S.~Lin, ``LLM-driven adaptive source--sink identification and false positive mitigation for static analysis (AdaTaint),'' arXiv:2511.04023, 2025.
+\bibitem{claris} ``When firmware analysis gets taint wrong: LLM-guided taint analysis of IoT source code (Claris),'' arXiv:2612.14384, 2026.
 \bibitem{findbugs} D.~Hovemeyer and W.~Pugh, ``Finding bugs is easy,'' \emph{ACM SIGPLAN Notices}, vol.~39, no.~12, pp.~92--106, 2004.
 \bibitem{koc} U.~Koc, P.~Saadatpanah, J.~S.~Foster, and A.~A.~Porter, ``Learning a classifier for false positive error reports emitted by static code analysis tools,'' in \emph{Proc. 1st ACM SIGPLAN Int. Workshop on Machine Learning and Programming Languages}, 2017, pp.~35--42.
 \bibitem{lipp} S.~Lipp, S.~Banescu, and A.~Pretschner, ``An empirical study on the effectiveness of static C code analyzers for vulnerability detection,'' in \emph{Proc. 31st ACM SIGSOFT Int. Symp. Software Testing and Analysis (ISSTA)}, 2022, pp.~544--555.
 \bibitem{imtiaz} N.~Imtiaz, S.~Thorn, and L.~Williams, ``A comparative study of vulnerability reporting by software composition analysis tools,'' in \emph{Proc. 15th ACM/IEEE Int. Symp. Empirical Software Engineering and Measurement (ESEM)}, 2021.
 \bibitem{review} OWASP Foundation, ``OWASP Benchmark Project,'' \url{https://owasp.org/www-project-benchmark/}, accessed 2026.
-\bibitem{llmse} A.~Fan \emph{et al.}, ``Large language models for software engineering: Survey and open problems,'' in \emph{Proc. IEEE/ACM Int. Conf. Software Engineering: Future of Software Engineering (ICSE-FoSE)}, 2023.
 \end{thebibliography}
 
 \end{document}
