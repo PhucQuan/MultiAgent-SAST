@@ -1799,7 +1799,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         <AppRail
           activeTab={activeAppTab === "finding-details" ? "scan-results" : activeAppTab}
           onTabChange={setActiveAppTab}
-          findingsCount={allFindings.length}
+          findingsCount={allFindings.filter((f) => f.status !== "suppressed").length}
         />
       </div>
 

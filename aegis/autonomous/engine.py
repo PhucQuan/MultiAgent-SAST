@@ -355,7 +355,8 @@ class AutonomousOrchestrator:
         self._emit_tool("worker", "sast.run_hybrid_pipeline", skill="aegis-sast-agent",
                         args={"engines": ["semgrep", "tree-sitter-ast", "call-graph-routes"], "triage": "S1" if self.enable_ai else "S0"},
                         output="Starting Semgrep ruleset, AST call-graph route proposal, and evidence-grounded triage...")
-        res = run_scan(self.target, enable_ai=self.enable_ai)
+        # Mã do người dùng tải lên hoặc clone về: chỉ được chạy thử trong Docker, không bao giờ chạy trực tiếp trên máy.
+        res = run_scan(self.target, enable_ai=self.enable_ai, untrusted_source=True)
         added = 0
         for f in res["report"].get("findings", []):
             cwe_list = (f.get("metadata") or {}).get("cwe") or []
@@ -368,8 +369,16 @@ class AutonomousOrchestrator:
                 "explanation": str(f.get("explanation") or ""), "recommendation": str(f.get("recommendation") or ""),
                 "engine": str(f.get("tool") or "aegis-v3"), "evidence": f.get("evidence"),
                 "tier": str(f.get("tier") or (f.get("metadata") or {}).get("tier") or "vulnerability"),
+                "poc_status": f.get("poc_status"), "exploitability_evidence": list(f.get("exploitability_evidence") or []),
+                "original_severity": (f.get("metadata") or {}).get("original_severity"),
             })
         self.graph.add_fact("static_scan", f"Hybrid SAST + Triage produced {added} finding(s) across {res.get('files', 0)} file(s).")
+        poc = (res["report"].get("workflow_summary") or {}).get("poc") or {}
+        if poc.get("runner"):
+            tally = ", ".join(f"{n} {k}" for k, n in sorted((poc.get("by_status") or {}).items())) or "no traced route qualified"
+            self.graph.add_fact("poc", f"PoC witness ran in the {poc['runner']} sandbox: {tally}.")
+        elif poc.get("skipped_reason"):
+            self.graph.add_fact("poc", f"PoC witness skipped: {poc['skipped_reason']}.")
         pending = sum(1 for f in self.graph.findings if f.get("triage_status") == "needs-review")
         g2 = self._goal("G2")
         if g2:

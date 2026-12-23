@@ -166,6 +166,10 @@ export interface NormalizedFinding {
   agentReviews: AgentReview[];
   reasoningNotes: string[];
   exploitabilityEvidence?: string[];
+  /** Outcome of the sandbox PoC run: confirmed, not_reached, reached_sanitized, raised, inconclusive... null when not run. */
+  pocStatus?: string | null;
+  /** Severity before a hotspot or dismissal downgrade, when the backend reports it. */
+  originalSeverity?: string | null;
   manualReviewRequired: boolean;
   traceCompleteness?: "complete" | "partial" | "unavailable";
   taintFlowSteps: TaintFlowStep[];

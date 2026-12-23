@@ -243,9 +243,20 @@ def constant_sink_verdict(root: str | Path, f: Finding, api: str | None = None) 
         seen.add(ln)
         items.append(Evidence(kind="definition", ref=f"{f.file}:{ln}-{ln}", content=f"{ln:>4}| {lines[ln - 1]}"))
     names = ", ".join(sorted({n for n, _ in defs})) or "string literals only"
-    why = (f"Every value passed to {_dotted(call.func) or 'the sink'}() is a constant defined in this module "
-           f"({names}); none is assigned from a parameter, request data or any other runtime value, so no "
-           f"attacker-controlled data can reach this {f.cwe} sink.")
+    sink = _dotted(call.func) or "the sink"
+    bound = (f.cwe or "").upper() in _QUERY_CWES and (len(call.args) > 1 or any(
+        k.arg in {"parameters", "params", "args", "values"} for k in call.keywords))
+    if bound:
+        why = (f"The query text passed to {sink}() is a constant ({names}). Runtime values are passed separately as "
+               f"bound parameters (placeholders such as ? or %s), so the driver never parses them as query syntax and "
+               f"attacker-controlled data cannot change this {f.cwe} query.")
+    elif (f.cwe or "").upper() in _QUERY_CWES:
+        why = (f"The query text passed to {sink}() is a constant ({names}) and no runtime value is concatenated "
+               f"into it, so attacker-controlled data cannot change this {f.cwe} query.")
+    else:
+        why = (f"Every value passed to {sink}() is a constant defined in this module "
+               f"({names}); none is assigned from a parameter, request data or any other runtime value, so no "
+               f"attacker-controlled data can reach this {f.cwe} sink.")
     v = Verdict(finding_id=f.id, label=Label.FP, confidence=0.97, reasoning=why,
                 cited_refs=[e.ref for e in items], strategy="S0_constant_args",
                 policy_events=["deterministic:constant_args"])

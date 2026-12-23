@@ -1,6 +1,7 @@
 """Chuyển kết quả Aegis v3 sang định dạng báo cáo mà bảng điều khiển Next.js (apps/findings-dashboard) đã đọc được."""
 from __future__ import annotations
 
+import re
 import uuid
 from collections import Counter
 from datetime import datetime
@@ -118,9 +119,26 @@ def _evidence(root: Path, f: Finding, route, surface=None) -> dict:
     return {"source": source, "sink": sink, "intermediate_steps": [], "sanitizers": [], "metadata": {}}
 
 
+def _poc_of(v: Verdict, pack) -> tuple[str | None, list[str]]:
+    """Kết quả chạy thử (PoC/kiểm chứng bác bỏ) của một cảnh báo: trạng thái cuối cùng và văn bản bằng chứng."""
+    status = None
+    for ev in v.policy_events:
+        if ev.startswith("poc:"):
+            status = ev[4:]
+        elif ev == "dismissal_overturned_by_execution":
+            status = "confirmed"
+    texts = [e.content for e in (getattr(pack, "items", None) or []) if e.kind == "poc" and e.content]
+    if texts and status is None:
+        # The dismissal audit records its outcome only in the evidence text ("Result: raised. ...").
+        hit = re.search(r"Result: ([a-z_]+)", texts[-1])
+        status = hit.group(1) if hit else "executed"
+    return status, texts
+
+
 def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict | None, surface, duration: float,
-                 files_scanned: int, stats: dict) -> dict:
+                 files_scanned: int, stats: dict, packs: dict | None = None) -> dict:
     root = Path(root).resolve()
+    poc_stats = Counter()
     out, by_sev, triage, hotspots = [], Counter(), Counter(), 0
     for f, v in items:
         route = (routes or {}).get((f.file, f.line, f.cwe))
@@ -149,6 +167,9 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
                 message = f"{message} (pattern match at the sink; no attacker-controlled source was traced)"
         advice = ADVICE.get((f.cwe or "").upper(), "Validate and sanitize data before it reaches the dangerous call.")
         reasons = [f"strategy:{v.strategy}", f"engine:{f.engine}", *v.policy_events] + [f"cite:{r}" for r in v.cited_refs[:5]]
+        poc_status, poc_texts = _poc_of(v, (packs or {}).get(f.id))
+        if poc_status:
+            poc_stats[poc_status] += 1
         out.append({
             "id": str(uuid.uuid4()), "tool": f"aegis-v3-{f.engine}", "language": _language_of(f.file), "rule_id": f.rule_id or f.engine,
             "type": TYPE_OF_CWE.get((f.cwe or "").upper(), (f.cwe or "UNKNOWN")), "severity": sev, "triage_status": status,
@@ -168,6 +189,7 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
                                 "evidence_summary": {"path_length": len(steps) + (2 if evidence["source"] else 1), "intermediate_step_count": len(steps),
                                                      "sanitizer_count": 0, "has_sanitizers": False, "path_summary": []}},
             "agent_reviews": {},
+            "poc_status": poc_status, "exploitability_evidence": poc_texts,
         })
         triage[status] += 1
         if status != "suppressed":
@@ -191,4 +213,6 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
                                  "scan_engine_used": "+".join(engines) if engines else None,
                                  "scan_fallback": "semgrep" in skipped, "rule_profile": stats.get("rule_profile"),
                                  "max_analysis_depth": stats.get("trace_routes", {}).get("max_hops"),
+                                 "poc": {"runner": stats.get("poc_runner"), "skipped_reason": stats.get("poc_skipped"),
+                                         "by_status": dict(poc_stats)},
                                  "skipped": skipped}}

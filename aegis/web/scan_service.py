@@ -299,10 +299,18 @@ def run_scan(
     # 4b. Dynamic witness (opt-in): call the entry function of each traced route with a canary payload in a sandbox.
     #     Only a confirmed hit changes the verdict; a miss in a mocked run proves nothing, so the AI verdict stays.
     runner = choose_runner(poc)
+    poc_skipped = None
     if runner == "local" and untrusted_source:
-        say("verify", "PoC witness skipped: light local mode only runs code from a local folder you chose; "
-            "uploaded or cloned code needs the Docker runner.", level="warning", node="evidence")
+        poc_skipped = ("light local mode only runs code from a local folder you chose; "
+                       "uploaded or cloned code needs the Docker runner")
+        say("verify", f"PoC witness skipped: {poc_skipped}.", level="warning", node="evidence")
         runner = None
+    elif runner is None:
+        mode = (poc or os.environ.get("AEGIS_POC", "auto")).strip().lower()
+        poc_skipped = ("turned off (AEGIS_POC=off)" if mode in ("", "0", "off", "false", "no")
+                       else "Docker is not available on this machine, so no code was executed")
+        say("verify", f"PoC witness skipped: {poc_skipped}. Verdicts rest on static evidence only.",
+            level="warning", node="evidence")
     if runner:
         items = _poc_stage(items, target, route_of, pipe._trace_surface, packs, runner, say)
     # 4c. Full coverage: candidates past the per-finding budget are still read by the model, several per call, each
@@ -362,7 +370,7 @@ def run_scan(
     for r in pipe._java_routes.values():
         routes.setdefault((r.file.replace("\\", "/"), r.line, r.cwe), r)
 
-    pipe.stats.update(engines=engines, rule_profile=Path(primary_cfg).stem)
+    pipe.stats.update(engines=engines, rule_profile=Path(primary_cfg).stem, poc_runner=runner, poc_skipped=poc_skipped)
     health = scan_health(pipe.stats)
     if ai_error:
         health["reasons"].insert(0, ai_error)
@@ -370,7 +378,7 @@ def run_scan(
         health["reasons"].append(f"{len(overflow)} lower-priority finding(s) exceeded the AI budget and were kept for manual review")
     for r in health["reasons"]:
         say("triage", r, level="warning", node="deferred" if "exceeded the AI budget" in r else "ai")
-    report = build_report(items, target, routes, surface, time.time() - started, all_files, pipe.stats)
+    report = build_report(items, target, routes, surface, time.time() - started, all_files, pipe.stats, packs=packs)
     return {
         "report": report,
         "items": items,

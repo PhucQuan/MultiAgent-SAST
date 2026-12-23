@@ -953,6 +953,8 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
     ...asStringArray(getPath(rawFinding, ["evidence", "exploitability_evidence"])),
     ...asStringArray(getPath(rawFinding, ["triage_decision", "exploitability_evidence"])),
   ]);
+  const pocStatus = firstString([rawFinding.poc_status, getPath(rawFinding, ["triage_decision", "poc_status"])]);
+  const originalSeverity = firstString([rawFinding.original_severity, getPath(rawFinding, ["metadata", "original_severity"])]);
   const manualReviewRequired =
     firstBoolean([
       getPath(rawFinding, ["triage_decision", "manual_review_required"]),
@@ -1066,6 +1068,8 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
     agentReviews,
     reasoningNotes,
     exploitabilityEvidence,
+    pocStatus,
+    originalSeverity,
     manualReviewRequired,
     taintFlowSteps,
     sanitizerEvidence,

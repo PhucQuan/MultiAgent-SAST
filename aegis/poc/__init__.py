@@ -103,8 +103,12 @@ def docker_available() -> bool:
 
 
 def choose_runner(mode: str | None = None) -> str | None:
-    """off | docker | local | auto (docker if it answers, else nothing; local is never chosen implicitly)."""
-    mode = (mode or os.environ.get("AEGIS_POC", "off")).strip().lower()
+    """off | docker | local | auto (docker if it answers, else nothing; local is never chosen implicitly).
+
+    The default is ``auto``: every scan tries to execute its traced routes in the isolated Docker sandbox, and a
+    machine without Docker simply skips the step. ``AEGIS_POC=off`` turns it off.
+    """
+    mode = (mode or os.environ.get("AEGIS_POC", "auto")).strip().lower()
     if mode in ("", "0", "off", "false", "no"):
         return None
     if mode == "local":

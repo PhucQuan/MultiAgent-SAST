@@ -2113,11 +2113,21 @@ def get_scan(sid: str):
     report = json.loads((_dir(sid) / "report.json").read_text(encoding="utf-8"))
     root = Path(job["target"])
     label = {"confirmed": "true_positive", "likely": "true_positive", "needs-review": "abstain", "suppressed": "false_positive"}
-    out = [{"file": f["file"], "line": f["line"], "cwe": (f["metadata"].get("cwe") or ["-"])[0].split(":")[0],
-            "engine": f["tool"].replace("aegis-v3-", ""), "severity": f["severity"], "message": f["message"],
-            "label": label.get(f["triage_status"], "abstain"), "confidence": f["confidence"], "reasoning": f["explanation"],
-            "refs": [r[5:] for r in f["triage_decision"]["reason_codes"] if r.startswith("cite:")],
-            "snippet": _snippet(root, f["file"], f["line"])} for f in report["findings"]]
+    def row(f: dict) -> dict:
+        # Two report shapes reach this endpoint: the scan pipeline (cwe under metadata, tool, triage_decision) and the
+        # Autonomous Agent (cwe, engine at the top level). Read both instead of assuming one.
+        meta_cwe = (f.get("metadata") or {}).get("cwe") or []
+        cwe = str(meta_cwe[0]).split(":")[0] if meta_cwe else str(f.get("cwe") or "-")
+        codes = (f.get("triage_decision") or {}).get("reason_codes") or []
+        return {"file": f.get("file", ""), "line": f.get("line") or 0, "cwe": cwe,
+                "engine": str(f.get("tool") or f.get("engine") or "").replace("aegis-v3-", ""),
+                "severity": f.get("severity"), "message": f.get("message", ""),
+                "label": label.get(f.get("triage_status", ""), "abstain"), "confidence": f.get("confidence"),
+                "reasoning": f.get("explanation", ""), "refs": [r[5:] for r in codes if r.startswith("cite:")],
+                "poc_status": f.get("poc_status"), "exploitability_evidence": f.get("exploitability_evidence") or [],
+                "snippet": _snippet(root, f.get("file", ""), f.get("line") or 1)}
+
+    out = [row(f) for f in report["findings"]]
     order = {"true_positive": 0, "abstain": 1, "false_positive": 2}
     out.sort(key=lambda r: (order.get(r["label"], 1), -(r["confidence"] or 0)))
     return {"meta": meta, "findings": out}
