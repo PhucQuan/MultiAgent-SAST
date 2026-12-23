@@ -51,8 +51,11 @@ def _resource_flags(jobs: int | None) -> list[str]:
 class SemgrepDetector:
     name = "semgrep"
 
-    def __init__(self, config: str = "auto", extra_rules: list[str] | None = None, timeout: int = 600,
+    def __init__(self, config: str = "auto", extra_rules: list[str] | None = None, timeout: int | None = None,
                  rule_timeout: int = 20, jobs: int | None = None):
+        # thời gian chờ cả lượt Semgrep; kho lớn có thể cần lâu hơn 10 phút (đặt AEGIS_SEMGREP_TIMEOUT, tính bằng giây)
+        if timeout is None:
+            timeout = _env_int("AEGIS_SEMGREP_TIMEOUT", 600) or 600
         self.config, self.extra_rules, self.timeout = config, extra_rules or [], timeout
         self.rule_timeout, self.jobs = rule_timeout, jobs
 
