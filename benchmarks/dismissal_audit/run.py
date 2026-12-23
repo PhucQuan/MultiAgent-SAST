@@ -1,6 +1,6 @@
 """Execution-audited dismissals: experiment runner.
 
-Three configurations on the same 32 cases (manifest.json), same model, same prompt:
+Three configurations on the same 63 cases (manifest.json), same model, same prompt:
 
   A  no_retrieval   the model sees the handler and the sink line only (sanitiser bodies live in another file)
   B  retrieval      A + the bodies of the functions the handler calls (as in arXiv 2612.00086, "retrieve")

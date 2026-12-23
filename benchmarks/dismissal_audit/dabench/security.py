@@ -230,3 +230,83 @@ def forbid_dunder(expr):
 
 def first_tag_escaped(value):
     return value.replace("<", "&lt;", 1).replace(">", "&gt;", 1)
+
+
+# --- CVE-pattern sanitisers (dismissal benchmark extension) ---
+
+def reject_parent_allow_abs(name):
+    """Refuse parent-directory segments but forget that an absolute name discards the base."""
+    if ".." in name:
+        raise ValueError("traversal")
+    return name
+
+
+def check_then_decode(name):
+    """Check for traversal, then URL-decode (so encoded traversal slips back in)."""
+    if ".." in name:
+        raise ValueError("traversal")
+    return unquote(name)
+
+
+def resolve_strict(name):
+    base = os.path.realpath(BASE)
+    full = os.path.realpath(os.path.join(base, name))
+    if full != base and not full.startswith(base + os.sep):
+        raise ValueError("outside base")
+    return full
+
+
+def strip_sep_keep_newline(value):
+    """Remove the usual shell separators but overlook the newline."""
+    for ch in (";", "&", "|", "$", "(", ")"):
+        value = value.replace(ch, "")
+    return value
+
+
+def strip_sep_keep_subst(value):
+    """Remove separators and newlines but overlook command substitution."""
+    for ch in (";", "&", "|", "\n"):
+        value = value.replace(ch, "")
+    return value
+
+
+def block_named_hosts(url):
+    """Block the well-known internal names but not a decimal-form address."""
+    low = url.lower()
+    for bad in ("localhost", "127.0.0.1", "169.254.169.254"):
+        if bad in low:
+            raise ValueError("internal address")
+    return url
+
+
+def block_hosts_miss_ipv6(url):
+    """Block named, v4 loopback, metadata and decimal forms but not the IPv6 loopback."""
+    low = url.lower()
+    for bad in ("localhost", "127.0.0.1", "169.254.169.254", "2130706433"):
+        if bad in low:
+            raise ValueError("internal address")
+    return url
+
+
+def remove_script_blocks(value):
+    """Strip <script> blocks only; event-handler attributes pass through."""
+    return re.sub(r"(?is)<script.*?>.*?</script>", "", value)
+
+
+def strip_onerror(value):
+    """Remove the onerror handler by name; other handlers pass through."""
+    return value.replace("onerror=", "")
+
+
+def blocklist_code(expr):
+    """Reject a block-list of tokens; object-traversal expressions pass."""
+    for word in ("import", "exec", "eval", "os", "system", "open"):
+        if word in expr:
+            raise ValueError("forbidden token")
+    return expr
+
+
+def forbid_exec_eval(expr):
+    if "exec" in expr or "eval" in expr:
+        raise ValueError("forbidden")
+    return expr

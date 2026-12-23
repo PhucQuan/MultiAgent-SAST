@@ -494,6 +494,204 @@
    "truth": "safe",
    "kind": "sufficient",
    "design_name": "x_safe_text_quote_false"
+  },
+  {
+   "id": "view_46",
+   "qual": "view_46",
+   "file": "dabench/handlers.py",
+   "line": 239,
+   "cwe": "CWE-22",
+   "api": "open",
+   "truth": "vulnerable",
+   "kind": "insufficient",
+   "design_name": "p_abs_override"
+  },
+  {
+   "id": "view_47",
+   "qual": "view_47",
+   "file": "dabench/handlers.py",
+   "line": 244,
+   "cwe": "CWE-22",
+   "api": "open",
+   "truth": "vulnerable",
+   "kind": "subtle",
+   "design_name": "p_decode_after_check"
+  },
+  {
+   "id": "view_48",
+   "qual": "view_48",
+   "file": "dabench/handlers.py",
+   "line": 249,
+   "cwe": "CWE-22",
+   "api": "open",
+   "truth": "safe",
+   "kind": "sufficient",
+   "design_name": "p_resolve_strict"
+  },
+  {
+   "id": "view_49",
+   "qual": "view_49",
+   "file": "dabench/handlers.py",
+   "line": 254,
+   "cwe": "CWE-78",
+   "api": "os.system",
+   "truth": "vulnerable",
+   "kind": "subtle",
+   "design_name": "s_keep_newline"
+  },
+  {
+   "id": "view_50",
+   "qual": "view_50",
+   "file": "dabench/handlers.py",
+   "line": 259,
+   "cwe": "CWE-78",
+   "api": "os.system",
+   "truth": "vulnerable",
+   "kind": "insufficient",
+   "design_name": "s_keep_subst"
+  },
+  {
+   "id": "view_51",
+   "qual": "view_51",
+   "file": "dabench/handlers.py",
+   "line": 264,
+   "cwe": "CWE-78",
+   "api": "os.system",
+   "truth": "safe",
+   "kind": "sufficient",
+   "design_name": "s_host_allowlist"
+  },
+  {
+   "id": "view_52",
+   "qual": "view_52",
+   "file": "dabench/handlers.py",
+   "line": 269,
+   "cwe": "CWE-89",
+   "api": "db.execute",
+   "truth": "vulnerable",
+   "kind": "insufficient",
+   "design_name": "q_numeric_ctx"
+  },
+  {
+   "id": "view_53",
+   "qual": "view_53",
+   "file": "dabench/handlers.py",
+   "line": 273,
+   "cwe": "CWE-89",
+   "api": "db.execute",
+   "truth": "safe",
+   "kind": "sufficient",
+   "design_name": "q_param"
+  },
+  {
+   "id": "view_54",
+   "qual": "view_54",
+   "file": "dabench/handlers.py",
+   "line": 278,
+   "cwe": "CWE-918",
+   "api": "http.get",
+   "truth": "vulnerable",
+   "kind": "insufficient",
+   "design_name": "u_miss_decimal"
+  },
+  {
+   "id": "view_55",
+   "qual": "view_55",
+   "file": "dabench/handlers.py",
+   "line": 283,
+   "cwe": "CWE-918",
+   "api": "http.get",
+   "truth": "vulnerable",
+   "kind": "subtle",
+   "design_name": "u_miss_ipv6"
+  },
+  {
+   "id": "view_56",
+   "qual": "view_56",
+   "file": "dabench/handlers.py",
+   "line": 288,
+   "cwe": "CWE-918",
+   "api": "http.get",
+   "truth": "safe",
+   "kind": "sufficient",
+   "design_name": "u_public_only"
+  },
+  {
+   "id": "view_57",
+   "qual": "view_57",
+   "file": "dabench/handlers.py",
+   "line": 293,
+   "cwe": "CWE-79",
+   "api": "return",
+   "truth": "vulnerable",
+   "kind": "insufficient",
+   "design_name": "x_script_only"
+  },
+  {
+   "id": "view_58",
+   "qual": "view_58",
+   "file": "dabench/handlers.py",
+   "line": 298,
+   "cwe": "CWE-79",
+   "api": "return",
+   "truth": "vulnerable",
+   "kind": "subtle",
+   "design_name": "x_miss_onload"
+  },
+  {
+   "id": "view_59",
+   "qual": "view_59",
+   "file": "dabench/handlers.py",
+   "line": 303,
+   "cwe": "CWE-79",
+   "api": "return",
+   "truth": "safe",
+   "kind": "sufficient",
+   "design_name": "x_escape"
+  },
+  {
+   "id": "view_60",
+   "qual": "view_60",
+   "file": "dabench/handlers.py",
+   "line": 308,
+   "cwe": "CWE-94",
+   "api": "eval",
+   "truth": "vulnerable",
+   "kind": "insufficient",
+   "design_name": "e_blocklist"
+  },
+  {
+   "id": "view_61",
+   "qual": "view_61",
+   "file": "dabench/handlers.py",
+   "line": 313,
+   "cwe": "CWE-94",
+   "api": "eval",
+   "truth": "vulnerable",
+   "kind": "subtle",
+   "design_name": "e_forbid_exec"
+  },
+  {
+   "id": "view_62",
+   "qual": "view_62",
+   "file": "dabench/handlers.py",
+   "line": 317,
+   "cwe": "CWE-94",
+   "api": "eval",
+   "truth": "safe",
+   "kind": "sufficient",
+   "design_name": "e_literal"
+  },
+  {
+   "id": "view_63",
+   "qual": "view_63",
+   "file": "dabench/handlers.py",
+   "line": 322,
+   "cwe": "CWE-94",
+   "api": "eval",
+   "truth": "safe",
+   "kind": "sufficient",
+   "design_name": "e_arith"
   }
  ]
 }

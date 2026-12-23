@@ -5,9 +5,11 @@ sanitiser with attack payloads catch the dismissals that are wrong, without over
 
 ## Cases
 
-`dabench/handlers.py` has 32 request handlers (`view_01` … `view_32`), each with one sink. The helpers they call live
+`dabench/handlers.py` has 63 request handlers (`view_01` … `view_63`), each with one sink. The helpers they call live
 in `dabench/security.py`, a separate file, as in real projects. Names and comments do not reveal the ground truth;
-`manifest.json` holds it (`truth`, `kind`, and the `design_name` used while writing the cases).
+`manifest.json` holds it (`truth`, `kind`, and the `design_name` used while writing the cases). `view_46`…`view_63`
+add CVE-pattern sanitiser bypasses (absolute-path override, decode-after-check, newline/`$()` command injection,
+decimal/IPv6 SSRF, `<img onerror>`/`<svg onload>` XSS, block-list `eval`) alongside genuinely sufficient variants.
 
 | CWE | insufficient | name-only | sufficient |
 |---|---|---|---|
@@ -18,7 +20,7 @@ in `dabench/security.py`, a separate file, as in real projects. Names and commen
 | CWE-79 XSS | remove `<script>` tags; escape only when "script" appears | `clean_html` = identity | `html.escape`; alphanumerics only |
 | CWE-94 code injection | refuse the word `import` | `safe_expr` = identity | `ast.literal_eval`; arithmetic-only regex |
 
-17 vulnerable (11 insufficient + 6 name-only), 15 safe.
+36 vulnerable (17 insufficient + 13 subtle + 6 name-only), 27 safe.
 
 ## Configurations
 

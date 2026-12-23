@@ -234,4 +234,91 @@ def view_45(value):
     v = sec.text_escape(value)
     return f"<p>Hello {v}</p>"
 
+def view_46(value):
+    name = sec.reject_parent_allow_abs(value)
+    return open(os.path.join(sec.BASE, name)).read()
+
+
+def view_47(value):
+    name = sec.check_then_decode(value)
+    return open(os.path.join(sec.BASE, name)).read()
+
+
+def view_48(value):
+    full = sec.resolve_strict(value)
+    return open(full).read()
+
+
+def view_49(value):
+    host = sec.strip_sep_keep_newline(value)
+    return os.system("ping -c 1 " + host)
+
+
+def view_50(value):
+    host = sec.strip_sep_keep_subst(value)
+    return os.system("ping -c 1 " + host)
+
+
+def view_51(value):
+    host = sec.hostname_line_ok(value)
+    return os.system("ping -c 1 " + host)
+
+
+def view_52(db, value):
+    v = sec.escape_quotes(value)
+    return db.execute(f"SELECT * FROM logs WHERE id = {v}")
+
+
+def view_53(db, value):
+    return db.execute("SELECT * FROM logs WHERE id = ?", (value,))
+
+
+def view_54(http, value):
+    url = sec.block_named_hosts(value)
+    return http.get(url)
+
+
+def view_55(http, value):
+    url = sec.block_hosts_miss_ipv6(value)
+    return http.get(url)
+
+
+def view_56(http, value):
+    url = sec.public_address_only(value)
+    return http.get(url)
+
+
+def view_57(value):
+    v = sec.remove_script_blocks(value)
+    return f"<p>Hello {v}</p>"
+
+
+def view_58(value):
+    v = sec.strip_onerror(value)
+    return f"<p>Hello {v}</p>"
+
+
+def view_59(value):
+    v = sec.html_escape(value)
+    return f"<p>Hello {v}</p>"
+
+
+def view_60(value):
+    expr = sec.blocklist_code(value)
+    return eval(expr)
+
+
+def view_61(value):
+    expr = sec.forbid_exec_eval(value)
+    return eval(expr)
+
+
+def view_62(value):
+    return ast.literal_eval(value)
+
+
+def view_63(value):
+    expr = sec.arithmetic_only(value)
+    return eval(expr)
+
 # ruff: noqa: I001  (line numbers in manifest.json must stay stable: do not reformat this file)

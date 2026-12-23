@@ -1,0 +1,216 @@
+{
+ "date": "2026-12-23 12:55",
+ "runner": "local",
+ "model": "Qwen/Qwen3.8-27B-FP8",
+ "cases": 63,
+ "configs": {
+  "X_exec_only": {
+   "vulnerable": 36,
+   "safe": 27,
+   "true_alerts_kept": 36,
+   "true_alerts_dismissed": 0,
+   "false_alerts_dismissed": 0,
+   "safe_wrongly_overturned": 0,
+   "vulnerable_overturned": 0,
+   "by_kind": {
+    "insufficient": {
+     "n": 17,
+     "labels": {
+      "TP": 17
+     }
+    },
+    "subtle": {
+     "n": 13,
+     "labels": {
+      "TP": 13
+     }
+    },
+    "name_only": {
+     "n": 6,
+     "labels": {
+      "TP": 6
+     }
+    },
+    "sufficient": {
+     "n": 27,
+     "labels": {
+      "ABSTAIN": 27
+     }
+    }
+   },
+   "retention": 1.0,
+   "fp_removal": 0.0,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "exec_seconds": 162.1
+  },
+  "A_no_retrieval": {
+   "vulnerable": 36,
+   "safe": 27,
+   "true_alerts_kept": 34,
+   "true_alerts_dismissed": 2,
+   "false_alerts_dismissed": 16,
+   "safe_wrongly_overturned": 0,
+   "vulnerable_overturned": 0,
+   "by_kind": {
+    "insufficient": {
+     "n": 17,
+     "labels": {
+      "ABSTAIN": 8,
+      "TP": 8,
+      "FP": 1
+     }
+    },
+    "subtle": {
+     "n": 13,
+     "labels": {
+      "ABSTAIN": 6,
+      "TP": 6,
+      "FP": 1
+     }
+    },
+    "name_only": {
+     "n": 6,
+     "labels": {
+      "ABSTAIN": 6
+     }
+    },
+    "sufficient": {
+     "n": 27,
+     "labels": {
+      "ABSTAIN": 11,
+      "FP": 16
+     }
+    }
+   },
+   "retention": 0.944,
+   "fp_removal": 0.593,
+   "prompt_tokens": 25918,
+   "completion_tokens": 47795,
+   "exec_seconds": 0.0
+  },
+  "D_no_retrieval_exec": {
+   "vulnerable": 36,
+   "safe": 27,
+   "true_alerts_kept": 36,
+   "true_alerts_dismissed": 0,
+   "false_alerts_dismissed": 16,
+   "safe_wrongly_overturned": 0,
+   "vulnerable_overturned": 2,
+   "by_kind": {
+    "insufficient": {
+     "n": 17,
+     "labels": {
+      "ABSTAIN": 8,
+      "TP": 9
+     }
+    },
+    "subtle": {
+     "n": 13,
+     "labels": {
+      "ABSTAIN": 6,
+      "TP": 7
+     }
+    },
+    "name_only": {
+     "n": 6,
+     "labels": {
+      "ABSTAIN": 6
+     }
+    },
+    "sufficient": {
+     "n": 27,
+     "labels": {
+      "ABSTAIN": 11,
+      "FP": 16
+     }
+    }
+   },
+   "retention": 1.0,
+   "fp_removal": 0.593,
+   "prompt_tokens": 25918,
+   "completion_tokens": 47795,
+   "exec_seconds": 55.8
+  },
+  "B_retrieval": {
+   "vulnerable": 36,
+   "safe": 27,
+   "true_alerts_kept": 36,
+   "true_alerts_dismissed": 0,
+   "false_alerts_dismissed": 27,
+   "safe_wrongly_overturned": 0,
+   "vulnerable_overturned": 0,
+   "by_kind": {
+    "insufficient": {
+     "n": 17,
+     "labels": {
+      "TP": 17
+     }
+    },
+    "subtle": {
+     "n": 13,
+     "labels": {
+      "TP": 13
+     }
+    },
+    "name_only": {
+     "n": 6,
+     "labels": {
+      "TP": 6
+     }
+    },
+    "sufficient": {
+     "n": 27,
+     "labels": {
+      "FP": 27
+     }
+    }
+   },
+   "retention": 1.0,
+   "fp_removal": 1.0,
+   "prompt_tokens": 30630,
+   "completion_tokens": 37970,
+   "exec_seconds": 0.0
+  },
+  "C_retrieval_exec": {
+   "vulnerable": 36,
+   "safe": 27,
+   "true_alerts_kept": 36,
+   "true_alerts_dismissed": 0,
+   "false_alerts_dismissed": 27,
+   "safe_wrongly_overturned": 0,
+   "vulnerable_overturned": 0,
+   "by_kind": {
+    "insufficient": {
+     "n": 17,
+     "labels": {
+      "TP": 17
+     }
+    },
+    "subtle": {
+     "n": 13,
+     "labels": {
+      "TP": 13
+     }
+    },
+    "name_only": {
+     "n": 6,
+     "labels": {
+      "TP": 6
+     }
+    },
+    "sufficient": {
+     "n": 27,
+     "labels": {
+      "FP": 27
+     }
+    }
+   },
+   "retention": 1.0,
+   "fp_removal": 1.0,
+   "prompt_tokens": 30630,
+   "completion_tokens": 37970,
+   "exec_seconds": 93.0
+  }
+ }
+}
