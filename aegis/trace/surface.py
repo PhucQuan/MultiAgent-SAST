@@ -51,6 +51,8 @@ class Sink:
     func_id: str
     node: ast.AST = field(repr=False, default=None)
     weak: bool = False  # khớp theo tên phương thức hoặc giá trị trả về, độ tin cậy thấp hơn
+    payload: list[ast.AST] | None = field(repr=False, default=None)  # biểu thức mang dữ liệu nguy hiểm; None = mọi đối số
+    taint_only: bool = False  # chỉ thành tuyến khi dữ liệu nhiễm tới được
 
 
 @dataclass
@@ -99,6 +101,7 @@ class Surface:
         self.module_file: dict[str, str] = {}               # tên mô-đun -> tệp
         self._by_qual: dict[tuple[str, str], Func] = {}
         self._methods: dict[str, list[Func]] = {}
+        self._assign_cache: dict[tuple[str, str], list[ast.AST] | None] = {}
         self.stats = {"files": 0, "syntax_errors": 0, "unresolved_calls": 0, "resolved_calls": 0}
         self._build()
 
@@ -252,11 +255,87 @@ class Surface:
                 hit = True
             elif last and last in r.methods and (not r.needs_import or any(m in imports_here or any(i.startswith(m) for i in imports_here) for m in r.needs_import)):
                 hit, weak = True, True
-            if hit and (r.check is None or r.check(call)):
-                f.sinks.append(Sink(r.cwe, r.label, f.file, call.lineno, full or last, r.flow, f.id, call, weak))
+            if not hit or (r.check is not None and not r.check(call)):
+                continue
+            payload = r.payload(call) if r.payload else None
+            if payload is not None:
+                if not payload or all(self._static(f, p) for p in payload):
+                    continue  # không đối số nào có thể mang dữ liệu: chương trình cố định, câu SQL hằng...
+                if r.safe and all(self._safe(f, p, r.safe) for p in payload):
+                    continue  # vd. câu lệnh SQLAlchemy với tham số ràng buộc
+            f.sinks.append(Sink(r.cwe, r.label, f.file, call.lineno, full or last, r.flow, f.id, call, weak, payload,
+                                r.taint_only))
         callees, amb = self._callees(f, call, raw, full, last)
         f.calls.append(CallSite(call, call.lineno, callees, amb))
         self.stats["resolved_calls" if callees else "unresolved_calls"] += 1
+
+    # ---- giá trị của một biến trong cùng hàm ---------------------------------------------------------
+    def _assigned(self, f: Func, name: str) -> list[ast.AST] | None:
+        """Mọi giá trị được gán cho biến trong thân hàm; None nếu biến còn được gán theo cách khác (tham số, for, with,
+        +=, unpack, import, except...) nên không thể biết hết giá trị của nó."""
+        key = (f.id, name)
+        if key in self._assign_cache:
+            return self._assign_cache[key]
+        values: list[ast.AST] | None = None if name in f.params else []
+
+        def binds(target: ast.AST | None) -> bool:
+            return target is not None and any(isinstance(x, ast.Name) and x.id == name for x in ast.walk(target))
+
+        for n in _own_nodes(f.node) if values is not None else ():
+            if isinstance(n, ast.Assign):
+                for t in n.targets:
+                    if isinstance(t, ast.Name):
+                        if t.id == name:
+                            values.append(n.value)
+                    elif binds(t):
+                        values = None
+            elif isinstance(n, ast.AnnAssign):
+                if isinstance(n.target, ast.Name) and n.target.id == name and n.value is not None:
+                    values.append(n.value)
+            elif isinstance(n, (ast.AugAssign, ast.For, ast.AsyncFor, ast.NamedExpr)):
+                if binds(n.target):
+                    values = None
+            elif isinstance(n, (ast.With, ast.AsyncWith)):
+                if any(binds(it.optional_vars) for it in n.items):
+                    values = None
+            elif isinstance(n, (ast.Global, ast.Nonlocal)):
+                if name in n.names:
+                    values = None
+            elif isinstance(n, (ast.Import, ast.ImportFrom)):
+                if any((al.asname or al.name.split(".")[0]) == name for al in n.names):
+                    values = None
+            elif isinstance(n, ast.ExceptHandler) and n.name == name:
+                values = None
+            if values is None:
+                break
+        self._assign_cache[key] = values or None
+        return self._assign_cache[key]
+
+    _STATIC_NAMES = {"sys.executable"}
+
+    def _static(self, f: Func, e: ast.AST, seen: frozenset = frozenset()) -> bool:
+        """Biểu thức luôn là hằng số trong mã: chuỗi/số hằng, sys.executable, hay biến chỉ được gán những giá trị đó."""
+        if isinstance(e, ast.Constant):
+            return True
+        if isinstance(e, (ast.Attribute, ast.Name)) and self.resolve(f.file, dotted(e)) in self._STATIC_NAMES:
+            return True
+        if isinstance(e, ast.Name) and e.id not in seen:
+            vals = self._assigned(f, e.id)
+            return bool(vals) and all(self._static(f, v, seen | {e.id}) for v in vals)
+        return False
+
+    def _safe(self, f: Func, e: ast.AST, rule_safe, seen: frozenset = frozenset()) -> bool:
+        resolve = lambda name: self.resolve(f.file, name)  # noqa: E731
+
+        def name_ok(name: str, statement_only: bool) -> bool:
+            if name in seen:
+                return True  # stmt = stmt.where(...): các phép gán khác của biến quyết định
+            vals = self._assigned(f, name)
+            return bool(vals) and all(
+                not (statement_only and isinstance(v, ast.Constant)) and self._safe(f, v, rule_safe, seen | {name})
+                for v in vals)
+
+        return rule_safe(e, resolve, name_ok)
 
     def _callees(self, f: Func, call: ast.Call, raw: str | None, full: str | None, last: str) -> tuple[list[str], bool]:
         rel = f.file

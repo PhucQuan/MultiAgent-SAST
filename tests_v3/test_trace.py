@@ -31,7 +31,7 @@ def test_flow_route_with_alias_and_taint(tmp_path):
     assert len(r) == 1 and r[0].tainted and r[0].entry_kind == "route" and r[0].hops == 0 and r[0].api == "subprocess.run"
 
 
-def test_constant_argument_is_not_tainted(tmp_path):
+def test_constant_command_is_not_a_sink(tmp_path):
     root = _proj(tmp_path, {"app.py": (
         "import os\nfrom flask import request\n"
         "def init(app):\n"
@@ -39,8 +39,83 @@ def test_constant_argument_is_not_tainted(tmp_path):
         "    def h():\n"
         "        os.system('ls -l')\n"
         "        return request.args.get('a')\n")})
-    r = [x for x in _routes(root) if x.cwe == "CWE-78"]
-    assert len(r) == 1 and not r[0].tainted
+    assert not [x for x in _routes(root) if x.cwe == "CWE-78"]
+
+
+def _cwe(root, cwe):
+    return [x for x in _routes(root) if x.cwe == cwe]
+
+
+_FASTAPI = "from fastapi import APIRouter\nrouter = APIRouter()\n"
+
+
+def test_sqlalchemy_statement_with_bound_values_is_not_a_sql_sink(tmp_path):
+    root = _proj(tmp_path, {"app.py": _FASTAPI + (
+        "import sqlalchemy as sa\nfrom sqlmodel import select, col\nfrom sqlalchemy import update\n"
+        "@router.delete('/t/{flow_id}')\n"
+        "async def h(flow_id: str, session):\n"
+        "    stmt = sa.delete(T).where(col(T.flow_id) == flow_id)\n"
+        "    await session.execute(stmt)\n"
+        "    q = select(T)\n"
+        "    if flow_id:\n"
+        "        q = q.where(T.id == flow_id)\n"
+        "    await session.execute(q)\n"
+        "    await session.execute(update(T).where(T.id == flow_id).values(x=flow_id))\n"
+        "    await session.execute(sa.text('SELECT * FROM t WHERE id = :i'), {'i': flow_id})\n")})
+    assert not _cwe(root, "CWE-89")
+
+
+def test_raw_sql_built_from_user_data_is_still_a_sink(tmp_path):
+    root = _proj(tmp_path, {"app.py": _FASTAPI + (
+        "import sqlalchemy as sa\n"
+        "@router.get('/t')\n"
+        "async def h(name: str, session, cur):\n"
+        "    await session.execute(sa.text(f\"SELECT * FROM t WHERE n = '{name}'\"))\n"
+        "    await session.execute(sa.select(T).where(sa.text(f'n = {name}')))\n"
+        "    q = 'SELECT * FROM t WHERE n = {}'\n"
+        "    cur.execute(q.format(name))\n"
+        "    cur.execute('SELECT * FROM t WHERE n = %s', (name,))\n")})
+    lines = sorted(x.line for x in _cwe(root, "CWE-89") if x.tainted)
+    assert lines == [6, 7, 9]  # câu có tham số ràng buộc ở dòng 10 không phải điểm nguy hiểm
+
+
+def test_argv_list_without_shell_only_program_and_inline_code_matter(tmp_path):
+    root = _proj(tmp_path, {"app.py": _FASTAPI + (
+        "import asyncio, subprocess, sys\n"
+        "@router.post('/m')\n"
+        "async def h(version: str, prog: str, code: str):\n"
+        "    await asyncio.create_subprocess_exec(sys.executable, '-m', 'tool', '--target', version)\n"
+        "    subprocess.run(['git', 'log', version])\n"
+        "    subprocess.run([prog, '--help'])\n"
+        "    subprocess.run([sys.executable, '-c', code])\n"
+        "    subprocess.run(f'git log {version}', shell=True)\n"
+        "    await asyncio.create_subprocess_exec(prog)\n")})
+    tainted = sorted(x.line for x in _cwe(root, "CWE-78") if x.tainted)
+    assert tainted == [8, 9, 10, 11]
+    assert not {6, 7} & {x.line for x in _cwe(root, "CWE-78")}  # chương trình cố định: không còn là điểm nguy hiểm
+
+
+def test_path_construction_is_not_a_sink_but_the_file_read_is(tmp_path):
+    root = _proj(tmp_path, {"app.py": _FASTAPI + (
+        "from pathlib import Path\n"
+        "@router.get('/f')\n"
+        "async def h(name: str):\n"
+        "    p = Path('/data') / name\n"
+        "    return p.read_text()\n")})
+    r = _cwe(root, "CWE-22")
+    assert [x.line for x in r] == [7] and r[0].tainted
+
+
+def test_existence_check_is_reported_only_when_user_data_reaches_it(tmp_path):
+    root = _proj(tmp_path, {"app.py": _FASTAPI + (
+        "import os\nfrom pathlib import Path\n"
+        "@router.get('/f')\n"
+        "async def h(name: str):\n"
+        "    os.path.exists('/etc/app.conf')\n"
+        "    Path('/tmp/cache').exists()\n"
+        "    return os.path.exists(name)\n")})
+    r = _cwe(root, "CWE-22")
+    assert [(x.line, x.tainted) for x in r] == [(9, True)]
 
 
 def test_taint_crosses_files_through_parameters(tmp_path):
@@ -172,7 +247,7 @@ def test_verify_requires_data_to_flow_between_lines_and_safe_needs_sanitizer(tmp
         "    @app.route('/')\n"
         "    def h():\n"
         "        p = request.args.get('q')\n"
-        "        other = 'static'\n"
+        "        other = os.environ.get('CMD')\n"
         "        os.system(other)\n"
         "        return ''\n")})
     s = Surface(root)

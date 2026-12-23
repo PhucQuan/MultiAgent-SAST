@@ -110,6 +110,8 @@ class _Taint:
     def sink_tainted(self, f: Func, sk: Sink, tainted: set[str]) -> bool:
         n = sk.node
         if isinstance(n, ast.Call):
+            if sk.payload is not None:  # luật đã chỉ rõ đối số nào mang dữ liệu nguy hiểm
+                return any(self.expr(f, a, tainted) for a in sk.payload)
             parts = list(n.args) + [k.value for k in n.keywords]
             if sk.weak and isinstance(n.func, ast.Attribute):  # sink theo tên phương thức: đối tượng nhận lệnh gọi cũng có thể mang dữ liệu nhiễm
                 parts.append(n.func.value)
@@ -175,6 +177,8 @@ def generate_routes(surface: Surface, max_hops: int = DEFAULT_MAX_HOPS, per_sink
                 if not sk.flow:
                     continue
                 t = taint.sink_tainted(f, sk, names)
+                if sk.taint_only and not t:
+                    continue
                 reached.add((sk.file, sk.line, sk.cwe, sk.api))
                 add(Route(sk.cwe, sk.label, sk.file, sk.line, sk.api, sk.weak, True, e.id, e.entry_kind, list(path), len(path) - 1, t,
                           list(e.source_lines)))
@@ -191,7 +195,7 @@ def generate_routes(surface: Surface, max_hops: int = DEFAULT_MAX_HOPS, per_sink
             key = (sk.file, sk.line, sk.cwe, sk.api)
             if not sk.flow:
                 add(Route(sk.cwe, sk.label, sk.file, sk.line, sk.api, sk.weak, False, None, None, [f.id], 0, False, []))
-            elif include_unreachable and key not in reached:
+            elif include_unreachable and key not in reached and not sk.taint_only:
                 add(Route(sk.cwe, sk.label, sk.file, sk.line, sk.api, sk.weak, True, None, None, [f.id], 0, False, []))
     out = [r for lst in best.values() for r in lst]
     out.sort(key=lambda r: (-r.score, r.file, r.line))
