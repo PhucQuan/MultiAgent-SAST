@@ -1050,3 +1050,72 @@ export async function askCopilot(payload: {
     signal: AbortSignal.timeout(120000),
   });
 }
+
+// ------------------------------------------------------------- evaluate mode
+
+export type EvaluationLabelValue = "tp" | "fp" | "unsure";
+export type EvaluationAnnotator = "A" | "B";
+
+export interface EvaluationRate {
+  labelled: number;
+  decided: number;
+  tp: number;
+  unsure: number;
+  rate: number | null;
+  ci: [number, number] | null;
+}
+
+export interface EvaluationMetrics {
+  sizes: { open: number; dismissed: number };
+  progress: Record<EvaluationAnnotator, { open: number; dismissed: number }>;
+  pairs: number;
+  kappa: number | null;
+  /** A count until both annotators finish, then the fingerprints they disagree on. */
+  disagreements: number | string[];
+  open_precision: EvaluationRate;
+  dismissed_tp_rate: EvaluationRate;
+  dismissed_total: number;
+  estimated_real_bugs_dismissed: { point: number; ci: [number, number] } | null;
+}
+
+export interface EvaluationState {
+  scan_id: string;
+  sample: { fingerprint: string; stratum: "open" | "dismissed" }[] | null;
+  created_at?: string;
+  seed?: number;
+  dismissed_size?: number;
+  labels?: Record<string, EvaluationLabelValue>;
+  both_finished?: boolean;
+  metrics?: EvaluationMetrics;
+  all_labels?: Record<EvaluationAnnotator, Record<string, EvaluationLabelValue>> | null;
+}
+
+const evaluationUrl = (scanId: string) => `${API_BASE_URL}/api/v1/scan/${encodeURIComponent(scanId)}/evaluation`;
+
+export async function getEvaluation(scanId: string, annotator: EvaluationAnnotator): Promise<EvaluationState> {
+  return requestJson<EvaluationState>(`${evaluationUrl(scanId)}?annotator=${annotator}`);
+}
+
+export async function createEvaluation(
+  scanId: string,
+  payload: { dismissed_size: number; seed: number; reset?: boolean },
+): Promise<EvaluationState> {
+  return requestJson<EvaluationState>(evaluationUrl(scanId), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function labelEvaluation(
+  scanId: string,
+  annotator: EvaluationAnnotator,
+  fingerprint: string,
+  label: EvaluationLabelValue | null,
+): Promise<EvaluationState> {
+  return requestJson<EvaluationState>(`${evaluationUrl(scanId)}/labels`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ annotator, fingerprint, label }),
+  });
+}

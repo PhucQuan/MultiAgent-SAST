@@ -16,6 +16,7 @@ import subprocess
 import threading
 import time
 import uuid
+from collections import Counter
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlparse
@@ -179,9 +180,66 @@ def _project_id(target: str | Path) -> str:
 
 
 def _finding_fingerprint(project_id: str, finding: dict) -> str:
+    """Fingerprint v1 (theo số dòng). Chỉ còn dùng để đọc nhãn reviewer đã lưu trước khi có v2."""
     identity = [project_id, str(finding.get("file") or "").replace("\\", "/"),
                 finding.get("line"), finding.get("rule_id") or finding.get("type")]
     return hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _sink_text(finding: dict) -> str:
+    sink = (finding.get("evidence") or {}).get("sink") or {}
+    return " ".join(str(sink.get("snippet") or "").split())
+
+
+def _assign_fingerprints(project_id: str, findings: list[dict]) -> None:
+    """Fingerprint v2: tệp + luật + nội dung dòng sink (+ thứ tự khi một dòng giống hệt xuất hiện nhiều lần trong tệp).
+
+    Không phụ thuộc số dòng, nên nhãn reviewer vẫn khớp khi mã phía trên bị thêm hoặc bớt dòng. Báo cáo cũ lưu
+    fingerprint v1 trong trường fingerprint; v1 được giữ ở fingerprint_v1 để vẫn đọc được nhãn đã lưu."""
+    seen: Counter = Counter()
+    for f in sorted(findings, key=lambda x: (str(x.get("file") or ""), x.get("line") or 0)):
+        if f.get("fingerprint_version") == 2:
+            continue
+        legacy = f.get("fingerprint") or _finding_fingerprint(project_id, f)
+        text = _sink_text(f)
+        base = [project_id, str(f.get("file") or "").replace("\\", "/"), f.get("rule_id") or f.get("type"),
+                text or f.get("line")]
+        key = json.dumps(base, ensure_ascii=False)
+        seen[key] += 1
+        f["fingerprint"] = hashlib.sha256(json.dumps([*base, seen[key]], ensure_ascii=False).encode("utf-8")).hexdigest()
+        f["fingerprint_v1"] = legacy
+        f["fingerprint_version"] = 2
+
+
+_NOT_TRIAGED_CODES = {"strategy:S0_none", "strategy:budget_defer"}
+_EXECUTION_CODES = {"dismissal_overturned_by_execution", "poc:confirmed"}
+
+
+def _normalize_status(finding: dict) -> None:
+    """Đưa báo cáo lưu trước khi có trạng thái untriaged về cùng quy ước với báo cáo mới.
+
+    Trước đây finding vượt ngân sách AI hiện là needs-review với độ tin cậy 0,5, và kết luận true positive của mô hình
+    với độ tin cậy từ 0,8 hiện là confirmed. Nay confirmed chỉ dành cho kết luận được thực thi xác nhận."""
+    if finding.get("decision_source"):
+        return
+    decision = finding.get("triage_decision") or {}
+    codes = set(decision.get("reason_codes") or [])
+    status = finding.get("triage_status")
+    if codes & _NOT_TRIAGED_CODES:
+        source = "not_triaged"
+    elif codes & _EXECUTION_CODES or any(c.startswith("shannon_confirmed:") for c in codes):
+        source = "execution"
+    elif any(c.startswith(("strategy:S0_constant_args", "strategy:rule_")) for c in codes):
+        source = "rule"
+    else:
+        source = "ai"
+    if source == "not_triaged" and status in ("needs-review", "confirmed", "likely"):
+        status, finding["confidence"] = "untriaged", None
+    elif status == "confirmed" and source != "execution":
+        status = "likely"
+    finding["triage_status"], finding["decision_source"] = status, source
+    if decision:
+        decision.update(status=status, confidence=finding.get("confidence"), source=source)
 
 
 def _start(target: Path, enable_ai: bool, language: str | None = None, *, name: str | None = None,
@@ -232,8 +290,7 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
         if sid in _CANCELLED:
             raise InterruptedError("Scan cancelled by user.")
         report, items = res["report"], res["items"]
-        for finding in report["findings"]:
-            finding.setdefault("fingerprint", _finding_fingerprint(job["project_id"], finding))
+        _assign_fingerprints(job["project_id"], report["findings"])
         _attach_source_contexts(report, target)
         d = _dir(sid)
         summary = dict(report["summary"])
@@ -823,17 +880,23 @@ def scan_results(sid: str):
     report = json.loads((_dir(sid) / "report.json").read_text(encoding="utf-8"))
     pid = job.get("project_id") or _project_id(job["target"])
     findings = report["findings"]
+    _assign_fingerprints(pid, findings)
     for finding in findings:
-        finding["fingerprint"] = finding.get("fingerprint") or _finding_fingerprint(pid, finding)
+        _normalize_status(finding)
+    keys = {k[:200] for f in findings for k in (f["fingerprint"], f.get("fingerprint_v1")) if k}
     try:
-        dispositions = _db().get_dispositions({f["fingerprint"][:200] for f in findings}) if findings else {}
+        dispositions = _db().get_dispositions(keys) if findings else {}
     except SQLAlchemyError:
         dispositions = {}
         report["summary"].setdefault("errors", []).append("Reviewer feedback is temporarily unavailable.")
     for finding in findings:
-        feedback = dispositions.get(finding["fingerprint"][:200])
+        # A label saved under the line-based v1 fingerprint still applies until it is saved again under v2.
+        feedback = dispositions.get(finding["fingerprint"][:200]) or dispositions.get((finding.get("fingerprint_v1") or "")[:200])
         if feedback:
             finding["reviewer_feedback"] = feedback
+    by_status = Counter(f.get("triage_status") for f in findings)
+    report["summary"]["by_triage"] = {k: by_status.get(k, 0)
+                                      for k in ("confirmed", "likely", "needs-review", "untriaged", "suppressed")}
     return {"scan_id": sid, "project_id": pid,
             "project_name": job.get("project_name") or Path(job["target"]).name,
             "started_at": job.get("started_at"), "finished_at": job.get("finished_at"),
@@ -842,6 +905,90 @@ def scan_results(sid: str):
             "workflow_metadata": report["workflow_summary"],
             "ai": (job.get("result") or {}).get("ai",
                    {"requested": job["enable_ai"], "enabled": job["enable_ai"], "error": None})}
+
+
+class EvaluationCreate(BaseModel):
+    dismissed_size: int = Field(100, ge=0, le=2000)
+    seed: int = 0
+    reset: bool = False
+
+
+class EvaluationLabel(BaseModel):
+    annotator: str
+    fingerprint: str
+    label: str | None = None     # tp | fp | unsure; None xóa nhãn
+
+
+def _evaluation_path(sid: str) -> Path:
+    return _dir(sid) / "evaluation.json"
+
+
+def _evaluation_view(sid: str, annotator: str | None) -> dict:
+    from .evaluation import ANNOTATORS, metrics
+
+    p = _evaluation_path(sid)
+    if not p.is_file():
+        return {"scan_id": sid, "sample": None}
+    data = json.loads(p.read_text(encoding="utf-8"))
+    labels = {a: data["labels"].get(a, {}) for a in ANNOTATORS}
+    m = metrics(data["sample"], labels, data.get("dismissed_total", 0))
+    sizes = m["sizes"]
+    done = all(m["progress"][a][st] == sizes[st] for a in ANNOTATORS for st in sizes)
+    if not done:   # mỗi người gán nhãn độc lập: chưa xong thì không lộ ca nào người kia gán khác
+        m["disagreements"] = len(m["disagreements"])
+    return {"scan_id": sid, "created_at": data["created_at"], "seed": data["seed"],
+            "dismissed_size": data["dismissed_size"], "sample": data["sample"],
+            "labels": labels.get(annotator, {}) if annotator in ANNOTATORS else {},
+            "both_finished": done, "metrics": m,
+            # Sau khi cả hai xong, hiện nhãn của cả hai để thảo luận các ca bất đồng.
+            "all_labels": labels if done else None}
+
+
+@app.get("/api/v1/scan/{sid}/evaluation")
+def get_evaluation(sid: str, annotator: str | None = None):
+    _read(sid)
+    return _evaluation_view(sid, annotator)
+
+
+@app.post("/api/v1/scan/{sid}/evaluation")
+def create_evaluation(sid: str, req: EvaluationCreate):
+    from .evaluation import build_sample
+
+    findings = scan_results(sid)["findings"]
+    p = _evaluation_path(sid)
+    with _LOCK:
+        if p.is_file() and not req.reset:
+            raise HTTPException(409, "This scan already has an evaluation sample; pass reset to draw a new one")
+        sample = build_sample(findings, req.dismissed_size, req.seed)
+        data = {"created_at": _now(), "seed": req.seed, "dismissed_size": req.dismissed_size, "sample": sample,
+                "dismissed_total": sum(1 for f in findings if f.get("triage_status") == "suppressed"),
+                "labels": {"A": {}, "B": {}}}
+        p.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    return _evaluation_view(sid, None)
+
+
+@app.post("/api/v1/scan/{sid}/evaluation/labels")
+def label_evaluation(sid: str, req: EvaluationLabel):
+    from .evaluation import ANNOTATORS, LABELS
+
+    if req.annotator not in ANNOTATORS:
+        raise HTTPException(400, "annotator must be A or B")
+    if req.label is not None and req.label not in LABELS:
+        raise HTTPException(400, "label must be tp, fp or unsure")
+    p = _evaluation_path(sid)
+    with _LOCK:
+        if not p.is_file():
+            raise HTTPException(404, "No evaluation sample for this scan")
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if req.fingerprint not in {s["fingerprint"] for s in data["sample"]}:
+            raise HTTPException(400, "This finding is not in the evaluation sample")
+        mine = data["labels"].setdefault(req.annotator, {})
+        if req.label is None:
+            mine.pop(req.fingerprint, None)
+        else:
+            mine[req.fingerprint] = req.label
+        p.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    return _evaluation_view(sid, req.annotator)
 
 
 def _file(sid: str, name: str, media: str):
@@ -2112,7 +2259,8 @@ def get_scan(sid: str):
         return {"meta": meta, "findings": []}
     report = json.loads((_dir(sid) / "report.json").read_text(encoding="utf-8"))
     root = Path(job["target"])
-    label = {"confirmed": "true_positive", "likely": "true_positive", "needs-review": "abstain", "suppressed": "false_positive"}
+    label = {"confirmed": "true_positive", "likely": "true_positive", "needs-review": "abstain", "untriaged": "abstain",
+             "suppressed": "false_positive"}
     def row(f: dict) -> dict:
         # Two report shapes reach this endpoint: the scan pipeline (cwe under metadata, tool, triage_decision) and the
         # Autonomous Agent (cwe, engine at the top level). Read both instead of assuming one.

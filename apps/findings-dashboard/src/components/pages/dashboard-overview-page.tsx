@@ -76,9 +76,10 @@ const CWE_NAMES: Record<string, string> = {
 };
 
 const TRIAGE_SEGMENTS = [
-  { key: "confirmed", label: "Confirmed", color: "var(--sev-critical)" },
+  { key: "confirmed", label: "Confirmed by execution", color: "var(--sev-critical)" },
   { key: "likely", label: "Likely", color: "var(--sev-high)" },
   { key: "needs-review", label: "Needs review", color: "var(--sev-medium)" },
+  { key: "untriaged", label: "Not triaged", color: "var(--muted-foreground)" },
   { key: "suppressed", label: "Dismissed by AI", color: "var(--sev-low)" },
 ] as const;
 
@@ -303,7 +304,7 @@ export function DashboardOverviewPage({
   );
 
   const triage = useMemo(() => {
-    const t: Record<string, number> = { confirmed: 0, likely: 0, "needs-review": 0, suppressed: 0 };
+    const t: Record<string, number> = { confirmed: 0, likely: 0, "needs-review": 0, untriaged: 0, suppressed: 0 };
     for (const { latest: l } of latest) for (const seg of TRIAGE_SEGMENTS) t[seg.key] += Number(l?.by_triage?.[seg.key] ?? 0);
     return t;
   }, [latest]);
@@ -354,7 +355,7 @@ export function DashboardOverviewPage({
     const prevOpen = previous ? SEVERITY_KEYS.reduce((n, k) => n + scanSeverity(previous, k), 0) : null;
     const w = sev.critical * 4 + sev.high * 0.4 + sev.medium * 0.1;
     return { project, scan: l!, sev, open, delta: prevOpen === null ? null : open - prevOpen,
-      review: Number(l?.by_triage?.["needs-review"] ?? 0), weight: w };
+      review: Number(l?.by_triage?.["needs-review"] ?? 0) + Number(l?.by_triage?.untriaged ?? 0), weight: w };
   }).sort((a, b) => b.weight - a.weight || b.open - a.open), [latest]);
   const nameCount = projects.reduce<Record<string, number>>((m, p) => ({ ...m, [p.name]: (m[p.name] ?? 0) + 1 }), {});
   const projectLabel = (p: BackendProject) => {
@@ -412,9 +413,10 @@ export function DashboardOverviewPage({
                 <HeroTile label="Open findings" value={total}
                   sub={hasPrevious ? <span className={deltaTotal > 0 ? "text-[#FF8787]" : deltaTotal < 0 ? "text-[#69DB7C]" : ""}>{deltaTotal > 0 ? "▲ +" : deltaTotal < 0 ? "▼ " : ""}{deltaTotal} vs previous scan</span> : "First scan of each repository"} />
                 <HeroTile label="Critical" accent={HERO_SEV.critical} value={counts.critical} sub={`${counts.high} high · ${counts.medium} medium`} />
-                <HeroTile label="Confirmed or likely (AI)" accent={HERO_SEV.high} value={triage.confirmed + triage.likely}
+                <HeroTile label="Confirmed or likely" accent={HERO_SEV.high} value={triage.confirmed + triage.likely}
                   sub={aiVerdicts > 0 ? `${triage.suppressed} dismissed as false positive` : "No AI triage in latest scans"} />
-                <HeroTile label="Needs review" accent={HERO_SEV.low} value={triage["needs-review"]} sub={`${latest.length} of ${scopedProjects.length} repositories scanned`} />
+                <HeroTile label="Needs review" accent={HERO_SEV.low} value={triage["needs-review"]}
+                  sub={triage.untriaged > 0 ? `+ ${triage.untriaged} not triaged (past the AI budget)` : `${latest.length} of ${scopedProjects.length} repositories scanned`} />
               </div>
             </div>
           )}
@@ -478,7 +480,7 @@ export function DashboardOverviewPage({
               </>
             ) : (
               <div className="mt-4">
-                <p className="text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">{triage["needs-review"] || total}<span className="ml-2 text-[13px] font-normal text-muted-foreground">need review</span></p>
+                <p className="text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">{triage["needs-review"] + triage.untriaged || total}<span className="ml-2 text-[13px] font-normal text-muted-foreground">need review</span></p>
                 <p className="mt-3 text-[12.5px] leading-5 text-muted-foreground">No AI verdicts yet: the latest scans ran without AI triage, so every finding waits for a human.</p>
                 <button type="button" onClick={() => onNavigateTab("new-scan")} className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent hover:underline">
                   Scan again with AI triage →

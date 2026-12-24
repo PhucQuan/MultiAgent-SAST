@@ -32,6 +32,7 @@ import { VulnerabilityDetailsPage } from "@/components/vulnerability-details-pag
 import { VulnerabilityDeepDivePage } from "@/components/pages/vulnerability-deepdive-page";
 import { CodeBrowserPage } from "@/components/pages/code-browser-page";
 import { AiTriagePage } from "@/components/pages/ai-triage-page";
+import { EvaluatePage } from "@/components/pages/evaluate-page";
 import { ReportsPage } from "@/components/pages/reports-page";
 import { IntegrationsPage } from "@/components/pages/integrations-page";
 import { TeamAccessPage } from "@/components/pages/team-access-page";
@@ -1811,6 +1812,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             ["autonomous", "Autonomous Agent"],
             ["scan-results", "Issues"],
             ["new-scan", "Scans"],
+            ["evaluate", "Evaluate"],
             ["integrations", "CI/CD"],
             ["reports", "Reports"],
             ["team", "Team"],
@@ -1988,6 +1990,16 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
               setActiveAppTab("vulnerabilities");
             }}
             onSetDisposition={(k, d) => handleSetDisposition(k, d)}
+          />
+        ) : activeAppTab === "evaluate" ? (
+          <EvaluatePage
+            scanId={selectedReportSummary ? reportScanId(selectedReportSummary) : null}
+            projectName={selectedReportSummary?.shortName}
+            findings={allFindings}
+            onOpenFinding={(key) => {
+              handleSelectFinding(key);
+              setActiveAppTab("finding-details");
+            }}
           />
         ) : activeAppTab === "reports" ? (
           <ReportsPage

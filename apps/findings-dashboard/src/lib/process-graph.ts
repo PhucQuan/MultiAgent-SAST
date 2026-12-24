@@ -230,6 +230,7 @@ const VERDICT_STATUS: Record<string, ProcessStatus> = {
   confirmed: "failed",
   likely: "warn",
   "needs-review": "warn",
+  untriaged: "warn",
   dismissed: "done",
 };
 

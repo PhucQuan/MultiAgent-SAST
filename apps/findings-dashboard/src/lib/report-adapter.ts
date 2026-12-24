@@ -1,5 +1,6 @@
 import type {
   AgentReview,
+  DecisionSource,
   EvidenceContext,
   GraphSlice,
   NormalizedFinding,
@@ -33,6 +34,7 @@ const EMPTY_TRIAGE_SUMMARY: TriageSummary = {
   confirmed: 0,
   likely: 0,
   "needs-review": 0,
+  untriaged: 0,
   suppressed: 0,
   unknown: 0,
 };
@@ -262,6 +264,9 @@ function normalizeTriageStatus(value: string | null): TriageStatus {
     case "manual-review":
     case "review":
       return "needs-review";
+    case "untriaged":
+    case "not-triaged":
+      return "untriaged";
     case "suppressed":
     case "muted":
     case "false-positive":
@@ -269,6 +274,38 @@ function normalizeTriageStatus(value: string | null): TriageStatus {
     default:
       return "unknown";
   }
+}
+
+const NOT_TRIAGED_CODES = new Set(["strategy:S0_none", "strategy:budget_defer"]);
+const EXECUTION_CODES = new Set(["dismissal_overturned_by_execution", "poc:confirmed"]);
+
+function decisionSourceOf(rawFinding: JsonRecord): DecisionSource {
+  const declared = firstString([rawFinding.decision_source, getPath(rawFinding, ["triage_decision", "source"])]);
+  if (declared === "rule" || declared === "ai" || declared === "execution" || declared === "not_triaged") return declared;
+  const codes = [
+    ...asStringArray(getPath(rawFinding, ["triage_decision", "reason_codes"])),
+    ...asStringArray(getPath(rawFinding, ["metadata", "triage", "reason_codes"])),
+  ];
+  if (codes.some((c) => NOT_TRIAGED_CODES.has(c))) return "not_triaged";
+  if (codes.some((c) => EXECUTION_CODES.has(c) || c.startsWith("shannon_confirmed:"))) return "execution";
+  if (codes.some((c) => c.startsWith("strategy:S0_constant_args") || c.startsWith("strategy:rule_"))) return "rule";
+  return "ai";
+}
+
+/**
+ * Reports saved before the "untriaged" status showed findings past the AI budget as "needs-review" at 50%, and
+ * called a confident model verdict "confirmed". Read every report with the current rules: nothing the model never
+ * saw carries a confidence, and only execution confirms.
+ */
+function honestStatus(rawFinding: JsonRecord, status: TriageStatus, confidence: number | null) {
+  const decisionSource = decisionSourceOf(rawFinding);
+  if (decisionSource === "not_triaged" && status !== "suppressed") {
+    return { status: "untriaged" as TriageStatus, confidence: null, decisionSource };
+  }
+  if (status === "confirmed" && decisionSource !== "execution") {
+    return { status: "likely" as TriageStatus, confidence, decisionSource };
+  }
+  return { status, confidence, decisionSource };
 }
 
 function deriveLegacyStatus(rawFinding: JsonRecord): TriageStatus {
@@ -571,14 +608,19 @@ function normalizeTriageSummary(
       rawSummary.false_positive,
       rawSummary.muted,
     ]) ?? 0;
+    summary.untriaged = firstNumber([rawSummary.untriaged, rawSummary.not_triaged]) ?? 0;
     summary.unknown = firstNumber([rawSummary.unknown]) ?? 0;
   }
 
+  // Older reports counted findings past the AI budget as "needs-review"; recount from the
+  // normalised findings whenever any of them turned out to be untriaged.
+  const recount = findings.some((f) => f.status === "untriaged") && summary.untriaged === 0;
   const hasCounts = Object.values(summary).some((count) => count > 0);
-  if (hasCounts) {
+  if (hasCounts && !recount) {
     return summary;
   }
 
+  for (const key of Object.keys(summary) as TriageStatus[]) summary[key] = 0;
   for (const finding of findings) {
     summary[finding.status] += 1;
   }
@@ -840,8 +882,8 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
       getPath(rawFinding, ["metadata", "judge_review", "final_status"]),
     ]),
   );
-  const finalStatus = status === "unknown" ? deriveLegacyStatus(rawFinding) : status;
-  const confidence = clampConfidence(
+  const derivedStatus = status === "unknown" ? deriveLegacyStatus(rawFinding) : status;
+  const rawConfidence = clampConfidence(
     firstNumber([
       getPath(rawFinding, ["triage_decision", "confidence"]),
       rawFinding.confidence,
@@ -849,6 +891,7 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
       getPath(rawFinding, ["ai_verification", "confidence"]),
     ]),
   );
+  const { status: finalStatus, confidence, decisionSource } = honestStatus(rawFinding, derivedStatus, rawConfidence);
   const language = deriveLanguage(
     filePath,
     firstString([rawFinding.language, getPath(rawFinding, ["metadata", "language"])]),
@@ -1043,6 +1086,7 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
     owaspCategory,
     severity,
     status: finalStatus,
+    decisionSource,
     confidence,
     language,
     filePath,

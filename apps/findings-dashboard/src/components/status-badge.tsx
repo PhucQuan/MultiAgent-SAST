@@ -36,9 +36,10 @@ const severityDot: Record<Severity, string> = {
 };
 
 const statusLabels: Record<TriageStatus, string> = {
-  confirmed: "Confirmed",
+  confirmed: "Confirmed by execution",
   likely: "Likely",
   "needs-review": "Needs review",
+  untriaged: "Not triaged",
   suppressed: "Suppressed",
   unknown: "Unknown",
 };
@@ -86,6 +87,7 @@ export function StatusTag({
         status === "likely" && "border-sev-high/25 bg-sev-high/10 text-sev-high",
         status === "needs-review" &&
           "border-sev-medium/30 bg-sev-medium/10 text-sev-medium",
+        status === "untriaged" && "border-dashed",
         className,
       )}
     >

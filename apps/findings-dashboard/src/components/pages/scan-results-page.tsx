@@ -277,7 +277,12 @@ export function ScanResultsPage({
         header: "Confidence",
         cell: ({ row }) => {
           const c = row.original.confidence;
-          if (c == null) return <span className="font-mono text-muted-foreground">—</span>;
+          if (c == null)
+            return (
+              <span className="font-mono text-muted-foreground" title={row.original.decisionSource === "not_triaged" ? "Never triaged, so no confidence is claimed" : undefined}>
+                —
+              </span>
+            );
           const pct = c <= 1 ? Math.round(c * 100) : Math.round(c);
           return <span className="font-mono text-[12px] font-medium text-foreground num">{pct}%</span>;
         },
@@ -425,6 +430,7 @@ export function ScanResultsPage({
                 <option value="confirmed">Confirmed</option>
                 <option value="likely">Likely</option>
                 <option value="needs-review">Needs Review</option>
+                <option value="untriaged">Not triaged</option>
                 <option value="suppressed">Suppressed</option>
               </select>
             </div>

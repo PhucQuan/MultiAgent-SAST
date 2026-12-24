@@ -10,8 +10,12 @@ export type TriageStatus =
   | "confirmed"
   | "likely"
   | "needs-review"
+  | "untriaged"
   | "suppressed"
   | "unknown";
+
+/** Who produced the status shown: a deterministic rule, the model, a sandbox run, or nobody yet. */
+export type DecisionSource = "rule" | "ai" | "execution" | "not_triaged";
 
 export type ReviewerDisposition =
   | "confirmed"
@@ -39,6 +43,7 @@ export interface TriageSummary {
   confirmed: number;
   likely: number;
   "needs-review": number;
+  untriaged: number;
   suppressed: number;
   unknown: number;
 }
@@ -140,6 +145,8 @@ export interface NormalizedFinding {
   owaspCategory: string | null;
   severity: Severity;
   status: TriageStatus;
+  /** Source of the status; "confirmed" is only ever set by execution. */
+  decisionSource: DecisionSource;
   confidence: number | null;
   language: string;
   filePath: string;

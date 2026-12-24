@@ -218,10 +218,12 @@ export function triageRank(status: TriageStatus): number {
       return 1;
     case "needs-review":
       return 2;
-    case "suppressed":
+    case "untriaged":
       return 3;
-    default:
+    case "suppressed":
       return 4;
+    default:
+      return 5;
   }
 }
 

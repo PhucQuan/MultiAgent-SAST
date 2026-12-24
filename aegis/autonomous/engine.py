@@ -137,6 +137,9 @@ def _snippet(lines: list[str], line_no: int, radius: int = 4) -> str:
     return "\n".join(f"{i}: {lines[i - 1]}" for i in range(a, b + 1))
 
 
+# Cảnh báo còn chờ kết luận: mô hình abstain (needs-review) hoặc chưa được triage (vượt ngân sách, AI tắt).
+_OPEN_STATUSES = ("needs-review", "untriaged")
+
 class AutonomousOrchestrator:
     """Vòng lặp: Goals -> Planner <-> Đồ thị tri thức + Sổ độ phủ -> Workers/Investigators -> Reporter.
 
@@ -233,7 +236,7 @@ class AutonomousOrchestrator:
     def _candidates(self) -> list[dict[str, Any]]:
         """Cảnh báo còn dở và chưa điều tra, xếp theo mức nghiêm trọng rồi độ phơi bày trong đồ thị."""
         sev = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
-        pool = [f for f in self.graph.findings if f.get("triage_status") == "needs-review" and str(f.get("id")) not in self._investigated]
+        pool = [f for f in self.graph.findings if f.get("triage_status") in _OPEN_STATUSES and str(f.get("id")) not in self._investigated]
         pool.sort(key=lambda f: (f.get("tier") == "hotspot", sev.get(str(f.get("severity", "")).upper(), 4), -self.graph.exposure(f)))
         return pool
 
@@ -379,7 +382,7 @@ class AutonomousOrchestrator:
             self.graph.add_fact("poc", f"PoC witness ran in the {poc['runner']} sandbox: {tally}.")
         elif poc.get("skipped_reason"):
             self.graph.add_fact("poc", f"PoC witness skipped: {poc['skipped_reason']}.")
-        pending = sum(1 for f in self.graph.findings if f.get("triage_status") == "needs-review")
+        pending = sum(1 for f in self.graph.findings if f.get("triage_status") in _OPEN_STATUSES)
         g2 = self._goal("G2")
         if g2:
             g2.status, g2.evidence = "partial", f"{len(self.graph.findings)} findings from static scan"

@@ -15,7 +15,8 @@ from collections import Counter
 from collections.abc import Callable
 
 SEVERITY_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
-STATUS_LABEL = {"confirmed": "confirmed", "likely": "likely", "needs-review": "needs review", "suppressed": "dismissed"}
+STATUS_LABEL = {"confirmed": "confirmed by execution", "likely": "likely", "needs-review": "needs review",
+                "untriaged": "not triaged", "suppressed": "dismissed"}
 MAX_CONTEXT_FINDINGS = 40
 MAX_MESSAGE = 2000
 

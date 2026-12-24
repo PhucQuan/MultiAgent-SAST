@@ -128,7 +128,7 @@ export function AiTriagePage({
 
             {/* Filter pills */}
             <div className="flex items-center gap-1.5">
-              {["all", "confirmed", "likely", "suppressed", "needs-review"].map((status) => (
+              {["all", "confirmed", "likely", "suppressed", "needs-review", "untriaged"].map((status) => (
                 <button
                   key={status}
                   type="button"
@@ -139,7 +139,7 @@ export function AiTriagePage({
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
                   }`}
                 >
-                  {status === "needs-review" ? "Needs Review" : status}
+                  {status === "needs-review" ? "Needs Review" : status === "untriaged" ? "Not triaged" : status}
                 </button>
               ))}
             </div>

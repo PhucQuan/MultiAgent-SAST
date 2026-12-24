@@ -53,10 +53,30 @@ def _cwe_label(cwe: str) -> str:
     return f"{cwe}: {hit[0]}" if hit else (cwe or "")
 
 
+# Verdict chưa qua bước lọc nào: AI tắt (S0_none) hoặc vượt ngân sách AI của lượt quét (budget_defer).
+_NOT_TRIAGED = {"S0_none", "budget_defer"}
+# Kết luận theo luật xác định, không dùng mô hình: bằng chứng tham số hằng, sink không cần luồng dữ liệu.
+_RULE_STRATEGIES = ("S0_constant_args", "rule_nonflow_sink", "rule_no_source")
+_EXECUTION_EVENTS = {"dismissal_overturned_by_execution", "poc:confirmed"}
+
+
+def decision_source(v: Verdict) -> str:
+    """Nguồn của kết luận hiển thị: not_triaged | rule | execution | ai."""
+    if v.strategy in _NOT_TRIAGED:
+        return "not_triaged"
+    if any(e in _EXECUTION_EVENTS or e.startswith("shannon_confirmed:") for e in v.policy_events):
+        return "execution"
+    if v.strategy.startswith(_RULE_STRATEGIES):
+        return "rule"
+    return "ai"
+
+
 def _explain(v: Verdict, f: Finding) -> str:
     """Lời giải thích hiển thị trên web (tiếng Anh, khớp giao diện)."""
     if v.strategy == "S0_none":
-        return "Not triaged. AI triage was off for this scan, so this finding needs manual review."
+        return "Not triaged. AI triage was off for this scan, so no model or rule has judged this finding yet."
+    if v.strategy == "budget_defer":
+        return "Not triaged. This finding was past the AI budget of the scan, so no model has judged it yet."
     if v.reasoning:
         return v.reasoning
     if f.engine == "trace":
@@ -75,12 +95,14 @@ def _message(f: Finding, route) -> str:
 
 
 def _status(v: Verdict) -> str:
+    """confirmed chỉ dành cho kết luận được thực thi xác nhận; kết luận của mô hình hay luật cao nhất là likely."""
+    source = decision_source(v)
+    if source == "not_triaged":
+        return "untriaged"
     if v.label is Label.FP:
         return "suppressed"
-    if v.strategy == "S0_none":     # chưa qua bước lọc nào: không được gọi là đã xác nhận
-        return "needs-review"
     if v.label is Label.TP:
-        return "confirmed" if v.confidence >= 0.8 else "likely"
+        return "confirmed" if source == "execution" else "likely"
     return "needs-review"
 
 
@@ -152,7 +174,8 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
                     files_involved.add(fn.file)
         evidence["intermediate_steps"] = steps
         status = _status(v)
-        confidence = None if v.strategy == "S0_none" else round(v.confidence, 3)   # chưa qua lọc thì không có độ tin cậy
+        source = decision_source(v)
+        confidence = None if source == "not_triaged" else round(v.confidence, 3)   # chưa qua lọc thì không có độ tin cậy
         sev = SEVERITY_OF_CWE.get((f.cwe or "").upper(), (f.severity or "medium").upper())
         if route is not None and not route.tainted and sev in ("CRITICAL", "HIGH"):
             sev = "MEDIUM"   # dangerous call, but no user-controlled data was shown to reach it
@@ -173,7 +196,7 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
         out.append({
             "id": str(uuid.uuid4()), "tool": f"aegis-v3-{f.engine}", "language": _language_of(f.file), "rule_id": f.rule_id or f.engine,
             "type": TYPE_OF_CWE.get((f.cwe or "").upper(), (f.cwe or "UNKNOWN")), "severity": sev, "triage_status": status,
-            "tier": tier,
+            "tier": tier, "decision_source": source,
             "confidence": confidence, "file": f.file, "line": f.line, "message": message,
             "evidence": evidence, "triage_input": {"schema_version": "aegis-triage-input-v1"},
             "explanation": explanation, "recommendation": advice,
@@ -184,7 +207,7 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
                                     "evidence_summary": {"path_length": len(steps) + (2 if evidence["source"] else 1), "intermediate_step_count": len(steps),
                                                          "sanitizer_count": 0, "has_sanitizers": False, "path_summary": []}}},
             "detected_at": datetime.now().isoformat(),
-            "triage_decision": {"status": status, "confidence": confidence, "explanation": explanation,
+            "triage_decision": {"status": status, "confidence": confidence, "source": source, "explanation": explanation,
                                 "recommendation": advice, "reviewer": v.strategy, "reason_codes": reasons,
                                 "evidence_summary": {"path_length": len(steps) + (2 if evidence["source"] else 1), "intermediate_step_count": len(steps),
                                                      "sanitizer_count": 0, "has_sanitizers": False, "path_summary": []}},
@@ -203,7 +226,7 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
     summary = {"target": str(root), "duration_seconds": round(duration, 2), "files_scanned": files_scanned,
                "total_vulnerabilities": sum(by_sev.values()), "hotspots": hotspots,
                "by_severity": {k: by_sev.get(k, 0) for k in ("critical", "high", "medium", "low")}, "errors": errors}
-    tri = {k: triage.get(k, 0) for k in ("confirmed", "needs-review", "likely", "suppressed")}
+    tri = {k: triage.get(k, 0) for k in ("confirmed", "likely", "needs-review", "untriaged", "suppressed")}
     return {"scan_metadata": {"tool": "aegis-sast", "version": "3.0.0", "timestamp": datetime.now().isoformat(),
                               "target": str(root), "duration_seconds": round(duration, 2), "files_scanned": files_scanned},
             "findings": out, "summary": summary, "errors": errors, "triage_summary": tri,

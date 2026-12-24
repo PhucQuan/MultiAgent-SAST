@@ -128,18 +128,20 @@ export function StatusTag({ status }: { status: string }) {
       ? "border-[#e11d48]/30 bg-[#e11d48]/10 text-[#e11d48]"
       : s === "suppressed" || s === "false-positive"
         ? "border-[#079455]/30 bg-[#079455]/10 text-[#079455]"
-        : "border-[#d97706]/30 bg-[#d97706]/10 text-[#d97706]";
-  const text =
-    s === "needs-review"
-      ? "Needs Review"
-      : s === "confirmed" || s === "likely"
-        ? "Confirmed"
-        : s === "suppressed" || s === "false-positive"
-          ? "Suppressed"
-          : status;
+        : s === "untriaged"
+          ? "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
+          : "border-[#d97706]/30 bg-[#d97706]/10 text-[#d97706]";
+  const text: Record<string, string> = {
+    "needs-review": "Needs Review",
+    untriaged: "Not triaged",
+    confirmed: "Confirmed",
+    likely: "Likely",
+    suppressed: "Suppressed",
+    "false-positive": "Suppressed",
+  };
   return (
     <span className={`inline-flex whitespace-nowrap rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${cls}`}>
-      {text}
+      {text[s] ?? status}
     </span>
   );
 }

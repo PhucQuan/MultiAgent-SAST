@@ -6,6 +6,7 @@ import {
   Bot,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Code2,
   FileText,
   GitBranch,
@@ -72,6 +73,7 @@ export function AppRail({
       badge: findingsCount > 0 ? String(findingsCount) : "",
     },
     { id: "new-scan", label: "Scans", icon: ScanSearch },
+    { id: "evaluate", label: "Evaluate", icon: ClipboardCheck },
   ];
 
   const platformItems: RailItem[] = [

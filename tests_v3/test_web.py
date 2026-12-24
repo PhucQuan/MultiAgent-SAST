@@ -49,7 +49,8 @@ def test_dashboard_contract_scan_without_llm(tmp_path, monkeypatch):
     assert res["project_id"] == job["project_id"]
     (f,) = [x for x in res["findings"] if x["type"] == "COMMAND_INJECTION"]
     assert f["file"] == "app.py" and f["line"] == 8 and f["evidence"]["source"]["line"] == 7
-    assert f["triage_status"] == "needs-review" and f["confidence"] is None      # quét không AI: chưa được xác nhận
+    assert f["triage_status"] == "untriaged" and f["confidence"] is None         # quét không AI: chưa được triage
+    assert f["decision_source"] == "not_triaged" and f["fingerprint_version"] == 2
     context = f["evidence"]["sink"]["context"]
     assert context["focus_line"] == 8 and context["start_line"] == 1
     assert "os.system('ls ' + q)" in context["lines"][7]
@@ -133,9 +134,9 @@ def test_legacy_report_matches_dashboard_contract():
              (Finding(engine="semgrep", rule_id="x", cwe="CWE-79", file="b.py", line=1, message="m", origin="detector"),
               Verdict(finding_id="y", label=Label.FP, confidence=0.9, strategy="S1_single"))]
     r = build_report(items, Path("."), None, None, 1.0, 2, {})
-    assert r["triage_summary"] == {"confirmed": 1, "needs-review": 0, "likely": 0, "suppressed": 1}
+    assert r["triage_summary"] == {"confirmed": 0, "likely": 1, "needs-review": 0, "untriaged": 0, "suppressed": 1}
     first = r["findings"][0]
-    assert first["type"] == "COMMAND_INJECTION" and first["triage_status"] == "confirmed"
+    assert first["type"] == "COMMAND_INJECTION" and first["triage_status"] == "likely" and first["decision_source"] == "ai"
 
 
 def test_severity_reflects_reachability_and_rule_category():
@@ -191,9 +192,14 @@ def test_unfiltered_finding_is_not_reported_as_confirmed():
     from aegis.web.legacy_report import _status
 
     raw = Verdict(finding_id="x", label=Label.TP, confidence=1.0, strategy="S0_none")
-    assert _status(raw) == "needs-review"
+    assert _status(raw) == "untriaged"
+    deferred = Verdict(finding_id="x", label=Label.ABSTAIN, confidence=0.5, strategy="budget_defer")
+    assert _status(deferred) == "untriaged"
     triaged = Verdict(finding_id="x", label=Label.TP, confidence=0.95, strategy="S1_single")
-    assert _status(triaged) == "confirmed"
+    assert _status(triaged) == "likely"           # mô hình tự tin đến đâu cũng chỉ là likely
+    executed = Verdict(finding_id="x", label=Label.TP, confidence=0.95, strategy="S6_poc_docker",
+                       policy_events=["poc:confirmed"])
+    assert _status(executed) == "confirmed"
 
 
 def test_language_is_detected_from_source_files(tmp_path):
@@ -332,7 +338,7 @@ def test_scan_depth_changes_evidence_and_missing_engines_are_reported(tmp_path, 
             assert finding["fingerprint"] == fingerprint
             assert finding["reviewer_feedback"]["disposition"] == "false_positive"
             assert finding["reviewer_feedback"]["note"] == "Reviewed"
-            assert finding["triage_status"] == "needs-review"
+            assert finding["triage_status"] == "untriaged"
 
 
 def test_cancel_before_publication_does_not_expose_a_completed_report(tmp_path, monkeypatch):
