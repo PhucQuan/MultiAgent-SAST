@@ -433,6 +433,32 @@ def _insights_of(job: dict) -> dict | None:
     return result["insights"]
 
 
+_TRIAGE_KEYS = ("confirmed", "likely", "needs-review", "untriaged", "suppressed")
+
+
+def _by_triage_of(job: dict) -> dict:
+    """Đếm theo trạng thái hiện hành. Lượt quét lưu trước khi có untriaged được đếm lại từ report.json một lần rồi lưu."""
+    result = job.get("result") or {}
+    summary = (result.get("workflow_metadata") or {}).get("triage_summary") or {}
+    if "untriaged" in summary:
+        return summary
+    if "by_triage" in result:
+        return result["by_triage"]
+    if job.get("status") != "completed":
+        return summary
+    path = _dir(job["scan_id"]) / "report.json"
+    try:
+        findings = json.loads(path.read_text(encoding="utf-8")).get("findings") or []
+    except (OSError, ValueError):
+        return summary
+    for finding in findings:
+        _normalize_status(finding)
+    counts = Counter(f.get("triage_status") for f in findings)
+    result["by_triage"] = {k: counts.get(k, 0) for k in _TRIAGE_KEYS}
+    _write(job["scan_id"], job)
+    return result["by_triage"]
+
+
 def _scan_history_item(job: dict) -> dict:
     result = job.get("result") or {}
     summary = result.get("summary") or {}
@@ -440,7 +466,7 @@ def _scan_history_item(job: dict) -> dict:
     last_event = (job.get("progress") or [{}])[-1]
     status = job.get("status", "failed")
     return {
-        "by_triage": (result.get("workflow_metadata") or {}).get("triage_summary", {}),
+        "by_triage": _by_triage_of(job),
         "insights": _insights_of(job),
         "scan_id": job["scan_id"],
         "project_id": job.get("project_id") or _project_id(job["target"]),
@@ -895,8 +921,7 @@ def scan_results(sid: str):
         if feedback:
             finding["reviewer_feedback"] = feedback
     by_status = Counter(f.get("triage_status") for f in findings)
-    report["summary"]["by_triage"] = {k: by_status.get(k, 0)
-                                      for k in ("confirmed", "likely", "needs-review", "untriaged", "suppressed")}
+    report["summary"]["by_triage"] = {k: by_status.get(k, 0) for k in _TRIAGE_KEYS}
     return {"scan_id": sid, "project_id": pid,
             "project_name": job.get("project_name") or Path(job["target"]).name,
             "started_at": job.get("started_at"), "finished_at": job.get("finished_at"),

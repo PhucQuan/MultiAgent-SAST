@@ -143,3 +143,29 @@ def test_metrics_use_consensus_and_extrapolate_missed_bugs():
     assert m["pairs"] == 4 and set(m["disagreements"]) == {"o1", "o3"}
     assert m["dismissed_tp_rate"]["rate"] == pytest.approx(0.2)                 # chỉ A gán tầng dismissed
     assert m["estimated_real_bugs_dismissed"]["point"] == 20
+
+
+def test_project_history_recounts_legacy_triage_summary(tmp_path, monkeypatch):
+    """Lượt quét cũ: triage_summary lưu sẵn đếm finding vượt ngân sách là needs-review; danh sách dự án phải đếm lại."""
+    import json
+
+    from aegis.web import server
+
+    sid = "legacy_scan"
+    d = tmp_path / sid
+    d.mkdir()
+    findings = [
+        {"triage_status": "needs-review", "confidence": 0.5,
+         "triage_decision": {"reason_codes": ["strategy:budget_defer"]}},
+        {"triage_status": "confirmed", "confidence": 0.9, "triage_decision": {"reason_codes": ["llm:tp"]}},
+        {"triage_status": "suppressed", "confidence": 0.97,
+         "triage_decision": {"reason_codes": ["strategy:rule_nonflow_sink"]}},
+    ]
+    (d / "report.json").write_text(json.dumps({"findings": findings}), encoding="utf-8")
+    job = {"scan_id": sid, "status": "completed", "target": str(tmp_path),
+           "result": {"workflow_metadata": {"triage_summary": {"confirmed": 1, "needs-review": 1, "suppressed": 1}}}}
+    monkeypatch.setattr(server, "_dir", lambda s: tmp_path / s)
+    monkeypatch.setattr(server, "_write", lambda s, j: None)
+    got = server._by_triage_of(job)
+    assert got == {"confirmed": 0, "likely": 1, "needs-review": 0, "untriaged": 1, "suppressed": 1}
+    assert job["result"]["by_triage"] == got          # được lưu lại, lần sau không đọc report.json nữa
