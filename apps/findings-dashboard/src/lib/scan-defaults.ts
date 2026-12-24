@@ -30,7 +30,8 @@ export interface ScanDefaults {
   language: ScanLanguage;
 }
 
-const FALLBACK: ScanDefaults = { enableAi: false, language: "auto" };
+// AI triage is on unless the user turned it off in Settings: an unfiltered scan floods the queue with false positives.
+const FALLBACK: ScanDefaults = { enableAi: true, language: "auto" };
 
 /** Read user default scan settings from localStorage (SSR-safe). */
 export function readScanDefaults(): ScanDefaults {
@@ -39,7 +40,7 @@ export function readScanDefaults(): ScanDefaults {
     const raw = JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? "{}") as Partial<ScanDefaults>;
     const language: ScanLanguage =
       isScanLanguage(raw.language) ? raw.language : "auto";
-    return { enableAi: raw.enableAi === true, language };
+    return { enableAi: raw.enableAi !== false, language };
   } catch {
     return FALLBACK;
   }

@@ -68,6 +68,7 @@ const SCAN_NODES: Array<{ id: string; label: string; caption: string }> = [
   { id: "merge", label: "Merge & dedupe", caption: "Combine engines, drop duplicates" },
   { id: "evidence", label: "Evidence packs", caption: "Code context for each candidate" },
   { id: "ai", label: "AI triage (S1)", caption: "Evidence-grounded verdicts" },
+  { id: "poc", label: "PoC witness (sandbox)", caption: "Run traced routes in Docker" },
   { id: "report", label: "Save report", caption: "Store results and exports" },
 ];
 
@@ -76,8 +77,10 @@ const SCAN_NODES: Array<{ id: string; label: string; caption: string }> = [
  * saved scans only have `stage`, so fall back to the stage and message text.
  */
 export function scanNodeFor(event: ScanEvent): string | null {
-  if (event.node) return event.node;
   const message = event.message.trimStart();
+  // Saved scans from before the PoC node tagged sandbox runs as "evidence".
+  if (event.stage === "verify" && /^(PoC witness|\[PoC |Dismissal )/.test(message)) return "poc";
+  if (event.node) return event.node;
   switch (event.stage) {
     case "upload":
     case "queued":
@@ -89,6 +92,7 @@ export function scanNodeFor(event: ScanEvent): string | null {
       if (message.startsWith("Detection finished") || /^CWE-\d+:/.test(message)) return "merge";
       return "rules_taint";
     case "evidence":
+    case "verify":
       return "evidence";
     case "triage":
       return event.message.includes("exceeded the AI budget") ? "deferred" : "ai";
@@ -136,14 +140,18 @@ export function buildScanGraph(
   const chain = SCAN_NODES.filter((node) => options.withUpload || node.id !== "intake" || byNode.has("intake"));
   const completed = status === "completed";
   const failed = status === "failed" || status === "cancelled";
-  const lastIndex = lastNode ? chain.findIndex((node) => node.id === lastNode) : -1;
+  // Steps interleave (triage resumes after the PoC run), so the running node is the one that holds the latest
+  // event, and every other node that already logged something is finished.
+  const seenIndex = chain.reduce((max, node, i) => (byNode.has(node.id) ? i : max), -1);
 
   const nodes: ProcessNode[] = chain.map((meta, position) => {
     const items = byNode.get(meta.id) ?? [];
     let state: ProcessStatus = "pending";
     if (completed) state = items.length ? "done" : "skipped";
-    else if (position < lastIndex) state = items.length ? "done" : "skipped";
-    else if (position === lastIndex) state = failed ? "failed" : options.running || status === "running" || status === "queued" ? "running" : "done";
+    else if (meta.id === lastNode)
+      state = failed ? "failed" : options.running || status === "running" || status === "queued" ? "running" : "done";
+    else if (items.length) state = "done";
+    else if (position < seenIndex) state = "skipped";
     if (items.some(({ event }) => event.level === "error")) state = "failed";
     else if (state === "done" && items.some(({ event }) => event.level === "warning")) state = "warn";
 
@@ -157,6 +165,16 @@ export function buildScanGraph(
     if (progress) badge = `${progress.triaged}/${progress.total}`;
     const packs = items.map(({ event }) => /^Evidence packs ready: (\d+)/.exec(event.message)).find(Boolean);
     if (packs) badge = `${packs[1]} packs`;
+    if (meta.id === "poc") {
+      const run = items.map(({ event }) => /^PoC witness finished: (\d+) of (\d+)/.exec(event.message)).find(Boolean);
+      const audit = items.map(({ event }) => /^Dismissal audit finished: (\d+) of (\d+)/.exec(event.message)).find(Boolean);
+      if (run) badge = `${run[1]}/${run[2]} confirmed`;
+      if (audit) caption = `${audit[1]} of ${audit[2]} dismissals overturned`;
+      if (items.some(({ event }) => event.message.startsWith("PoC witness skipped"))) {
+        state = completed || state === "done" ? "skipped" : state;
+        caption = "Skipped, see log for the reason";
+      }
+    }
 
     const start = parseEventTime(items[0]?.event.timestamp ?? null);
     const next = chain.slice(position + 1).map((n) => byNode.get(n.id)?.[0]?.event.timestamp ?? null).find(Boolean) ?? null;

@@ -994,7 +994,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           : result.ai.error
             ? `AI unavailable: ${result.ai.error}`
             : "AI triage unavailable for this run."
-        : "Static analysis only.";
+        : "AI triage was off for this run.";
 
       if (filesScanned === 0) {
         toast("Scan finished with no supported files", {

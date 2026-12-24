@@ -303,14 +303,14 @@ def run_scan(
     if runner == "local" and untrusted_source:
         poc_skipped = ("light local mode only runs code from a local folder you chose; "
                        "uploaded or cloned code needs the Docker runner")
-        say("verify", f"PoC witness skipped: {poc_skipped}.", level="warning", node="evidence")
+        say("verify", f"PoC witness skipped: {poc_skipped}.", level="warning", node="poc")
         runner = None
     elif runner is None:
         mode = (poc or os.environ.get("AEGIS_POC", "auto")).strip().lower()
         poc_skipped = ("turned off (AEGIS_POC=off)" if mode in ("", "0", "off", "false", "no")
                        else "Docker is not available on this machine, so no code was executed")
         say("verify", f"PoC witness skipped: {poc_skipped}. Verdicts rest on static evidence only.",
-            level="warning", node="evidence")
+            level="warning", node="poc")
     if runner:
         items = _poc_stage(items, target, route_of, pipe._trace_surface, packs, runner, say)
     # 4c. Full coverage: candidates past the per-finding budget are still read by the model, several per call, each
@@ -400,7 +400,7 @@ def _poc_stage(items, target, route_of, surface, packs, runner, say):
     if not picks:
         return items
     note = "Docker (no network, read-only, 512 MB)" if runner == "docker" else "local child process (light mode, audit-hook blocking)"
-    say("verify", f"PoC witness: running {len(picks)} traced route(s) with a canary payload in {note}.", node="evidence")
+    say("verify", f"PoC witness: running {len(picks)} traced route(s) with a canary payload in {note}.", node="poc")
     out, confirmed = list(items), 0
     for n, i in enumerate(picks, 1):
         f, v = out[i]
@@ -418,9 +418,9 @@ def _poc_stage(items, target, route_of, surface, packs, runner, say):
             out[i] = (f, v.model_copy(update={"policy_events": [*v.policy_events, f"poc:{res.status}"]}))
         level = "warning" if res.confirmed else "info"
         say("verify", f"[PoC {n}/{len(picks)}] {f.cwe} {f.file}:{f.line} -> {res.status}"
-            + (f" ({res.detail[:90]})" if res.detail and not res.confirmed else ""), level=level, node="evidence")
+            + (f" ({res.detail[:90]})" if res.detail and not res.confirmed else ""), level=level, node="poc")
     say("verify", f"PoC witness finished: {confirmed} of {len(picks)} route(s) confirmed with a payload reaching the sink.",
-        level="success" if confirmed else "info", node="evidence")
+        level="success" if confirmed else "info", node="poc")
     return out
 
 
@@ -434,7 +434,7 @@ def _audit_dismissals(items, target, route_of, surface, packs, runner, say):
     if not picks:
         return items
     say("verify", f"Dismissal audit: executing {len(picks)} dismissed finding(s) with payload variants to check that the "
-        "guard the model cited really stops them.", node="evidence")
+        "guard the model cited really stops them.", node="poc")
     out, overturned = list(items), 0
     for i in picks:
         f, v = out[i]
@@ -444,8 +444,8 @@ def _audit_dismissals(items, target, route_of, surface, packs, runner, say):
         if "dismissal_overturned_by_execution" in v2.policy_events:
             overturned += 1
             say("verify", f"Dismissal overturned: {f.cwe} {f.file}:{f.line}, payload {res.payload!r} reached the sink "
-                "past the cited guard.", level="warning", node="evidence")
+                "past the cited guard.", level="warning", node="poc")
         out[i] = (f, v2)
     say("verify", f"Dismissal audit finished: {overturned} of {len(picks)} dismissal(s) overturned by execution.",
-        level="warning" if overturned else "success", node="evidence")
+        level="warning" if overturned else "success", node="poc")
     return out

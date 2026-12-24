@@ -507,7 +507,10 @@ export function NewScanPage({
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
               <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
                 <Shield strokeWidth={1.6} className="h-3.5 w-3.5 shrink-0" />
-                <span>Static analysis only — submitted source code is never executed.</span>
+                <span>
+                  Code never runs on this machine. Traced routes may be executed in a Docker sandbox (no network,
+                  read-only) to confirm them; without Docker that step is skipped.
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 {scanPending && onCancel && (
