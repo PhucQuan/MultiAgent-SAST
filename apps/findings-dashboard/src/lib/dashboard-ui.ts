@@ -267,6 +267,7 @@ export function reviewerTone(
     case "needs-review":
       return "warn";
     case "suppressed":
+    case "accepted-risk":
       return "muted";
     case "false-positive":
       return "neutral";

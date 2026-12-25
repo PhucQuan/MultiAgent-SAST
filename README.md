@@ -111,6 +111,7 @@ With Docker (backend, dashboard and PostgreSQL):
 
 ```bash
 docker compose up --build       # dashboard on http://localhost:3000
+docker compose logs backend     # the administrator access key is printed once, on the first start
 ```
 
 ## Usage
@@ -140,7 +141,17 @@ python -m aegis variant path/to/project --patch fix.diff --verify -o out
 
 Output goes to `out/`: `aegis-report.json`, `aegis-report.md`, `aegis.sarif` and `scan-summary.json`.
 
-### CI gate
+### Quality gate and access
+
+Each repository has a quality gate (Settings): by default a scan fails when it adds a confirmed or likely vulnerability of High severity or above. Findings nobody has decided on give `review`, and a partial scan gives `incomplete`; neither counts as a pass. A pipeline reads the result with a `scan:read` token from Team & Access:
+
+```bash
+curl -H "Authorization: Bearer $AEGIS_TOKEN" http://localhost:8000/api/v1/scan/$SCAN_ID/gate
+```
+
+Roles are viewer, developer, analyst and admin. Only analysts and admins can close findings, and every decision is kept in the history. `python -m aegis serve --new-admin-key` issues a new administrator key.
+
+### CI gate from the command line
 
 `--fail-on {low,medium,high,critical}` makes the scan exit with code 1 when a kept finding reaches that severity. A partial scan (a detector failed, or every model call failed) exits with code 3 unless `--allow-partial` is set. The repository's own pipeline is in [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
@@ -165,7 +176,10 @@ Settings are read from the environment or from `.env.local` (ignored by Git).
 | `AEGIS_MAX_DISMISSAL_AUDIT` | Dismissed findings re-checked by execution per scan (needs `AEGIS_POC`) | 30 |
 | `AEGIS_MAX_BATCH_FINDINGS` / `AEGIS_BATCH_SIZE` | Candidates past the per-finding budget reviewed in batches / per call | 4000 / 8 |
 | `AEGIS_POC_IMAGE` / `AEGIS_MAX_POC` | Sandbox image (build with [docker/poc.Dockerfile](docker/poc.Dockerfile)) / routes run per scan | python:3.12-slim / 15 |
-| `AEGIS_WEBHOOK_SECRET` | HMAC secret for Git webhooks | none (see limitations) |
+| `AEGIS_WEBHOOK_SECRET` | HMAC secret for Git webhooks; without it webhooks are refused | none |
+| `AEGIS_AUTH` | `required` or `off` | required unless listening on localhost only |
+| `AEGIS_SECOND_OPINION` / `AEGIS_MAX_SECOND_OPINION` | Independent second review of open findings / findings reviewed per scan | on / 400 |
+| `AEGIS_SEMGREP_TIMEOUT` | Semgrep limit in seconds | 600 plus half a second per file, at most 3600 |
 
 ## Repository layout
 
@@ -197,8 +211,8 @@ cd apps/findings-dashboard && npx tsc --noEmit && npx eslint src
 
 ## Limitations
 
-- **The web API has no authentication.** User and token records exist, but requests are not checked against them. Run the server only on a trusted machine or behind an authenticating proxy.
-- Git webhooks accept unsigned requests when `AEGIS_WEBHOOK_SECRET` is not set.
+- **Sign-in is off when the server listens on localhost only.** Anyone using that machine has full access. Listening on any other address, or setting `AEGIS_AUTH=required`, turns sign-in on. Access keys are the only method: there is no SSO, password or two-factor sign-in. Serve the dashboard over HTTPS outside a trusted network.
+- The second opinion comes from the same model as the first pass, so the two can share a blind spot. It lowers false positives; it does not raise recall, which the detectors limit.
 - Route analysis is cross-file only for Python. Java analysis follows a method and its direct callees, and false positives remain high for SQL injection and path traversal.
 - OWASP Benchmark is generated code with repetitive structure. Results on real CVEs are much lower, so benchmark scores should not be read as real-world accuracy.
 - Model verdicts are not fully deterministic. Every run records the model name and a prompt fingerprint.

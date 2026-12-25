@@ -62,15 +62,15 @@ export function ScanRouteShell({
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         {!detailLayout && (
-          <header className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-[#e6e8ec] bg-white px-4 sm:px-6">
+          <header className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-4 sm:px-6">
             <div className="min-w-0">
-              <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#858b95]">Aegis-SAST</div>
-              <div className="truncate text-xs font-semibold text-[#343a45]">
+              <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">Aegis-SAST</div>
+              <div className="truncate text-xs font-semibold text-foreground">
                 {projectName || "Project"} <span className="px-1 text-[#a2a8b1]">/</span>
-                <span className="font-mono font-normal text-[#737984]">Scan {scanId}</span>
+                <span className="font-mono font-normal text-muted-foreground">Scan {scanId}</span>
               </div>
             </div>
-            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">{status}</span>
+            <span className="rounded-full bg-[#079455]/10 px-2.5 py-1 text-[11px] font-semibold text-[#067647] dark:text-[#47cd89]">{status}</span>
           </header>
         )}
         <nav className={`flex gap-1 overflow-x-auto px-3 py-2 lg:hidden ${

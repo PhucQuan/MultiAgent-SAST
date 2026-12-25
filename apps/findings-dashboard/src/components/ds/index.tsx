@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { GateResult } from "@/lib/aegis-api";
 
 /** Standard flat enterprise page header (title + subtitle + right actions). */
 export function PageHeader({
@@ -136,8 +137,8 @@ export function StatusTag({ status }: { status: string }) {
     untriaged: "Not triaged",
     confirmed: "Confirmed",
     likely: "Likely",
-    suppressed: "Suppressed",
-    "false-positive": "Suppressed",
+    suppressed: "Dismissed",
+    "false-positive": "Dismissed",
   };
   return (
     <span className={`inline-flex whitespace-nowrap rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${cls}`}>
@@ -154,5 +155,24 @@ export function EmptyState({ title, description }: { title: string; description?
         <p className="mt-1 max-w-md text-[12.5px] text-muted-foreground">{description}</p>
       )}
     </div>
+  );
+}
+
+const GATE_STYLE: Record<GateResult["status"], { text: string; cls: string }> = {
+  passed: { text: "Passed", cls: "border-[#079455]/35 bg-[#079455]/10 text-[#067647] dark:text-[#47cd89]" },
+  failed: { text: "Failed", cls: "border-[#d92d20]/35 bg-[#d92d20]/10 text-[#b42318] dark:text-[#f97066]" },
+  review: { text: "Needs decision", cls: "border-[#d97706]/35 bg-[#d97706]/10 text-[#b54708] dark:text-[#fdb022]" },
+  incomplete: { text: "Incomplete", cls: "border-[#d97706]/35 bg-[#d97706]/10 text-[#b54708] dark:text-[#fdb022]" },
+  off: { text: "Off", cls: "border-border bg-surface-muted text-muted-foreground" },
+};
+
+/** Quality gate result. "Needs decision" and "Incomplete" are deliberately not shown as a pass. */
+export function GateTag({ gate }: { gate: Pick<GateResult, "status" | "reasons"> | null | undefined }) {
+  if (!gate) return <span className="text-muted-foreground">—</span>;
+  const style = GATE_STYLE[gate.status];
+  return (
+    <span title={gate.reasons.join(" ")} className={`inline-flex whitespace-nowrap rounded border px-2 py-0.5 text-[11.5px] font-semibold ${style.cls}`}>
+      {style.text}
+    </span>
   );
 }

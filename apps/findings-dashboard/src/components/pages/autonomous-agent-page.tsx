@@ -299,7 +299,7 @@ export function AutonomousAgentPage({
 
   function attachStream(runId: string) {
     if (typeof EventSource === "undefined") return;
-    const es = new EventSource(getAutonomousStreamUrl(runId));
+    const es = new EventSource(getAutonomousStreamUrl(runId), { withCredentials: true });
     streamRef.current = es;
     es.addEventListener("update", (ev) => {
       try {

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Bot, Save, Server, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { GatePolicyCard } from "@/components/gate-policy-card";
+import type { BackendProject } from "@/lib/aegis-api";
 import { useBackendStatus } from "@/lib/backend-status";
 import {
   SCAN_LANGUAGE_OPTIONS,
@@ -14,7 +16,7 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_AEGIS_API_URL || "http://localhost:8000";
 
-export function SettingsPage() {
+export function SettingsPage({ projects = [], onPolicySaved }: { projects?: BackendProject[]; onPolicySaved?: () => void }) {
   const backend = useBackendStatus();
   const [initial] = useState(readScanDefaults);
   const [enableAi, setEnableAi] = useState(initial.enableAi);
@@ -35,14 +37,14 @@ export function SettingsPage() {
           <div>
             <h1 className="text-[22px] font-bold tracking-tight text-foreground">Settings</h1>
             <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-              Scan engine telemetry, AI model configuration status, and default audit preferences.
+              Scan service, quality gate, and the defaults for new scans.
             </p>
           </div>
           <Button
             onClick={handleSave}
-            className="gap-2 bg-gradient-to-r from-indigo-600 to-blue-600 text-white hover:from-indigo-500 hover:to-blue-500"
+            className="gap-2 bg-primary text-primary-foreground"
           >
-            <Save className="h-4 w-4" /> Save Defaults
+            <Save className="h-4 w-4" /> Save scan defaults
           </Button>
         </div>
 
@@ -113,9 +115,11 @@ export function SettingsPage() {
           </p>
         </section>
 
+        <GatePolicyCard projects={projects} onSaved={onPolicySaved} />
+
         <section className="dashboard-card p-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <SlidersHorizontal className="h-4 w-4 text-indigo-500" /> Audit defaults
+            <SlidersHorizontal className="h-4 w-4 text-indigo-500" /> Defaults for new scans
           </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="block text-[13px]">

@@ -6,6 +6,7 @@ và điểm nguy hiểm theo danh mục. Lời gọi không giải được ch�
 from __future__ import annotations
 
 import ast
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -26,6 +27,9 @@ from .catalog import (
 _JSON_RESPONSES = {"jsonify", "JSONResponse", "JsonResponse", "ORJSONResponse", "UJSONResponse", "json_response"}
 _RAW_RESPONSES = {"Response", "HTMLResponse", "HttpResponse", "StreamingResponse", "PlainTextResponse",
                   "TemplateResponse", "Markup", "HttpResponseBadRequest", "HttpResponseServerError"}
+_RENDERED_TYPES = re.compile(r"html|xml|svg", re.I)
+_WEB_FRAMEWORKS = ("flask", "quart", "django", "rest_framework", "fastapi", "starlette", "aiohttp", "sanic", "bottle", "tornado",
+                   "pyramid", "werkzeug", "falcon", "litestar", "connexion", "webob", "cherrypy")
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "site-packages", ".tox", "build", "dist"}
 
 
@@ -220,10 +224,19 @@ class Surface:
                 for t in targets:
                     if isinstance(t, ast.Subscript) and self.resolve(f.file, dotted(t.value)) in SESSION_ROOTS | {"session"}:
                         f.sinks.append(Sink(SESSION_CWE, SESSION_LABEL, f.file, n.lineno, "session[...] =", True, f.id, n))
-            if (isinstance(n, ast.Return) and n.value is not None and f.entry_kind and not isinstance(n.value, ast.Constant)
+            if (isinstance(n, ast.Return) and n.value is not None and self._answers_browser(f, imports_here)
+                    and not isinstance(n.value, ast.Constant)
                     and not self._json_return(f, n.value, imports_here)):
                 f.sinks.append(Sink(ROUTE_RETURN_CWE, ROUTE_RETURN_LABEL, f.file, n.lineno, "return", True, f.id, n, weak=True))
         f.source_lines.sort()
+
+    @staticmethod
+    def _answers_browser(f: Func, imports_here: set[str]) -> bool:
+        """Giá trị trả về của hàm là nội dung phản hồi HTTP: hàm có decorator định tuyến, hoặc hàm nhận ``request`` trong
+        một tệp có dùng framework web. Hàm trung gian nhận ``request`` của thư viện khác (vd. lời gọi mô hình) thì không."""
+        if f.entry_kind == "route":
+            return True
+        return f.entry_kind == "view" and any(i.split(".")[0] in _WEB_FRAMEWORKS for i in imports_here)
 
     def _json_return(self, f: Func, value: ast.AST, imports_here: set[str]) -> bool:
         """The handler's return value is serialised as JSON, so it cannot inject HTML.
@@ -233,6 +246,11 @@ class Surface:
         JSON response or a model class is serialised, not rendered."""
         if isinstance(value, (ast.Dict, ast.List, ast.ListComp, ast.DictComp)):
             return True
+        if isinstance(value, ast.Call):
+            for kw in value.keywords:   # media_type="text/event-stream": trình duyệt không dựng nội dung thành HTML
+                if (kw.arg in {"media_type", "mimetype", "content_type"} and isinstance(kw.value, ast.Constant)
+                        and isinstance(kw.value.value, str) and not _RENDERED_TYPES.search(kw.value.value)):
+                    return True
         callee = dotted(value.func) if isinstance(value, ast.Call) else None
         last = (callee or "").split(".")[-1]
         if last in _JSON_RESPONSES or (last[:1].isupper() and last not in _RAW_RESPONSES):

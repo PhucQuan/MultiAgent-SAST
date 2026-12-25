@@ -1,5 +1,7 @@
 import type { NextRequest } from "next/server";
 
+import { refuseWhenShared } from "@/lib/shared-mode";
+
 import {
   loadWorkspaceReport,
   loadWorkspaceReportIndex,
@@ -9,6 +11,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  const refused = refuseWhenShared();
+  if (refused) return refused;
   const reportPath = request.nextUrl.searchParams.get("path");
   const includeArchive =
     request.nextUrl.searchParams.get("includeArchive") === "1";

@@ -13,8 +13,10 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useSession } from "@/components/auth-gate";
 import { formatDateTime } from "@/lib/dashboard-ui";
 import {
+  createAccessKey,
   createAdminToken,
   createAdminUser,
   deleteAdminUser,
@@ -29,6 +31,8 @@ import {
 } from "@/lib/aegis-api";
 
 export function TeamAccessPage() {
+  const { session, can } = useSession();
+  const [freshKey, setFreshKey] = useState<{ email: string; secret: string } | null>(null);
   const [tab, setTab] = useState<"members" | "tokens" | "audit">("members");
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
   const [tokens, setTokens] = useState<AdminTokenRecord[]>([]);
@@ -46,7 +50,7 @@ export function TeamAccessPage() {
     "ci:webhook",
   ]);
   const [freshSecret, setFreshSecret] = useState<string | null>(null);
-  const AVAILABLE_SCOPES = ["scan:write", "ci:webhook", "pr:write", "reports:read"];
+  const AVAILABLE_SCOPES = ["scan:write", "scan:read", "ci:webhook"];
   const toggleScope = (scope: string) =>
     setSelectedScopes((curr) =>
       curr.includes(scope) ? curr.filter((s) => s !== scope) : [...curr, scope],
@@ -99,6 +103,15 @@ export function TeamAccessPage() {
       await refresh();
     } catch {
       toast.error("Unable to update role");
+    }
+  };
+
+  const handleIssueKey = async (user: AdminUserRecord) => {
+    try {
+      setFreshKey({ email: user.email, secret: await createAccessKey(user.id) });
+      await refresh();
+    } catch (err) {
+      toast.error("Unable to issue a sign-in key", { description: err instanceof Error ? err.message : undefined });
     }
   };
 
@@ -160,30 +173,36 @@ export function TeamAccessPage() {
       <div className="mx-auto w-full max-w-[1280px] space-y-5">
         <header className="border-b border-border pb-4">
           <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground">
-            Team, Access & Audit Governance
+            Team & access
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Manage security team members, role-based access control (RBAC), CI/CD API keys, and workspace activity logs.
+            Members and their roles, tokens for CI pipelines, and a log of every change.
           </p>
         </header>
 
-        {/* Nói thật trạng thái: bảng người dùng và mã truy cập đã lưu, nhưng API chưa cưỡng chế đăng nhập và quyền */}
-        <div
-          role="status"
-          className="rounded border border-[#f79009]/40 bg-[#f79009]/10 px-4 py-3 text-[12.5px] text-foreground"
-        >
-          <strong>Access control is not enforced yet.</strong> Members, roles and API keys are stored and audited, but
-          the API does not require sign-in or check roles on each request. Run this workspace only on a trusted local
-          machine until authentication is enabled.
-        </div>
+        {session && !session.auth_required && (
+          <div role="status" className="rounded border border-[#f79009]/40 bg-[#f79009]/10 px-4 py-3 text-[12.5px] text-foreground">
+            <strong>Sign-in is off.</strong> Anyone who can reach this address has full access. That is fine on your own
+            machine. Before sharing the server, start it with <code className="font-mono">AEGIS_AUTH=required</code>; it turns on
+            by itself when the server listens beyond this machine.
+          </div>
+        )}
+        {!can("admin") && (
+          <div role="status" className="rounded border border-border bg-surface-muted px-4 py-3 text-[12.5px] text-foreground">
+            Managing members and keys needs the Admin role.
+          </div>
+        )}
+        {freshKey && (
+          <SecretBox label={`Sign-in key for ${freshKey.email}. Copy it now, it is shown only once:`} secret={freshKey.secret} onClose={() => setFreshKey(null)} />
+        )}
 
         {/* Underline Tabs */}
         <div className="flex items-center gap-6 border-b border-border text-[13px] font-medium">
           {(
             [
               ["members", `Members & Roles (${users.length})`, Users],
-              ["tokens", `API Keys (${tokens.filter((t) => !t.revoked).length})`, KeyRound],
-              ["audit", `Activity Audit Log (${logs.length})`, Activity],
+              ["tokens", `CI tokens (${tokens.filter((t) => !t.revoked).length})`, KeyRound],
+              ["audit", `Audit log (${logs.length})`, Activity],
             ] as const
           ).map(([id, label, Icon]) => (
             <button
@@ -292,6 +311,10 @@ export function TeamAccessPage() {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            <Button size="sm" variant="outline" onClick={() => void handleIssueKey(u)} disabled={u.status !== "active"}
+                              title="Create a new sign-in key. The member's earlier key stops working." className="h-7.5 rounded px-2.5 text-[12px]">
+                              <KeyRound className="mr-1 h-3.5 w-3.5" /> New sign-in key
+                            </Button>
                             {u.id !== "usr_admin_default" ? (
                               <>
                                 <Button
@@ -330,7 +353,7 @@ export function TeamAccessPage() {
         ) : tab === "tokens" ? (
           <div className="space-y-4">
             <section className="dashboard-card p-5">
-              <h2 className="text-[14px] font-semibold text-foreground">Issue CI/CD API Token</h2>
+              <h2 className="text-[14px] font-semibold text-foreground">New CI token</h2>
               <form
                 onSubmit={(e) => void handleCreateToken(e)}
                 className="mt-3 space-y-3"
@@ -367,29 +390,7 @@ export function TeamAccessPage() {
                 </div>
               </form>
 
-              {freshSecret && (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded border border-[#079455]/40 bg-[#079455]/10 px-4 py-3 text-[12.5px]">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[#079455]">
-                      Copy this secret now — it will not be displayed again:
-                    </div>
-                    <code className="mt-1 block truncate font-mono text-[12px] text-foreground">
-                      {freshSecret}
-                    </code>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(freshSecret);
-                      toast.success("Token secret copied");
-                    }}
-                    className="h-8 gap-1.5 rounded"
-                  >
-                    <Copy className="h-3.5 w-3.5" /> Copy
-                  </Button>
-                </div>
-              )}
+              {freshSecret && <div className="mt-4"><SecretBox label="Copy this token now, it is shown only once:" secret={freshSecret} onClose={() => setFreshSecret(null)} /></div>}
             </section>
 
             <section className="dashboard-card overflow-hidden">
@@ -486,5 +487,27 @@ export function TeamAccessPage() {
         )}
       </div>
     </main>
+  );
+}
+
+function SecretBox({ label, secret, onClose }: { label: string; secret: string; onClose: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#079455]/40 bg-[#079455]/10 px-4 py-3 text-[12.5px]">
+      <div className="min-w-0">
+        <div className="font-semibold text-[#067647] dark:text-[#47cd89]">{label}</div>
+        <code className="mt-1 block break-all font-mono text-[12px] text-foreground">{secret}</code>
+      </div>
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => void navigator.clipboard.writeText(secret).then(() => toast.success("Copied"), () => toast.error("Copy failed; select the text instead"))}
+          className="h-8 gap-1.5 rounded"
+        >
+          <Copy className="h-3.5 w-3.5" /> Copy
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onClose} className="h-8 rounded">Done</Button>
+      </div>
+    </div>
   );
 }

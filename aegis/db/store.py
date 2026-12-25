@@ -6,7 +6,7 @@ import os
 import threading
 from pathlib import Path
 
-from sqlalchemy import create_engine, delete, select
+from sqlalchemy import create_engine, delete, inspect, select, text
 from sqlalchemy.orm import sessionmaker
 
 from .models import (
@@ -14,9 +14,11 @@ from .models import (
     AuditLogRow,
     Base,
     CiIntegrationRow,
+    GatePolicyRow,
     ProjectRow,
     RemediationPatchRow,
     ReviewDispositionRow,
+    ReviewEventRow,
     ScanRow,
     UserRow,
 )
@@ -42,8 +44,18 @@ class AegisStore:
         connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
         self.engine = create_engine(db_url, future=True, connect_args=connect_args)
         Base.metadata.create_all(self.engine)
+        self._add_missing_columns()
         self._Session = sessionmaker(bind=self.engine, expire_on_commit=False, future=True)
         self._lock = threading.Lock()
+
+    def _add_missing_columns(self) -> None:
+        """create_all không thêm cột vào bảng đã có; cơ sở dữ liệu tạo trước đây cần hai cột mới (cho phép NULL)."""
+        have = {c["name"] for c in inspect(self.engine).get_columns("review_dispositions")}
+        missing = [(n, t) for n, t in (("reason", "VARCHAR(64)"), ("expires_at", "VARCHAR(32)")) if n not in have]
+        if missing:
+            with self.engine.begin() as conn:
+                for name, kind in missing:
+                    conn.execute(text(f"ALTER TABLE review_dispositions ADD COLUMN {name} {kind}"))
 
     @classmethod
     def for_dir(cls, store_dir: Path) -> AegisStore:
@@ -125,17 +137,29 @@ class AegisStore:
                 s.delete(proj)
             s.commit()
 
-    def save_disposition(self, fingerprint: str, disposition: str, note: str | None, reviewer: str, at: str) -> None:
+    def save_dispositions(self, fingerprints: list[str], disposition: str, note: str | None, reviewer: str, at: str,
+                          reason: str | None = None, expires_at: str | None = None) -> None:
+        """Ghi một quyết định cho một hay nhiều finding trong cùng giao dịch, kèm lịch sử. "reopen" xóa quyết định cũ."""
         with self._lock, self._Session() as s:
-            row = s.get(ReviewDispositionRow, fingerprint)
-            if row is None:
-                row = ReviewDispositionRow(fingerprint=fingerprint, disposition=disposition)
-                s.add(row)
-            row.disposition = disposition
-            row.note = note
-            row.reviewer = reviewer
-            row.updated_at = at
+            for fingerprint in dict.fromkeys(fingerprints):
+                row = s.get(ReviewDispositionRow, fingerprint)
+                if disposition == "reopen":
+                    if row is not None:
+                        s.delete(row)
+                else:
+                    if row is None:
+                        row = ReviewDispositionRow(fingerprint=fingerprint, disposition=disposition)
+                        s.add(row)
+                    row.disposition, row.note, row.reviewer, row.updated_at = disposition, note, reviewer, at
+                    row.reason, row.expires_at = reason, expires_at
+                s.add(ReviewEventRow(fingerprint=fingerprint, disposition=disposition, reason=reason, note=note,
+                                     reviewer=reviewer, expires_at=expires_at, created_at=at))
             s.commit()
+
+    @staticmethod
+    def _disposition_dict(row: ReviewDispositionRow) -> dict:
+        return {"disposition": row.disposition, "note": row.note, "reviewer": row.reviewer, "updated_at": row.updated_at,
+                "reason": row.reason, "expires_at": row.expires_at}
 
     def get_dispositions(self, fingerprints: set[str]) -> dict[str, dict]:
         keys = sorted(fingerprints)
@@ -143,10 +167,33 @@ class AegisStore:
         with self._Session() as s:
             for start in range(0, len(keys), 400):
                 rows = s.scalars(select(ReviewDispositionRow).where(ReviewDispositionRow.fingerprint.in_(keys[start:start + 400])))
-                for row in rows:
-                    dispositions[row.fingerprint] = {"disposition": row.disposition, "note": row.note,
-                                                     "reviewer": row.reviewer, "updated_at": row.updated_at}
+                dispositions.update({row.fingerprint: self._disposition_dict(row) for row in rows})
         return dispositions
+
+    def all_dispositions(self) -> dict[str, dict]:
+        with self._Session() as s:
+            return {r.fingerprint: self._disposition_dict(r) for r in s.scalars(select(ReviewDispositionRow))}
+
+    def review_history(self, fingerprints: list[str]) -> list[dict]:
+        with self._Session() as s:
+            rows = s.scalars(select(ReviewEventRow).where(ReviewEventRow.fingerprint.in_(fingerprints))
+                             .order_by(ReviewEventRow.id.desc()))
+            return [{"disposition": r.disposition, "reason": r.reason, "note": r.note, "reviewer": r.reviewer,
+                     "expires_at": r.expires_at, "at": r.created_at} for r in rows]
+
+    # ---- quality gate --------------------------------------------------------------------------------
+    def gate_policies(self) -> dict[str, dict]:
+        with self._Session() as s:
+            return {r.project_id: json.loads(r.policy_json or "{}") for r in s.scalars(select(GatePolicyRow))}
+
+    def save_gate_policy(self, project_id: str, policy: dict, by: str, at: str) -> None:
+        with self._lock, self._Session() as s:
+            row = s.get(GatePolicyRow, project_id)
+            if row is None:
+                row = GatePolicyRow(project_id=project_id)
+                s.add(row)
+            row.policy_json, row.updated_by, row.updated_at = json.dumps(policy), by, at
+            s.commit()
 
     def save_patch(self, data: dict) -> dict:
         with self._lock, self._Session() as s:
@@ -346,6 +393,27 @@ class AegisStore:
             s.delete(row)
             s.commit()
             return True
+
+    def get_user(self, user_id: str) -> dict | None:
+        with self._Session() as s:
+            row = s.get(UserRow, user_id)
+            return self._user_dict(row) if row else None
+
+    def touch_user(self, user_id: str, at: str) -> None:
+        with self._lock, self._Session() as s:
+            row = s.get(UserRow, user_id)
+            if row is not None:
+                row.last_active_at = at
+                s.commit()
+
+    def active_admins(self) -> int:
+        with self._Session() as s:
+            return len(list(s.scalars(select(UserRow.id).where(UserRow.role == "admin", UserRow.status == "active"))))
+
+    def find_api_token(self, token_hash: str) -> dict | None:
+        with self._Session() as s:
+            row = s.scalars(select(ApiTokenRow).where(ApiTokenRow.token_hash == token_hash)).first()
+            return self._token_dict(row) if row else None
 
     def list_api_tokens(self) -> list[dict]:
         with self._lock, self._Session() as s:

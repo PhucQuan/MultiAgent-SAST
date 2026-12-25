@@ -15,7 +15,9 @@ from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
+from ..detect.merge import merge_same_sink
 from ..detect.polyglot import is_auxiliary_path, is_test_path, profile_repository, scan_polyglot
+from ..detect.semgrep import SemgrepDetector
 from ..poc import choose_runner, witness_route
 from ..trace.routes import DEFAULT_MAX_HOPS
 from ..triage.strategies.agent_tools import RouteVerifier, ToolBox
@@ -76,6 +78,11 @@ def detect_language(target: Path) -> str:
     if counts.get("java", 0) > counts.get("python", 0):
         return "java"
     return "python"
+
+
+def semgrep_timeout(files: int) -> int:
+    """Thời gian chờ Semgrep (giây) theo số tệp nguồn: 10 phút cho kho nhỏ, tối đa 60 phút."""
+    return min(3600, 600 + files // 2)
 
 
 def run_scan(
@@ -149,6 +156,11 @@ def run_scan(
         trace_routes=req_lang in {"auto", "all", "python", "java"} and (has_deep_lang or req_lang in {"python", "java"}),
     )
     pipe = Pipeline(make_strategies([strategy], llm, target, 0.8)[0], cfg, llm=llm)
+    if "AEGIS_SEMGREP_TIMEOUT" not in os.environ:
+        for detector in pipe.detectors:
+            if isinstance(detector, SemgrepDetector):
+                # Kho 2.700 tệp mất gần 10 phút: ngưỡng cố định khiến cùng một kho lúc quét đủ, lúc quét thiếu tùy tải máy.
+                detector.timeout = semgrep_timeout(all_files)
 
     # 1. Run Semgrep AST + Taint rules across ALL detected languages (+ Call-Graph Taint for Python/Java)
     findings = []
@@ -156,6 +168,8 @@ def run_scan(
     if lang_profile or req_lang not in {"auto", "all"}:
         active_pack_count = 1 + len(extra_cfgs)
         say("detect", f"Running Semgrep AST & taint analysis ({active_pack_count} rule pack(s): {profile_str})...", node="rules_taint")
+        pipe.on_stage = lambda name, seconds, n: say(
+            "detect", f"{name.capitalize()} finished in {seconds:.0f} s: {n} raw match(es).", node="rules_taint")
         findings.extend(pipe.detect(target))
         if "semgrep" not in pipe.stats["skipped"]:
             engines.insert(0, "semgrep")
@@ -192,6 +206,10 @@ def run_scan(
     def route_of(f):
         return routes_by_loc.get((f.file.replace("\\", "/"), f.line, f.cwe))
 
+    # One dangerous line reported by several engines is one thing to review, not three.
+    merged, also_reported = merge_same_sink(merged, lambda f: (priority(f, route_of(f)), f.engine != "trace"))
+    pipe.stats["also_reported_by"] = also_reported
+
     by_engine = Counter(f.engine for f in merged)
     engine_summary = ", ".join(f"{n} {e}" for e, n in sorted(by_engine.items())) or "0 candidates"
     test_note = f" (excluded {skipped_tests} unit-test candidate(s) for speed)" if skipped_tests else ""
@@ -200,6 +218,10 @@ def run_scan(
     if dropped:
         say("detect", f"Left out {dropped} Semgrep match(es) from code-quality rules (maintainability, correctness, "
             "best practice) that carry no CWE; only security rules are reported.", node="merge")
+
+    if also_reported:
+        say("detect", f"Merged {sum(map(len, also_reported.values()))} duplicate report(s): the same line flagged by several "
+            "engines is one finding that lists every rule.", node="merge")
 
     trace = pipe.stats.get("trace_routes")
     if trace and "resolved_calls" in trace:
@@ -241,7 +263,8 @@ def run_scan(
         say(
             "triage",
             f"Prioritizing top {len(to_triage)} candidate(s) for AI triage (traced routes first); "
-            f"{len(overflow)} lower-priority candidate(s) queued for manual review.",
+            f"{len(overflow)} lower-priority candidate(s) "
+            "go to batch review afterwards.",
             level="info",
         )
 
@@ -340,6 +363,22 @@ def run_scan(
         items += BatchTriage(llm, target, size=size).run(
             batch_in, lambda v, f, pk: apply_policy(v, f, pk, pipe.cfg.mode, pipe.cfg.min_fp_confidence),
             workers=max(1, effective_workers), on_batch=on_batch, packs=packs)
+    # 4c'. Second opinion: what is still open is re-read by an independent reviewer that sees the callers. Two agreeing,
+    #      cited reviews dismiss; a disagreement goes to a third agent that can open more code.
+    if enable_ai and os.environ.get("AEGIS_SECOND_OPINION", "1") != "0":
+        from ..triage.second_opinion import SecondOpinion, eligible
+
+        n_open = sum(eligible(v) for _, v in items)
+        if n_open:
+            say("triage", f"Second opinion: {n_open} undecided finding(s) go to an independent reviewer with their callers; "
+                "a dismissal needs valid citations, and High or Critical needs both reviews to agree.", node="ai")
+            items, votes = SecondOpinion(llm, target, pipe._trace_surface, tiebreaker=RouteVerifier(llm, ToolBox(target))).run(
+                items, packs, workers=max(1, effective_workers), limit=int(os.environ.get("AEGIS_MAX_SECOND_OPINION", "400")),
+                on_batch=lambda n, m: say("triage", f"[second opinion {n}/{m}]", level="debug", node="ai") if n % 5 == 0 else None)
+            pipe.stats["second_opinion"] = dict(votes)
+            say("triage", f"Second opinion finished: {votes['dismissed']} dismissed, {votes['likely']} likely, "
+                f"{votes['still_open']} still need a human; {votes['disagreements']} disagreement(s) went to the third agent.",
+                level="success", node="ai")
     # 4d. Execution-audited dismissals: a false-positive verdict that relies on a guard is accepted only if no payload
     #     variant gets through that guard to the sink when the code is actually run.
     if runner:

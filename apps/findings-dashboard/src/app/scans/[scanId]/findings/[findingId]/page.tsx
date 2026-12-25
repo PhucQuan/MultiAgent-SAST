@@ -6,8 +6,9 @@ import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { ScanRouteShell } from "@/components/scan-route-shell";
 import { VulnerabilityDetailsPage } from "@/components/vulnerability-details-page";
+import { useReviewDecision } from "@/components/decision-dialog";
 import { Button } from "@/components/ui/button";
-import { getBackendScanResults, syncReviewerDisposition } from "@/lib/aegis-api";
+import { getBackendScanResults, } from "@/lib/aegis-api";
 import { normalizeBackendScanResult } from "@/lib/report-adapter";
 import type { NormalizedFinding, NormalizedReport } from "@/lib/report-types";
 
@@ -75,20 +76,11 @@ export default function VulnerabilityInvestigationRoute() {
     );
   }
 
-  function markFalsePositive() {
-    if (!finding?.fingerprint) return;
-    const id = finding.id;
-    void syncReviewerDisposition(finding.fingerprint, "false-positive")
-      .then(() => {
-        setFinding((current) => current?.id === id ? { ...current, reviewerDisposition: "false-positive" } : current);
-        toast.success("Finding marked as false positive");
-      })
-      .catch((cause: unknown) => {
-        toast.error("Unable to update finding", {
-          description: cause instanceof Error ? cause.message : "Reviewer disposition sync failed.",
-        });
-      });
-  }
+  const { decide, dialog } = useReviewDecision(async () => {
+    const normalized = normalizeBackendScanResult(await getBackendScanResults(scanId));
+    setReport(normalized);
+    setFinding((current) => normalized.findings.find((item) => item.id === current?.id) ?? current);
+  });
 
   return (
     <ScanRouteShell
@@ -114,7 +106,7 @@ export default function VulnerabilityInvestigationRoute() {
           allFindings={report?.findings}
           onBack={() => router.push(returnHref)}
           onSelectFinding={selectFinding}
-          onFalsePositive={finding.fingerprint ? markFalsePositive : undefined}
+          onDecide={finding.fingerprint ? (disposition) => decide([finding], disposition) : undefined}
         />
       ) : (
         <div className="m-auto flex items-center gap-2 text-xs text-[#737984] dark:text-[#9aa6b5]">
@@ -122,6 +114,7 @@ export default function VulnerabilityInvestigationRoute() {
           Loading scan evidence...
         </div>
       )}
+      {dialog}
     </ScanRouteShell>
   );
 }

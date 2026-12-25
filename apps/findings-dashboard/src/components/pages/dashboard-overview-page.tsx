@@ -3,12 +3,10 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Activity,
-  ArrowDownRight,
   ArrowUpRight,
   FileWarning,
   RotateCw,
   Layers,
-  Minus,
   ScanLine,
 } from "lucide-react";
 import {
@@ -23,6 +21,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { GateTag } from "@/components/ds";
 import { ScanOperations } from "@/components/scan-operations";
 import type { BackendProject, BackendProjectScan } from "@/lib/aegis-api";
 
@@ -80,7 +79,7 @@ const TRIAGE_SEGMENTS = [
   { key: "likely", label: "Likely", color: "var(--sev-high)" },
   { key: "needs-review", label: "Needs review", color: "var(--sev-medium)" },
   { key: "untriaged", label: "Not triaged", color: "var(--muted-foreground)" },
-  { key: "suppressed", label: "Dismissed by AI", color: "var(--sev-low)" },
+  { key: "suppressed", label: "Dismissed", color: "var(--sev-low)" },
 ] as const;
 
 function isSeverity(value: string): value is SeverityKey {
@@ -201,18 +200,6 @@ function MetricCard({ title, hint, aside, children }: { title: string; hint?: st
   );
 }
 
-function Delta({ value, label, compact = false }: { value: number | null; label?: string; compact?: boolean }) {
-  if (value === null) return null;
-  const Icon = value < 0 ? ArrowDownRight : value > 0 ? ArrowUpRight : Minus;
-  const color = value < 0 ? "var(--sev-low)" : value > 0 ? "var(--sev-critical)" : "var(--text-muted)";
-  return (
-    <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ color, backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)` }}>
-      <Icon className="h-3 w-3" />
-      {value > 0 ? "+" : ""}{value}{compact ? "" : " vs previous scan"}{label ? ` (${label})` : ""}
-    </span>
-  );
-}
-
 function SeverityBadge({ severity }: { severity: SeverityKey }) {
   const vars = { color: `var(--sev-${severity})`, backgroundColor: `var(--sev-${severity}-bg)`, borderColor: `var(--sev-${severity}-bg)` } satisfies CSSProperties;
   return (
@@ -284,7 +271,7 @@ export function DashboardOverviewPage({
   const latest = useMemo(
     () => scopedProjects.map((project) => {
       const done = project.scans.filter((s) => s.status === "completed").sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""));
-      return { project, latest: done[0], previous: done[1] };
+      return { project, latest: done[0] };
     }).filter((e) => Boolean(e.latest)),
     [scopedProjects],
   );
@@ -295,13 +282,16 @@ export function DashboardOverviewPage({
     return c;
   }, [latest]);
   const total = SEVERITY_KEYS.reduce((n, k) => n + counts[k], 0);
-  // Chỉ so sánh những kho có lượt quét trước đó, để con số chênh lệch không lẫn kho mới quét lần đầu.
-  const comparable = latest.filter((e) => Boolean(e.previous));
-  const hasPrevious = comparable.length > 0;
-  const deltaTotal = comparable.reduce(
-    (n, { latest: l, previous }) => n + SEVERITY_KEYS.reduce((m, k) => m + (l ? scanSeverity(l, k) : 0) - (previous ? scanSeverity(previous, k) : 0), 0),
-    0,
-  );
+  // Số finding mới và đã hết lấy từ phép đối chiếu theo fingerprint của backend, không phải hiệu của hai tổng số.
+  const compared = latest.filter((e) => e.latest?.comparison?.baseline_scan_id);
+  const added = compared.reduce((n, e) => n + (e.latest?.comparison?.new ?? 0) + (e.latest?.comparison?.reopened ?? 0), 0);
+  const gone = compared.reduce((n, e) => n + (e.latest?.comparison?.gone ?? 0), 0);
+  const hotspots = latest.reduce((n, e) => n + (e.latest?.hotspots ?? 0), 0);
+  const actionable = latest.reduce((n, e) => n + (e.latest?.actionable ?? 0), 0);
+  const undecided = latest.reduce((n, e) => n + (e.latest?.undecided ?? 0), 0);
+  const gated = latest.filter((e) => e.latest?.gate && e.latest.gate.status !== "off");
+  const gateFailed = gated.filter((e) => e.latest?.gate?.status === "failed").length;
+  const gatePassed = gated.filter((e) => e.latest?.gate?.status === "passed").length;
 
   const triage = useMemo(() => {
     const t: Record<string, number> = { confirmed: 0, likely: 0, "needs-review": 0, untriaged: 0, suppressed: 0 };
@@ -349,13 +339,11 @@ export function DashboardOverviewPage({
   }, [scopedProjects, cutoff]);
 
   // One row per repository, riskiest first, from its latest completed scan.
-  const repoRows = useMemo(() => latest.map(({ project, latest: l, previous }) => {
+  const repoRows = useMemo(() => latest.map(({ project, latest: l }) => {
     const sev = Object.fromEntries(SEVERITY_KEYS.map((k) => [k, l ? scanSeverity(l, k) : 0])) as Record<SeverityKey, number>;
     const open = SEVERITY_KEYS.reduce((n, k) => n + sev[k], 0);
-    const prevOpen = previous ? SEVERITY_KEYS.reduce((n, k) => n + scanSeverity(previous, k), 0) : null;
     const w = sev.critical * 4 + sev.high * 0.4 + sev.medium * 0.1;
-    return { project, scan: l!, sev, open, delta: prevOpen === null ? null : open - prevOpen,
-      review: Number(l?.by_triage?.["needs-review"] ?? 0) + Number(l?.by_triage?.untriaged ?? 0), weight: w };
+    return { project, scan: l!, sev, open, weight: w };
   }).sort((a, b) => b.weight - a.weight || b.open - a.open), [latest]);
   const nameCount = projects.reduce<Record<string, number>>((m, p) => ({ ...m, [p.name]: (m[p.name] ?? 0) + 1 }), {});
   const projectLabel = (p: BackendProject) => {
@@ -410,13 +398,13 @@ export function DashboardOverviewPage({
                 </div>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 min-[1280px]:grid-cols-4">
-                <HeroTile label="Open findings" value={total}
-                  sub={hasPrevious ? <span className={deltaTotal > 0 ? "text-[#FF8787]" : deltaTotal < 0 ? "text-[#69DB7C]" : ""}>{deltaTotal > 0 ? "▲ +" : deltaTotal < 0 ? "▼ " : ""}{deltaTotal} vs previous scan</span> : "First scan of each repository"} />
+                <HeroTile label="Open vulnerabilities" value={total}
+                  sub={compared.length ? `${added} new or reopened · ${gone} no longer reported` : "First scan of each repository"} />
                 <HeroTile label="Critical" accent={HERO_SEV.critical} value={counts.critical} sub={`${counts.high} high · ${counts.medium} medium`} />
-                <HeroTile label="Confirmed or likely" accent={HERO_SEV.high} value={triage.confirmed + triage.likely}
-                  sub={aiVerdicts > 0 ? `${triage.suppressed} dismissed as false positive` : "No AI triage in latest scans"} />
-                <HeroTile label="Needs review" accent={HERO_SEV.low} value={triage["needs-review"]}
-                  sub={triage.untriaged > 0 ? `+ ${triage.untriaged} not triaged (past the AI budget)` : `${latest.length} of ${scopedProjects.length} repositories scanned`} />
+                <HeroTile label="Needs a decision" accent={HERO_SEV.high} value={undecided}
+                  sub={triage.untriaged ? `${triage.untriaged} never read by AI · ${hotspots} hotspots` : `${actionable} confirmed or likely · ${hotspots} hotspots`} />
+                <HeroTile label="Quality gate" accent={gateFailed ? HERO_SEV.critical : HERO_SEV.low} value={`${gatePassed}/${gated.length}`}
+                  sub={`repositories pass${gateFailed ? ` · ${gateFailed} failed` : ""}`} />
               </div>
             </div>
           )}
@@ -439,10 +427,10 @@ export function DashboardOverviewPage({
         {latest.length > 0 && <>
         {/* ---- breakdown cards ---- */}
         <section aria-label="Key metrics" className="grid gap-4 md:grid-cols-3">
-          <MetricCard title="Open findings by severity" hint="Latest completed scan of each repository in scope.">
+          <MetricCard title="Open vulnerabilities by severity" hint="Latest completed scan of each repository in scope.">
             <div className="mt-4 flex items-end justify-between gap-3">
               <p className="text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">{total}</p>
-              {hasPrevious && <Delta value={deltaTotal} compact label={comparable.length < latest.length ? `${comparable.length}/${latest.length} repos` : undefined} />}
+              <span className="text-[12px] text-muted-foreground">+ {hotspots} hotspots to review</span>
             </div>
             <div className="mt-4"><SeverityBar counts={counts} total={total} /></div>
             <ul className="mt-4 space-y-2">
@@ -513,20 +501,21 @@ export function DashboardOverviewPage({
         <Card title="Repositories" hint="Latest completed scan of each repository, riskiest first" className="overflow-hidden"
           action={<span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground tabular-nums">{repoRows.length}</span>}>
           <div className="overflow-x-auto">
-            <table className="mt-4 w-full min-w-[820px] text-left text-[12.5px]">
+            <table className="mt-4 w-full min-w-[980px] text-left text-[12.5px]">
               <thead className="border-y border-border bg-surface-2/60 text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="px-5 py-2.5 font-semibold">Repository</th>
                   <th className="px-3 py-2.5 font-semibold" title="Same heuristic as the overall risk score, for this repository only">Risk</th>
                   <th className="px-3 py-2 font-semibold">Last scan</th>
                   <th className="px-3 py-2 font-semibold">Open findings</th>
-                  <th className="px-3 py-2 font-semibold" title="Open findings compared with the previous scan of the same repository">Change</th>
-                  <th className="px-3 py-2 font-semibold">Needs review</th>
+                  <th className="px-3 py-2 font-semibold" title="Matched finding by finding with the previous scan of the same repository">Since last scan</th>
+                  <th className="px-3 py-2 font-semibold" title="Open vulnerabilities nobody has judged yet, and hotspots">To review</th>
+                  <th className="px-3 py-2 font-semibold">Gate</th>
                   <th className="px-5 py-2 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {repoRows.map(({ project, scan, sev, open, delta, review, weight }) => {
+                {repoRows.map(({ project, scan, sev, open, weight }) => {
                   const rowRisk = riskOf(weight);
                   const top = SEVERITY_KEYS.find((k) => sev[k] > 0) ?? "info";
                   return (
@@ -570,8 +559,21 @@ export function DashboardOverviewPage({
                         ))}
                       </div>
                     </td>
-                    <td className="px-3 py-3.5">{delta === null ? <span className="text-muted-foreground">first scan</span> : <Delta value={delta} compact />}</td>
-                    <td className="px-3 py-3.5 font-semibold text-foreground tabular-nums">{review || "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-3.5 text-[12px] text-muted-foreground">
+                      {scan.comparison?.baseline_scan_id ? (
+                        <span title={scan.comparison.comparable ? "Same scanner version and settings" : "The scanner version or settings changed between these scans"}>
+                          <span className="font-semibold text-foreground">{scan.comparison.new + scan.comparison.reopened}</span> new
+                          <br />
+                          <span className="font-semibold text-foreground">{scan.comparison.gone}</span> {scan.comparison.comparable ? "fixed" : "gone"}
+                        </span>
+                      ) : "first scan"}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3.5 text-[12px] text-muted-foreground tabular-nums">
+                      <span className="font-semibold text-foreground">{scan.undecided ?? "—"}</span> undecided
+                      <br />
+                      <span className="font-semibold text-foreground">{scan.hotspots ?? "—"}</span> hotspots
+                    </td>
+                    <td className="px-3 py-3.5"><GateTag gate={scan.gate} /></td>
                     <td className="px-5 py-3.5">
                       <div className="flex justify-end gap-1.5">
                         <button type="button" onClick={() => onOpenScan?.(scan.scan_id, project.id)}
@@ -630,7 +632,7 @@ export function DashboardOverviewPage({
             ) : <EmptyBlock icon={Activity} title="No completed scans in this period" text="Choose a wider period or start a new scan." action="New scan" onAction={() => onNavigateTab("new-scan")} />}
           </Card>
 
-          <Card title="Severity distribution" hint={`${total} open findings`}>
+          <Card title="Severity distribution" hint={`${total} open vulnerabilities`}>
             <div className="flex flex-col items-center gap-5 px-5 pb-5 pt-4">
               <div className="relative h-[170px] w-[170px]">
                 {donut.length ? (

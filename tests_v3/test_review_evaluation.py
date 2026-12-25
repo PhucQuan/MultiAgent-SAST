@@ -81,11 +81,13 @@ def test_reviewer_label_saved_under_v1_still_applies(tmp_path, monkeypatch):
         import time
         time.sleep(1)
     (f,) = [x for x in c.get(f"/api/v1/scan/{sid}/results").json()["findings"] if x["type"] == "COMMAND_INJECTION"]
-    assert c.post(f"/api/v1/findings/{f['fingerprint_v1']}/disposition", json={"disposition": "false_positive"}).json()["ok"]
+    before = c.get(f"/api/v1/scan/{sid}/results").json()["summary"]["by_triage"]
+    assert before["untriaged"] >= 1 and before["confirmed"] == 0          # chưa ai đọc thì không được gọi là đã xác nhận
+    assert c.post(f"/api/v1/findings/{f['fingerprint_v1']}/disposition", json={"disposition": "false_positive", "reason": "sanitized"}).json()["ok"]
     (g,) = [x for x in c.get(f"/api/v1/scan/{sid}/results").json()["findings"] if x["type"] == "COMMAND_INJECTION"]
     assert g["reviewer_feedback"]["disposition"] == "false_positive"
-    summary = c.get(f"/api/v1/scan/{sid}/results").json()["summary"]
-    assert summary["by_triage"]["untriaged"] >= 1 and summary["by_triage"]["confirmed"] == 0
+    after = c.get(f"/api/v1/scan/{sid}/results").json()["summary"]["by_triage"]
+    assert after["untriaged"] == before["untriaged"] - 1 and after["suppressed"] == before["suppressed"] + 1
 
     # Evaluate: mẫu, nhãn độc lập của hai người, lộ bất đồng chỉ khi cả hai xong
     assert c.get(f"/api/v1/scan/{sid}/evaluation").json()["sample"] is None
@@ -165,10 +167,9 @@ def test_project_history_recounts_legacy_triage_summary(tmp_path, monkeypatch):
     job = {"scan_id": sid, "status": "completed", "target": str(tmp_path),
            "result": {"workflow_metadata": {"triage_summary": {"confirmed": 1, "needs-review": 1, "suppressed": 1}}}}
     monkeypatch.setattr(server, "_dir", lambda s: tmp_path / s)
-    monkeypatch.setattr(server, "_write", lambda s, j: None)
-    got = server._by_triage_of(job)
+    got = server._scan_history_item(job, server._assessment(job, [job], {}, {}))["by_triage"]
     assert got == {"confirmed": 0, "likely": 1, "needs-review": 0, "untriaged": 1, "suppressed": 1}
-    assert job["result"]["by_triage"] == got          # được lưu lại, lần sau không đọc report.json nữa
+    assert (d / "index.json").is_file()          # bản rút gọn được lưu lại, lần sau không đọc report.json nữa
 
 
 def test_engine_info_records_loaded_and_head_commit():

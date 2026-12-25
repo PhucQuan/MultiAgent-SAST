@@ -38,9 +38,9 @@ export function AiTriagePage({
   const [filterStatus, setFilterStatus] = useState<string>("all");
 
   const getReviewerDisposition = (finding: NormalizedFinding) =>
-    reviewStore[finding.key]?.disposition ?? finding.reviewerDisposition ?? null;
+    finding.reviewerDisposition ?? reviewStore[finding.key]?.disposition ?? null;
   const getDisplayStatus = (finding: NormalizedFinding) =>
-    getReviewerDisposition(finding) ?? finding.status;
+    finding.fingerprint ? finding.status : getReviewerDisposition(finding) ?? finding.status;
 
   const filtered = findings.filter((f) => {
     if (filterStatus !== "all" && getDisplayStatus(f) !== filterStatus) return false;

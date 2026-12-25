@@ -98,7 +98,7 @@ def cmd_bench(a) -> int:
 
 def cmd_serve(a) -> int:
     from .web.server import serve
-    serve(a.host, a.port)
+    serve(a.host, a.port, a.new_admin_key)
     return 0
 
 
@@ -203,6 +203,7 @@ def build_parser() -> argparse.ArgumentParser:
     w = sub.add_parser("serve", help="start the local web UI")
     w.add_argument("--host", default="127.0.0.1")
     w.add_argument("--port", type=int, default=8000)
+    w.add_argument("--new-admin-key", action="store_true", help="issue a new administrator access key (when sign-in is required)")
     w.set_defaults(fn=cmd_serve)
 
     v = sub.add_parser("variant", help="hunt vulnerability variants from a patch (diff) or a seed spec for Python/Java/PHP")

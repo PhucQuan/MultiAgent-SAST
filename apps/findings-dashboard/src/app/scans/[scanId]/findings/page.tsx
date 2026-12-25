@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
 import { ScanRouteShell } from "@/components/scan-route-shell";
 import { ScanResultsPage } from "@/components/pages/scan-results-page";
+import { useReviewDecision } from "@/components/decision-dialog";
 import { Button } from "@/components/ui/button";
 import {
   getBackendScanResults,
@@ -75,6 +76,12 @@ export default function ScanFindingsPage() {
     return () => { cancelled = true; };
   }, []);
 
+  const { decide, dialog } = useReviewDecision(async () => {
+    const normalized = normalizeBackendScanResult(await getBackendScanResults(scanId));
+    setScanState({ scanId, report: normalized, summary: summarizeReport(normalized) });
+    setProjects(await listBackendProjects());
+  });
+
   function navigate(tab: string) {
     if (tab === "scan-results") return;
     if (tab === "new-scan") {
@@ -133,6 +140,7 @@ export default function ScanFindingsPage() {
             router.push(`/scans/${encodeURIComponent(selectedScanId)}/findings`)
           }
           onOpenFinding={openFinding}
+          onDecide={decide}
           onExportSarif={() => window.location.assign(getExportSarifUrl(scanId))}
           onRescan={() => navigate("new-scan")}
         />
@@ -142,6 +150,7 @@ export default function ScanFindingsPage() {
           <LoaderCircle className="h-5 w-5 animate-spin text-[#3659c9]" />
         </div>
       )}
+      {dialog}
     </ScanRouteShell>
   );
 }

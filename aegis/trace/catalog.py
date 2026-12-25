@@ -55,7 +55,17 @@ def _positional(call: ast.Call, i: int, *names: str) -> list[ast.AST]:
 
 
 # Cờ khiến chương trình được gọi diễn giải đối số tiếp theo thành mã hoặc lệnh (python -c, sh -c, cmd /c, node -e...).
-_INLINE_CODE_FLAGS = {"-c", "/c", "/C", "-Command", "-command", "-e", "--eval"}
+_INLINE_CODE_FLAGS: set = {"-c", "/c", "/C", "-Command", "-command", "-e", "--eval"}
+
+
+def _program_is_fixed(head: list[ast.AST]) -> bool:
+    """[python, "-m", "gói", *đối_số]: mô-đun hay tệp chạy đã cố định trước phần mở rộng, nên phần sau chỉ là đối số.
+
+    [sh, "-c", *x] hay [python, *x] thì không: phần mở rộng có thể chứa chính mã cần chạy."""
+    rest = [a.value if isinstance(a, ast.Constant) else None for a in head[1:]]
+    if any(v in _INLINE_CODE_FLAGS for v in rest):
+        return False
+    return any(isinstance(v, str) and v and not v.startswith("-") for v in rest)
 
 
 def _argv_payload(argv: list[ast.AST]) -> list[ast.AST]:
@@ -64,7 +74,8 @@ def _argv_payload(argv: list[ast.AST]) -> list[ast.AST]:
     Các phần tử còn lại chỉ là đối số của chương trình (nhiều nhất là chèn đối số, CWE-88), không phải chèn lệnh."""
     if not argv:
         return []
-    if any(isinstance(a, ast.Starred) for a in argv):
+    star = next((i for i, a in enumerate(argv) if isinstance(a, ast.Starred)), None)
+    if star is not None and not _program_is_fixed(argv[:star]):
         return list(argv)
     out = [argv[0]]
     for a, nxt in zip(argv, argv[1:], strict=False):
@@ -97,6 +108,21 @@ def _exec_payload(path_index: int) -> Callable[[ast.Call], list[ast.AST]]:
 
 def _first_arg(*names: str) -> Callable[[ast.Call], list[ast.AST]]:
     return lambda call: _positional(call, 0, *names)
+
+
+def _redirect_stays_on_site(value: ast.AST, _resolve, name_ok: Callable[[str, bool], bool] = lambda _n, _b: False) -> bool:
+    """Địa chỉ chuyển hướng bắt đầu bằng một đoạn đường dẫn cố định ("/a/..."), nên không thể trỏ sang máy chủ khác.
+
+    "/" đứng một mình thì không đủ: "/" + "/evil.com" thành "//evil.com", là địa chỉ của máy chủ khác."""
+    if isinstance(value, ast.Name):
+        return name_ok(value.id, False)
+    head = value
+    while isinstance(head, ast.BinOp) and isinstance(head.op, ast.Add):
+        head = head.left
+    if isinstance(head, ast.JoinedStr):
+        head = head.values[0] if head.values else ast.Constant("")
+    return (isinstance(head, ast.Constant) and isinstance(head.value, str) and len(head.value) > 1
+            and head.value[0] == "/" and head.value[1] not in "/\\")
 
 
 # Trình dựng câu lệnh của SQLAlchemy/SQLModel: giá trị trong .where(...) được gửi kèm dưới dạng tham số ràng buộc.
@@ -215,7 +241,8 @@ SINKS: list[SinkRule] = [
     SinkRule("CWE-614", "cookie không có cờ secure", methods=("set_cookie",), flow=False, check=_cookie_without_secure),
     SinkRule("CWE-601", "chuyển hướng", exact=("flask.redirect", "werkzeug.utils.redirect", "django.shortcuts.redirect",
              "django.http.HttpResponseRedirect", "django.http.HttpResponsePermanentRedirect", "fastapi.responses.RedirectResponse",
-             "starlette.responses.RedirectResponse", "aiohttp.web.HTTPFound")),
+             "starlette.responses.RedirectResponse", "aiohttp.web.HTTPFound"),
+             payload=_first_arg("url", "location", "to", "redirect_to"), safe=_redirect_stays_on_site),
     SinkRule("CWE-90", "truy vấn LDAP", methods=("search", "search_s", "search_st", "search_ext", "search_ext_s"), needs_import=("ldap", "ldap3")),
     SinkRule("CWE-611", "phân tích XML", exact=("xml.dom.minidom.parse", "xml.dom.minidom.parseString", "xml.sax.parse",
              "xml.sax.parseString", "xml.sax.make_parser", "xml.etree.ElementTree.parse", "xml.etree.ElementTree.fromstring",

@@ -1,4 +1,6 @@
 # Chạy: docker compose up --build   rồi mở http://localhost:3000
+# Bản Docker luôn bắt đăng nhập. Khóa quản trị in một lần ở lần chạy đầu: docker compose logs backend
+# Mất khóa: docker compose stop backend, rồi docker compose run --rm --service-ports backend python -m aegis serve --host 0.0.0.0 --new-admin-key
 # Khóa mô hình ngôn ngữ (tùy chọn) đặt trong .env.local; thiếu tệp này thì Aegis chạy ở chế độ quét tĩnh.
 services:
   db:
@@ -28,6 +30,7 @@ services:
         required: false
     environment:
       AEGIS_WORK: /data
+      AEGIS_AUTH: required
       AEGIS_DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-aegis}:${POSTGRES_PASSWORD:-aegis_secret}@db:5432/${POSTGRES_DB:-aegis_sast}
       AEGIS_ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
     volumes:
@@ -42,6 +45,8 @@ services:
       args:
         NEXT_PUBLIC_AEGIS_API_URL: http://localhost:8000
     restart: unless-stopped
+    environment:
+      AEGIS_AUTH: required       # tắt các API đọc tệp cục bộ của Next, vì chúng không qua lớp đăng nhập
     ports:
       - "3000:3000"
     depends_on:

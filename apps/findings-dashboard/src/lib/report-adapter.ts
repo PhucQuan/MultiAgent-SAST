@@ -1,3 +1,4 @@
+import type { GateResult, ScanComparison } from "@/lib/aegis-api";
 import type {
   AgentReview,
   DecisionSource,
@@ -297,6 +298,11 @@ function decisionSourceOf(rawFinding: JsonRecord): DecisionSource {
  * called a confident model verdict "confirmed". Read every report with the current rules: nothing the model never
  * saw carries a confidence, and only execution confirms.
  */
+function readResolution(rawFinding: JsonRecord): NormalizedFinding["resolution"] | null {
+  const value = rawFinding.resolution;
+  return value === "open" || value === "dismissed" || value === "false_positive" || value === "accepted_risk" ? value : null;
+}
+
 function honestStatus(rawFinding: JsonRecord, status: TriageStatus, confidence: number | null) {
   const decisionSource = decisionSourceOf(rawFinding);
   if (decisionSource === "not_triaged" && status !== "suppressed") {
@@ -843,7 +849,7 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
   ]);
   const reviewedAs = asString(getPath(rawFinding, ["reviewer_feedback", "disposition"]))?.replaceAll("_", "-");
   const reviewerDisposition = reviewedAs === "confirmed" || reviewedAs === "needs-review" ||
-    reviewedAs === "false-positive" || reviewedAs === "suppressed" ? reviewedAs : null;
+    reviewedAs === "false-positive" || reviewedAs === "suppressed" || reviewedAs === "accepted-risk" ? reviewedAs : null;
   const family =
     firstString([rawFinding.type, rawFinding.vulnerability_type, rawFinding.rule_id]) ??
     "UNKNOWN";
@@ -891,7 +897,22 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
       getPath(rawFinding, ["ai_verification", "confidence"]),
     ]),
   );
-  const { status: finalStatus, confidence, decisionSource } = honestStatus(rawFinding, derivedStatus, rawConfidence);
+  const honest = honestStatus(rawFinding, derivedStatus, rawConfidence);
+  const { confidence, decisionSource } = honest;
+  // The backend already combined the machine verdict with the reviewer decision; every page counts by this status.
+  const resolution = readResolution(rawFinding);
+  const finalStatus: TriageStatus = resolution === null
+    ? honest.status
+    : resolution !== "open"
+      ? "suppressed"
+      : reviewerDisposition === "confirmed"
+        ? "confirmed"
+        : honest.status === "suppressed" || (reviewerDisposition === "needs-review" && honest.status !== "untriaged")
+          ? "needs-review"
+          : honest.status;
+  const lifecycle = firstString([rawFinding.lifecycle]);
+  const feedback = getPath(rawFinding, ["reviewer_feedback"]);
+  const also = getPath(rawFinding, ["metadata", "also_reported_by"]);
   const language = deriveLanguage(
     filePath,
     firstString([rawFinding.language, getPath(rawFinding, ["metadata", "language"])]),
@@ -1076,6 +1097,21 @@ function normalizeFinding(rawFinding: JsonRecord, reportId: string, reportTarget
   return {
     fingerprint,
     reviewerDisposition,
+    review: isRecord(feedback)
+      ? {
+          reviewer: asString(feedback.reviewer) || "unknown",
+          note: asString(feedback.note) || null,
+          reason: asString(feedback.reason) || null,
+          expiresAt: asString(feedback.expires_at) || null,
+          expired: feedback.expired === true,
+          at: asString(feedback.updated_at) || "",
+        }
+      : null,
+    resolution: resolution ?? (finalStatus === "suppressed" ? "dismissed" : "open"),
+    machineDismissed: honest.status === "suppressed",
+    lifecycle: lifecycle === "new" || lifecycle === "recurring" || lifecycle === "reopened" ? lifecycle : null,
+    firstSeen: firstString([rawFinding.first_seen]),
+    alsoReportedBy: Array.isArray(also) ? also.filter((item): item is string => typeof item === "string") : [],
     id,
     key: `${reportId}:${id}:${filePath}:${line ?? "?"}`,
     ruleId,
@@ -1300,6 +1336,8 @@ export function normalizeBackendScanResult(
     repo_profile: Record<string, unknown>;
     workflow_metadata: Record<string, unknown>;
     ai: { enabled: boolean };
+    comparison?: ScanComparison;
+    gate?: GateResult;
   },
 ): NormalizedReport {
   const findings = result.findings.length
@@ -1329,7 +1367,7 @@ export function normalizeBackendScanResult(
   };
   const normalized = normalizeReport(rawReport, `api:${result.scan_id}`);
   if (normalized) {
-    return { ...normalized, projectId: result.project_id ?? null };
+    return { ...normalized, projectId: result.project_id ?? null, comparison: result.comparison ?? null, gate: result.gate ?? null };
   }
   return {
     id: result.scan_id,

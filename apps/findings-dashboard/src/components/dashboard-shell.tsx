@@ -29,7 +29,7 @@ import { NewScanPage, type ScanSourceMode } from "@/components/pages/new-scan-pa
 import { toScanEvents, type ScanEvent } from "@/lib/scan-events";
 import { ScanResultsPage } from "@/components/pages/scan-results-page";
 import { VulnerabilityDetailsPage } from "@/components/vulnerability-details-page";
-import { VulnerabilityDeepDivePage } from "@/components/pages/vulnerability-deepdive-page";
+import { useReviewDecision } from "@/components/decision-dialog";
 import { CodeBrowserPage } from "@/components/pages/code-browser-page";
 import { AiTriagePage } from "@/components/pages/ai-triage-page";
 import { EvaluatePage } from "@/components/pages/evaluate-page";
@@ -54,7 +54,6 @@ import {
   getBackendScanStreamUrl,
   getExportSarifUrl,
   listBackendProjects,
-  syncReviewerDisposition,
   startBackendGitScan,
   startBackendScan,
   startBackendSnippetScan,
@@ -414,10 +413,10 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
   const [detailOpen, setDetailOpen] = useState(false);
   const [activeAppTab, setActiveAppTab] = useState<string>(() => {
     if (pathname.startsWith("/scans/")) return "scan-results";
-    return searchParams.get("view") || "dashboard";
+    return pageOf(searchParams.get("view"));
   });
   // Keep the open page in the URL (?view=...) so refresh, Back/Forward and shared links land on the same page.
-  const urlView = pathname === "/" ? searchParams.get("view") || "dashboard" : null;
+  const urlView = pathname === "/" ? pageOf(searchParams.get("view")) : null;
   const [syncedView, setSyncedView] = useState(urlView);
   if (urlView !== syncedView) {
     // Back/Forward changed the URL: follow it (state adjusted during render, as React recommends).
@@ -1078,7 +1077,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
 
     if (typeof EventSource !== "undefined") {
       try {
-        source = new EventSource(getBackendScanStreamUrl(scanJobId));
+        source = new EventSource(getBackendScanStreamUrl(scanJobId), { withCredentials: true });
         source.addEventListener("status", (event) => {
           try {
             const parsed = JSON.parse((event as MessageEvent<string>).data) as BackendScanJob;
@@ -1692,23 +1691,19 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
     });
   }
 
-  function handleSetDisposition(
-    findingKey: string,
-    disposition: ReviewerDisposition | null,
-  ) {
-    setReviewStore((current) =>
-      updateReviewStore(current, findingKey, { disposition }),
-    );
-    if (disposition) {
-      const fingerprint = allFindings.find((finding) => finding.key === findingKey)?.fingerprint;
-      if (fingerprint) {
-        void syncReviewerDisposition(fingerprint, disposition).catch((error: unknown) => {
-          toast.warning("Review saved locally", {
-            description: error instanceof Error ? error.message : "Unable to sync this decision to the scanner.",
-          });
-        });
-      }
+  // Reload the open scan after a decision: counts, gate and comparison are computed by the backend, never here.
+  async function reloadOpenScan() {
+    const scanId = selectedReport?.sourceKind === "api" ? selectedReport.scanId : null;
+    if (scanId) {
+      const report = normalizeBackendScanResult(await getBackendScanResults(scanId));
+      setImportedReports((current) => sortByTimestamp([report, ...current.filter((item) => item.id !== report.id)]));
     }
+    await refreshBackendProjects();
+  }
+  const { decide, dialog: decisionDialog } = useReviewDecision(reloadOpenScan);
+
+  function handleSetDisposition(findingKey: string, disposition: ReviewerDisposition | "reopen") {
+    decide(allFindings.filter((finding) => finding.key === findingKey), disposition);
   }
 
   function handleSetMuted(findingKey: string, muted: boolean) {
@@ -1800,7 +1795,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         <AppRail
           activeTab={activeAppTab === "finding-details" ? "scan-results" : activeAppTab}
           onTabChange={setActiveAppTab}
-          findingsCount={allFindings.filter((f) => f.status !== "suppressed").length}
+          findingsCount={allFindings.filter((f) => f.status !== "suppressed" && f.tier === "vulnerability").length}
         />
       </div>
 
@@ -1938,9 +1933,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             onSelectProject={handleSelectHistoryProject}
             onSelectScan={(scanId) => handleSelectHistoryScan(scanId)}
             onOpenFinding={handleOpenFinding}
-            onBulkDisposition={(keys, disposition) => {
-              keys.forEach((k) => handleSetDisposition(k, disposition));
-            }}
+            onDecide={decide}
             onExportSarif={handleExportSarif}
             onRescan={handleNavigateToNewScan}
             onOpenFixQueue={() => setActiveAppTab("integrations")}
@@ -1948,24 +1941,13 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         ) : activeAppTab === "finding-details" && selectedFinding ? (
           <VulnerabilityDetailsPage
             key={selectedFinding.key}
-            finding={{
-              ...selectedFinding,
-              reviewerDisposition: reviewStore[selectedFinding.key]?.disposition ?? selectedFinding.reviewerDisposition,
-            }}
+            finding={selectedFinding}
             projectName={selectedReportSummary?.shortName}
             scanId={selectedReportSummary ? reportScanId(selectedReportSummary) : null}
             allFindings={filteredFindings}
             onBack={() => setActiveAppTab("scan-results")}
             onSelectFinding={handleSelectFindingByValue}
-            onFalsePositive={() => handleSetDisposition(selectedFinding.key, "false-positive")}
-          />
-        ) : activeAppTab === "vulnerabilities" ? (
-          <VulnerabilityDeepDivePage
-            finding={selectedFinding}
-            allFindings={filteredFindings}
-            reportTimestamp={selectedReport?.timestamp}
-            onSelectFinding={handleSelectFinding}
-            onBackToWorkbench={() => setActiveAppTab("scans")}
+            onDecide={(disposition) => handleSetDisposition(selectedFinding.key, disposition)}
           />
         ) : activeAppTab === "code" ? (
           <CodeBrowserPage
@@ -1978,7 +1960,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             }
             onOpenFindingDeepDive={(f) => {
               handleSelectFinding(f.key);
-              setActiveAppTab("vulnerabilities");
+              setActiveAppTab("finding-details");
             }}
           />
         ) : activeAppTab === "ai" ? (
@@ -1987,7 +1969,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             reviewStore={reviewStore}
             onOpenFindingDeepDive={(f) => {
               handleSelectFinding(f.key);
-              setActiveAppTab("vulnerabilities");
+              setActiveAppTab("finding-details");
             }}
             onSetDisposition={(k, d) => handleSetDisposition(k, d)}
           />
@@ -2022,7 +2004,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         ) : activeAppTab === "team" ? (
           <TeamAccessPage />
         ) : activeAppTab === "settings" ? (
-          <SettingsPage />
+          <SettingsPage projects={backendProjects} onPolicySaved={() => void refreshBackendProjects()} />
         ) : (
           <ScanResultsPage
             report={selectedReport}
@@ -2037,9 +2019,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             onSelectProject={handleSelectHistoryProject}
             onSelectScan={(scanId) => handleSelectHistoryScan(scanId)}
             onOpenFinding={handleOpenFinding}
-            onBulkDisposition={(keys, disposition) => {
-              keys.forEach((k) => handleSetDisposition(k, disposition));
-            }}
+            onDecide={decide}
             onExportSarif={handleExportSarif}
             onRescan={handleNavigateToNewScan}
             onOpenFixQueue={() => setActiveAppTab("integrations")}
@@ -2068,7 +2048,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
             onNavigate={handleNavigateFinding}
             onExpand={() => {
               setDetailOpen(false);
-              setActiveAppTab("vulnerabilities");
+              setActiveAppTab("finding-details");
             }}
             onDisposition={(disposition) => selectedFinding && handleSetDisposition(selectedFinding.key, disposition)}
             onMuteToggle={() => selectedFinding && handleSetMuted(selectedFinding.key, !reviewStore[selectedFinding.key]?.muted)}
@@ -2083,7 +2063,7 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
           scanId={copilotScanId}
           scanLabel={copilotScanLabel}
           finding={
-            (activeAppTab === "finding-details" || activeAppTab === "vulnerabilities") && selectedFinding
+            activeAppTab === "finding-details" && selectedFinding
               ? { id: selectedFinding.id, title: `${selectedFinding.family.replace(/_/g, " ").toLowerCase()} · ${selectedFinding.fileName}:${selectedFinding.line ?? "?"}` }
               : null
           }
@@ -2101,9 +2081,15 @@ function DashboardShellContent({ hydrated }: { hydrated: boolean }) {
         />
       )}
 
+      {decisionDialog}
       <Toaster position="bottom-right" />
     </div>
   );
+}
+
+/** Old links used ?view=vulnerabilities for a page that is now the Issues list. */
+function pageOf(view: string | null): string {
+  return view === "vulnerabilities" ? "scan-results" : view || "dashboard";
 }
 
 export function DashboardShell() {

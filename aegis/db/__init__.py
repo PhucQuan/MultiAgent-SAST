@@ -4,9 +4,11 @@ from .models import (
     AuditLogRow,
     Base,
     CiIntegrationRow,
+    GatePolicyRow,
     ProjectRow,
     RemediationPatchRow,
     ReviewDispositionRow,
+    ReviewEventRow,
     ScanRow,
     UserRow,
 )
@@ -18,9 +20,11 @@ __all__ = [
     "AuditLogRow",
     "Base",
     "CiIntegrationRow",
+    "GatePolicyRow",
     "ProjectRow",
     "RemediationPatchRow",
     "ReviewDispositionRow",
+    "ReviewEventRow",
     "ScanRow",
     "UserRow",
 ]

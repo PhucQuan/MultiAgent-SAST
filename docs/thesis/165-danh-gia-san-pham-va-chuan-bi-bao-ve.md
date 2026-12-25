@@ -1,10 +1,10 @@
 # Đánh giá lại sản phẩm Aegis-SAST và tài liệu chuẩn bị bảo vệ
 
-Tài liệu này tổng hợp lần rà soát toàn bộ dự án ngày 25/12/2026. Nhóm chạy lại toàn bộ kiểm thử, benchmark OWASP BenchmarkPython, một lần quét thử trên dự án mẫu và một lần quét đầy đủ có AI trên langflow-core, sau đó sửa những điểm yếu tìm được. Phần cuối là bộ câu hỏi vấn đáp kèm hướng trả lời và kịch bản trình diễn. Các sơ đồ nằm trong thư mục sơ đồ bảo vệ, vẽ lại được bằng script đi kèm.
+Tài liệu này tổng hợp lần rà soát toàn bộ dự án ngày 25/12/2026. Nhóm chạy lại toàn bộ kiểm thử, benchmark OWASP BenchmarkPython, một lần quét thử trên dự án mẫu và một lần quét đầy đủ có AI trên langflow-core, sau đó sửa những điểm yếu tìm được. Các thay đổi sau lần rà soát này (ý kiến thứ hai, vòng đời cảnh báo, đăng nhập) nằm ở tài liệu 166; những con số mới nhất cũng lấy theo tài liệu đó. Phần cuối là bộ câu hỏi vấn đáp kèm hướng trả lời và kịch bản trình diễn. Các sơ đồ nằm trong thư mục sơ đồ bảo vệ, vẽ lại được bằng script đi kèm.
 
 ## 1. Aegis-SAST làm gì
 
-Aegis-SAST là một hệ thống kiểm thử bảo mật tĩnh (SAST) cho mã Python, có hỗ trợ ở mức luật cho một số ngôn ngữ khác. Hệ thống chạy song song nhiều bộ phát hiện (Semgrep, Bandit và bộ phân tích luồng dữ liệu Python do nhóm tự viết), gộp cảnh báo, loại các cảnh báo chứng minh được là vô hại bằng quy tắc tất định, rồi dùng mô hình ngôn ngữ lớn (LLM) đọc từng cảnh báo cùng đoạn mã liên quan để phân loại true positive hay false positive. Cảnh báo bị LLM loại có thể được kiểm tra lại bằng cách chạy thật đoạn mã trong sandbox Docker với dữ liệu tấn công. Kết quả hiện trên dashboard web, xuất ra SARIF, Markdown, JSON và có thể sinh bản vá, mở pull request.
+Aegis-SAST là một hệ thống kiểm thử bảo mật tĩnh (SAST) cho mã Python, có hỗ trợ ở mức luật cho một số ngôn ngữ khác. Hệ thống kết hợp nhiều bộ phát hiện (Semgrep, Bandit và bộ phân tích luồng dữ liệu Python do nhóm tự viết), gộp cảnh báo, loại các cảnh báo chứng minh được là vô hại bằng quy tắc tất định, rồi dùng mô hình ngôn ngữ lớn (LLM) đọc từng cảnh báo cùng đoạn mã liên quan để phân loại true positive hay false positive. Cảnh báo bị LLM loại có thể được kiểm tra lại bằng cách chạy thật đoạn mã trong sandbox Docker với dữ liệu tấn công. Kết quả hiện trên dashboard web, xuất ra SARIF, Markdown, JSON và có thể sinh bản vá, mở pull request.
 
 Vấn đề nhóm giải quyết là số lượng false positive của SAST. Một công cụ báo hàng nghìn cảnh báo mà phần lớn là sai thì người dùng sẽ bỏ qua cả những lỗi thật. Mục tiêu của Aegis là danh sách cảnh báo ngắn, mỗi cảnh báo bị ẩn đều có lý do kiểm tra lại được, và không bao giờ âm thầm làm mất một lỗi thật.
 
@@ -29,7 +29,7 @@ Dashboard có các trang Dashboard (tổng quan rủi ro theo dự án), Issues 
 
 1. **Tiếp nhận mã.** Mã đến từ tệp ZIP tải lên, đường dẫn Git, thư mục trên máy chủ hoặc sự kiện webhook. Mã tải lên được giải nén an toàn, bỏ liên kết tượng trưng, thư mục `.git` và `node_modules`.
 2. **Lập hồ sơ.** Hệ thống đếm tệp theo ngôn ngữ và chọn gói luật tương ứng. Với Python, gói luật Semgrep chỉ giữ các luật bảo mật.
-3. **Phát hiện đa engine.** Semgrep và Bandit chạy song song với bộ phân tích luồng dữ liệu Python. Bộ phân tích này dựng AST và call graph cho toàn kho mã, lần từ source (tham số route, thuộc tính request, `input()`) qua tối đa bốn bước gọi hàm tới sink (câu lệnh SQL, lệnh hệ thống, đường dẫn tệp, `eval`).
+3. **Phát hiện đa engine.** Semgrep, Bandit và bộ phân tích luồng dữ liệu Python chạy lần lượt trên cùng kho mã, rồi kết quả được gộp lại. Bộ phân tích này dựng AST và call graph cho toàn kho mã, lần từ source (tham số route, thuộc tính request, `input()`) qua tối đa bốn bước gọi hàm tới sink (câu lệnh SQL, lệnh hệ thống, đường dẫn tệp, `eval`).
 4. **Gộp trùng.** Các cảnh báo cùng tệp, cùng dòng và cùng CWE được gộp. Mỗi cảnh báo có một fingerprint không phụ thuộc số dòng, nên nhãn của reviewer vẫn khớp khi mã phía trên thay đổi.
 5. **Lọc tất định.** Cảnh báo mà mọi đối số nguy hiểm đều là hằng số bị loại kèm dòng mã chứng minh, trước khi tốn lượt gọi LLM nào.
 6. **LLM triage.** 80 cảnh báo ưu tiên được đọc riêng từng cái, phần còn lại được đọc theo lô 8 cảnh báo mỗi lần gọi. Kết luận false positive phải trích dẫn đúng dòng mã có thật trong evidence pack; kết luận không trích dẫn được thì cảnh báo được giữ.
@@ -57,6 +57,10 @@ Lần rà soát ngày 25/12 tìm ra một nguồn nhiễu lớn hơn nữa: gói
 Mỗi cảnh báo được gửi cho LLM kèm evidence pack: đoạn mã có đánh số dòng quanh source và sink, các chặng của luồng dữ liệu và hàm làm sạch nếu có. LLM trả về kết luận TP, FP hoặc ABSTAIN kèm độ tin cậy và danh sách dòng trích dẫn. Chính sách quyết định chỉ chấp nhận kết luận FP khi các dòng trích dẫn nằm trong evidence pack; lỗi gọi dịch vụ hoặc đầu ra không đọc được thì cảnh báo được giữ.
 
 Trên tập test giữ kín của OWASP BenchmarkPython, LLM triage nâng precision từ 0,506 lên 0,599 và F1 từ 0,502 lên 0,543 (chênh lệch +0,042, khoảng tin cậy 95% từ +0,031 đến +0,054), loại 31,4% false positive và không làm mất true positive nào.
+
+Cảnh báo còn mở sau bước này được một tác tử thứ hai đọc lại độc lập, có thêm nơi gọi hàm; quy tắc gộp phiếu do mã chương trình thực hiện. Theo cách triage theo lô mà web sử dụng, bước này nâng precision trên tập test từ 0,600 lên 0,757 và F1 từ 0,536 lên 0,591 mà không mất thêm true positive nào. Riêng bước theo lô trước đó loại nhầm 4 true positive, đều thuộc CWE-614. Chi tiết ở tài liệu 166.
+
+![Ý kiến thứ hai](so-do/bao-ve/07_y_kien_thu_hai.png)
 
 ### 4.3 Hướng 3: kiểm chứng một chiều bằng thực thi
 
@@ -96,7 +100,8 @@ Trên dự án thật không có nhãn sẵn, chế độ Evaluate lấy mẫu p
 | OWASP, chỉ bộ phát hiện, tập test | Semgrep + Bandit: P 0,506, R 0,497, F1 0,502, trùng khớp số đã công bố. Chỉ Semgrep: P 0,409, R 0,323, F1 0,361 |
 | OWASP, chỉ bộ phát hiện, toàn bộ 1.230 ca | Semgrep + Bandit: P 0,521, R 0,511, F1 0,516. Chỉ Semgrep: P 0,434, R 0,341, F1 0,382 |
 | Quét dự án mẫu có AI | 133 cảnh báo, giữ 116, loại 17; xuất đủ SARIF, Markdown, JSON. Máy không bật Docker nên bước PoC được bỏ qua và báo cáo ghi rõ lý do |
-| Quét langflow-core có AI | 1.030 cảnh báo sau gộp (lần 23/12: 1.938); 175 bị loại bằng bằng chứng hằng số, 855 được LLM đọc; còn mở 198 (30 Likely, 168 Needs review), loại 832. Không còn cảnh báo nào thiếu CWE. Máy không bật Docker nên bước PoC được bỏ qua |
+| Quét langflow-core có AI, lần 12 giờ 34 | 1.030 cảnh báo sau gộp (lần 23/12: 1.938); 175 bị loại bằng bằng chứng hằng số, 855 được LLM đọc; còn mở 198 (30 Likely, 168 Needs review), loại 832. Không còn cảnh báo nào thiếu CWE. Máy không bật Docker nên bước PoC được bỏ qua |
+| Quét langflow-core có AI, lần 16 giờ 35 (sau các sửa đổi ở tài liệu 166) | 898 cảnh báo sau gộp; 174 bị loại bằng chứng minh hằng số, 724 được LLM đọc, 149 được đọc lại lần hai; còn mở 85 (17 vulnerability, 68 hotspot), loại 813 |
 | Giao diện | Dashboard, Issues, Evaluate hiển thị đúng trạng thái mới; số Needs review trên Dashboard đếm lại đúng cho các lần quét cũ |
 
 ### 5.2 Những gì đã sửa trong lần rà soát
@@ -121,7 +126,7 @@ Trên dự án thật không có nhãn sẵn, chế độ Evaluate lấy mẫu p
 - Phân tích luồng dữ liệu liên tệp và bước thực thi chỉ hỗ trợ Python; các ngôn ngữ khác dừng ở mức luật Semgrep.
 - Bước thực thi phủ hẹp trên dự án thật: lần quét 23/12 chạy 15 luồng dữ liệu và kiểm tra lại 30 trong khoảng 1.700 cảnh báo bị loại, vì harness chỉ gọi được hàm có tham số đơn giản. Máy không có Docker thì bước này bị bỏ qua.
 - OWASP BenchmarkPython là bộ ca tổng hợp; precision tuyệt đối thấp với mọi cấu hình nên nhóm báo cáo mức cải thiện tương đối. Kết quả LLM là một lần chạy ở nhiệt độ 0 và có thể thay đổi theo endpoint.
-- Lần quét chạy trong tiến trình web, kết quả lưu ở tệp JSON theo lần quét; API chưa bắt buộc xác thực ở chế độ chạy cục bộ. Đây là các hạng mục G3 của bản thiết kế hoàn thiện.
+- Lần quét chạy trong tiến trình web, kết quả lưu ở tệp JSON theo lần quét. Tách worker riêng là hạng mục G3 của bản thiết kế hoàn thiện. API đã bắt buộc đăng nhập khi mở ra ngoài localhost; chế độ chạy cục bộ thì không.
 - Chưa có nhãn của hai người gán độc lập cho langflow-core, nên precision trên dự án thật chưa có số chính thức; chế độ Evaluate đã sẵn sàng để thu thập.
 
 ## 6. Bộ câu hỏi vấn đáp
@@ -181,7 +186,7 @@ Bằng chế độ Evaluate: hai người gán nhãn độc lập toàn bộ c�
 Kappa đo mức hai người đồng ý với nhau sau khi trừ phần trùng hợp ngẫu nhiên. Kappa thấp nghĩa là chính con người còn bất đồng, nên con số precision dựa trên nhãn đó kém tin cậy và cần thống nhất lại tiêu chí gán nhãn.
 
 **17. Tại sao hội đồng nhiều tác tử lại kém hơn?**
-Các tác tử tranh luận dễ rơi vào trạng thái không chắc, nên ABSTAIN nhiều hơn (37% so với 26%) và loại ít false positive hơn, trong khi tốn gấp khoảng 11 lần token. Kết quả này cho thấy độ phức tạp của tác tử không tự nó mang lại hiệu quả.
+Các tác tử tranh luận dễ rơi vào trạng thái không chắc, nên ABSTAIN nhiều hơn (37% so với 26%) và loại ít false positive hơn, trong khi tốn gấp khoảng 11 lần token. Kết quả này cho thấy độ phức tạp của tác tử không tự nó mang lại hiệu quả. Bước ý kiến thứ hai hiện dùng cũng có nhiều tác tử nhưng khác cách tổ chức: chỉ chạy trên phần còn mở, hai tác tử không thấy câu trả lời của nhau, tác tử thứ hai có thêm bằng chứng, và mã chương trình gộp phiếu.
 
 ### Về sản phẩm và triển khai
 
@@ -203,12 +208,12 @@ Tăng độ phủ của bước thực thi bằng harness tự sinh stub cho tha
 ## 7. Kịch bản trình diễn (khoảng 7 phút)
 
 1. Mở Dashboard: tổng quan nhiều dự án, chỉ rõ các nhóm Needs review và Not triaged tách riêng.
-2. Vào Issues, chọn langflow-core, so sánh lần quét 21/12 (2.958 cảnh báo mở, phần lớn Not triaged) với lần quét 25/12 (198 cảnh báo mở).
+2. Vào Issues, chọn langflow-core, so sánh lần quét 21/12 (2.958 cảnh báo mở, phần lớn Not triaged) với lần quét 16 giờ 35 ngày 25/12 (85 cảnh báo mở); chỉ vào quality gate và phần so với lần trước.
 3. Mở một cảnh báo Likely: xem luồng dữ liệu từ source tới sink, dòng mã LLM trích dẫn, nguồn kết luận.
 4. Mở một cảnh báo bị loại: xem lý do và dòng trích dẫn; bấm đánh dấu để lật lại.
 5. Vào Scans, quét dự án mẫu có AI, theo dõi từng bước trên sơ đồ tiến trình.
 6. Vào Evaluate, rút mẫu, gán nhãn vài cảnh báo, xem precision và kappa cập nhật.
-7. Mở sơ đồ các hướng giải quyết để tóm tắt kết quả đo, nhấn mạnh hướng hội đồng tác tử đã thử và bỏ.
+7. Mở sơ đồ các hướng giải quyết để tóm tắt kết quả đo, nhấn mạnh hướng hội đồng tranh luận đã thử và bỏ, thay bằng ý kiến thứ hai độc lập.
 
 Trước buổi trình diễn cần bật Docker Desktop để bước PoC chạy được, và khởi động lại backend sau khi cập nhật mã.
 

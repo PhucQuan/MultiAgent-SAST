@@ -83,12 +83,25 @@ test('reviewer decisions use the API spelling and remain separate from triage', 
     assert.equal(JSON.parse(init.body).disposition, 'false_positive');
     return new Response(JSON.stringify({ok: true}));
   });
-  await api.syncReviewerDisposition('stable-fp', 'false-positive');
+  await api.saveReviewDecision(['stable-fp'], {disposition: 'false-positive', reason: 'sanitized'});
   const scan = result();
   scan.findings[0].reviewer_feedback = {disposition: 'false_positive'};
   const finding = adapter.normalizeBackendScanResult(scan).findings[0];
   assert.equal(finding.reviewerDisposition, 'false-positive');
-  assert.equal(finding.status, 'confirmed');
+  assert.equal(finding.status, 'likely');   // "confirmed" is reserved for findings proven by execution
+});
+
+test('the backend resolution decides whether a finding is open', () => {
+  const view = (fields) => {
+    const scan = result();
+    Object.assign(scan.findings[0], fields);
+    return adapter.normalizeBackendScanResult(scan).findings[0];
+  };
+  assert.equal(view({resolution: 'false_positive', reviewer_feedback: {disposition: 'false_positive'}}).status, 'suppressed');
+  assert.equal(view({resolution: 'accepted_risk', reviewer_feedback: {disposition: 'accepted_risk'}}).reviewerDisposition, 'accepted-risk');
+  assert.equal(view({triage_status: 'suppressed', decision_source: 'ai', triage_decision: {status: 'suppressed'}, resolution: 'open',
+    reviewer_feedback: {disposition: 'needs_review'}}).status, 'needs-review');
+  assert.equal(view({resolution: 'open', lifecycle: 'new', first_seen: '2026-12-01 10:00:00'}).lifecycle, 'new');
 });
 
 test('sanitizer metadata is preserved without implying it lies on the taint path', () => {
@@ -255,20 +268,12 @@ test('a high-confidence confirmed triage status alone is not exploit validation'
   assert.match(evidenceAssessment(finding), /unavailable/);
   assert.match(evidenceAssessment({...finding, agentReviews: [{key: 'auditor_review'}]}), /Inferred hypothesis/);
   assert.match(evidenceAssessment({...finding, taintFlowSteps: [{file: 'app.py', line: 7, codeSnippet: 'sink(user)'}]}), /Observed static evidence/);
-  const {VulnerabilityDeepDivePage} = load(path.join(root, 'components/pages/vulnerability-deepdive-page.tsx'));
-  const deepDiveHtml = renderToStaticMarkup(React.createElement(VulnerabilityDeepDivePage, {finding}));
-  assert.ok(deepDiveHtml.includes('insufficient evidence'));
-  assert.ok(deepDiveHtml.includes('Skeptic evidence unavailable'));
-  assert.ok(!deepDiveHtml.includes('Confirmed Vulnerability'));
-  assert.ok(!deepDiveHtml.includes('Exploit demonstrated against mock'));
-  assert.ok(!deepDiveHtml.includes('Reproducible across local executions'));
-
   const {VulnerabilityDetailsPage} = load(path.join(root, 'components/vulnerability-details-page.tsx'));
   const detailsHtml = renderToStaticMarkup(React.createElement(VulnerabilityDetailsPage, {
     finding: {...finding, reasoningNotes: ['review note only']},
     onBack: () => {},
   }));
-  assert.ok(detailsHtml.includes('No exploitability evidence was returned by the backend.'));
+  assert.ok(detailsHtml.includes('Not executed:'));
   assert.ok(!detailsHtml.includes('review note only'));
 
   const explicitExploit = result();

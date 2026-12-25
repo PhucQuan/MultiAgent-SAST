@@ -48,7 +48,8 @@ export const dispositionLabels: Record<ReviewerDisposition, string> = {
   confirmed: "Confirmed",
   "needs-review": "Needs review",
   "false-positive": "False positive",
-  suppressed: "Suppressed",
+  "accepted-risk": "Accepted risk",
+  suppressed: "Accepted risk",
 };
 
 export function SeverityTag({

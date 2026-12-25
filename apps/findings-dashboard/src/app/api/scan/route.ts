@@ -3,6 +3,8 @@ import path from "node:path";
 
 import type { NextRequest } from "next/server";
 
+import { refuseWhenShared } from "@/lib/shared-mode";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 3600;
@@ -527,6 +529,8 @@ function startScanJob(payload: ScanBridgePayload): ScanJobState {
 }
 
 export async function GET(request: NextRequest) {
+  const refused = refuseWhenShared();
+  if (refused) return refused;
   pruneOldJobs();
 
   const jobId = request.nextUrl.searchParams.get("jobId")?.trim();
@@ -543,6 +547,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const refused = refuseWhenShared();
+  if (refused) return refused;
   let body: ScanApiPayload | null = null;
 
   try {

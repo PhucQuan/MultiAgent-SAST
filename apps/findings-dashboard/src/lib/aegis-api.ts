@@ -1,4 +1,5 @@
 import { requireScanId } from "./report-identity";
+import type { ReviewerDisposition } from "./report-types";
 
 /**
  * API client for the Aegis-SAST FastAPI backend.
@@ -90,6 +91,8 @@ export interface BackendScanResult {
     duration_seconds?: number;
   };
   findings: unknown[];
+  comparison?: ScanComparison;
+  gate?: GateResult;
   evidence_bundles?: unknown[];
   triage_records: unknown[];
   repo_profile: Record<string, unknown>;
@@ -108,7 +111,48 @@ export interface ScanInsights {
   languages: Record<string, number>;
 }
 
+export interface GatePolicy {
+  enabled: boolean;
+  min_severity: "critical" | "high" | "medium" | "low";
+  scope: "new" | "all";
+  max_findings: number;
+  block_undecided: boolean;
+}
+
+export type GateStatus = "passed" | "failed" | "review" | "incomplete" | "off";
+
+export interface GateResult {
+  status: GateStatus;
+  scope: "new" | "all";
+  policy: GatePolicy;
+  blocking: number;
+  undecided: number;
+  reasons: string[];
+  blocking_ids?: string[];
+}
+
+export interface ScanComparison {
+  new: number;
+  reopened: number;
+  recurring: number;
+  /** Open in the baseline, absent now. Only call them fixed when comparable is true. */
+  gone: number;
+  dismissed_since: number;
+  baseline_scan_id: string | null;
+  baseline_at: string | null;
+  /** Same engine commit, model and settings in both scans. */
+  comparable: boolean;
+  gone_findings?: Array<{ fp: string; sev: string; cwe: string; file: string; line: number | null; rule: string }>;
+}
+
 export interface BackendProjectScan {
+  hotspots?: number | null;
+  actionable?: number | null;
+  undecided?: number | null;
+  resolved?: number | null;
+  comparison?: ScanComparison | null;
+  gate?: GateResult | null;
+  started_by?: string | null;
   phase?: string | null;
   last_event_at?: string | null;
   cancel_requested?: boolean;
@@ -137,16 +181,39 @@ export interface BackendProject {
   created_at: string | null;
   last_scanned_at: string | null;
   languages: string[];
+  gate_policy?: GatePolicy;
   scans: BackendProjectScan[];
 }
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_AEGIS_API_URL || "http://localhost:8000";
 
+export const AUTH_REQUIRED_EVENT = "aegis:auth-required";
+
+/** The session cookie is httpOnly, so every call must send credentials; a 401 brings the sign-in screen back. */
+async function apiFetch(url: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(url, { ...init, credentials: "include" });
+  if (response.status === 401 && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+  }
+  return response;
+}
+
+/** FastAPI puts the readable reason in "detail"; show that instead of raw JSON. */
+function errorDetail(text: string): string {
+  try {
+    const detail = (JSON.parse(text) as { detail?: unknown }).detail;
+    if (typeof detail === "string") return detail;
+  } catch {
+    // not JSON
+  }
+  return text;
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await apiFetch(url, {
       ...init,
       signal: init?.signal ?? AbortSignal.timeout(30000),
     });
@@ -156,7 +223,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   }
 
   if (!response.ok) {
-    const errorText = await response.text();
+    const errorText = errorDetail(await response.text());
     throw new Error(`Aegis backend request failed (${response.status}): ${errorText}`);
   }
 
@@ -200,6 +267,7 @@ export function startBackendUploadScan(
     }
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_BASE_URL}/api/v1/scan/upload`);
+    xhr.withCredentials = true;
     xhr.timeout = 600000;
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
@@ -969,27 +1037,87 @@ export function getExportPatchUrl(scanId: string): string {
   return `${API_BASE_URL}/api/v1/scan/${validScanId}/export/patch`;
 }
 
-/**
- * Persist reviewer disposition to backend memory.
- */
-export async function syncReviewerDisposition(
-  fingerprint: string,
-  disposition: string,
-  note?: string,
-): Promise<void> {
-    const response = await fetch(
-      `${API_BASE_URL}/api/v1/findings/${encodeURIComponent(fingerprint)}/disposition`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          disposition: disposition.replaceAll("-", "_"),
-          note,
-          reviewer: "workbench-reviewer",
-        }),
-      },
-    );
-    if (!response.ok) throw new Error(`Reviewer sync failed (${response.status}).`);
+export interface ReviewDecision {
+  disposition: ReviewerDisposition | "reopen";
+  reason?: string;
+  note?: string;
+  /** YYYY-MM-DD; required when accepting a risk. */
+  expiresAt?: string;
+}
+
+/** Save one reviewer decision for one or more findings. The backend recounts, re-evaluates the gate and logs it. */
+export async function saveReviewDecision(fingerprints: string[], decision: ReviewDecision): Promise<void> {
+  const body = {
+    disposition: decision.disposition.replaceAll("-", "_"),
+    reason: decision.reason || undefined,
+    note: decision.note?.trim() || undefined,
+    expires_at: decision.expiresAt || undefined,
+  };
+  const single = fingerprints.length === 1;
+  const path = single ? `${encodeURIComponent(fingerprints[0])}/disposition` : "bulk-disposition";
+  await requestJson(`${API_BASE_URL}/api/v1/findings/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(single ? body : { ...body, fingerprints }),
+  });
+}
+
+export interface ReviewEvent {
+  disposition: string;
+  reason: string | null;
+  note: string | null;
+  reviewer: string;
+  expires_at: string | null;
+  at: string;
+}
+
+export async function getReviewHistory(fingerprint: string): Promise<ReviewEvent[]> {
+  const data = await requestJson<{ events: ReviewEvent[] }>(
+    `${API_BASE_URL}/api/v1/findings/${encodeURIComponent(fingerprint)}/history`,
+    { cache: "no-store" },
+  );
+  return data.events;
+}
+
+export async function saveGatePolicy(projectId: string, policy: GatePolicy): Promise<BackendProject> {
+  return requestJson<BackendProject>(`${API_BASE_URL}/api/v1/projects/${encodeURIComponent(projectId)}/gate`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(policy),
+  });
+}
+
+export interface SessionInfo {
+  auth_required: boolean;
+  user: { id: string; name: string; email: string; role: string } | null;
+}
+
+export async function getSession(): Promise<SessionInfo> {
+  return requestJson<SessionInfo>(`${API_BASE_URL}/api/v1/auth/me`, { cache: "no-store" });
+}
+
+export async function signIn(key: string): Promise<SessionInfo> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ key }),
+  });
+  if (!response.ok) throw new Error(errorDetail(await response.text()));
+  return (await response.json()) as SessionInfo;
+}
+
+export async function signOut(): Promise<void> {
+  await requestJson(`${API_BASE_URL}/api/v1/auth/logout`, { method: "POST" });
+}
+
+/** Issue a new sign-in key for a member. It is shown once and replaces their earlier key. */
+export async function createAccessKey(userId: string): Promise<string> {
+  const data = await requestJson<{ secret: string }>(
+    `${API_BASE_URL}/api/v1/admin/users/${encodeURIComponent(userId)}/access-key`,
+    { method: "POST" },
+  );
+  return data.secret;
 }
 
 export async function getWorkspaceReport(sourcePath: string): Promise<unknown> {
@@ -1003,7 +1131,7 @@ export async function getWorkspaceReport(sourcePath: string): Promise<unknown> {
 }
 
 export async function getBackendSarif(scanId: string): Promise<unknown> {
-  const response = await fetch(getExportSarifUrl(scanId), { signal: AbortSignal.timeout(30000) });
+  const response = await apiFetch(getExportSarifUrl(scanId), { signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error(`SARIF export failed (${response.status}).`);
   const data = await response.json();
   if (data.version !== "2.1.0" || !Array.isArray(data.runs)) throw new Error("Invalid SARIF response.");

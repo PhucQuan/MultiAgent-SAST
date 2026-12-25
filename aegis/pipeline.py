@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import tempfile
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -96,6 +97,7 @@ class Pipeline:
         self._trace_surface = None
         self._python_routes: dict = {}
         self._java_routes: dict = {}
+        self.on_stage = None            # gọi sau mỗi bộ dò và sau bước phân tích luồng: (tên, số giây, số cảnh báo)
         self.on_verdict = None          # gọi sau mỗi cảnh báo được lọc xong: (finding, verdict); dùng để hiện nhật ký quét trực tiếp
 
     # ---- Spec (hướng 3) ---------------------------------------------------
@@ -121,12 +123,15 @@ class Pipeline:
         det = self.stats.setdefault("detectors", {"ran": [], "failed": {}})
         for d in self.detectors:
             name = getattr(d, "name", "detector")
+            started, before = time.monotonic(), len(findings)
             try:
                 if spec_rules and isinstance(d, SemgrepDetector):
                     d = SemgrepDetector(d.config, [*d.extra_rules, *spec_rules], d.timeout, d.rule_timeout, d.jobs,
                                         security_only=d.security_only)
                 findings += d.run(str(root))
                 det["ran"].append(name)
+                if self.on_stage:
+                    self.on_stage(name, time.monotonic() - started, len(findings) - before)
                 if getattr(d, "dropped", 0):
                     det["non_security_dropped"] = det.get("non_security_dropped", 0) + d.dropped
             except BackendUnavailable as e:
@@ -162,8 +167,11 @@ class Pipeline:
                 self.stats["skipped"]["trace_routes"] = "route proposal currently supports Python and Java only"
             else:
                 from .trace import Surface, generate_routes
+                started = time.monotonic()
                 self._trace_surface = Surface(root)
                 routes = generate_routes(self._trace_surface, max_hops=self.cfg.max_analysis_depth)
+                if self.on_stage:
+                    self.on_stage("data-flow analysis", time.monotonic() - started, len(routes))
                 best = {}
                 for route in routes:
                     key = (route.file, route.line, route.cwe, route.api)

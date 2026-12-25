@@ -18,8 +18,9 @@ import threading
 import time
 import uuid
 from collections import Counter
+from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -27,12 +28,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
 
 from ..db import AegisStore
 from ..detect.polyglot import EXT_TO_LANG, SUPPORTED_LANGUAGES
 from ..ir.models import Label
 from ..trace.routes import DEFAULT_MAX_HOPS
 from ..workdir import configured
+from . import auth, lifecycle
 
 _CONCRETE_LANGUAGES = sorted(lang for lang in SUPPORTED_LANGUAGES if lang not in {"auto", "all"})
 _LANG_DEFAULT_EXT: dict[str, str] = {
@@ -70,9 +73,39 @@ STRATEGIES = {"S0": "No filtering (traditional SAST)",
               "S1": "Evidence-grounded model triage (recommended)"}
 
 app = FastAPI(title="Aegis-SAST", version="3.0", docs_url="/api/docs", redoc_url=None)
+
+
+class _AuthMiddleware:
+    """Chặn yêu cầu chưa đăng nhập hoặc không đủ quyền. ASGI thuần để không làm chậm các luồng SSE."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not auth.required() or scope["method"] == "OPTIONS":
+            return await self.inner(scope, receive, send)
+        request = Request(scope)
+        path, method = request.url.path, request.method
+        raw = auth.key_from(request.headers, request.cookies)
+        who = await run_in_threadpool(auth.identify, _db(), raw) if raw else None
+        if not auth.is_public(path):
+            if who is None:
+                return await JSONResponse({"detail": "Sign in with an access key to continue."}, 401)(scope, receive, send)
+            if not auth.allowed(who, method, path):
+                needed = "a token with the right scope" if who["kind"] == "token" else f"the {auth.minimum_role(method, path)} role"
+                return await JSONResponse({"detail": f"This action needs {needed}."}, 403)(scope, receive, send)
+        token = auth.set_actor(who)
+        try:
+            await self.inner(scope, receive, send)
+        finally:
+            auth.reset_actor(token)
+
+
+# CORS thêm sau nên nằm ngoài: phản hồi 401/403 vẫn có header CORS để giao diện đọc được lý do.
+app.add_middleware(_AuthMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=os.environ.get(
     "AEGIS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3100,http://127.0.0.1:3100").split(","),
-    allow_methods=["*"], allow_headers=["*"])
+    allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
 _LOCK = threading.RLock()
 _ACTIVE: set[str] = set()          # lượt quét đang chạy trong tiến trình này
 _CANCELLED: set[str] = set()       # lượt quét được yêu cầu hủy
@@ -101,6 +134,16 @@ def _db() -> AegisStore:
         store = AegisStore.for_dir(store_dir)
         _DB_CACHE[key] = store
     return store
+
+
+def _audit(action: str, target: str, detail: str, actor: str | None = None) -> None:
+    _db().record_audit(f"log_{uuid.uuid4().hex[:10]}", actor or auth.actor(), action, target, detail, _now())
+
+
+def _guard_local_path() -> None:
+    """Khi dùng chung máy chủ, đọc đường dẫn bất kỳ trên đĩa của máy chủ chỉ dành cho admin."""
+    if auth.required() and auth.actor_role() != "admin":
+        raise HTTPException(403, "Scanning a path on the server needs the admin role. Upload a ZIP or use a Git URL instead.")
 
 
 def _cleanup_stale_uploads() -> None:
@@ -252,7 +295,7 @@ def _start(target: Path, enable_ai: bool, language: str | None = None, *, name: 
     pid = ("project_" + hashlib.sha256(project_key.encode("utf-8")).hexdigest()[:24]) if project_key else _project_id(target)
     job = {"scan_id": sid, "status": "queued", "started_at": _now(), "finished_at": None, "target": str(target),
            "project_id": pid, "project_name": label, "source": source, "enable_ai": enable_ai, "language": language,
-           "git_branch": git_branch,
+           "git_branch": git_branch, "started_by": auth.actor(),
            "progress": [*(events or []), {"stage": "queued", "message": "Scan queued.", "level": "info", "timestamp": _now(), "node": "intake"}],
            "result": None, "error": None, "config": {"max_analysis_depth": max_analysis_depth}}
     with _LOCK:
@@ -352,8 +395,7 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
         (d / "aegis-report.md").write_text(res["markdown"], encoding="utf-8")
         (d / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
         kept = sum(1 for _, v in items if v.label is not Label.FP)
-        job["result"] = {"summary": summary, "insights": _compute_insights(report),
-                         "ai": res["ai"],
+        job["result"] = {"summary": summary, "ai": res["ai"],
                          "health": health,
                          "languages": sorted(res.get("languages") or {}),
                          "workflow_metadata": report["workflow_summary"],
@@ -409,6 +451,7 @@ def _requested_language(req: ScanRequest) -> str | None:
 
 
 def _target(req: ScanRequest) -> Path:
+    _guard_local_path()
     raw = req.path or req.target or req.repo_path
     if not raw:
         raise HTTPException(400, "Missing the directory path to scan")
@@ -437,89 +480,130 @@ def _saved_jobs() -> list[dict]:
     return jobs
 
 
-_SEV_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
+_INDEX_VERSION = 1
+_ROWS_CACHE: dict[str, tuple[int, list[dict]]] = {}
 
 
-def _compute_insights(report: dict) -> dict:
-    """Tóm tắt nhỏ của một báo cáo cho trang tổng quan: CWE và tệp nhiều lỗi nhất, ngôn ngữ. Bỏ cảnh báo đã loại và hotspot."""
-    cwe_count: dict[str, int] = {}
-    file_rows: dict[str, dict] = {}
-    languages: dict[str, int] = {}
-    for f in report.get("findings", []):
-        if f.get("triage_status") == "suppressed" or f.get("tier") == "hotspot":
-            continue   # dismissed findings and pattern-only hotspots are not vulnerabilities
-        labels = (f.get("metadata") or {}).get("cwe") or []
-        cwe = str(labels[0]).split(":")[0].strip() if labels else ""
-        if cwe:
-            cwe_count[cwe] = cwe_count.get(cwe, 0) + 1
-        row = file_rows.setdefault(f.get("file") or "?", {"count": 0, "severity": "INFO"})
-        row["count"] += 1
-        sev = str(f.get("severity") or "INFO").upper()
-        if _SEV_ORDER.get(sev, 5) < _SEV_ORDER.get(row["severity"], 5):
-            row["severity"] = sev
-        lang = f.get("language")
-        if lang:
-            languages[lang] = languages.get(lang, 0) + 1
-    top_files = sorted(file_rows.items(), key=lambda kv: (_SEV_ORDER.get(kv[1]["severity"], 5), -kv[1]["count"]))[:8]
-    return {
-        "top_cwe": sorted(cwe_count.items(), key=lambda kv: -kv[1])[:6],
-        "top_files": [{"path": k, "count": v["count"], "severity": v["severity"].lower()} for k, v in top_files],
-        "languages": languages,
-    }
+def _rows_of(job: dict) -> list[dict] | None:
+    """Bản rút gọn các finding của một lượt quét. Đọc report.json một lần rồi lưu index.json cạnh báo cáo.
 
-
-def _insights_of(job: dict) -> dict | None:
-    """Đọc từ kết quả đã lưu; với lượt quét cũ chưa có thì tính một lần từ report.json rồi lưu lại."""
-    result = job.get("result")
-    if not result or job.get("status") != "completed":
-        return None
-    if "insights" not in result:
-        path = _dir(job["scan_id"]) / "report.json"
-        if not path.is_file():
-            return None
-        try:
-            result["insights"] = _compute_insights(json.loads(path.read_text(encoding="utf-8")))
-            _write(job["scan_id"], job)
-        except (OSError, ValueError):
-            return None
-    return result["insights"]
-
-
-_TRIAGE_KEYS = ("confirmed", "likely", "needs-review", "untriaged", "suppressed")
-
-
-def _by_triage_of(job: dict) -> dict:
-    """Đếm theo trạng thái hiện hành. Lượt quét lưu trước khi có untriaged được đếm lại từ report.json một lần rồi lưu."""
-    result = job.get("result") or {}
-    summary = (result.get("workflow_metadata") or {}).get("triage_summary") or {}
-    if "untriaged" in summary:
-        return summary
-    if "by_triage" in result:
-        return result["by_triage"]
-    if job.get("status") != "completed":
-        return summary
+    Trả về None khi lượt quét chưa có báo cáo."""
     path = _dir(job["scan_id"]) / "report.json"
     try:
-        findings = json.loads(path.read_text(encoding="utf-8")).get("findings") or []
-    except (OSError, ValueError):
-        return summary
-    for finding in findings:
-        _normalize_status(finding)
-    counts = Counter(f.get("triage_status") for f in findings)
-    result["by_triage"] = {k: counts.get(k, 0) for k in _TRIAGE_KEYS}
-    _write(job["scan_id"], job)
-    return result["by_triage"]
+        stamp = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    cached = _ROWS_CACHE.get(str(path))
+    if cached and cached[0] == stamp:
+        return cached[1]
+    index = path.with_name("index.json")
+    rows = None
+    try:
+        saved = json.loads(index.read_text(encoding="utf-8"))
+        if saved.get("version") == _INDEX_VERSION and saved.get("stamp") == stamp:
+            rows = saved["rows"]
+    except (OSError, ValueError, KeyError, AttributeError):
+        pass
+    if rows is None:
+        try:
+            findings = json.loads(path.read_text(encoding="utf-8")).get("findings") or []
+        except (OSError, ValueError):
+            return None
+        _assign_fingerprints(job.get("project_id") or _project_id(job["target"]), findings)
+        for finding in findings:
+            _normalize_status(finding)
+        rows = lifecycle.compact(findings)
+        try:
+            index.write_text(json.dumps({"version": _INDEX_VERSION, "stamp": stamp, "rows": rows}, ensure_ascii=False),
+                             encoding="utf-8")
+        except OSError:
+            pass
+    _ROWS_CACHE[str(path)] = (stamp, rows)
+    return rows
 
 
-def _scan_history_item(job: dict) -> dict:
+def _scan_facts(job: dict) -> dict:
+    """Điều kiện chạy của lượt quét, để biết hai lượt có so sánh được không."""
+    result = job.get("result") or {}
+    return {"engine": job.get("engine"), "ai": bool((result.get("ai") or {}).get("enabled", job.get("enable_ai"))),
+            "language": job.get("language"), "depth": (job.get("config") or {}).get("max_analysis_depth"),
+            "health": (result.get("health") or {}).get("status", "complete")}
+
+
+def _missed_a_detector(job: dict) -> bool:
+    return bool((((job.get("result") or {}).get("health") or {}).get("detectors") or {}).get("failed"))
+
+
+def _baseline_of(job: dict, jobs: list[dict]) -> dict | None:
+    """Lượt hoàn tất gần nhất trước đó của cùng dự án, cùng nhánh và cùng phạm vi ngôn ngữ.
+
+    Bỏ qua lượt có bộ dò bị lỗi: lỗi mà bộ dò đó không kịp báo sẽ hiện thành "mới" ở lượt sau và làm hỏng quality gate."""
+    pid = job.get("project_id") or _project_id(job["target"])
+    order = (job.get("started_at") or "", job["scan_id"])
+    older = [j for j in jobs if j.get("status") == "completed" and j["scan_id"] != job["scan_id"]
+             and (j.get("project_id") or _project_id(j["target"])) == pid
+             and (j.get("git_branch"), j.get("language")) == (job.get("git_branch"), job.get("language"))
+             and (j.get("started_at") or "", j["scan_id"]) < order and not _missed_a_detector(j)]
+    for candidate in sorted(older, key=lambda j: (j.get("started_at") or "", j["scan_id"]), reverse=True):
+        if _rows_of(candidate) is not None:
+            return candidate
+    return None
+
+
+def _dispositions() -> dict[str, dict]:
+    try:
+        return _db().all_dispositions()
+    except SQLAlchemyError:
+        return {}
+
+
+def _policy_of(project_id: str, policies: dict[str, dict] | None = None) -> dict:
+    if policies is None:
+        try:
+            policies = _db().gate_policies()
+        except SQLAlchemyError:
+            policies = {}
+    return {**lifecycle.DEFAULT_POLICY, **policies.get(project_id, {})}
+
+
+def _assessment(job: dict, jobs: list[dict], dispositions: dict[str, dict], policies: dict[str, dict] | None = None) -> dict | None:
+    """Số liệu, so sánh và gate của một lượt quét: nguồn duy nhất cho tổng quan, danh sách finding, gate và SARIF."""
+    if job.get("status") != "completed":
+        return None
+    rows = _rows_of(job)
+    if rows is None:
+        return None
+    today = _now()
+    base = _baseline_of(job, jobs)
+    diff = lifecycle.compare(rows, _rows_of(base) if base else None, dispositions, today)
+    facts = _scan_facts(job)
+    diff.update(baseline_scan_id=base["scan_id"] if base else None, baseline_at=base.get("started_at") if base else None,
+                comparable=bool(base) and lifecycle.comparable(facts, _scan_facts(base)))
+    gate = lifecycle.evaluate_gate(_policy_of(job.get("project_id") or _project_id(job["target"]), policies), rows,
+                                   diff["state"], base is not None, dispositions, today, facts["health"] == "partial")
+    return {"posture": lifecycle.posture(rows, dispositions, today), "comparison": diff, "gate": gate}
+
+
+def _scan_history_item(job: dict, assessment: dict | None = None) -> dict:
     result = job.get("result") or {}
     summary = result.get("summary") or {}
     counts = result.get("counts") or {}
     last_event = (job.get("progress") or [{}])[-1]
     status = job.get("status", "failed")
+    posture = (assessment or {}).get("posture") or {}
+    comparison = {k: v for k, v in ((assessment or {}).get("comparison") or {}).items() if k != "state"}
+    gate = {k: v for k, v in ((assessment or {}).get("gate") or {}).items() if k != "blocking_ids"}
     return {
-        "by_triage": _by_triage_of(job),
-        "insights": _insights_of(job),
+        "by_triage": posture.get("by_triage") or (result.get("workflow_metadata") or {}).get("triage_summary") or {},
+        "insights": posture.get("insights"),
+        "hotspots": posture.get("hotspots"),
+        "actionable": posture.get("actionable"),
+        "undecided": posture.get("undecided"),
+        "resolved": posture.get("resolved"),
+        "reviewed": posture.get("reviewed"),
+        "comparison": comparison or None,
+        "gate": gate or None,
+        "started_by": job.get("started_by"),
         "scan_id": job["scan_id"],
         "project_id": job.get("project_id") or _project_id(job["target"]),
         "started_at": job.get("started_at"),
@@ -534,8 +618,8 @@ def _scan_history_item(job: dict) -> dict:
         "max_analysis_depth": (job.get("config") or {}).get("max_analysis_depth"),
         "ai_requested": job.get("enable_ai"),
         "files_scanned": summary.get("files_scanned"),
-        "total_findings": summary.get("total_vulnerabilities", counts.get("kept")),
-        "by_severity": summary.get("by_severity", {}),
+        "total_findings": posture.get("open", summary.get("total_vulnerabilities", counts.get("kept"))),
+        "by_severity": posture.get("by_severity", summary.get("by_severity", {})),
         "error": job.get("error"),
         "engine": job.get("engine"),
     }
@@ -543,7 +627,12 @@ def _scan_history_item(job: dict) -> dict:
 
 def _project_history() -> list[dict]:
     projects: dict[str, dict] = {}
-    for job in _saved_jobs():
+    jobs, dispositions = _saved_jobs(), _dispositions()
+    try:
+        policies = _db().gate_policies()
+    except SQLAlchemyError:
+        policies = {}
+    for job in jobs:
         project_id = job.get("project_id") or _project_id(job["target"])
         target = Path(job["target"])
         project = projects.setdefault(project_id, {
@@ -553,6 +642,7 @@ def _project_history() -> list[dict]:
             "created_at": job.get("started_at"),
             "last_scanned_at": job.get("started_at"),
             "languages": [],
+            "gate_policy": _policy_of(project_id, policies),
             "scans": [],
         })
         started_at = job.get("started_at")
@@ -560,7 +650,7 @@ def _project_history() -> list[dict]:
             project["created_at"] = started_at
         if started_at and (not project["last_scanned_at"] or started_at > project["last_scanned_at"]):
             project["last_scanned_at"] = started_at
-        scan = _scan_history_item(job)
+        scan = _scan_history_item(job, _assessment(job, jobs, dispositions, policies))
         project["scans"].append(scan)
         result = job.get("result") or {}
         languages = result.get("languages") or (scan["insights"] or {}).get("languages", {})
@@ -836,7 +926,10 @@ def chat(req: ChatRequest):
         job = _read(req.scan_id)
         report_path = _dir(req.scan_id) / "report.json"
         if job.get("status") == "completed" and report_path.is_file():
-            report = json.loads(report_path.read_text(encoding="utf-8"))
+            report = _reviewed_report(job)[0]
+            for finding in report["findings"]:      # Copilot nói về đúng danh sách người dùng đang thấy
+                if finding["resolution"] != "open":
+                    finding["triage_status"] = "suppressed"
     history = [{"role": "assistant" if t.role == "assistant" else "user", "content": t.content[:copilot.MAX_MESSAGE]}
                for t in req.history[-8:]]
     try:
@@ -877,6 +970,7 @@ def delete_scan(sid: str):
     with _LOCK:
         shutil.rmtree(scan_dir, ignore_errors=True)
     _db().delete_scan(sid)
+    _audit("scan.delete", sid, f"Deleted a saved scan of {job.get('project_name') or job.get('target')}")
     return {"ok": True, "deleted_scan_id": sid}
 
 
@@ -895,6 +989,7 @@ def delete_project(project_id: str):
                 shutil.rmtree(scan_dir, ignore_errors=True)
                 deleted += 1
     _db().delete_project(project_id)
+    _audit("project.delete", project["name"], f"Deleted the project and {deleted} saved scan(s)")
     return {"ok": True, "project_id": project_id, "deleted_scans": deleted}
 
 
@@ -956,33 +1051,68 @@ def scan_results(sid: str):
     job = _read(sid)
     if job["status"] != "completed":
         raise HTTPException(409, "Scan has not finished")
-    report = json.loads((_dir(sid) / "report.json").read_text(encoding="utf-8"))
+    report, comparison, gate, posture = _reviewed_report(job)
     pid = job.get("project_id") or _project_id(job["target"])
-    findings = report["findings"]
-    _assign_fingerprints(pid, findings)
-    for finding in findings:
-        _normalize_status(finding)
-    keys = {k[:200] for f in findings for k in (f["fingerprint"], f.get("fingerprint_v1")) if k}
-    try:
-        dispositions = _db().get_dispositions(keys) if findings else {}
-    except SQLAlchemyError:
-        dispositions = {}
-        report["summary"].setdefault("errors", []).append("Reviewer feedback is temporarily unavailable.")
-    for finding in findings:
-        # A label saved under the line-based v1 fingerprint still applies until it is saved again under v2.
-        feedback = dispositions.get(finding["fingerprint"][:200]) or dispositions.get((finding.get("fingerprint_v1") or "")[:200])
-        if feedback:
-            finding["reviewer_feedback"] = feedback
-    by_status = Counter(f.get("triage_status") for f in findings)
-    report["summary"]["by_triage"] = {k: by_status.get(k, 0) for k in _TRIAGE_KEYS}
     return {"scan_id": sid, "project_id": pid,
             "project_name": job.get("project_name") or Path(job["target"]).name,
             "started_at": job.get("started_at"), "finished_at": job.get("finished_at"),
-            "summary": report["summary"], "findings": findings, "evidence_bundles": [],
+            "summary": report["summary"], "findings": report["findings"], "evidence_bundles": [],
+            "posture": posture, "comparison": comparison, "gate": gate,
             "triage_records": [], "repo_profile": {"target": job["target"], "timestamp": job["finished_at"]},
             "workflow_metadata": report["workflow_summary"],
             "ai": (job.get("result") or {}).get("ai",
                    {"requested": job["enable_ai"], "enabled": job["enable_ai"], "error": None})}
+
+
+def _reviewed_report(job: dict) -> tuple[dict, dict, dict, dict]:
+    """Báo cáo đã áp quyết định của reviewer: mỗi finding có resolution, lifecycle và ngày thấy lần đầu."""
+    try:
+        report = json.loads((_dir(job["scan_id"]) / "report.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise HTTPException(404, "The report of this scan is missing or unreadable.") from e
+    pid = job.get("project_id") or _project_id(job["target"])
+    findings, summary = report["findings"], report.setdefault("summary", {})
+    report.setdefault("workflow_summary", {})
+    _assign_fingerprints(pid, findings)
+    for finding in findings:
+        _normalize_status(finding)
+    try:
+        dispositions = _db().all_dispositions()
+    except SQLAlchemyError:
+        dispositions = {}
+        summary.setdefault("errors", []).append("Reviewer feedback is temporarily unavailable.")
+    jobs, today = _saved_jobs(), _now()
+    result = _assessment(job, jobs, dispositions)
+    if result is None:
+        raise HTTPException(404, "report not available yet")
+    comparison, posture, gate = result["comparison"], result["posture"], result["gate"]
+    state = comparison.pop("state")
+    first_seen: dict[str, str] = {}
+    for other in sorted((j for j in jobs if j.get("status") == "completed" and (j.get("project_id") or _project_id(j["target"])) == pid
+                         and (j.get("started_at") or "") <= (job.get("started_at") or "")), key=lambda j: j.get("started_at") or ""):
+        for row in _rows_of(other) or []:
+            first_seen.setdefault(row["fp"], other.get("started_at"))
+    present = set()
+    for finding in findings:
+        key = {"fp": finding["fingerprint"], "fp1": finding.get("fingerprint_v1")}
+        present.add(key["fp"])
+        feedback = lifecycle.feedback_for(key, dispositions)
+        if feedback:
+            finding["reviewer_feedback"] = {**feedback, "expired": lifecycle.expired(feedback, today)}
+        finding["resolution"] = lifecycle.resolution(finding.get("triage_status"), feedback, today)
+        finding["lifecycle"] = state.get(key["fp"])
+        finding["first_seen"] = first_seen.get(key["fp"])
+        if (feedback or {}).get("disposition") == "confirmed":
+            # Người xác nhận là lỗi: trả về mức gốc và chuyển khỏi nhóm hotspot, đúng như cách đếm ở posture.
+            original = str((finding.get("metadata") or {}).get("original_severity") or "")
+            finding["severity"], finding["tier"] = original or finding.get("severity"), "vulnerability"
+    base = next((j for j in jobs if j["scan_id"] == comparison["baseline_scan_id"]), None)
+    comparison["gone_findings"] = [
+        {k: r[k] for k in ("fp", "sev", "cwe", "file", "line", "rule")} for r in (_rows_of(base) or [] if base else [])
+        if r["fp"] not in present and lifecycle.resolution(r["status"], lifecycle.feedback_for(r, dispositions), today) == "open"][:200]
+    summary["by_triage"] = posture["by_triage"]
+    summary["total_vulnerabilities"], summary["by_severity"] = posture["open"], posture["by_severity"]
+    return report, comparison, gate, posture
 
 
 class EvaluationCreate(BaseModel):
@@ -1080,7 +1210,44 @@ def _file(sid: str, name: str, media: str):
 
 @app.get("/api/v1/scan/{sid}/export/sarif")
 def export_sarif(sid: str):
-    return _file(sid, "aegis.sarif", "application/sarif+json")
+    """SARIF dựng lúc tải, để quyết định của reviewer có mặt trong tệp gửi cho GitHub hay IDE."""
+    from .sarif_export import build_sarif
+
+    job = _read(sid)
+    if job["status"] != "completed":
+        raise HTTPException(409, "Scan has not completed")
+    report, comparison, gate, _ = _reviewed_report(job)
+    return JSONResponse(build_sarif(report, comparison, gate, job.get("engine")), media_type="application/sarif+json",
+                        headers={"Content-Disposition": 'attachment; filename="aegis.sarif"'})
+
+
+@app.get("/api/v1/scan/{sid}/gate")
+def scan_gate(sid: str):
+    """Kết quả quality gate cho pipeline CI: failed thì chặn, review và incomplete là chưa đủ căn cứ để coi là đạt."""
+    job = _read(sid)
+    if job["status"] != "completed":
+        raise HTTPException(409, "Scan has not finished")
+    result = _assessment(job, _saved_jobs(), _dispositions())
+    if result is None:
+        raise HTTPException(404, "report not available yet")
+    return {"scan_id": sid, **result["gate"],
+            "comparison": {k: v for k, v in result["comparison"].items() if k != "state"}}
+
+
+class GatePolicyRequest(BaseModel):
+    enabled: bool = True
+    min_severity: Literal["critical", "high", "medium", "low"] = "high"
+    scope: Literal["new", "all"] = "new"
+    max_findings: int = Field(0, ge=0, le=10000)
+    block_undecided: bool = False
+
+
+@app.put("/api/v1/projects/{project_id}/gate")
+def save_gate_policy(project_id: str, req: GatePolicyRequest):
+    project = get_project(project_id)
+    _db().save_gate_policy(project_id, req.model_dump(), auth.actor(), _now())
+    _audit("gate.update", project["name"], ", ".join(f"{k}={v}" for k, v in req.model_dump().items()))
+    return get_project(project_id)
 
 
 @app.get("/api/v1/scan/{sid}/export/markdown")
@@ -1241,13 +1408,10 @@ def apply_patch(patch_id: str, req: ApplyPatchRequest):
     patch["status"] = "pr_opened" if git_res.get("pr_url") else "committed"
     patch["updated_at"] = _now()
     saved = _db().save_patch(patch)
-    _db().record_audit(
-        f"log_{uuid.uuid4().hex[:10]}",
-        "admin",
+    _audit(
         "patch.apply",
         f"{patch.get('file_path', '')} ({saved.get('git_branch') or 'branch'})",
         f"Applied patch {patch_id}: status={saved.get('status')}",
-        _now(),
     )
     return JSONResponse({**saved, "git": git_res})
 
@@ -1322,13 +1486,11 @@ def _run_fix_job(job_id: str, sid: str, target_root: Path, candidates: list[dict
         state["error"] = str(exc)[:400]
     finally:
         state["finished_at"] = _now()
-        _db().record_audit(
-            f"log_{uuid.uuid4().hex[:10]}",
-            "admin",
+        _audit(
             "patch.batch_generate",
             sid,
             f"AI Auto-Fix finished: {len(state['generated'])} patch(es) generated, {len(state['skipped'])} skipped out of {state['total']}",
-            _now(),
+            actor=state.get("started_by"),
         )
 
 
@@ -1342,7 +1504,7 @@ def generate_batch_fixes(sid: str, req: BatchFixRequest | None = None):
     report_path = _dir(sid) / "report.json"
     if not report_path.is_file():
         raise HTTPException(404, "Report not found for this scan.")
-    report = json.loads(report_path.read_text(encoding="utf-8"))
+    report = _reviewed_report(job)[0]
     target_root = Path(job["target"]).resolve()
     if not target_root.is_dir():
         raise HTTPException(400, "Original scan source directory is no longer available on disk.")
@@ -1363,9 +1525,10 @@ def generate_batch_fixes(sid: str, req: BatchFixRequest | None = None):
     candidates: list[dict] = []
     seen_locs: set[tuple[str, int]] = set()
     for f in report.get("findings", []):
-        if f.get("triage_status") == "suppressed":
+        # Không sửa finding đã bị loại (bởi máy hay bởi người) và hotspot chưa ai xác nhận là lỗi.
+        if f["resolution"] != "open" or f.get("tier") == "hotspot":
             continue
-        if opts.only_confirmed and f.get("triage_status") not in ("confirmed", "likely"):
+        if opts.only_confirmed and lifecycle.verdict_of(f.get("triage_status"), f.get("reviewer_feedback")) != "actionable":
             continue
         if str(f.get("severity") or "MEDIUM").upper() not in allowed_sevs:
             continue
@@ -1397,6 +1560,7 @@ def generate_batch_fixes(sid: str, req: BatchFixRequest | None = None):
         "generated": [],
         "skipped": [],
         "started_at": _now(),
+        "started_by": auth.actor(),
         "finished_at": _now() if not candidates else None,
         "error": None,
     }
@@ -1481,13 +1645,10 @@ def patch_ci_integration(integration_id: str, req: CiIntegrationPatchRequest):
     )
     if updated is None:
         raise HTTPException(404, "CI integration not found.")
-    _db().record_audit(
-        f"log_{uuid.uuid4().hex[:10]}",
-        "admin",
+    _audit(
         "ci.update",
         updated["repo_full_name"],
         f"auto_fix={updated['auto_fix_enabled']}, auto_pr={updated['auto_open_pr']}, min_sev={updated['auto_fix_min_severity']}",
-        _now(),
     )
     return JSONResponse(updated)
 
@@ -1504,14 +1665,7 @@ def test_ci_integration(integration_id: str):
         "github_token_ready": bool(os.environ.get("GITHUB_TOKEN") or os.environ.get("AEGIS_GITHUB_TOKEN")),
         "ai_remediation_ready": _ai_status()["configured"],
     }
-    _db().record_audit(
-        f"log_{uuid.uuid4().hex[:10]}",
-        "admin",
-        "ci.test_webhook",
-        item["repo_full_name"],
-        "Executed CI/CD webhook & policy readiness check",
-        _now(),
-    )
+    _audit("ci.test_webhook", item["repo_full_name"], "Executed CI/CD webhook & policy readiness check")
     return JSONResponse(
         {
             "ok": True,
@@ -1538,7 +1692,7 @@ def trigger_ci_integration_scan(integration_id: str):
 def delete_ci_integration(integration_id: str):
     if not _db().delete_ci_integration(integration_id):
         raise HTTPException(404, "CI integration not found.")
-    _db().record_audit(f"log_{uuid.uuid4().hex[:10]}", "admin", "ci.disconnect", integration_id, "Disconnected CI repository", _now())
+    _audit("ci.disconnect", integration_id, "Disconnected CI repository")
     return {"ok": True, "deleted_id": integration_id}
 
 
@@ -1587,7 +1741,7 @@ def create_admin_user(req: CreateUserRequest):
         )
     except ValueError as e:
         raise HTTPException(409, str(e)) from e
-    _db().record_audit(f"log_{uuid.uuid4().hex[:10]}", "admin", "user.create", email, f"Added member with role {req.role}", now)
+    _audit("user.create", email, f"Added member with role {req.role}")
     return JSONResponse(user)
 
 
@@ -1597,17 +1751,11 @@ def update_admin_user(user_id: str, req: UpdateUserRequest):
         raise HTTPException(400, "Invalid role.")
     if req.status is not None and req.status not in {"active", "suspended"}:
         raise HTTPException(400, "Invalid status.")
+    _keep_one_admin(user_id, losing=(req.role not in (None, "admin")) or req.status == "suspended")
     updated = _db().update_user(user_id, role=req.role, status=req.status)
     if updated is None:
         raise HTTPException(404, "User not found.")
-    _db().record_audit(
-        f"log_{uuid.uuid4().hex[:10]}",
-        "admin",
-        "user.update",
-        updated["email"],
-        f"Updated role={updated['role']}, status={updated['status']}",
-        _now(),
-    )
+    _audit("user.update", updated["email"], f"Updated role={updated['role']}, status={updated['status']}")
     return JSONResponse(updated)
 
 
@@ -1615,10 +1763,69 @@ def update_admin_user(user_id: str, req: UpdateUserRequest):
 def delete_admin_user(user_id: str):
     if user_id == "usr_admin_default":
         raise HTTPException(400, "Cannot delete the default primary administrator.")
+    _keep_one_admin(user_id, losing=True)
     if not _db().delete_user(user_id):
         raise HTTPException(404, "User not found.")
-    _db().record_audit(f"log_{uuid.uuid4().hex[:10]}", "admin", "user.delete", user_id, "Removed workspace member", _now())
+    _audit("user.delete", user_id, "Removed workspace member")
     return {"ok": True, "deleted_id": user_id}
+
+
+def _keep_one_admin(user_id: str, losing: bool) -> None:
+    user = _db().get_user(user_id)
+    if losing and user and user["role"] == "admin" and user["status"] == "active" and _db().active_admins() <= 1:
+        raise HTTPException(400, "The workspace needs at least one active administrator.")
+
+
+def _issue_user_key(user: dict, by: str) -> str:
+    """Cấp access key mới cho một người và thu hồi key cũ. Bản rõ chỉ trả về đúng một lần."""
+    scope = f"user:{user['id']}"
+    for token in _db().list_api_tokens():
+        if token["scopes"] == scope and not token["revoked"]:
+            _db().revoke_api_token(token["id"])
+    raw = auth.new_key()
+    _db().create_api_token({"id": f"tok_{uuid.uuid4().hex[:10]}", "name": f"Sign-in key: {user['email']}", "prefix": raw[:14] + "...",
+                            "token_hash": auth.hash_key(raw), "scopes": scope, "created_by": by, "created_at": _now(),
+                            "revoked": False})
+    return raw
+
+
+@app.post("/api/v1/admin/users/{user_id}/access-key")
+def create_access_key(user_id: str):
+    user = _db().get_user(user_id)
+    if user is None:
+        raise HTTPException(404, "User not found.")
+    raw = _issue_user_key(user, auth.actor())
+    _audit("user.access_key", user["email"], "Issued a new sign-in key; earlier keys stop working")
+    return {"user_id": user_id, "secret": raw}
+
+
+class LoginRequest(BaseModel):
+    key: str = Field(max_length=200)
+
+
+@app.post("/api/v1/auth/login")
+def login(req: LoginRequest, request: Request):
+    who = auth.identify(_db(), req.key.strip())
+    if who is None or who["kind"] != "user":
+        raise HTTPException(401, "This access key is not valid. Ask an administrator for a new one.")
+    _db().touch_user(who["id"], _now())
+    _audit("auth.login", who["email"], "Signed in to the dashboard", who["email"])
+    response = JSONResponse({"auth_required": auth.required(), "user": who})
+    response.set_cookie(auth.COOKIE, req.key.strip(), httponly=True, samesite="strict", max_age=12 * 3600,
+                        secure=request.url.scheme == "https")
+    return response
+
+
+@app.post("/api/v1/auth/logout")
+def logout():
+    response = JSONResponse({"ok": True})
+    response.delete_cookie(auth.COOKIE)
+    return response
+
+
+@app.get("/api/v1/auth/me")
+def whoami(request: Request):
+    return {"auth_required": auth.required(), "user": auth.identify(_db(), auth.key_from(request.headers, request.cookies))}
 
 
 @app.get("/api/v1/admin/tokens")
@@ -1631,8 +1838,11 @@ def create_admin_token(req: CreateTokenRequest):
     name = req.name.strip()
     if not name:
         raise HTTPException(400, "Token name is required.")
-    raw_secret = f"aegis_{uuid.uuid4().hex}{uuid.uuid4().hex[:16]}"
-    token_hash = hashlib.sha256(raw_secret.encode("utf-8")).hexdigest()
+    scopes = {x.strip() for x in req.scopes.split(",") if x.strip()} or {"scan:write"}
+    if not scopes <= {"scan:write", "scan:read", "ci:webhook"}:
+        raise HTTPException(400, "Scopes must be scan:write, scan:read or ci:webhook.")
+    raw_secret = auth.new_key()
+    token_hash = auth.hash_key(raw_secret)
     now = _now()
     saved = _db().create_api_token(
         {
@@ -1640,13 +1850,13 @@ def create_admin_token(req: CreateTokenRequest):
             "name": name,
             "prefix": raw_secret[:14] + "...",
             "token_hash": token_hash,
-            "scopes": req.scopes.strip() or "scan:write,ci:webhook",
-            "created_by": "admin",
+            "scopes": ",".join(sorted(scopes)),
+            "created_by": auth.actor(),
             "created_at": now,
             "revoked": False,
         }
     )
-    _db().record_audit(f"log_{uuid.uuid4().hex[:10]}", "admin", "token.create", name, f"Issued API token ({saved['prefix']})", now)
+    _audit("token.create", name, f"Issued API token ({saved['prefix']})")
     return JSONResponse({**saved, "secret": raw_secret})
 
 
@@ -1654,7 +1864,7 @@ def create_admin_token(req: CreateTokenRequest):
 def revoke_admin_token(token_id: str):
     if not _db().revoke_api_token(token_id):
         raise HTTPException(404, "API token not found.")
-    _db().record_audit(f"log_{uuid.uuid4().hex[:10]}", "admin", "token.revoke", token_id, "Revoked API token", _now())
+    _audit("token.revoke", token_id, "Revoked API token")
     return {"ok": True, "revoked_id": token_id}
 
 
@@ -1689,6 +1899,7 @@ class AutonomousRunRequest(BaseModel):
 
 def _resolve_autonomous_target(req: AutonomousRunRequest) -> Path:
     if req.path and req.path.strip():
+        _guard_local_path()
         p = Path(req.path.strip()).expanduser()
         p = (p if p.is_absolute() else ROOT / p).resolve()
         if p.is_dir():
@@ -1863,6 +2074,7 @@ def _run_autonomous_worker(
             state["steps"].append(step.to_dict())
             state["graph"] = graph.to_dict()
 
+    outcome = "failed"
     try:
         orch = _AUTO_ORCH.get(run_id) if resume_directive else None
         if orch is None:
@@ -1891,24 +2103,27 @@ def _run_autonomous_worker(
         with _LOCK:
             state["graph"] = out["graph"]
             state["report"] = out["report"]
-            state["status"] = "stopped" if run_id in _AUTO_STOP else "completed"
-        if state["status"] == "completed":
+        outcome = "stopped" if run_id in _AUTO_STOP else "completed"
+        if outcome == "completed":
             try:
                 _persist_autonomous_run_as_scan(state, target)
             except Exception:  # noqa: BLE001 - persistence failure must not fail the UI run
                 pass
     except Exception as e:  # noqa: BLE001
+        outcome = "failed"
         with _LOCK:
-            state["status"] = "failed"
             state["error"] = str(e)[:500]
     finally:
-        with _LOCK:
-            state["finished_at"] = _now()
-        _save_autonomous_session(run_id)
+        # Ghi hết ra đĩa rồi mới báo xong: ai thấy "completed" cũng phải mở được báo cáo.
+        finished_at = _now()
+        _save_autonomous_session(run_id, status=outcome, finished_at=finished_at)
         _AUTO_STOP.discard(run_id)
+        with _LOCK:
+            state["finished_at"] = finished_at
+            state["status"] = outcome
 
 
-def _save_autonomous_session(run_id: str) -> None:
+def _save_autonomous_session(run_id: str, **final) -> None:
     """Ghi trạng thái hiển thị (autonomous_run.json) và toàn bộ phiên (autonomous_session.json) để lần sau chạy tiếp được."""
     state = _AUTO_RUNS.get(run_id)
     if state is None:
@@ -1917,7 +2132,7 @@ def _save_autonomous_session(run_id: str) -> None:
         d = _dir(run_id)
         d.mkdir(parents=True, exist_ok=True)
         with _LOCK:
-            snapshot = dict(state)
+            snapshot = {**state, **final}
         (d / "autonomous_run.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=1), encoding="utf-8")
         orch = _AUTO_ORCH.get(run_id)
         if orch is not None:
@@ -2191,27 +2406,40 @@ def stream_autonomous_run(run_id: str):
 
 @app.post("/api/v1/ci/webhook/github")
 async def github_webhook(request: Request):
-    """Receive GitHub push/pull_request webhooks (verifies X-Hub-Signature-256 when AEGIS_WEBHOOK_SECRET is set)."""
+    """Nhận webhook push và pull_request của GitHub. Từ chối mọi yêu cầu khi máy chủ chưa đặt AEGIS_WEBHOOK_SECRET."""
     from ..ci import verify_github_signature
 
     raw_body = await request.body()
     secret = os.environ.get("AEGIS_WEBHOOK_SECRET")
-    sig = request.headers.get("X-Hub-Signature-256")
-    if not verify_github_signature(raw_body, sig, secret):
+    if not secret:
+        raise HTTPException(403, "Webhooks are disabled until AEGIS_WEBHOOK_SECRET is set on the server.")
+    if not verify_github_signature(raw_body, request.headers.get("X-Hub-Signature-256"), secret):
         raise HTTPException(401, "Invalid webhook signature.")
     try:
         payload = json.loads(raw_body.decode("utf-8"))
     except Exception as e:  # noqa: BLE001
         raise HTTPException(400, "Invalid JSON payload.") from e
 
+    def ignored(reason: str) -> dict:
+        return {"ok": True, "ignored": True, "reason": reason}
+
     repo = payload.get("repository") or {}
     clone_url = repo.get("clone_url") or ""
     if not clone_url:
-        return {"ok": True, "ignored": True, "reason": "No repository.clone_url in webhook payload."}
-    ref = str(payload.get("ref") or "")
-    branch = ref.removeprefix("refs/heads/") if ref.startswith("refs/heads/") else (
-        (payload.get("pull_request") or {}).get("head", {}).get("ref")
-    )
+        return ignored("No repository.clone_url in webhook payload.")
+    pull = payload.get("pull_request")
+    if pull:
+        if payload.get("action") not in ("opened", "synchronize", "reopened"):
+            return ignored("The pull request has no new code to scan.")
+        head = pull.get("head") or {}
+        if (head.get("repo") or {}).get("full_name") != repo.get("full_name"):
+            return ignored("Pull requests from forks are not scanned automatically.")
+        branch = head.get("ref")
+    else:
+        ref = str(payload.get("ref") or "")
+        if not ref.startswith("refs/heads/") or payload.get("deleted"):
+            return ignored("Only pushes to a branch are scanned.")
+        branch = ref.removeprefix("refs/heads/")
     enable_ai = _ai_status()["configured"]
     req_obj = GitScanRequest(
         repo_url=clone_url,
@@ -2219,27 +2447,65 @@ async def github_webhook(request: Request):
         strategy="S1" if enable_ai else "S0",
         enable_ai_verification=enable_ai,
     )
-    return start_git_scan(req_obj)
+    return await run_in_threadpool(start_git_scan, req_obj)
 
 
 class Disposition(BaseModel):
     disposition: str
-    note: str | None = None
-    reviewer: str | None = "reviewer"
+    reason: str | None = Field(None, max_length=64)
+    note: str | None = Field(None, max_length=4000)
+    expires_at: str | None = None     # YYYY-MM-DD, bắt buộc khi chấp nhận rủi ro
+    reviewer: str | None = Field(None, max_length=128)
+
+
+class BulkDisposition(Disposition):
+    fingerprints: list[str] = Field(min_length=1, max_length=500)
+
+
+def _record_disposition(fingerprints: list[str], req: Disposition) -> dict:
+    """Kiểm tra và ghi quyết định. Loại một finding phải có lý do; chấp nhận rủi ro phải có ghi chú và thời hạn."""
+    kind = "accepted_risk" if req.disposition == "suppressed" else req.disposition
+    if kind not in lifecycle.DISPOSITIONS:
+        raise HTTPException(400, "Invalid feedback")
+    note, reason, expires = (req.note or "").strip() or None, req.reason or None, None
+    if kind == "false_positive":
+        if reason is not None and reason not in lifecycle.FP_REASONS:
+            raise HTTPException(400, f"Reason must be one of: {', '.join(sorted(lifecycle.FP_REASONS))}.")
+        if not note and reason in (None, "other"):
+            raise HTTPException(400, "Marking a finding as a false positive needs a reason or a note.")
+    elif kind == "accepted_risk":
+        if not note:
+            raise HTTPException(400, "Accepting a risk needs a note that explains why.")
+        try:
+            until = datetime.strptime((req.expires_at or "")[:10], "%Y-%m-%d").date()
+        except ValueError as e:
+            raise HTTPException(400, "Accepting a risk needs an expiry date (YYYY-MM-DD).") from e
+        if until <= date.today() or until > date.today() + timedelta(days=366):
+            raise HTTPException(400, "The expiry date must be within the next 12 months.")
+        reason, expires = None, until.isoformat()
+    else:
+        reason = None
+    keys = [f[:200] for f in fingerprints]
+    who = auth.actor() if auth.required() else (req.reviewer or "").strip() or auth.actor()
+    _db().save_dispositions(keys, kind, note, who, _now(), reason, expires)
+    _audit(f"finding.{kind}", keys[0][:16] if len(keys) == 1 else f"{len(keys)} findings",
+           " · ".join(x for x in (reason, note and note[:300], expires and f"until {expires}") if x) or "Decision recorded", who)
+    return {"ok": True, "updated": len(set(keys)), "disposition": kind}
+
+
+@app.post("/api/v1/findings/bulk-disposition")
+def save_bulk_disposition(req: BulkDisposition):
+    return _record_disposition(req.fingerprints, req)
 
 
 @app.post("/api/v1/findings/{fingerprint}/disposition")
 def save_disposition(fingerprint: str, req: Disposition):
-    if req.disposition not in {"confirmed", "false_positive", "needs_review", "suppressed"}:
-        raise HTTPException(400, "Invalid feedback")
-    at = _now()
-    p = _store() / "reviewer_feedback.json"
-    with _LOCK:
-        data = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
-        data[fingerprint[:200]] = {**req.model_dump(), "at": at}
-        p.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        _db().save_disposition(fingerprint[:200], req.disposition, req.note, req.reviewer or "reviewer", at)
-    return {"ok": True}
+    return _record_disposition([fingerprint], req)
+
+
+@app.get("/api/v1/findings/{fingerprint}/history")
+def finding_history(fingerprint: str):
+    return {"events": _db().review_history([fingerprint[:200]])}
 
 
 # ---- trang gọn ---------------------------------------------------------------------------------
@@ -2365,6 +2631,8 @@ def download(sid: str, fmt: str):
              "md": ("aegis-report.md", "text/markdown")}
     if fmt not in names:
         raise HTTPException(404, "unsupported format")
+    if fmt == "sarif":
+        return export_sarif(sid)
     return _file(sid, *names[fmt])
 
 
@@ -2373,10 +2641,23 @@ def evaluation():
     return JSONResponse(json.loads((DATA / "evaluation.json").read_text(encoding="utf-8")))
 
 
-def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
+def _bootstrap_admin(reset: bool) -> None:
+    """Lần đầu bật xác thực thì chưa ai có key: cấp một key cho admin mặc định và in ra màn hình một lần."""
+    admins = {u["id"]: u for u in _db().list_users(_now()) if u["role"] == "admin" and u["status"] == "active"}
+    has_key = any(not t["revoked"] and t["scopes"].removeprefix("user:") in admins for t in _db().list_api_tokens())
+    if admins and (reset or not has_key):
+        user = admins.get("usr_admin_default") or next(iter(admins.values()))
+        print(f"Aegis-SAST: administrator access key for {user['email']} (shown once): {_issue_user_key(user, 'system')}", flush=True)
+
+
+def serve(host: str = "127.0.0.1", port: int = 8000, new_admin_key: bool = False) -> None:
     import uvicorn
 
     # The dashboard is English, so model-written reasoning shown in it should be too (benchmarks leave this unset).
     os.environ.setdefault("AEGIS_OUTPUT_LANGUAGE", "English")
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        os.environ.setdefault("AEGIS_AUTH", "required")     # máy khác truy cập được thì phải đăng nhập
+    if auth.required():
+        _bootstrap_admin(new_admin_key)
     print(f"Aegis-SAST: open http://{host}:{port} (dashboard API on the same port)")
     uvicorn.run(app, host=host, port=port, log_level="warning")

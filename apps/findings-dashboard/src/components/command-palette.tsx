@@ -54,7 +54,6 @@ const TABS: Array<{ id: string; label: string; icon: Icon }> = [
   { id: "ai", label: "AI Triage", icon: Bot },
   { id: "settings", label: "Settings", icon: Settings },
   { id: "scans", label: "Review Queue", icon: ShieldCheck },
-  { id: "vulnerabilities", label: "Vulnerabilities", icon: AlertTriangle },
   { id: "code", label: "Source Code", icon: Code2 },
   { id: "reports", label: "Reports", icon: FileText },
   { id: "integrations", label: "Integrations", icon: Layers },

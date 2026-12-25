@@ -52,6 +52,31 @@ class ReviewDispositionRow(Base):
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     reviewer: Mapped[str] = mapped_column(String(128), default="reviewer")
     updated_at: Mapped[str] = mapped_column(String(32), default="")
+    reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    expires_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+
+class ReviewEventRow(Base):
+    """Lịch sử quyết định, chỉ thêm không sửa: ai đổi gì, khi nào, vì sao."""
+    __tablename__ = "review_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    fingerprint: Mapped[str] = mapped_column(String(255), index=True)
+    disposition: Mapped[str] = mapped_column(String(32), nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewer: Mapped[str] = mapped_column(String(128), default="")
+    expires_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[str] = mapped_column(String(32), default="")
+
+
+class GatePolicyRow(Base):
+    __tablename__ = "gate_policies"
+
+    project_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    policy_json: Mapped[str] = mapped_column(Text, default="{}")
+    updated_by: Mapped[str] = mapped_column(String(128), default="")
+    updated_at: Mapped[str] = mapped_column(String(32), default="")
 
 
 class RemediationPatchRow(Base):

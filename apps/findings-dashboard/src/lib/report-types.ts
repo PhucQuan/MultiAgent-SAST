@@ -1,3 +1,5 @@
+import type { GateResult, ScanComparison } from "./aegis-api";
+
 export type Severity =
   | "critical"
   | "high"
@@ -18,6 +20,7 @@ export type TriageStatus =
 export type DecisionSource = "rule" | "ai" | "execution" | "not_triaged";
 
 export type ReviewerDisposition =
+  | "accepted-risk"
   | "confirmed"
   | "needs-review"
   | "false-positive"
@@ -133,6 +136,16 @@ export interface MultiAgentLedger {
 export interface NormalizedFinding {
   fingerprint?: string | null;
   reviewerDisposition?: ReviewerDisposition | null;
+  review?: { reviewer: string; note: string | null; reason: string | null; expiresAt: string | null; expired: boolean; at: string } | null;
+  /** Outcome after the reviewer decision: "open" counts, everything else does not. */
+  resolution?: "open" | "dismissed" | "false_positive" | "accepted_risk";
+  /** The machine verdict was "not a vulnerability", whatever the reviewer decided afterwards. */
+  machineDismissed?: boolean;
+  /** Compared with the previous completed scan of the same project. */
+  lifecycle?: "new" | "recurring" | "reopened" | null;
+  firstSeen?: string | null;
+  /** Other rules that reported the same weakness on the same line; merged into this finding. */
+  alsoReportedBy?: string[];
   evidenceGraph?: InvestigationGraph | null;
   evidenceDiagnostic?: string | null;
   id: string;
@@ -269,6 +282,8 @@ export interface NormalizedReport {
   triageSummary: TriageSummary;
   errors: string[];
   findings: NormalizedFinding[];
+  comparison?: ScanComparison | null;
+  gate?: GateResult | null;
   metrics: ReportMetrics;
 }
 

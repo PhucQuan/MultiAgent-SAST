@@ -345,19 +345,20 @@ def test_cancel_before_publication_does_not_expose_a_completed_report(tmp_path, 
     from aegis.detect.semgrep import SemgrepDetector
 
     c = _client(tmp_path, monkeypatch)
+    monkeypatch.setenv("AEGIS_POC", "off")            # có Docker thì PoC kéo dài lượt quét quá thời gian chờ bên dưới
     monkeypatch.setattr(SemgrepDetector, "run", lambda self, target: [])
     writing_report, release_report = Event(), Event()
     attach_source_contexts = server._attach_source_contexts
 
     def pause_before_publication(report, target):
         writing_report.set()
-        assert release_report.wait(10)
+        assert release_report.wait(30)
         attach_source_contexts(report, target)
 
     monkeypatch.setattr(server, "_attach_source_contexts", pause_before_publication)
     sid = c.post("/api/v1/scan", json={"path": str(_project(tmp_path))}).json()["scan_id"]
     try:
-        assert writing_report.wait(10)
+        assert writing_report.wait(30)
         cancellation = c.post(f"/api/v1/scan/{sid}/cancel")
         assert cancellation.status_code == 200 and cancellation.json()["cancel_requested"]
         (project,) = c.get("/api/v1/projects").json()["projects"]

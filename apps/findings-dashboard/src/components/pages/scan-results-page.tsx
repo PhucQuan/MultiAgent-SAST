@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader, Panel, SeverityTag, StatusTag } from "@/components/ds";
 import { ProjectScanHistory } from "@/components/project-scan-history";
+import { ScanVerdict } from "@/components/scan-verdict";
 import { generateBatchFixes, type BackendProject } from "@/lib/aegis-api";
 import { formatLabel, formatVulnerabilityTitle, shortenPath } from "@/lib/dashboard-ui";
 import type {
@@ -48,7 +49,7 @@ interface ScanResultsPageProps {
   onSelectProject: (projectId: string) => void;
   onSelectScan: (scanId: string) => void;
   onOpenFinding: (finding: NormalizedFinding) => void;
-  onBulkDisposition?: (keys: string[], disposition: ReviewerDisposition) => void;
+  onDecide?: (findings: NormalizedFinding[], disposition: ReviewerDisposition) => void;
   onExportSarif: () => void;
   onRescan: () => void;
   onOpenFixQueue?: () => void;
@@ -78,7 +79,7 @@ export function ScanResultsPage({
   onSelectProject,
   onSelectScan,
   onOpenFinding,
-  onBulkDisposition,
+  onDecide,
   onExportSarif,
   onRescan,
   onOpenFixQueue,
@@ -90,6 +91,8 @@ export function ScanResultsPage({
   const [status, setStatus] = useState("open");
   // Vulnerabilities = a source was traced to the sink (or none is needed). Hotspots = the sink matched a pattern only.
   const [tier, setTier] = useState<"vulnerability" | "hotspot" | "all">("vulnerability");
+  const [change, setChange] = useState<"all" | "new">("all");
+  const [blockingOnly, setBlockingOnly] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([{ id: "severity", desc: false }]);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [batchFixing, setBatchFixing] = useState(false);
@@ -104,18 +107,18 @@ export function ScanResultsPage({
     try {
       const job = await generateBatchFixes(activeScanId, { min_severity: "all" });
       if (job.total > 0) {
-        toast.success(`AI Auto-Fix started for all ${job.total} actionable finding(s)`, {
-          description: "Patches are being generated & verified in parallel. Review them in CI/CD & Auto-PR.",
+        toast.success(`Generating fixes for ${job.total} open finding(s)`, {
+          description: "Patches are being generated & verified in parallel. Review them in CI/CD.",
           action: onOpenFixQueue
             ? { label: "Open Fix Queue", onClick: onOpenFixQueue }
             : undefined,
         });
         onOpenFixQueue?.();
       } else {
-        toast.info("All actionable findings already have patches generated.");
+        toast.info("Every open vulnerability already has a patch.");
       }
     } catch (err) {
-      toast.error("Failed to start AI Auto-Fix", {
+      toast.error("Could not start fix generation", {
         description: err instanceof Error ? err.message : "Unable to launch fix job.",
       });
     } finally {
@@ -129,42 +132,43 @@ export function ScanResultsPage({
     [findings],
   );
 
-  const filtered = useMemo(() => {
+  const gate = report?.gate ?? null;
+  const gateIds = useMemo(() => {
+    if (!gate) return new Set<string>();
+    const rank = SEVERITY_ORDER[gate.policy.min_severity];
+    return new Set(findings.filter((f) => f.resolution === "open" && f.tier === "vulnerability" && SEVERITY_ORDER[f.severity] <= rank
+      && (gate.scope === "all" || f.lifecycle !== "recurring")).map((f) => f.key));
+  }, [findings, gate]);
+
+  // Everything except the tier and severity filters, so each tab and chip can say what clicking it will show.
+  const acrossTiers = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return findings.filter((finding) => {
-      if (tier !== "all" && finding.tier !== tier) return false;
-      if (severity !== "all" && finding.severity !== severity) return false;
+      if (blockingOnly && !gateIds.has(finding.key)) return false;
       if (family !== "all" && finding.family !== family) return false;
+      if (change === "new" && finding.lifecycle !== "new" && finding.lifecycle !== "reopened") return false;
       if (status === "open" ? finding.status === "suppressed" : status !== "all" && finding.status !== status) return false;
-      if (!needle) return true;
-      return [
-        finding.title,
-        finding.family,
-        finding.cweId,
-        finding.filePath,
-        finding.ruleId,
-        finding.message,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle);
+      return !needle || [finding.title, finding.family, finding.cweId, finding.filePath, finding.ruleId, finding.message]
+        .join(" ").toLowerCase().includes(needle);
     });
-  }, [family, findings, search, severity, status, tier]);
-
-  // Counts per severity under the other active filters, so each chip says what clicking it will show.
+  }, [blockingOnly, change, family, findings, gateIds, search, status]);
+  const matching = useMemo(
+    () => (tier === "all" ? acrossTiers : acrossTiers.filter((finding) => finding.tier === tier)),
+    [acrossTiers, tier],
+  );
+  const tabCounts = useMemo(() => {
+    const hotspot = acrossTiers.filter((finding) => finding.tier === "hotspot").length;
+    return { hotspot, vulnerability: acrossTiers.length - hotspot };
+  }, [acrossTiers]);
+  const filtered = useMemo(
+    () => (severity === "all" ? matching : matching.filter((finding) => finding.severity === severity)),
+    [matching, severity],
+  );
   const severityCounts = useMemo(() => {
     const counts: Record<string, number> = {};
-    const needle = search.trim().toLowerCase();
-    for (const finding of findings) {
-      if (tier !== "all" && finding.tier !== tier) continue;
-      if (family !== "all" && finding.family !== family) continue;
-      if (status === "open" ? finding.status === "suppressed" : status !== "all" && finding.status !== status) continue;
-      if (needle && ![finding.title, finding.family, finding.cweId, finding.filePath, finding.ruleId, finding.message]
-        .join(" ").toLowerCase().includes(needle)) continue;
-      counts[finding.severity] = (counts[finding.severity] ?? 0) + 1;
-    }
+    for (const finding of matching) counts[finding.severity] = (counts[finding.severity] ?? 0) + 1;
     return counts;
-  }, [family, findings, search, status, tier]);
+  }, [matching]);
   const tierCounts = useMemo(() => {
     const counts = { vulnerability: 0, hotspot: 0 };
     for (const finding of findings) {
@@ -173,9 +177,11 @@ export function ScanResultsPage({
     return counts;
   }, [findings]);
   const filtersActive =
-    search.trim() !== "" || severity !== "all" || family !== "all" || status !== "open" || tier !== "vulnerability";
+    search.trim() !== "" || severity !== "all" || family !== "all" || status !== "open" || tier !== "vulnerability" || change !== "all" || blockingOnly;
   const clearFilters = () => {
     setTier("vulnerability");
+    setChange("all");
+    setBlockingOnly(false);
     setSearch("");
     setSeverity("all");
     setFamily("all");
@@ -234,8 +240,18 @@ export function ScanResultsPage({
             <div className="line-clamp-2 font-medium leading-snug text-foreground" title={formatVulnerabilityTitle(row.original)}>
               {formatVulnerabilityTitle(row.original)}
             </div>
-            <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground" title={row.original.ruleId}>
-              {row.original.ruleId}
+            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              {(row.original.lifecycle === "new" || row.original.lifecycle === "reopened") && (
+                <span className="shrink-0 rounded bg-primary/10 px-1.5 py-px font-semibold text-primary" title={row.original.lifecycle === "new" ? "Not reported by the previous scan" : "Was dismissed in the previous scan"}>
+                  {row.original.lifecycle === "new" ? "New" : "Reopened"}
+                </span>
+              )}
+              <span className="truncate font-mono" title={row.original.ruleId}>{row.original.ruleId}</span>
+              {Boolean(row.original.alsoReportedBy?.length) && (
+                <span className="shrink-0" title={`Same line also reported by: ${row.original.alsoReportedBy?.join(", ")}`}>
+                  +{row.original.alsoReportedBy?.length} rule{row.original.alsoReportedBy?.length === 1 ? "" : "s"}
+                </span>
+              )}
             </div>
           </div>
         ),
@@ -291,7 +307,17 @@ export function ScanResultsPage({
         id: "status",
         accessorKey: "status",
         header: "Status",
-        cell: ({ row }) => <StatusTag status={row.original.status} />,
+        cell: ({ row }) => <DecisionCell finding={row.original} />,
+      },
+      {
+        id: "firstSeen",
+        accessorFn: (row) => row.firstSeen ?? "",
+        header: "First seen",
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap text-[12px] text-muted-foreground num" title={row.original.firstSeen ?? undefined}>
+            {row.original.firstSeen?.slice(0, 10) ?? "—"}
+          </span>
+        ),
       },
     ],
     [filtered, selectedKeys],
@@ -309,22 +335,31 @@ export function ScanResultsPage({
   });
 
   const handleBulk = (disp: ReviewerDisposition) => {
-    const keys = [...selectedKeys];
-    if (!keys.length) return;
-    onBulkDisposition?.(keys, disp);
+    const chosen = findings.filter((finding) => selectedKeys.has(finding.key));
+    if (!chosen.length) return;
+    onDecide?.(chosen, disp);
     setSelectedKeys(new Set());
-    toast.success(`Updated ${keys.length} finding(s) as ${disp}`);
   };
+  const showNew = () => {
+    clearFilters();
+    setTier("all");
+    setChange("new");
+  };
+  const showBlocking = () => {
+    clearFilters();
+    setBlockingOnly(true);
+  };
+  const openCount = tierCounts.vulnerability;
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto bg-background p-5 sm:p-6">
       <div className="mx-auto w-full max-w-[1440px] space-y-4">
         <PageHeader
-          title="Issues & Triage"
+          title="Issues"
           subtitle={
-            summary?.shortName || report?.shortName
-              ? `${summary?.shortName || report?.shortName} · ${findings.length} total findings`
-              : "Select a repository scan below to inspect and triage findings."
+            report
+              ? `${openCount} open ${openCount === 1 ? "vulnerability" : "vulnerabilities"} · ${tierCounts.hotspot} hotspots to review · ${findings.length - openCount - tierCounts.hotspot} dismissed`
+              : "Select a repository to see its findings."
           }
           actions={
             <>
@@ -332,7 +367,8 @@ export function ScanResultsPage({
                 variant="outline"
                 size="sm"
                 onClick={() => void handleBatchAutoFix()}
-                disabled={!report || batchFixing}
+                disabled={!report || batchFixing || !openCount}
+                title="Generate and verify a patch for every open vulnerability. Dismissed findings and hotspots are left out."
                 className="h-9 gap-1.5 rounded border-primary/40 text-[12.5px] font-medium text-primary hover:bg-primary/10"
               >
                 {batchFixing ? (
@@ -340,7 +376,7 @@ export function ScanResultsPage({
                 ) : (
                   <Wrench className="h-3.5 w-3.5" />
                 )}
-                {batchFixing ? "Starting AI Auto-Fix..." : "AI Auto-Fix All Issues"}
+                {batchFixing ? "Starting..." : "Generate fixes"}
               </Button>
               <Button variant="outline" size="sm" onClick={onExportSarif} disabled={!report} className="h-9 gap-1.5 rounded text-[12.5px]">
                 <Download className="h-3.5 w-3.5" /> Export SARIF
@@ -361,6 +397,8 @@ export function ScanResultsPage({
           onSelectProject={onSelectProject}
           onSelectScan={onSelectScan}
         />
+
+        <ScanVerdict gate={gate} comparison={report?.comparison} onShowNew={showNew} onShowBlocking={showBlocking} />
 
         {error && (
           <div role="alert" className="rounded border border-[#d92d20]/30 bg-[#d92d20]/8 px-4 py-3 text-[13px] text-[#d92d20]">
@@ -425,17 +463,17 @@ export function ScanResultsPage({
                 aria-label="Filter status"
                 className="h-9 rounded border border-input bg-surface px-2.5 text-[12.5px] text-foreground outline-none focus:border-primary"
               >
-                <option value="open">Open (hide suppressed)</option>
+                <option value="open">Open</option>
                 <option value="all">All statuses</option>
                 <option value="confirmed">Confirmed</option>
                 <option value="likely">Likely</option>
                 <option value="needs-review">Needs Review</option>
                 <option value="untriaged">Not triaged</option>
-                <option value="suppressed">Suppressed</option>
+                <option value="suppressed">Dismissed</option>
               </select>
             </div>
 
-            {selectedKeys.size > 0 && onBulkDisposition && (
+            {selectedKeys.size > 0 && onDecide && (
               <div className="flex items-center gap-2 rounded border border-primary/30 bg-primary/10 px-2.5 py-1 text-[12px]">
                 <span className="font-mono font-semibold text-foreground">
                   {selectedKeys.size} selected
@@ -454,7 +492,15 @@ export function ScanResultsPage({
                   onClick={() => handleBulk("false-positive")}
                   className="h-7 gap-1 rounded px-2 text-[11.5px] text-[#079455]"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Suppress FP
+                  <CheckCircle2 className="h-3.5 w-3.5" /> False positive
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleBulk("accepted-risk")}
+                  className="h-7 rounded px-2 text-[11.5px]"
+                >
+                  Accept risk
                 </Button>
               </div>
             )}
@@ -464,9 +510,9 @@ export function ScanResultsPage({
             <div role="tablist" aria-label="Finding tier" className="inline-flex overflow-hidden rounded border border-border">
               {(
                 [
-                  ["vulnerability", "Vulnerabilities", tierCounts.vulnerability],
-                  ["hotspot", "Hotspots", tierCounts.hotspot],
-                  ["all", "All", tierCounts.vulnerability + tierCounts.hotspot],
+                  ["vulnerability", "Vulnerabilities", tabCounts.vulnerability],
+                  ["hotspot", "Hotspots", tabCounts.hotspot],
+                  ["all", "All", acrossTiers.length],
                 ] as const
               ).map(([value, label, count]) => (
                 <button
@@ -512,6 +558,17 @@ export function ScanResultsPage({
               );
             })}
             </div>
+            <button
+              type="button"
+              aria-pressed={change === "new"}
+              onClick={() => setChange(change === "new" ? "all" : "new")}
+              disabled={!report?.comparison?.baseline_scan_id}
+              title={report?.comparison?.baseline_scan_id ? "Only findings the previous scan did not have open" : "There is no earlier scan to compare with"}
+              className={`rounded-full border px-2.5 py-1 font-medium transition-colors disabled:opacity-40 ${change === "new" ? "border-primary/50 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-surface-2 hover:text-foreground"}`}
+            >
+              New since last scan
+            </button>
+            {blockingOnly && <span className="rounded-full bg-primary/10 px-2.5 py-1 font-medium text-primary">Counted by the gate</span>}
             <span className="ml-auto text-muted-foreground">
               Showing <span className="font-mono font-semibold text-foreground num">{filtered.length}</span> of{" "}
               <span className="font-mono num">{findings.length}</span>
@@ -588,7 +645,7 @@ export function ScanResultsPage({
               </strong>{" "}
               of{" "}
               <strong className="font-mono text-foreground num">{filtered.length}</strong>{" "}
-              findings · Click any row to inspect taint flow & generate AI patch
+              findings
             </span>
             <div className="flex items-center gap-2">
               <span className="font-mono num">
@@ -618,5 +675,27 @@ export function ScanResultsPage({
         </Panel>
       </div>
     </main>
+  );
+}
+
+const CLOSED_LABEL: Partial<Record<NonNullable<NormalizedFinding["resolution"]>, string>> = {
+  false_positive: "False positive",
+  accepted_risk: "Accepted risk",
+};
+
+/** The machine verdict and the human decision are different things, so the row says who decided. */
+function DecisionCell({ finding }: { finding: NormalizedFinding }) {
+  const closed = finding.resolution ? CLOSED_LABEL[finding.resolution] : undefined;
+  return (
+    <div className="space-y-1">
+      {closed
+        ? <span className="inline-flex whitespace-nowrap rounded border border-[#079455]/30 bg-[#079455]/10 px-2 py-0.5 font-mono text-[11px] font-medium text-[#079455]">{closed}</span>
+        : <StatusTag status={finding.status} />}
+      {finding.review && (
+        <div className="max-w-[130px] truncate text-[11px] text-muted-foreground" title={finding.review.note ?? undefined}>
+          {finding.review.expired ? "acceptance expired" : `by ${finding.review.reviewer}`}
+        </div>
+      )}
+    </div>
   );
 }

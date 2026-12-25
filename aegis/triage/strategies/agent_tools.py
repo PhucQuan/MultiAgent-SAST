@@ -129,8 +129,10 @@ class AgentWithTools:
         self.llm, self.tools, self.max_steps = llm, toolbox, max_steps
 
     def triage(self, finding: Finding, pack: EvidencePack) -> Verdict:
+        return self._review(finding, pack.model_copy(deep=True))
+
+    def _review(self, finding: Finding, pack: EvidencePack) -> Verdict:
         t = Tracked(self.llm)
-        pack = pack.model_copy(deep=True)
         trace: list[dict] = []
         for step in range(self.max_steps + 1):
             force = step == self.max_steps
@@ -197,3 +199,13 @@ class RouteVerifier(AgentWithTools):
 
     def __init__(self, llm: LLM, toolbox: ToolBox, max_steps: int = 6):
         super().__init__(llm, toolbox, max_steps)
+
+    def triage(self, finding: Finding, pack: EvidencePack) -> Verdict:
+        """Code the tools read during the review is evidence collected by the system, so it joins the finding's pack.
+
+        Without this the policy only knew the initial pack and rejected every citation of code the verifier had opened."""
+        own = pack.model_copy(deep=True)
+        v = self._review(finding, own)
+        have = pack.refs()
+        pack.items += [e for e in own.items if e.ref not in have]
+        return v

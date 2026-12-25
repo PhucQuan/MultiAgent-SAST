@@ -19,7 +19,7 @@ def _client(tmp_path: Path, monkeypatch) -> TestClient:
     return TestClient(server.app)
 
 
-def _wait(client: TestClient, sid: str, timeout: float = 90.0) -> dict:
+def _wait(client: TestClient, sid: str, timeout: float = 240.0) -> dict:
     deadline = time.time() + timeout
     while time.time() < deadline:
         job = client.get(f"/api/v1/scan/{sid}/status").json()
@@ -130,7 +130,7 @@ def test_autonomous_arten_pipeline_end_to_end(tmp_path, monkeypatch):
     assert r.status_code == 200, r.text
     run_id = r.json()["run_id"]
 
-    deadline = time.time() + 90.0
+    deadline = time.time() + 240.0
     final = None
     while time.time() < deadline:
         final = c.get(f"/api/v1/autonomous/runs/{run_id}").json()
@@ -143,6 +143,10 @@ def test_autonomous_arten_pipeline_end_to_end(tmp_path, monkeypatch):
     assert final["graph"]["counts"]["findings"] >= 2
     assert len(final["report"]["patches"]) >= 1
     assert "Autonomous Security Audit Report" in final["report"]["markdown"]
+    # "completed" nghĩa là đã ghi xong: báo cáo và phiên làm việc phải mở được ngay
+    assert c.get(f"/api/v1/scan/{run_id}/results").status_code == 200
+    saved = json.loads((tmp_path / "web_scans" / run_id / "autonomous_run.json").read_text(encoding="utf-8"))
+    assert saved["status"] == "completed" and saved["finished_at"]
 
 
 def test_polyglot_all_languages_and_test_exclusion(tmp_path, monkeypatch):

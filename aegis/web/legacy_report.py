@@ -201,6 +201,7 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
             "evidence": evidence, "triage_input": {"schema_version": "aegis-triage-input-v1"},
             "explanation": explanation, "recommendation": advice,
             "metadata": {"tier": tier, "original_severity": original_sev,
+                         "also_reported_by": (stats.get("also_reported_by") or {}).get(f.id, []),
                          "sink_function": route.api if route is not None else None, "cross_file": len(files_involved) > 1, "files_involved": sorted(files_involved),
                          "cwe": [_cwe_label(f.cwe)] if f.cwe else [], "owasp": [OWASP_OF_CWE[f.cwe.upper()]] if f.cwe and f.cwe.upper() in OWASP_OF_CWE else [],
                          "triage": {"reviewer": v.strategy, "reason_codes": reasons,
@@ -236,6 +237,7 @@ def build_report(items: list[tuple[Finding, Verdict]], root: Path, routes: dict 
                                  "scan_engine_used": "+".join(engines) if engines else None,
                                  "scan_fallback": "semgrep" in skipped, "rule_profile": stats.get("rule_profile"),
                                  "max_analysis_depth": stats.get("trace_routes", {}).get("max_hops"),
+                                 "second_opinion": stats.get("second_opinion"),
                                  "poc": {"runner": stats.get("poc_runner"), "skipped_reason": stats.get("poc_skipped"),
                                          "by_status": dict(poc_stats)},
                                  "skipped": skipped}}

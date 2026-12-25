@@ -15,6 +15,7 @@ FUNNEL = {
     "d21": {"cand": 3431, "llm": 80, "untriaged": 2906, "dismissed": 473, "open": 2958},
     "d23": {"cand": 1938, "llm": 1763, "untriaged": 0, "dismissed": 1697, "open": 241},
     "d25": {"cand": 1030, "llm": 855, "untriaged": 0, "dismissed": 832, "open": 198, "dropped_rules": 908},
+    "d25b": {"cand": 898, "llm": 724, "untriaged": 0, "dismissed": 813, "open": 85},  # thêm ý kiến thứ hai
 }
 
 NOTE = "#5a3a10"
@@ -81,7 +82,6 @@ def nghiep_vu():
 # ---------------- 2. Flow tổng thể của một lần quét ----------------
 def flow_tong_the():
     f = Sketch(1600, 1400)
-    d = FUNNEL["d25"]
     W, H = 280, 200
     top = [(40, "1. Tiếp nhận mã", "ZIP · Git · thư mục\nwebhook CI", "s", "folder"),
            (350, "2. Lập hồ sơ", "nhận ngôn ngữ\nchọn gói luật bảo mật", "s", "search"),
@@ -92,7 +92,7 @@ def flow_tong_the():
         f.card(x, 60, W, H, c, t, s, icon=ic, icon_size=56)
     for a, b in zip(top, top[1:]):
         f.arrow([(a[0] + W + 2, 160), (b[0] - 6, 160)])
-    bot = [(1280, "6. LLM triage", "80 cảnh báo đọc riêng\nphần còn lại theo lô 8", "y", "scale"),
+    bot = [(1280, "6. LLM triage", "80 đọc riêng, còn lại theo lô\nphần còn mở: tác tử thứ hai", "y", "scale"),
            (970, "7. Kiểm chứng\nbằng thực thi", "PoC witness ≤ 15\ndismissal audit ≤ 30", "r", "box"),
            (660, "8. Gán trạng thái", "theo nguồn kết luận", "w", "check"),
            (350, "9. Dashboard\nvà báo cáo", "SARIF · Markdown\nJSON · PR", "g", "report"),
@@ -120,24 +120,24 @@ def flow_tong_the():
 
     # phễu langflow
     f.panel(980, 700, 580, 400, "Phễu cảnh báo trên langflow-core", fs=24)
-    rows = [("21/12", FUNNEL["d21"]), ("23/12", FUNNEL["d23"]), ("25/12", d)]
+    rows = [("21/12", FUNNEL["d21"]), ("23/12", FUNNEL["d23"]), ("25/12a", FUNNEL["d25"]), ("25/12b", FUNNEL["d25b"])]
     mx = max(r[1]["cand"] for r in rows)
     for i, (lab, r) in enumerate(rows):
-        y = 780 + i * 100
+        y = 772 + i * 74
         f.text(1000, y + 4, lab, 19, anchor="start", bold=True)
         wc = 300 * r["cand"] / mx
         wo = 300 * r["open"] / mx
         f.el.append(f"<rect x='1080' y='{y - 22}' width='{wc}' height='30' rx='6' fill='#fde2c8' stroke='#d9822b' stroke-width='2'/>")
-        f.el.append(f"<rect x='1080' y='{y + 14}' width='{max(wo, 4)}' height='30' rx='6' fill='#f6c9c7' stroke='#c0504d' stroke-width='2'/>")
+        f.el.append(f"<rect x='1080' y='{y + 12}' width='{max(wo, 4)}' height='30' rx='6' fill='#f6c9c7' stroke='#c0504d' stroke-width='2'/>")
         f.text(1088 + wc, y, f"{r['cand']:,}".replace(",", "."), 17, anchor="start")
-        f.text(1088 + max(wo, 4), y + 36, f"{r['open']:,} mở".replace(",", "."), 17, anchor="start")
+        f.text(1088 + max(wo, 4), y + 34, f"{r['open']:,} mở".replace(",", "."), 17, anchor="start")
     f.el.append("<rect x='1000' y='1062' width='26' height='16' rx='4' fill='#fde2c8' stroke='#d9822b'/>")
     f.text(1034, 1076, "cảnh báo sau gộp", 16, anchor="start")
     f.el.append("<rect x='1220' y='1062' width='26' height='16' rx='4' fill='#f6c9c7' stroke='#c0504d'/>")
     f.text(1254, 1076, "còn mở sau triage", 16, anchor="start")
     legend(f, 40, 1150, 560, 200, items=(("Luồng xử lý", False), ("Phản hồi của reviewer", True)))
     note(f, 640, 1200, "21/12: trước khi sửa. 23/12: siết mô hình sink, triage phủ toàn bộ.", 19)
-    note(f, 640, 1235, "25/12: thêm bước bỏ luật chất lượng mã khỏi gói luật Semgrep.", 19)
+    note(f, 640, 1235, "25/12a: bỏ luật chất lượng mã khỏi gói Semgrep. 25/12b: thêm ý kiến thứ hai.", 19)
     note(f, 640, 1270, "Lần 23/12 chạy PoC trong Docker; lần 25/12 máy không bật Docker nên bước 7", 19)
     note(f, 640, 1305, "được bỏ qua và ghi rõ trong báo cáo của lần quét.", 19)
     return f
@@ -152,11 +152,11 @@ def cac_huong():
         ("H1. Giảm nhiễu\nở bộ phát hiện", "b", "shield",
          ["Mô hình đối số mang payload", "SQL có tham số ràng buộc", "argv dạng list không qua shell",
           "Bỏ luật chất lượng mã", "Chứng minh tham số hằng"],
-         ["langflow: 3.431 → 1.938", "→ 1.030 cảnh báo (25/12)", "OWASP không mất TP:", "CWE-22 65/65 · CWE-78 13/13", "CWE-89 5/5"]),
+         ["langflow: 3.431 → 1.938", "→ 1.030 → 898 cảnh báo", "OWASP không mất TP:", "CWE-22 65/65 · CWE-78 13/13", "CWE-89 5/5"]),
         ("H2. LLM triage\ndựa trên bằng chứng", "y", "scale",
          ["Evidence pack có số dòng", "Bắt buộc trích dẫn mã thật", "Được phép ABSTAIN",
           "Không trích dẫn → giữ lại", "Lỗi LLM → giữ cảnh báo"],
-         ["OWASP test: P 0,506 → 0,599", "F1 +0,042 [+0,031; +0,054]", "Recall không giảm", "McNemar p ≈ 3,6·10⁻¹⁵"]),
+         ["OWASP test: P 0,506 → 0,599", "F1 +0,042 [+0,031; +0,054]", "Ý kiến thứ hai (theo lô):", "P 0,600 → 0,757, F1 +0,055"]),
         ("H3. Kiểm chứng\nbằng thực thi", "r", "box",
          ["Harness gọi hàm với payload", "Docker không mạng, chỉ đọc", "PoC witness cho cảnh báo giữ",
           "Dismissal audit cho cảnh báo loại", "Chỉ nâng, không bao giờ loại"],
@@ -178,7 +178,7 @@ def cac_huong():
         for k, s in enumerate(res):
             f.text(x + 20, 930 + k * 46, s, 19, anchor="start", color="#7a3a06" if k == 0 else "#222", bold=(k == 0))
     f.panel(40, 1190, 1520, 180, "Hướng đã thử nhưng không giữ trong cấu hình chính", fs=23, dash=True, fill="#f4f1ea")
-    f.text(70, 1268, "• Hội đồng nhiều tác tử (S3): F1 thấp hơn LLM đơn 0,024 [0,015; 0,034], tốn khoảng 11 lần token.", 20, anchor="start")
+    f.text(70, 1268, "• Hội đồng tác tử tranh luận (S3): F1 thấp hơn LLM đơn 0,024 [0,015; 0,034], tốn khoảng 11 lần token.", 20, anchor="start")
     f.text(70, 1310, "• Cổng kiểm tra đường đi tĩnh: precision 0,804 nhưng recall chỉ 0,346 nên không dùng để loại cảnh báo.", 20,
            anchor="start")
     f.text(70, 1352, "• Điểm triage cũ trên 887 ca: rút lại vì bước chọn luồng dữ liệu dùng nhãn CWE của bộ benchmark.", 20,
@@ -293,8 +293,34 @@ def danh_gia():
     return f
 
 
+# ---------------- 7. Ý kiến thứ hai ----------------
+def y_kien_thu_hai():
+    f = Sketch(1600, 1240)
+    f.card(40, 60, 340, 200, "y", "Tác tử 1: triage", "đọc cảnh báo trong\nngữ cảnh gần dòng bị báo", icon="scale", icon_size=56)
+    f.card(480, 60, 300, 200, "g", "Đóng", "false positive có trích dẫn\n(không áp dụng một mình\ncho High, Critical)", fs=24, sub_fs=17)
+    f.card(480, 340, 300, 180, "o", "Còn mở", "chưa quyết được, hoặc\nchính sách không cho loại", fs=24, sub_fs=17)
+    f.card(900, 320, 660, 220, "b", "Tác tử 2: người kiểm thử tấn công độc lập",
+           "không thấy câu trả lời của tác tử 1\nđược xem thêm nơi gọi hàm, hai cấp trong call graph\nphải thử dựng cuộc tấn công trước khi kết luận an toàn",
+           icon="detective", icon_size=64, layout="icon-left", fs=22, sub_fs=17)
+    f.diamond(900, 610, 660, 210, ["Mã chương trình gộp phiếu", "(không phải LLM quyết định)"], fs=22)
+    f.card(40, 890, 460, 190, "g", "Đóng", "tác tử 2 trích dẫn được mã chứng minh an toàn;\nHigh, Critical cần cả hai phiếu false positive", fs=23, sub_fs=17)
+    f.card(570, 890, 460, 190, "p", "Hai phiếu trái ngược", "tác tử 3 có công cụ đọc mã phân xử,\nchỉ đóng khi trích dẫn được", fs=23, sub_fs=18)
+    f.card(1100, 890, 460, 190, "r", "Giữ mở", "mọi trường hợp còn lại,\nkể cả khi lời gọi LLM bị lỗi", fs=23, sub_fs=18)
+    f.arrow([(380, 160), (474, 160)])
+    f.arrow([(210, 260), (210, 430), (474, 430)])
+    f.arrow([(780, 430), (894, 430)])
+    f.arrow([(1230, 540), (1230, 606)])
+    f.arrow([(900, 715), (270, 715), (270, 884)])
+    f.arrow([(1060, 768), (800, 830), (800, 884)])
+    f.arrow([(1400, 768), (1400, 884)])
+    note(f, 40, 1140, "OWASP BenchmarkPython, tập test: precision 0,506 → 0,600 (tác tử 1) → 0,757 (thêm tác tử 2); recall 0,497 → 0,484 → 0,484.", 20)
+    note(f, 40, 1180, "Khác hội đồng tranh luận (S3): chỉ chạy trên phần còn mở, hai tác tử không thấy ý kiến nhau và người gộp phiếu là mã.", 20)
+    return f
+
+
 FIGS = {"01_nghiep_vu": nghiep_vu, "02_flow_tong_the": flow_tong_the, "03_cac_huong": cac_huong,
-        "04_phan_tich_luong": phan_tich_luong, "05_vong_doi": vong_doi, "06_danh_gia": danh_gia}
+        "04_phan_tich_luong": phan_tich_luong, "05_vong_doi": vong_doi, "06_danh_gia": danh_gia,
+        "07_y_kien_thu_hai": y_kien_thu_hai}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(FIGS)
