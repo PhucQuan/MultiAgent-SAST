@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -261,6 +262,48 @@ def _start(target: Path, enable_ai: bool, language: str | None = None, *, name: 
     return job
 
 
+def _git_state() -> dict:
+    from ..eval.provenance import _run as git
+
+    return {"commit": git(["git", "rev-parse", "HEAD"]) or None,
+            "dirty": bool(git(["git", "status", "--porcelain", "--untracked-files=no"]))}
+
+
+def _model_name() -> str | None:
+    """Tên model theo đúng cách client LLM đọc cấu hình (.env, .env.local, rồi biến môi trường); chỉ lấy tên, không lấy khóa."""
+    from ..llm.client import load_env
+
+    return load_env(".env", ".env.local").get("OPENAI_COMPATIBLE_MODEL") or None
+
+
+_SEMGREP_VERSION: list[str | None] = []
+
+
+def _semgrep_version() -> str | None:
+    """Gọi semgrep --version một lần cho cả tiến trình: lệnh này mất vài giây, không chạy lại ở mỗi lần quét."""
+    if not _SEMGREP_VERSION:
+        from ..eval.provenance import _run as run
+
+        exe = shutil.which("semgrep")
+        _SEMGREP_VERSION.append((run([exe, "--version"]) if exe else "") or None)
+    return _SEMGREP_VERSION[0]
+
+
+# Mã engine được nạp một lần khi tiến trình web khởi động; ghi lại commit lúc đó.
+_LOADED_ENGINE = _git_state()
+
+
+def _engine_info(enable_ai: bool) -> dict:
+    """Phiên bản engine của lượt quét. Nếu cây làm việc đã đổi sau khi web khởi động thì lượt quét vẫn chạy mã cũ:
+    khi đó loaded_commit khác head_commit (hoặc loaded_dirty là true) và kết quả không gắn được với một commit."""
+    now = _git_state()
+    return {"loaded_commit": _LOADED_ENGINE["commit"], "loaded_dirty": _LOADED_ENGINE["dirty"],
+            "head_commit": now["commit"], "head_dirty": now["dirty"], "semgrep": None,   # điền khi quét xong
+            "python": sys.version.split()[0],
+            "model": _model_name() if enable_ai else None,
+            "security_rules_only": True}
+
+
 def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -> None:
     from ..report import to_sarif
     from .scan_service import run_scan
@@ -282,6 +325,10 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
                 raise InterruptedError("Scan cancelled by user.")
             job["status"] = "running"
             _write(sid, job)
+        try:
+            job["engine"] = _engine_info(enable_ai)
+        except Exception:  # noqa: BLE001 - thiếu git hay semgrep không được làm hỏng lượt quét
+            job["engine"] = None
         _cleanup_stale_uploads()
         depth = (job.get("config") or {}).get("max_analysis_depth", DEFAULT_MAX_HOPS)
         # uploads, snippets and clones are someone else's code: never run them outside Docker
@@ -289,6 +336,11 @@ def _run(sid: str, target: Path, enable_ai: bool, language: str | None = None) -
                        untrusted_source=bool(job.get("source")))
         if sid in _CANCELLED:
             raise InterruptedError("Scan cancelled by user.")
+        if job.get("engine"):
+            try:
+                job["engine"]["semgrep"] = _semgrep_version()
+            except Exception:  # noqa: BLE001
+                pass
         report, items = res["report"], res["items"]
         _assign_fingerprints(job["project_id"], report["findings"])
         _attach_source_contexts(report, target)
@@ -485,6 +537,7 @@ def _scan_history_item(job: dict) -> dict:
         "total_findings": summary.get("total_vulnerabilities", counts.get("kept")),
         "by_severity": summary.get("by_severity", {}),
         "error": job.get("error"),
+        "engine": job.get("engine"),
     }
 
 

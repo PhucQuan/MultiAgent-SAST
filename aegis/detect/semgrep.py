@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 
 from ..ir.models import Finding
@@ -48,16 +49,58 @@ def _resource_flags(jobs: int | None) -> list[str]:
     return flags
 
 
+_NON_SECURITY_CATEGORIES = {"correctness", "compatibility", "best-practice", "maintainability", "performance", "caching"}
+
+
+@lru_cache(maxsize=16)
+def non_security_rules(pack_dir: str) -> frozenset[str]:
+    """Luật trong một thư mục gói luật không nhằm vào lỗ hổng (category chất lượng mã, không có CWE).
+
+    Khóa là đường dẫn thư mục tương đối viết bằng dấu chấm cộng id luật, ví dụ ``lang.best-practice.pass-body-fn``;
+    Semgrep đặt rule id bằng tiền tố đường dẫn (phụ thuộc thư mục đang chạy) rồi tới đúng chuỗi này.
+    """
+    import yaml
+
+    root = Path(pack_dir)
+    keys: set[str] = set()
+    if not root.is_dir():
+        return frozenset()
+    for p in root.rglob("*.y*ml"):
+        if ".test." in p.name:
+            continue
+        try:
+            doc = yaml.safe_load(p.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        prefix = ".".join(p.parent.relative_to(root).parts)
+        for rule in doc.get("rules") or []:
+            meta = rule.get("metadata") or {}
+            if meta.get("category") in _NON_SECURITY_CATEGORIES and not meta.get("cwe"):
+                keys.add(f"{prefix}.{rule.get('id')}" if prefix else str(rule.get("id")))
+    return frozenset(keys)
+
+
+def is_listed(rule_id: str, keys: frozenset[str]) -> bool:
+    parts = rule_id.split(".")
+    return any(".".join(parts[i:]) in keys for i in range(len(parts)))
+
+
 class SemgrepDetector:
     name = "semgrep"
 
     def __init__(self, config: str = "auto", extra_rules: list[str] | None = None, timeout: int | None = None,
-                 rule_timeout: int = 20, jobs: int | None = None):
+                 rule_timeout: int = 20, jobs: int | None = None, security_only: bool = False):
         # thời gian chờ cả lượt Semgrep; kho lớn có thể cần lâu hơn 10 phút (đặt AEGIS_SEMGREP_TIMEOUT, tính bằng giây)
         if timeout is None:
             timeout = _env_int("AEGIS_SEMGREP_TIMEOUT", 600) or 600
         self.config, self.extra_rules, self.timeout = config, extra_rules or [], timeout
         self.rule_timeout, self.jobs = rule_timeout, jobs
+        # Gói luật OSS lẫn luật chất lượng mã (maintainability, correctness...). Một SAST không báo các luật này:
+        # trên langflow-core chúng chiếm 908/1.938 cảnh báo và tốn lượt gọi LLM chỉ để bị loại.
+        self.security_only = security_only
+        self.dropped = 0
 
     def run(self, target: str) -> list[Finding]:
         exe = shutil.which("semgrep")
@@ -80,4 +123,10 @@ class SemgrepDetector:
             sarif = json.loads(p.stdout)
         except json.JSONDecodeError as e:
             raise BackendUnavailable("Semgrep returned SARIF that could not be parsed") from e
-        return parse_sarif(sarif, self.name)
+        findings = parse_sarif(sarif, self.name)
+        if self.security_only:
+            keys = frozenset().union(*(non_security_rules(c) for c in [self.config, *self.extra_rules]))
+            kept = [f for f in findings if not is_listed(f.rule_id, keys)]
+            self.dropped = len(findings) - len(kept)
+            findings = kept
+        return findings

@@ -46,6 +46,7 @@ class Config:
     verify_paths: bool = False
     project_skills: bool = False          # tự sinh kỹ năng theo dự án trước khi lọc
     skills_root: str | None = None        # thư mục để đọc hàm tiện ích (mặc định: thư mục quét)
+    security_rules_only: bool = True      # bỏ luật chất lượng mã (maintainability, correctness...) của gói luật OSS
 
 
 @dataclass
@@ -86,7 +87,8 @@ class Pipeline:
         if detectors is not None:
             self.detectors = detectors
         else:
-            self.detectors = [SemgrepDetector(self.cfg.semgrep_config, self.cfg.extra_rules)]
+            self.detectors = [SemgrepDetector(self.cfg.semgrep_config, self.cfg.extra_rules,
+                                              security_only=self.cfg.security_rules_only)]
             if (self.cfg.language or "").lower() == "python":
                 from .detect.bandit import BanditDetector
                 self.detectors.append(BanditDetector())   # second Python engine; skips itself if not installed
@@ -121,9 +123,12 @@ class Pipeline:
             name = getattr(d, "name", "detector")
             try:
                 if spec_rules and isinstance(d, SemgrepDetector):
-                    d = SemgrepDetector(d.config, [*d.extra_rules, *spec_rules], d.timeout, d.rule_timeout, d.jobs)
+                    d = SemgrepDetector(d.config, [*d.extra_rules, *spec_rules], d.timeout, d.rule_timeout, d.jobs,
+                                        security_only=d.security_only)
                 findings += d.run(str(root))
                 det["ran"].append(name)
+                if getattr(d, "dropped", 0):
+                    det["non_security_dropped"] = det.get("non_security_dropped", 0) + d.dropped
             except BackendUnavailable as e:
                 self.stats["skipped"][name] = str(e)
                 det["failed"][name] = str(e)

@@ -169,3 +169,11 @@ def test_project_history_recounts_legacy_triage_summary(tmp_path, monkeypatch):
     got = server._by_triage_of(job)
     assert got == {"confirmed": 0, "likely": 1, "needs-review": 0, "untriaged": 1, "suppressed": 1}
     assert job["result"]["by_triage"] == got          # được lưu lại, lần sau không đọc report.json nữa
+
+
+def test_engine_info_records_loaded_and_head_commit():
+    from aegis.web import server
+
+    info = server._engine_info(enable_ai=False)
+    assert {"loaded_commit", "loaded_dirty", "head_commit", "head_dirty", "semgrep", "python", "model"} <= set(info)
+    assert info["model"] is None and info["security_rules_only"] is True

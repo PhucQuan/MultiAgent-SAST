@@ -196,6 +196,10 @@ def run_scan(
     engine_summary = ", ".join(f"{n} {e}" for e, n in sorted(by_engine.items())) or "0 candidates"
     test_note = f" (excluded {skipped_tests} unit-test candidate(s) for speed)" if skipped_tests else ""
     say("detect", f"Detection finished: {len(merged)} candidate(s) ({engine_summary}){test_note}.", findings=len(merged), node="merge")
+    dropped = pipe.stats.get("detectors", {}).get("non_security_dropped", 0)
+    if dropped:
+        say("detect", f"Left out {dropped} Semgrep match(es) from code-quality rules (maintainability, correctness, "
+            "best practice) that carry no CWE; only security rules are reported.", node="merge")
 
     trace = pipe.stats.get("trace_routes")
     if trace and "resolved_calls" in trace:
