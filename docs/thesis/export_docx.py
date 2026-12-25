@@ -12,6 +12,7 @@ TABLE_SEPARATOR_RE = re.compile(r"^\|(?:\s*:?-{3,}:?\s*\|)+\s*$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 ORDERED_RE = re.compile(r"^\d+\.\s+(.*)$")
 INLINE_TOKEN_RE = re.compile(r"(\*\*.*?\*\*|`.*?`)")
+IMAGE_RE = re.compile(r"^!\[(.*?)\]\((.+?)\)$")
 
 
 from docx.shared import Pt, RGBColor
@@ -98,9 +99,10 @@ def add_heading(document: Document, level: int, text: str, title_written: bool) 
     return title_written
 
 
-def add_paragraph(document: Document, text: str, style: str = "Normal") -> None:
+def add_paragraph(document: Document, text: str, style: str = "Normal") -> Paragraph:
     paragraph = document.add_paragraph(style=style)
     add_inline_runs(paragraph, normalize_inline(text))
+    return paragraph
 
 
 def is_table_start(lines: list[str], index: int) -> bool:
@@ -109,7 +111,20 @@ def is_table_start(lines: list[str], index: int) -> bool:
     return lines[index].lstrip().startswith("|") and TABLE_SEPARATOR_RE.match(lines[index + 1].strip()) is not None
 
 
-def parse_markdown(document: Document, markdown_text: str) -> None:
+def add_image(document: Document, path: Path, caption: str) -> None:
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Inches
+
+    document.add_picture(str(path), width=Inches(6.3))
+    document.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+    if caption:
+        p = add_paragraph(document, caption)
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        for run in p.runs:
+            run.italic = True
+
+
+def parse_markdown(document: Document, markdown_text: str, base_dir: Path | None = None) -> None:
     lines = markdown_text.splitlines()
     title_written = False
     index = 0
@@ -119,6 +134,12 @@ def parse_markdown(document: Document, markdown_text: str) -> None:
         stripped = line.strip()
 
         if not stripped:
+            index += 1
+            continue
+
+        image_match = IMAGE_RE.match(stripped)
+        if image_match and base_dir is not None and (base_dir / image_match.group(2)).is_file():
+            add_image(document, base_dir / image_match.group(2), image_match.group(1))
             index += 1
             continue
 
@@ -223,7 +244,7 @@ def export_markdown_to_docx(markdown_path: Path, output_path: Path, template_pat
         document = Document()
 
     clear_document(document)
-    parse_markdown(document, markdown_path.read_text(encoding="utf-8"))
+    parse_markdown(document, markdown_path.read_text(encoding="utf-8"), markdown_path.parent)
     enforce_black_theme(document)
     document.save(output_path)
 
