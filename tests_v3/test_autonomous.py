@@ -155,7 +155,7 @@ def test_orchestrator_end_to_end_with_fake_scan(project, monkeypatch):
 
     out = AutonomousOrchestrator(project, "audit CWE-78", enable_ai=True, llm=ScriptedLLM(handler), investigate_budget=3).run()
     kinds = [i["kind"] for i in out["graph"]["intents"]]
-    assert kinds[:3] == ["recon", "build_graph", "static_scan"] and "investigate" in kinds
+    assert kinds[:4] == ["recon", "build_graph", "trust_boundary", "static_scan"] and "investigate" in kinds
     f = next(x for x in out["report"]["findings"] if x["id"] == "F1")
     assert f["triage_status"] == "confirmed" and f["investigation"]["tools_used"] == 0
     cov = out["report"]["coverage"]["counts"]
@@ -282,6 +282,17 @@ def test_explorer_drops_ungrounded_and_bad_locations(project):
     out = Explorer(ScriptedLLM(h), project, g).explore("tìm tiếp")
     assert [(c["file"], c["line"]) for c in out["candidates"]] == [("app.py", 8)]
     assert out["dropped"]["ungrounded"] == 1 and out["dropped"]["bad_location"] == 1
+
+
+def test_read_file_without_end_reads_a_window_not_one_line(project):
+    # Mô hình hay gọi read_file chỉ với tên tệp; trước đây end mặc định là 1 nên chỉ đọc được dòng 1.
+    from aegis.autonomous.investigator import Investigator, to_finding
+
+    g, _ = _graph(project)
+    inv = Investigator(None, project, g)
+    ev = inv._run_tool("read_file", {"action": "read_file", "file": "app.py"}, to_finding({"id": "x", "file": "", "line": 1}))
+    n = len((project / "app.py").read_text(encoding="utf-8").splitlines())
+    assert ev is not None and ev.ref == f"app.py:1-{n}"
 
 
 def test_run_chat_reads_graph_and_can_request_resume(project, monkeypatch):

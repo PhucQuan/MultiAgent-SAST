@@ -74,3 +74,7 @@ Không tuyên bố đây là công cụ tự chủ tìm mọi CVE hoặc sản p
 - Chạy toàn bộ kiểm thử của phiên bản v3 trước khi tạo commit.
 
 Lệnh cài đặt, quét và chấm trên máy khác được mô tả trong hướng dẫn vận hành v3 ở thư mục tài liệu này.
+
+## 8. Cập nhật 27/12/2026: ranh giới tin cậy và nhãn API
+
+Chế độ tác tử tự trị có thêm bước vẽ ranh giới tin cậy, chạy ngay sau bước dựng đồ thị. Bước này liệt kê các chỗ dữ liệu từ điểm vào đi tới API bên ngoài; nếu dự án không có route web thì coi là thư viện và lấy API công khai làm điểm vào. Mỗi API chưa có mô hình được LLM gán nhãn một lần rồi lưu lại kèm nguồn gốc. Chỗ rơi vào sink thành ứng viên cho tác tử điều tra. Hỗ trợ Java và Python. Trên CVE-2026-59344 (Spring AI), bước này đưa dòng lỗi gốc của bản 2.0.2 thành ứng viên CWE-470, còn chỗ tương ứng ở bản vá bị loại. Thiết kế, kết quả và giới hạn ở tài liệu 167.

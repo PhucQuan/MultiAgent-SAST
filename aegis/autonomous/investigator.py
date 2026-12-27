@@ -37,6 +37,7 @@ SYSTEM = (
 )
 
 _ACTIONS = {"read_file", "function", "callers", "kg_neighbors", "grep", "search_traces"}
+READ_WINDOW = 120  # số dòng đọc khi model không ghi dòng kết thúc
 _FINAL_ONLY = ("Đã hết ngân sách công cụ, không được gọi thêm công cụ nào. Chỉ trả MỘT JSON dạng "
                '{"action":"final","label":"true_positive|false_positive|abstain","confidence":0-1,"reasoning":"...","cited_refs":["file:a-b"]} '
                "dựa trên mã đã đọc ở trên; nếu chưa đủ căn cứ thì chọn abstain.")
@@ -128,7 +129,10 @@ class Investigator:
     def _run_tool(self, act: str, data: dict, f: Finding) -> Evidence | list[Evidence] | None:
         try:
             if act == "read_file":
-                return self.tools.read_file(str(data.get("file", "")), data.get("start", 1), data.get("end", 1))
+                start = int(data.get("start") or 1)
+                # Model hay bỏ "end": trước đây mặc định end=1 nên chỉ đọc đúng một dòng rồi coi như đã đọc tệp.
+                end = int(data.get("end") or start + READ_WINDOW - 1)
+                return self.tools.read_file(str(data.get("file", "")), start, end)
             if act == "function":
                 return self.tools.function(str(data.get("file", "")), str(data.get("name", "")))
             if act == "callers":

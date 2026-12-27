@@ -14,11 +14,12 @@ from ..llm.client import LLM
 from ..triage.base import ask_json
 
 # thứ tự ưu tiên khi quyết định theo luật
-RULE_ORDER = ("recon", "build_graph", "static_scan", "pattern_hunt", "explore", "sca_scan", "investigate", "remediate", "finish")
+RULE_ORDER = ("recon", "build_graph", "trust_boundary", "static_scan", "pattern_hunt", "explore", "sca_scan", "investigate", "remediate", "finish")
 
 DESCRIPTIONS = {
     "recon": "Đếm tệp, nhận diện ngôn ngữ và điểm vào web.",
     "build_graph": "Dựng đồ thị tri thức (hàm, lời gọi, điểm nguy hiểm, đường đi từ điểm vào) bằng AST.",
+    "trust_boundary": "Vẽ ranh giới tin cậy: dữ liệu từ điểm vào (route web, hoặc API công khai nếu là thư viện) đi tới API bên ngoài; LLM gán nhãn API chưa có mô hình.",
     "static_scan": "Chạy pipeline lai: Semgrep, tuyến taint, lọc bằng AI có bằng chứng.",
     "pattern_hunt": "Săn mẫu bổ sung bằng regex, chỉ sinh ứng viên chưa kết luận.",
     "sca_scan": "Đọc tệp khai báo thư viện, ghi chú rủi ro chuỗi cung ứng.",
@@ -32,6 +33,7 @@ DESCRIPTIONS = {
 LABELS = {
     "recon": "Count files and identify languages and web entry points.",
     "build_graph": "Build the knowledge graph (functions, calls, dangerous calls, entry-point routes) from the AST.",
+    "trust_boundary": "Map trust boundaries: entry data (web routes, or the public API of a library) reaching external APIs; label unmodelled APIs.",
     "static_scan": "Run the hybrid pipeline: Semgrep, taint routes and evidence-grounded AI triage.",
     "pattern_hunt": "Hunt extra patterns with regex; produces unverified candidates only.",
     "sca_scan": "Read dependency manifests and note supply-chain risk.",

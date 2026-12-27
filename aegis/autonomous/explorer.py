@@ -60,7 +60,11 @@ class Explorer:
         entries = [n.label for n in self.graph.entry_points()][:12]
         gaps = [f"{e.surface} / {e.risk_area}" for e in self.graph.coverage.open_items()][:8]
         known = [f"{f.get('file')}:{f.get('line')} {f.get('cwe') or f.get('type')}" for f in self.graph.findings][:25]
+        # Ranh giới tin cậy chưa kết luận: dữ liệu từ điểm vào đi tới API ngoài bị gán sink hoặc chưa có mô hình. Đây là chỗ nên đọc trước.
+        boundary = [f"{a.get('path')}:{a.get('line')} {a.get('name')}" for a in self.graph.assets
+                    if a.get("kind") == "trust_boundary" and a.get("label") in ("sink", "unknown")][:15]
         return (f"Điểm vào web đã biết: {entries or 'chưa có'}\nChỗ còn dở trong sổ độ phủ: {gaps or 'không'}\n"
+                f"Ranh giới tin cậy cần xem (dữ liệu từ điểm vào tới API ngoài là sink hoặc chưa có mô hình): {boundary or 'không'}\n"
                 f"Cảnh báo hiện có (không đề xuất lại): {known or 'không'}")
 
     def explore(self, directive: str) -> dict[str, Any]:

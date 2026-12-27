@@ -15,6 +15,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
+from .api_models import ApiModelStore, label_apis
+from .boundary import find_boundaries
 from .explorer import Explorer
 from .graph import REACHES, AgentStep, Goal, Intent, KnowledgeGraph
 from .investigator import Investigator, TraceStore
@@ -114,7 +116,7 @@ def _extract_cwe_focus(prompt: str) -> list[str]:
 
 
 # intent phục vụ mục tiêu nào (cạnh SPAWNS trong đồ thị khám phá)
-_INTENT_GOAL = {"recon": "G1", "build_graph": "G1", "static_scan": "G2", "pattern_hunt": "G2", "sca_scan": "G2",
+_INTENT_GOAL = {"recon": "G1", "build_graph": "G1", "trust_boundary": "G1", "static_scan": "G2", "pattern_hunt": "G2", "sca_scan": "G2",
                 "investigate": "G3", "remediate": "G5"}
 
 
@@ -247,6 +249,8 @@ class AutonomousOrchestrator:
             out.append("recon")
         if "build_graph" not in done and "recon" in done:
             out.append("build_graph")
+        if "build_graph" in done and "trust_boundary" not in done:
+            out.append("trust_boundary")
         if "static_scan" not in done:
             out.append("static_scan")
         if "static_scan" in done and "pattern_hunt" not in done:
@@ -255,7 +259,7 @@ class AutonomousOrchestrator:
             out.append("sca_scan")
         can_investigate = (self.enable_ai and {"static_scan", "build_graph"} <= done and self._rounds["investigate"] < 3
                            and bool(self._candidates()) and self._investigate_budget > 0)
-        if not self._explored and self.enable_ai and {"static_scan", "build_graph"} <= done:
+        if not self._explored and self.enable_ai and {"static_scan", "build_graph", "trust_boundary"} <= done:
             out.append("explore")
         if can_investigate:
             out.append("investigate")
@@ -263,7 +267,8 @@ class AutonomousOrchestrator:
                 f.get("triage_status") != "suppressed" and f.get("severity") in ("CRITICAL", "HIGH") for f in self.graph.findings):
             out.append("remediate")
         waiting_explore = not self._explored and self.enable_ai
-        if ("static_scan" in done and "recon" in done and not waiting_explore
+        boundary_pending = "build_graph" in done and "trust_boundary" not in done
+        if ("static_scan" in done and "recon" in done and not waiting_explore and not boundary_pending
                 and not (can_investigate and self._rounds["investigate"] == 0 and self._candidates())):
             out.append("finish")
         return out
@@ -349,6 +354,72 @@ class AutonomousOrchestrator:
         intent.result_summary = f"Graph: {s['functions']} functions, {s['sinks']} sinks, {s['reaches']} entry-to-sink routes."
         self._emit_tool("worker", "graph.build_knowledge_graph", skill="aegis-sast-architecture", args={"python_files": s["python_files"]},
                         output=intent.result_summary, duration_ms=int((time.time() - t0) * 1000), level="success")
+
+    def _worker_trust_boundary(self, intent: Intent) -> None:
+        """Vẽ ranh giới tin cậy: dữ liệu từ điểm vào (route web, hoặc API công khai nếu là thư viện) đi tới API bên ngoài.
+
+        API nào chưa có trong kho mô hình thì LLM gán nhãn một lần. Chỗ nào rơi vào sink thành ứng viên cho tác tử điều tra;
+        chỗ còn lại ghi vào sổ độ phủ kèm lý do, để báo cáo nói được đã xét gì chứ không chỉ tìm thấy gì.
+        """
+        intent.worker = "TrustBoundaryWorker"
+        t0 = time.time()
+        res = find_boundaries(self.target)
+        bs, st = res["boundaries"], res["stats"]
+        store = ApiModelStore()
+        llm = self._get_llm() if self.enable_ai else None
+        labeled: dict[str, int] = {}
+        if llm is not None and bs:
+            labeled = label_apis(llm, self.target, bs, store, max_new=int(os.environ.get("AEGIS_BOUNDARY_LABELS", "40")))
+        led = self.graph.coverage
+        flagged = 0
+
+        def _cwe(m: Any) -> str:
+            return m.cwe if re.fullmatch(r"CWE-\d+", m.cwe or "") else "CWE-20"
+
+        # Nhiều API là sink trên cùng một dòng (ví dụ lời gọi lồng nhau) gộp thành một cảnh báo, liệt kê API trong cùng trước.
+        groups: dict[tuple[str, int, str], list[Any]] = {}
+        for b in bs:
+            m = store.get(b.api)
+            if m is not None and m.kind == "sink":
+                groups.setdefault((b.file, b.line, _cwe(m)), []).append(b)
+        for g in groups.values():
+            g.sort(key=lambda x: -x.snippet.rfind(x.api.rsplit(".", 1)[-1].split(" ")[-1]))
+        for i, b in enumerate(bs, 1):
+            m = store.get(b.api)
+            kind = m.kind if m else "unknown"
+            if i <= 80:
+                self.graph.add_asset("trust_boundary", b.api, b.file, {"line": b.line, "entry": b.entry, "label": kind})
+            surface = f"{b.file}:{b.line} {b.api}"
+            if m is not None and kind == "sink":
+                cwe = _cwe(m)
+                group = groups[(b.file, b.line, cwe)]
+                if b is not group[0]:
+                    continue
+                m = store.get(group[0].api) or m
+                apis = "; ".join(f"{x.api} (argument {', '.join(map(str, x.args))})" for x in group)
+                flagged += self.graph.merge_finding({
+                    "id": f"TB-{i}", "file": b.file, "line": b.line, "cwe": cwe, "type": "trust-boundary", "severity": "MEDIUM",
+                    "message": (f"Data from the public entry {b.entry} reaches {apis}, "
+                                f"which is modelled as a sink: {m.reason}")[:600],
+                    "triage_status": "needs-review", "confidence": None,
+                    "explanation": (f"Call chain: {' -> '.join(b.chain)}.\nCode: {b.snippet}\nAPI label: {kind} {m.cwe} "
+                                    f"({m.provenance}{', ' + m.model if m.model else ''}). Not yet verified."),
+                    "recommendation": "Validate or allow-list the value before it reaches this API, or use a non-interpreting alternative.",
+                    "engine": "trust-boundary", "tier": "vulnerability",
+                })
+            elif i <= 200:
+                if m is None or kind == "unknown":
+                    led.record(surface, "BOUNDARY", "needs_follow_up", "External API has no model yet (not labelled or the model did not know it).", "static_trace")
+                else:
+                    led.record(surface, "BOUNDARY", "no_issue_found", f"API labelled {kind} ({m.provenance}): {m.reason}"[:240], "static_trace")
+        modes = ", ".join(f"{lang}: {s['mode']} mode, {s['entries']} entry point(s)" for lang, s in st.items() if isinstance(s, dict)) or "no Java/Python code"
+        tally = ", ".join(f"{k}={v}" for k, v in sorted(labeled.items())) or "none (all known or AI off)"
+        self.graph.add_fact("trust_boundary", f"Trust boundaries ({modes}): {len(bs)} call(s) where entry data reaches "
+                            f"{st.get('distinct_apis', 0)} external API(s). New API labels: {tally}. {flagged} flagged as sink.")
+        intent.result_summary = f"{len(bs)} boundary call(s) over {st.get('distinct_apis', 0)} external API(s); {flagged} reach a sink."
+        self._emit_tool("worker", "boundary.map_trust_boundaries", skill="aegis-sast-architecture",
+                        args={"modes": modes, "labelled": labeled}, output=intent.result_summary,
+                        duration_ms=int((time.time() - t0) * 1000), level="success" if flagged else "info")
 
     def _worker_static_scan(self, intent: Intent) -> None:
         from ..web.scan_service import run_scan
@@ -527,10 +598,10 @@ class AutonomousOrchestrator:
         if llm is None:
             intent.result_summary = "AI unavailable; exploration skipped."
             return
-        objective = self._directive or (
-            "Tự động rà toàn bộ mã để tìm source-to-sink, lỗi kiểm soát truy cập, injection, SSRF, "
-            "secret, cấu hình không an toàn và biến thể CVE; chỉ giữ giả thuyết có bằng chứng đọc được."
-        )
+        general = ("Tự động rà toàn bộ mã để tìm source-to-sink, lỗi kiểm soát truy cập, injection, SSRF, "
+                   "secret, cấu hình không an toàn và biến thể CVE; chỉ giữ giả thuyết có bằng chứng đọc được.")
+        # Trước đây khi chưa có chỉ dẫn mới, explorer chỉ nhận câu chung chung ở trên và bỏ qua yêu cầu gốc của người vận hành.
+        objective = self._directive or (f"{self.prompt}\n{general}" if (self.prompt or "").strip() else general)
         out = Explorer(llm, self.target, self.graph, traces=self.traces,
                        skill_packs=self.skill_packs).explore(objective)
         added = 0
@@ -605,6 +676,17 @@ class AutonomousOrchestrator:
                 led.record(entry.label, cwe, "ruled_out", (f.get("explanation") or "Ruled out with a valid citation.")[:240], src)
             else:
                 led.record(entry.label, cwe, "needs_follow_up", f"Finding {f.get('id')} at {where} has no verdict yet (abstain or outside the AI budget).", src)
+        for f in self.graph.findings:
+            if f.get("type") != "trust-boundary":
+                continue
+            surface = f"{f.get('file')}:{f.get('line')} " + str(f.get("message", "")).split(" reaches ", 1)[-1].split(" (argument", 1)[0]
+            status, src = f.get("triage_status"), "investigator" if f.get("investigation") else "static_trace"
+            if status in ("confirmed", "likely"):
+                led.record(surface, "BOUNDARY", "reported", f"Finding {f.get('id')}, status {status}.", src)
+            elif status == "suppressed":
+                led.record(surface, "BOUNDARY", "ruled_out", (f.get("explanation") or "Ruled out with a valid citation.")[:240], src)
+            else:
+                led.record(surface, "BOUNDARY", "needs_follow_up", f"Finding {f.get('id')} has no verdict yet.", src)
         for n in self.graph.entry_points():
             if n.id not in with_route:
                 led.record(n.label, "TAINT", "no_issue_found",
@@ -668,7 +750,8 @@ class AutonomousOrchestrator:
     def _loop(self) -> None:
         workers = {"recon": self._worker_recon, "build_graph": self._worker_build_graph, "static_scan": self._worker_static_scan,
                    "pattern_hunt": self._worker_pattern_hunt, "sca_scan": self._worker_sca, "investigate": self._worker_investigate,
-                   "remediate": self._worker_remediate, "explore": self._worker_explore}
+                   "remediate": self._worker_remediate, "explore": self._worker_explore,
+                   "trust_boundary": self._worker_trust_boundary}
         step_budget = 0
         while step_budget < self.max_steps:
             if self.should_stop():
@@ -688,7 +771,7 @@ class AutonomousOrchestrator:
                 intent.status = "done"
                 if intent.kind != "investigate":
                     self.graph.completed_kinds.add(intent.kind)
-                if intent.kind in ("static_scan", "pattern_hunt", "investigate", "build_graph"):
+                if intent.kind in ("static_scan", "pattern_hunt", "investigate", "build_graph", "trust_boundary"):
                     self._refresh_coverage()
                     g2 = self._goal("G2")
                     if g2 and {"static_scan", "pattern_hunt"} <= self.graph.completed_kinds:

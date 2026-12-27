@@ -35,8 +35,20 @@ class ToolBox:
             return None
         lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
         start, end = max(1, int(start)), min(len(lines), int(end))
-        body = "\n".join(f"{i:>4}| {lines[i - 1]}" for i in range(start, end + 1))[: self.max_chars]
-        return Evidence(kind="code_slice", ref=f"{rel}:{start}-{end}", content=body)
+        # Cắt theo dòng trọn vẹn và ghi đúng dòng cuối đã đọc. Trước đây cắt ngầm theo ký tự nên ref nói "1-230"
+        # trong khi nội dung dừng ở dòng 64, và tác tử tưởng đã đọc hết.
+        out: list[str] = []
+        size, last = 0, start - 1
+        for i in range(start, end + 1):
+            row = f"{i:>4}| {lines[i - 1]}"
+            if out and size + len(row) + 1 > self.max_chars:
+                break
+            out.append(row[: self.max_chars])
+            size, last = size + len(row) + 1, i
+        body = "\n".join(out)
+        if last < end:
+            body += f"\n(đã cắt vì giới hạn độ dài: đọc tiếp từ dòng {last + 1})"
+        return Evidence(kind="code_slice", ref=f"{rel}:{start}-{max(last, start)}", content=body)
 
     def slice(self, rel: str, line: int) -> Evidence | None:
         from ...evidence.slice import slice_evidence

@@ -115,7 +115,8 @@ class RunChat:
             if act == "coverage":
                 return self._coverage()
             if act == "read_file":
-                return self._ev(self.tools.read_file(str(data.get("file", "")), data.get("start", 1), data.get("end", 1)))
+                start = int(data.get("start") or 1)
+                return self._ev(self.tools.read_file(str(data.get("file", "")), start, int(data.get("end") or start + 119)))
             if act == "grep":
                 return self._ev(self.tools.grep(str(data.get("pattern", ""))))
         except (ValueError, TypeError):
