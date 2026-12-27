@@ -1,4 +1,4 @@
-"""Bandit as a second Python SAST engine, run in parallel with Semgrep.
+"""Bandit as a second Python SAST engine, run in sequence after Semgrep.
 
 Bandit (Apache-2.0) finds Python-specific weaknesses from the AST. It overlaps with Semgrep on some rules but also
 catches things Semgrep's packs miss (weak hashes, assert in production, bind-all-interfaces, subprocess with shell).

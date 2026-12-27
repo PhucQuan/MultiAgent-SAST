@@ -143,8 +143,30 @@ Phép thử này chỉ chứng minh cơ chế hoạt động trên mã thật; n
 
 - Trên mã thư viện thật, oracle đúng ở cả 6 lần chạy: xác nhận đúng ba bản lỗi, không xác nhận bản vá nào.
 - **Đã quan sát được hiện tượng cần chứng minh.** Với glances, một model 27B bác bỏ sai một CVE thật ngay cả khi đã đọc nguyên văn mã sanitizer, và bước thực thi lật đúng. Trên bộ dữ liệu tổng hợp 45 ca thì retrieval đủ để model trả lời đúng hết; phải tới mã thật mới thấy khoảng trống này. Điều đó cũng cho thấy sanitizer tự viết trong bộ tổng hợp vẫn quá ngắn và quá rõ.
-- Mẫu vẫn nhỏ: 3 CVE, 1 lượt, 1 model. Không rút ra được tỷ lệ nào từ đây. Phát biểu có thể bảo vệ là: tồn tại CVE thật mà retrieval không cứu được còn thực thi thì cứu được, và nhóm đã có một ví dụ đo được, có thể chạy lại.
+- Mẫu cho phần có model vẫn nhỏ: 3 CVE, 1 lượt, 1 model. Không rút ra được tỷ lệ nào từ đây. Phát biểu có thể bảo vệ là: tồn tại CVE thật mà retrieval không cứu được còn thực thi thì cứu được, và nhóm đã có một ví dụ đo được, có thể chạy lại. Riêng oracle (không dùng model) sau đó được mở rộng lên 7 CVE, xem mục 6.6.
 - Giới hạn còn lại nằm ở chỗ oracle dùng một danh sách payload cố định theo từng CWE. Mỗi khi gặp một kiểu sink mới, danh sách đó phải được bổ sung bằng tay, đúng như trường hợp glances. Phần 7 bàn cách khắc phục.
+
+### 6.6. Mở rộng oracle: đưa payload qua đối tượng request và thêm CVE
+
+Ba ca ở trên đều là thư viện gọi trực tiếp qua tham số hàm. Phần lớn lỗ hổng web thực tế lại đọc dữ liệu từ một **đối tượng request** (`request.args`, `request.form`, `request.files`, tham số đường dẫn của route…) chứ không qua tham số. Harness cũ thay request bằng một mock, nên mã kiểu này luôn dừng ở "inconclusive". Nhóm bổ sung cho harness một request giả lập: nó trả payload cho mọi cách đọc dữ liệu client, nhưng vẫn tôn trọng giới hạn mà một client thật có (ví dụ `type=int` trên giá trị không phải số thì trả về mặc định; header và cookie không mang được ký tự xuống dòng; một request chỉ có một phương thức; tham số đường dẫn không chứa dấu `/` trừ khi khai báo kiểu `path`). Request này phủ các khung phổ biến (Flask, Django, FastAPI/Starlette, aiohttp, Tornado), cả hàm xem lẫn lớp xem. Cùng lúc, nhóm sửa lại cách oracle đọc lời gọi `subprocess` với `shell=True`: khi bật shell, chuỗi lệnh được tách đúng như CPython làm, nên việc trích dẫn bằng `shlex.quote` được ghi nhận là an toàn còn nối chuỗi thô thì bị bắt — điều mà bản cũ đánh giá sai.
+
+Với khả năng này, nhóm mở rộng tập CVE thật từ 3 lên 7 cặp (bản lỗi + bản vá), trải trên bốn loại lỗi và bảy dự án. Oracle chạy một mình, không dùng model, phân biệt đúng cả 14 cây mã (7 bản lỗi được xác nhận, 7 bản vá đều không bị xác nhận):
+
+| Dự án | CWE | Bản lỗi | Bản vá |
+|---|---|---|---|
+| mistune | CWE-22 path traversal | confirmed | reached_sanitized |
+| pgAdmin 4 | CWE-22 path traversal | confirmed | reached_sanitized |
+| Fides | CWE-22 path traversal | confirmed | reached_other |
+| glances | CWE-78 command injection | confirmed | reached_sanitized |
+| MLflow | CWE-78 command injection | confirmed | reached_sanitized |
+| oauthlib | CWE-79 cross-site scripting | confirmed | not_reached |
+| guardrails | CWE-95 code injection | confirmed | raised |
+
+Bốn CVE mới (pgAdmin 4, Fides, oauthlib, MLflow) được dựng bằng một bộ nạp `standalone.py`: nó nạp đúng tệp mã nguồn cần kiểm tra của một dự án lớn, còn mọi tệp anh em và phụ thuộc chưa chép vào cây thì thay bằng mock, nhờ vậy một tệp chạy được mà không phải dựng cả dự án. Ca Fides là bản vá dạng "kiểm tra rồi mới phục vụ": bản lỗi trả tệp theo đường dẫn URL không lọc; oracle cho `confirmed` ở bản lỗi và `reached_other` ở bản vá (đường dẫn chỉ tới bước ghi log, không tới sink). Ca oauthlib là XSS qua callback JSONP: bản vá bỏ hẳn nhánh JSONP nên payload `not_reached`.
+
+Ba CVE không dựng được độc lập (litellm, mindsdb, datamodel-code-generator) vì chuỗi import nội bộ quá sâu, và ca paddlepaddle là **bản vá không đủ** (chặn `|;` nhưng bỏ sót `&&`) nên oracle xác nhận cả hai bản — đúng về kỹ thuật nhưng không phải cặp "lỗi/vá" sạch, nên nhóm loại khỏi bảng. Đây cũng là một quan sát đáng ghi: oracle bắt được cả một bản vá còn hở.
+
+Phần có model (A/B/C/D) hiện vẫn dựa trên ba CVE ban đầu với model 27B; chạy đầy đủ bảy ca qua model cần endpoint LLM, để lại cho lần chạy sau.
 
 ## 7. Vòng lặp agent tự sinh payload
 
@@ -177,7 +199,8 @@ Khi chạy vòng lặp với chính model dùng ở các thí nghiệm trên (Qw
 - Bộ dữ liệu tổng hợp, đáp án và cách chạy: `benchmarks/dismissal_audit/` (README, manifest, mã các ca).
 - Kết quả thô từng ca theo từng cấu hình trên bộ tổng hợp: `artifacts/dismissal_audit/2026-12-21/`.
 - Kiểm tra lại oracle trên 45 ca sau khi sửa harness: `artifacts/dismissal_audit/2026-12-21-recheck/`.
-- CVE thật: `artifacts/dismissal_audit/2026-12-21-real/`, gồm kết quả từng cấu hình X/A/B/C/D, `summary.json` và kết quả phản chứng `counterfactual.json`. Driver nằm ở `benchmarks/dismissal_audit/real/`.
+- CVE thật (3 ca, có model): `artifacts/dismissal_audit/2026-12-21-real/`, gồm kết quả từng cấu hình X/A/B/C/D, `summary.json` và kết quả phản chứng `counterfactual.json`. Driver nằm ở `benchmarks/dismissal_audit/real/`.
+- CVE thật mở rộng (7 ca, chỉ oracle): `artifacts/dismissal_audit/2026-12-25-real/`, gồm `X_exec_only.jsonl`, `summary.json` và `counterfactual.json`.
 - Lệnh chạy lại (cấu hình X và phần phản chứng không cần model):
   - `python -I -X utf8 benchmarks/dismissal_audit/run.py --out <thư mục>`
   - `python -I -X utf8 benchmarks/dismissal_audit/real_cves.py --trees <thư mục cây mã CVE> --out <thư mục> [--exec-only]`

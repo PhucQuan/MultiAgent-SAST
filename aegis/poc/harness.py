@@ -140,7 +140,7 @@ def _unquoted(s: str, marker: str | None = None) -> bool:
         elif quote == '"' and c == "\\":
             i += 1
         i += 1
-    return quote is None
+    return quote is None or (quote == '"' and marker == "$(")      # a shell still expands $( ) inside double quotes
 
 
 def _probe_ok(probe: str, s: str) -> bool:
@@ -216,10 +216,15 @@ class _InertPopen:
     "finishes" at once with empty output, so code that runs a harmless command first (``a | b``) still reaches ``b``."""
 
     def __init__(self, args, *a, executable=None, cwd=None, env=None, **k):
+        shell = k.get("shell") or (len(a) > 6 and a[6])
+        spawned = args
+        if shell:                 # as CPython does: the string becomes one argument of a shell
+            line = [args] if isinstance(args, (str, bytes)) else list(args)
+            spawned = ["/bin/sh", "-c", *line]
         _INERT.on = True
         try:
-            sys.audit("subprocess.Popen",
-                      executable or (args[0] if isinstance(args, (list, tuple)) and args else args), args, cwd, env)
+            sys.audit("subprocess.Popen", executable or
+                      (spawned[0] if isinstance(spawned, (list, tuple)) and spawned else spawned), spawned, cwd, env)
         finally:
             _INERT.on = False
         self.args, self.returncode, self.pid = args, 0, 0
@@ -272,6 +277,8 @@ if CWE in _PATH_CWES:
 
     for _name in ("isfile", "exists", "lexists"):
         setattr(_osp, _name, _claims_exists(getattr(_osp, _name)))
+    for _name in ("is_file", "exists"):
+        setattr(Path, _name, _claims_exists(getattr(Path, _name)))
 
 # ---- stub finder: missing third-party packages become recording mocks ---------------------------------------
 # Code run from a source checkout is not "installed": importlib.metadata.version() on it (or on a mocked dependency)
@@ -316,14 +323,230 @@ class _StubMock(mock.MagicMock):
             _PLACEHOLDERS[id(self)] = cls
         return (cls,)
 
+    def __call__(self, *a, **k):
+        """Used as a decorator at import time (``@app.route("/x")`` with Flask missing), hand the function back: a
+        mock in its place would hide the very code the run is about."""
+        res = super().__call__(*a, **k)
+        if len(a) == 1 and not k and not ARMED.is_set() and _from_project(a[0]):
+            return a[0]
+        return res
+
+
+# ---- the HTTP request ---------------------------------------------------------------------------------------
+# Web handlers read their input from a request object, not from parameters. This stand-in answers every accessor with
+# the payload, within what a client can really send: conversions run as in werkzeug (``type=int`` on a non-number gives
+# the default), a header or cookie cannot hold a line break, and one request has one method.
+_REQUEST_GLOBALS = {"flask", "quart", "bottle", "sanic"}
+_LOG_NAMES = {"debug", "info", "warning", "warn", "error", "exception", "critical", "log", "jsonify", "print"}
+
+
+class _Values(dict):
+    """A multi-dict in which the client sent every key. Callable and awaitable, because frameworks disagree on whether
+    ``request.json`` / ``request.form`` is a property, a method or a coroutine."""
+
+    def __init__(self, value, key="value"):
+        super().__init__({key: value})
+        self._value = value
+
+    def __missing__(self, key):
+        return self._value
+
+    def __contains__(self, key):
+        return True
+
+    def get(self, key, default=None, type=None, **_k):
+        if type is None:
+            return self._value
+        try:
+            return type(self._value)
+        except (ValueError, TypeError):
+            return default
+
+    def pop(self, key, default=None):
+        return self._value
+
+    def getlist(self, key, type=None):
+        v = self.get(key, None, type)
+        return [] if v is None else [v]
+
+    getall = get_all = getlist
+
+    def to_dict(self, *a, **k):
+        return self
+
+    def copy(self):
+        return self
+
+    def __call__(self, *a, **k):
+        return self
+
+    def __await__(self):
+        return self
+        yield
+
+
+class _NoValues(dict):
+    """Headers and cookies when the payload could not travel in one."""
+
+    def get(self, key, default=None, type=None, **_k):
+        return default
+
+    def getlist(self, key, type=None):
+        return []
+
+
+class _Body(bytes):
+    def __call__(self, *a, **k):
+        return self
+
+    def __await__(self):
+        return self
+        yield
+
+
+class _Upload:
+    def __init__(self):
+        self.filename = PAYLOAD                                   # werkzeug and starlette keep the client's name
+        self.name = PAYLOAD.replace("\\", "/").rsplit("/", 1)[-1]  # Django keeps its last component only
+        self.content_type = "text/plain"
+        self.file = self.stream = _io.BytesIO(PAYLOAD.encode())
+
+    def read(self, *a):
+        return _Body(PAYLOAD.encode())
+
+    def save(self, dst, *a, **k):
+        if isinstance(dst, (str, bytes, os.PathLike)):
+            open(dst, "wb").close()
+
+
+class _Request:
+    def __init__(self):
+        self.method = "GET"
+        value = _Values(PAYLOAD)
+        for name in ("args", "form", "values", "json", "query", "query_params", "GET", "POST", "data", "params", "forms",
+                     "post", "match_info", "path_params", "view_args", "validated_data"):
+            setattr(self, name, value)
+        carried = _NoValues() if set(PAYLOAD) & set("\r\n\0") else value
+        self.headers = self.cookies = self.COOKIES = self.META = carried
+        self.files = self.FILES = _Values(_Upload())
+        self.body = _Body(json.dumps({"value": PAYLOAD}).encode())
+        self.is_json = True
+        self.content_type = "application/json"
+        self.text = PAYLOAD
+
+    def get_json(self, *a, **k):
+        return self.json
+
+    def get_data(self, cache=True, as_text=False, **_k):
+        return self.text if as_text else _Body(PAYLOAD.encode())
+
+    def __getattr__(self, name):         # anything else (user, session, app) is server state, not client input
+        if name.startswith("__"):
+            raise AttributeError(name)
+        m = _recorder(f"request.{name}", False)
+        self.__dict__[name] = m
+        return m
+
+
+def _from_project(obj) -> bool:
+    """A function or class defined in a file under the scanned root."""
+    if isinstance(obj, types.FunctionType):
+        name = obj.__code__.co_filename
+    elif isinstance(obj, type):
+        name = getattr(sys.modules.get(obj.__module__), "__file__", None) or ""
+    else:
+        return False
+    try:
+        return bool(name) and Path(name).resolve().is_relative_to(ROOT.resolve())
+    except OSError:
+        return False
+
 
 STUBS: dict[str, mock.MagicMock] = {}
+REQUEST = _Request()
+
+
+# the framework HTTP request, not an application model that merely ends in "Request" (SearchRequest, LoginRequest…)
+_REQUEST_TYPES = {"request", "httprequest", "wsgirequest", "asgirequest", "httpserverrequest"}
+
+
+def _is_request(p: inspect.Parameter) -> bool:
+    ann = p.annotation
+    if ann is inspect.Parameter.empty:
+        return p.name in ("request", "req") and p.name in RECEIVERS
+    name = ann if isinstance(ann, str) else getattr(ann, "__name__", "") or str(ann)
+    tokens = re.findall(r"[A-Za-z_]\w*", str(name))   # last identifier: "fastapi.Request" / "Optional[Request]" -> Request
+    return bool(tokens) and tokens[-1].lower() in _REQUEST_TYPES
+
+
+def _source_tree(fn):
+    import ast
+    import textwrap
+    try:
+        return ast.parse(textwrap.dedent(inspect.getsource(fn)))
+    except (OSError, TypeError, SyntaxError):
+        return None
+
+
+def _choose_method(tree) -> None:
+    """One request has one method: POST when the handler tests for it, otherwise GET."""
+    import ast
+    words = {n.value.upper() for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+             and len(n.value) <= 7} if tree is not None else set()
+    REQUEST.method = next((m for m in ("POST", "PUT", "PATCH", "DELETE") if m in words), "GET")
+
+
+_SEGMENT = re.compile(r"<(?:(?P<conv>\w+)(?:\([^)]*\))?:)?(?P<name>\w+)>|\{(?P<name2>\w+)(?::(?P<conv2>\w+))?\}")
+
+
+def _segments(tree) -> dict[str, str]:
+    """Parameters filled from the URL path, with their converter. A plain segment cannot contain a slash (the server
+    decodes %2F before routing), and a typed one only accepts its type."""
+    import ast
+    fn = tree.body[0] if tree is not None and tree.body else None
+    out: dict[str, str] = {}
+    for dec in getattr(fn, "decorator_list", []):
+        if not isinstance(dec, ast.Call):
+            continue
+        for a in [*dec.args[:1], *[k.value for k in dec.keywords if k.arg in ("rule", "path")]]:
+            if isinstance(a, ast.Constant) and isinstance(a.value, str) and a.value.startswith("/"):
+                for m in _SEGMENT.finditer(a.value):
+                    out[m["name"] or m["name2"]] = (m["conv"] or m["conv2"] or "string").lower()
+    return out
+
+
+def _path_value(conv: str):
+    if conv in ("int", "integer"):
+        return 1
+    if conv in ("float", "number"):
+        return 1.0
+    if conv == "uuid":
+        import uuid
+        return uuid.UUID(int=1)
+    if conv != "path" and "/" in PAYLOAD:
+        return "item"
+    return PAYLOAD
+
+
+def _json_only(tree) -> bool:
+    """A FastAPI route without a response class serialises its return value to JSON: markup in it is not rendered."""
+    import ast
+    fn = tree.body[0] if tree is not None and tree.body else None
+    if not any(m.split(".")[0] == "fastapi" for m in sys.modules):
+        return False
+    decs = [d for d in getattr(fn, "decorator_list", []) if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute)
+            and d.func.attr in ("get", "post", "put", "patch", "delete", "api_route")]
+    return bool(decs) and not any(k.arg == "response_class" for d in decs for k in d.keywords)
 
 
 class _StubLoader(importlib.abc.Loader):
     def create_module(self, spec):
         top = spec.name.split(".")[0]
-        root = STUBS.setdefault(top, _StubMock(name=top))
+        if top not in STUBS:
+            STUBS[top] = _StubMock(name=top)
+            if top in _REQUEST_GLOBALS:
+                STUBS[top].request = REQUEST
+        root = STUBS[top]
         m = root
         for part in spec.name.split(".")[1:]:
             m = getattr(m, part)
@@ -376,7 +599,7 @@ _LOCAL_TOPS = {MODNAME.split(".")[0]}
 for extra in [SYS_ROOT, ROOT, *[ROOT / p for p in CFG.get("extra_paths", [])]]:
     if str(extra) not in sys.path:
         sys.path.insert(0, str(extra))
-for p in sys.path[:4]:
+for p in (SYS_ROOT, ROOT, *[ROOT / x for x in CFG.get("extra_paths", [])]):    # the project only, not the standard library
     try:
         _LOCAL_TOPS.update(c.name if c.is_dir() else c.stem for c in Path(p).iterdir() if c.suffix in ("", ".py"))
     except OSError:
@@ -406,13 +629,20 @@ def _receivers(fn) -> set[str]:
 
 _STR_METHODS = {n for n in dir(str) if not n.startswith("_")}
 RECEIVERS: set[str] = set()
+SEGMENTS: dict[str, str] = {}
 
 
 def _arg_for(p: inspect.Parameter, is_async: bool):
     ann = p.annotation
     default = p.default
+    if p.name in SEGMENTS:
+        return _path_value(SEGMENTS[p.name])
+    if _is_request(p):
+        return REQUEST
     dname = type(default).__name__ if default is not inspect.Parameter.empty else ""
-    if dname == "Depends" or (ann is inspect.Parameter.empty and p.name in RECEIVERS):
+    injected = dname == "Depends" or inspect.isfunction(default) \
+        or (isinstance(default, mock.Mock) and ".Depends" in repr(default))    # built by the server, not sent by the client
+    if injected or (ann is inspect.Parameter.empty and p.name in RECEIVERS):
         return _recorder(p.name, is_async)
     names = {getattr(ann, "__name__", ""), str(ann)}
     if ann is inspect.Parameter.empty or ann is str or any("str" in n for n in names) or dname in _PARAM_MARKERS:
@@ -458,7 +688,7 @@ def _mock_hits(name: str, m) -> None:
             kwargs = {k: v for k, v in kwargs.items() if k.lower() in _QUERY_KW}
         if not (_has(args) or _has(kwargs)):
             continue
-        is_sink = last in SINK_NAMES or not SINK_NAMES
+        is_sink = last in SINK_NAMES or (not SINK_NAMES and last not in _LOG_NAMES)
         HITS.append({"via": "mock", "event": f"{name}.{cname}" if cname else name, "args": _short((args, kwargs)),
                      "intact": _intact((args, kwargs)), "sink": is_sink})
 
@@ -507,12 +737,17 @@ def main() -> dict:
         out["error"] = f"no signature: {e}"
         return out
     RECEIVERS.update(_receivers(target))
+    tree = _source_tree(target)
+    SEGMENTS.update(_segments(tree))
+    _choose_method(tree)
+    context = _bind_request()
     kwargs, args = {}, []
     params = list(sig.parameters.values())
     bound_self = None
     if params and params[0].name in ("self", "cls") and inspect.isclass(owner):
         bound_self = owner if params[0].name == "cls" else _instance(owner, is_async)
         params = params[1:]
+        _give_request(bound_self)
     for p in params:
         if p.kind is p.VAR_POSITIONAL:
             args.append(PAYLOAD)
@@ -529,6 +764,8 @@ def main() -> dict:
         threading.settrace(_tracer)
     ARMED.set()
     try:
+        if context is not None:
+            context.push()
         res = target(*call_args, **kwargs)
         if inspect.isawaitable(res):
             res = loop.run_until_complete(asyncio.wait_for(_await(res), timeout=CFG.get("call_timeout", 15)))
@@ -552,7 +789,7 @@ def main() -> dict:
         _mock_hits("self", bound_self)
     if CWE in _RENDER_CWES and out.get("completed"):   # the handler's own output is the sink for XSS
         body = getattr(res, "body", None) or getattr(res, "data", None) or res
-        if isinstance(body, (str, bytes, bytearray)) and _has(body):
+        if isinstance(body, (str, bytes, bytearray)) and _has(body) and not _json_only(tree):
             text = body.decode("utf-8", "replace") if isinstance(body, (bytes, bytearray)) else str(body)
             HITS.append({"via": "return", "event": "return", "args": text[:300], "intact": _intact(text), "sink": True})
     out["hits"] = HITS[:20]
@@ -568,6 +805,37 @@ def main() -> dict:
     elif out.get("error") and not out.get("blocked"):
         out["status"] = "raised"          # the code (often a guard) threw before the payload reached any sink
     return out
+
+
+def _bind_request():
+    """With the real Flask installed, ``request`` is a proxy that needs a live context: point the project's modules at
+    the stand-in instead, and return an application context for helpers such as ``current_app``."""
+    flask = sys.modules.get("flask")
+    if flask is None or "flask" in STUBS:
+        return None
+    for name, mod in list(sys.modules.items()):
+        if name.split(".")[0] in _LOCAL_TOPS and getattr(mod, "__dict__", {}).get("request") is flask.request:
+            mod.request = REQUEST
+    try:
+        flask.request = REQUEST
+        return flask.Flask("aegis_poc").test_request_context("/")
+    except Exception:
+        return None
+
+
+def _give_request(obj) -> None:
+    """Class-based views read ``self.request`` (Django, DRF, aiohttp, Tornado) or ``self.get_argument`` (Tornado)."""
+    if isinstance(obj, (type, mock.Mock)):
+        return
+    values = {"request": REQUEST}
+    if not any("get_argument" in vars(c) for c in type(obj).__mro__):
+        values["get_argument"] = values["get_query_argument"] = values["get_body_argument"] = REQUEST.args.get
+    for k, v in values.items():
+        try:
+            if k not in vars(obj):
+                setattr(obj, k, v)
+        except (AttributeError, TypeError):
+            return
 
 
 def _instance(cls, is_async: bool):

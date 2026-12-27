@@ -18,6 +18,7 @@ import json
 import shutil
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -44,6 +45,22 @@ CASES = [
      "message": "command line rendered from monitored process data is executed (alert action)",
      "file": "glances/actions.py", "line": {"vuln": 111, "fixed": 128},
      "driver": "drive_glances.py", "extra_paths": ["_deps"]},
+    {"ghsa": "GHSA-rj98-crf4-g69w", "project": "pgadmin4", "cwe": "CWE-22", "api": "open",
+     "message": "session file named after the session cookie is opened and unpickled",
+     "file": "web/pgadmin/utils/session.py", "line": {"vuln": 232, "fixed": 237},
+     "driver": "drive_pgadmin.py", "extra_paths": ["_deps"]},
+    {"ghsa": "GHSA-r25m-cr6v-p9hq", "project": "fides", "cwe": "CWE-22", "api": "FileResponse",
+     "message": "file named by the URL path is returned to the client",
+     "file": "src/fides/api/main.py", "line": {"vuln": 180, "fixed": 200},
+     "driver": "drive_fides.py", "extra_paths": []},
+    {"ghsa": "GHSA-hj66-6f7g-4r5v", "project": "oauthlib", "cwe": "CWE-79", "api": "",
+     "message": "request parameter is written into the response body",
+     "file": "oauthlib/oauth2/rfc6749/endpoints/revocation.py", "line": {"vuln": 83, "fixed": 76},
+     "driver": "drive_oauthlib.py", "extra_paths": []},
+    {"ghsa": "GHSA-xch3-2f9x-wh9f", "project": "mlflow", "cwe": "CWE-78", "api": "system",
+     "message": "command built from an image name is executed",
+     "file": "mlflow/sagemaker/__init__.py", "line": {"vuln": 167, "fixed": 162},
+     "driver": "drive_mlflow.py", "extra_paths": []},
 ]
 DRIVER = "aegis_driver.py"
 
@@ -54,6 +71,7 @@ def expand(trees: Path) -> list[dict]:
         for side, truth in (("vuln", "vulnerable"), ("fixed", "safe")):
             root = trees / c["ghsa"] / side
             shutil.copyfile(HERE / "real" / c["driver"], root / DRIVER)
+            shutil.copyfile(HERE / "real" / "standalone.py", root / "standalone.py")
             out.append({**c, "id": f"{c['project']}-{side}", "side": side, "truth": truth, "root": str(root),
                         "line": c["line"][side]})
     return out
@@ -78,14 +96,15 @@ def pack_of(c: dict, f: Finding, retrieval: bool) -> EvidencePack:
 
 
 def run_exec_only(cases) -> list[dict]:
-    rows = []
-    for c in cases:
+    def one(c):
         t = time.time()
         r = run_witness(c["root"], DRIVER, "view", c["cwe"], c["api"], runner="docker", timeout=60,
                         extra_paths=c["extra_paths"])
-        rows.append({**c, "label": "TP" if r.confirmed else "ABSTAIN", "status": r.status, "payload": r.payload,
-                     "tried": r.tried, "detail": r.detail[:400], "exec_seconds": round(time.time() - t, 2)})
-    return rows
+        return {**c, "label": "TP" if r.confirmed else "ABSTAIN", "status": r.status, "payload": r.payload,
+                "tried": r.tried, "detail": r.detail[:400], "hits": r.hits[:3], "exec_seconds": round(time.time() - t, 2)}
+
+    with ThreadPoolExecutor(4) as pool:
+        return list(pool.map(one, cases))
 
 
 def to_row(c, v, **extra) -> dict:

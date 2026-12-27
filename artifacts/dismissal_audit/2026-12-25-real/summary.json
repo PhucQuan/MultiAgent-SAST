@@ -1,0 +1,107 @@
+{
+ "date": "2026-12-25 21:54",
+ "runner": "docker",
+ "model": null,
+ "rows": {
+  "X_exec_only": [
+   {
+    "id": "mistune-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": false
+   },
+   {
+    "id": "mistune-fixed",
+    "truth": "safe",
+    "label": "ABSTAIN",
+    "status": "reached_sanitized",
+    "overturned": false
+   },
+   {
+    "id": "guardrails-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": false
+   },
+   {
+    "id": "guardrails-fixed",
+    "truth": "safe",
+    "label": "ABSTAIN",
+    "status": "raised",
+    "overturned": false
+   },
+   {
+    "id": "glances-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": false
+   },
+   {
+    "id": "glances-fixed",
+    "truth": "safe",
+    "label": "ABSTAIN",
+    "status": "reached_sanitized",
+    "overturned": false
+   },
+   {
+    "id": "pgadmin4-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": false
+   },
+   {
+    "id": "pgadmin4-fixed",
+    "truth": "safe",
+    "label": "ABSTAIN",
+    "status": "reached_sanitized",
+    "overturned": false
+   },
+   {
+    "id": "fides-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": false
+   },
+   {
+    "id": "fides-fixed",
+    "truth": "safe",
+    "label": "ABSTAIN",
+    "status": "reached_other",
+    "overturned": false
+   },
+   {
+    "id": "oauthlib-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": false
+   },
+   {
+    "id": "oauthlib-fixed",
+    "truth": "safe",
+    "label": "ABSTAIN",
+    "status": "not_reached",
+    "overturned": false
+   },
+   {
+    "id": "mlflow-vuln",
+    "truth": "vulnerable",
+    "label": "TP",
+    "status": "confirmed",
+    "overturned": false
+   },
+   {
+    "id": "mlflow-fixed",
+    "truth": "safe",
+    "label": "ABSTAIN",
+    "status": "reached_sanitized",
+    "overturned": false
+   }
+  ]
+ }
+}

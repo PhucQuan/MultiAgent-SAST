@@ -309,6 +309,7 @@ def test_scan_depth_changes_evidence_and_missing_engines_are_reported(tmp_path, 
 
     monkeypatch.setattr(SemgrepDetector, "run", unavailable)
     monkeypatch.setattr(OpenAICompatLLM, "from_env", classmethod(missing_model))
+    monkeypatch.setenv("AEGIS_POC", "off")            # test này đo độ sâu phân tích; PoC trên máy có Docker sẽ xác nhận tuyến và đổi trạng thái
     c = _client(tmp_path, monkeypatch)
     project = Path(server.ROOT) / "examples" / "cross_file_rce"
     fingerprint = None
