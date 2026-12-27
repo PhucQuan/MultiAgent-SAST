@@ -1,5 +1,7 @@
 # Cách kiểm tra từng số liệu
 
+**Cập nhật 26/12/2026:** số liệu đo lại ngày 26/12 (Ruff, ESLint, quét secret, kiểm thử và độ phủ) nằm trong `do-lai-2026-12-26/`; nhật ký prompt xuất lại bằng `xuat-nhat-ky-ai.py` (266 prompt). Bảng dưới giữ nguyên số của lượt 10/12 để đối chiếu.
+
 Mọi lệnh chạy từ thư mục gốc của repository, trên Windows, Python 3.12, Node.js 24. Tệp kết quả nằm trong `do-lai-2026-12-10/` (đo ngày 10/12/2026).
 
 | Số liệu | Lệnh | Tệp kết quả |
@@ -29,9 +31,9 @@ Bản ghi quét VCNAPP có đồng hồ ở mức giây: bắt đầu 10:36:21, 
 
 - Khảo sát bên liên quan: chưa có biên bản hoặc 30 phiếu (Phụ lục D).
 - Thực nghiệm người dùng và điểm SUS: chưa có số liệu (Chương 8, Phụ lục H).
-- Lịch sử chạy GitHub Actions: kho là kho riêng tư, chưa có ảnh chụp hay đường dẫn các lần chạy; `ci.yml` mới có cấu hình.
+- ~~Lịch sử chạy GitHub Actions~~: đã có (cập nhật 26/12). Kho đã công khai; 28 lần chạy workflow CI từ 26/11 đến 23/12, bảy lần gần nhất đạt. Bảng ở `lich-su-ci.csv`.
 - Dựng container Docker: mới kiểm tra cú pháp cấu hình, chưa dựng.
 - Bản cam kết và sổ theo dõi tiến độ có chữ ký (Phụ lục A, C).
 - Báo cáo kiểm tra trùng lặp của Khoa (Phụ lục I).
-- Quét khóa bí mật trên lịch sử Git (mới quét phiên bản hiện tại).
+- ~~Quét khóa bí mật trên lịch sử Git~~: đã có (cập nhật 26/12). Job gitleaks của CI quét toàn bộ lịch sử commit và đạt từ lần chạy 19 đến 28.
 - Tỷ lệ thay đổi qua Pull Request và tỷ lệ tuần có commit chưa đạt ngưỡng tham chiếu của Mẫu 4.

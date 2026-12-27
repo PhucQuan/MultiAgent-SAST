@@ -1,0 +1,170 @@
+........................................................................ [ 26%]
+s....................................................................... [ 53%]
+........................................................................ [ 80%]
+..........................................F...........                   [100%]
+================================== FAILURES ===================================
+______ test_scan_depth_changes_evidence_and_missing_engines_are_reported ______
+
+tmp_path = WindowsPath('D:/aegis_work/tmp/pytest-of-DELL/pytest-321/test_scan_depth_changes_eviden0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000016780B43410>
+
+    def test_scan_depth_changes_evidence_and_missing_engines_are_reported(tmp_path, monkeypatch):
+        from aegis.detect.semgrep import BackendUnavailable, SemgrepDetector
+        from aegis.llm.client import OpenAICompatLLM
+    
+        def unavailable(self, target):
+            raise BackendUnavailable("Semgrep missing in this test")
+    
+        def missing_model(cls, **options):
+            raise KeyError("OPENAI_COMPATIBLE_MODEL")
+    
+        monkeypatch.setattr(SemgrepDetector, "run", unavailable)
+        monkeypatch.setattr(OpenAICompatLLM, "from_env", classmethod(missing_model))
+        c = _client(tmp_path, monkeypatch)
+        project = Path(server.ROOT) / "examples" / "cross_file_rce"
+        fingerprint = None
+        for depth in (1, 2):
+            job = c.post("/api/v1/scan", json={"path": str(project), "strategy": "S1",
+                         "config": {"max_analysis_depth": depth}}).json()
+            done = _wait(c, job["scan_id"])
+            assert done["status"] == "completed" and done["finished_at"]
+            result = c.get(f"/api/v1/scan/{job['scan_id']}/results").json()
+            assert result["workflow_metadata"]["max_analysis_depth"] == depth
+            assert result["workflow_metadata"]["scan_fallback"] is True
+            assert result["summary"]["errors"] == ["semgrep: Semgrep missing in this test"]
+            assert result["ai"] == done["result"]["ai"]
+            assert result["ai"]["requested"] and not result["ai"]["enabled"] and result["ai"]["error"]
+            history = c.get(f"/api/v1/projects/{job['project_id']}/scans").json()["scans"]
+            entry = next(item for item in history if item["scan_id"] == job["scan_id"])
+            assert entry["warning_count"] == 2
+            assert entry["max_analysis_depth"] == depth and entry["ai_requested"] is True
+            (finding,) = [f for f in result["findings"] if f["tool"] == "aegis-v3-trace"]
+            assert bool(finding["evidence"]["source"]) == (depth == 2)
+            if fingerprint is None:
+                fingerprint = finding["fingerprint"]
+                response = c.post(f"/api/v1/findings/{fingerprint}/disposition",
+                                  json={"disposition": "false_positive", "note": "Reviewed"})
+                assert response.status_code == 200
+            else:
+                assert finding["fingerprint"] == fingerprint
+                assert finding["reviewer_feedback"]["disposition"] == "false_positive"
+                assert finding["reviewer_feedback"]["note"] == "Reviewed"
+>               assert finding["triage_status"] == "untriaged"
+E               AssertionError: assert 'confirmed' == 'untriaged'
+E                 
+E                 - untriaged
+E                 + confirmed
+
+tests_v3\test_web.py:341: AssertionError
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.10-final-0 _______________
+
+Name                                     Stmts   Miss  Cover
+------------------------------------------------------------
+aegis\__init__.py                            2      0   100%
+aegis\__main__.py                            2      2     0%
+aegis\autonomous\__init__.py                 3      0   100%
+aegis\autonomous\coverage.py                53      1    98%
+aegis\autonomous\engine.py                 492     55    89%
+aegis\autonomous\explorer.py                86      6    93%
+aegis\autonomous\graph.py                  296     22    93%
+aegis\autonomous\investigator.py           159     17    89%
+aegis\autonomous\kg_build.py                64      3    95%
+aegis\autonomous\obligations.py             44      1    98%
+aegis\autonomous\planner.py                 49      0   100%
+aegis\autonomous\run_chat.py               100     32    68%
+aegis\ci\__init__.py                         2      0   100%
+aegis\ci\gitbot.py                          83     22    73%
+aegis\cli.py                               173     19    89%
+aegis\context\__init__.py                    0      0   100%
+aegis\context\sca.py                        88      5    94%
+aegis\db\__init__.py                         3      0   100%
+aegis\db\models.py                         117      0   100%
+aegis\db\store.py                          321     82    74%
+aegis\detect\__init__.py                     0      0   100%
+aegis\detect\bandit.py                      53     12    77%
+aegis\detect\codeql.py                      46     25    46%
+aegis\detect\merge.py                       23      0   100%
+aegis\detect\polyglot.py                    87     15    83%
+aegis\detect\sarif.py                       30      0   100%
+aegis\detect\semgrep.py                     95     21    78%
+aegis\eval\__init__.py                       0      0   100%
+aegis\eval\metrics.py                       47      1    98%
+aegis\eval\owasp.py                        101     45    55%
+aegis\eval\provenance.py                    17      4    76%
+aegis\eval\run.py                           45      5    89%
+aegis\eval\stats.py                        114     43    62%
+aegis\evidence\__init__.py                   0      0   100%
+aegis\evidence\builder.py                   89     10    89%
+aegis\evidence\slice.py                    108      9    92%
+aegis\hunt\__init__.py                       0      0   100%
+aegis\hunt\agent.py                         64      2    97%
+aegis\ir\__init__.py                         0      0   100%
+aegis\ir\models.py                          62      0   100%
+aegis\knowledge\__init__.py                  0      0   100%
+aegis\knowledge\agentgg.py                 100      8    92%
+aegis\knowledge\cwe.py                       8      0   100%
+aegis\llm\__init__.py                        0      0   100%
+aegis\llm\client.py                        187     33    82%
+aegis\pipeline.py                          286     63    78%
+aegis\poc\__init__.py                      140     16    89%
+aegis\poc\audit.py                         126     25    80%
+aegis\poc\explore.py                        59      4    93%
+aegis\poc\harness.py                       625    625     0%
+aegis\remediate\__init__.py                  2      0   100%
+aegis\remediate\agent.py                   188     83    56%
+aegis\report.py                             48      0   100%
+aegis\research\__init__.py                   2      0   100%
+aegis\research\mcp.py                       51     10    80%
+aegis\skills\__init__.py                     2      0   100%
+aegis\skills\registry.py                   121     17    86%
+aegis\skills\runtime.py                     23      2    91%
+aegis\skills\synth.py                      148     24    84%
+aegis\spec\__init__.py                       0      0   100%
+aegis\spec\call_edges.py                    59     11    81%
+aegis\spec\emitter.py                       15      0   100%
+aegis\spec\taint_labeler.py                 27     14    48%
+aegis\spec\verifier.py                      36     13    64%
+aegis\trace\__init__.py                      4      0   100%
+aegis\trace\catalog.py                     126     10    92%
+aegis\trace\java_routes.py                 180     41    77%
+aegis\trace\multi_surface.py               305     20    93%
+aegis\trace\routes.py                      171     19    89%
+aegis\trace\surface.py                     316     36    89%
+aegis\trace\verify.py                      108      6    94%
+aegis\triage\__init__.py                     0      0   100%
+aegis\triage\base.py                        50      2    96%
+aegis\triage\batch.py                      101     15    85%
+aegis\triage\policy.py                      42      4    90%
+aegis\triage\second_opinion.py             180     13    93%
+aegis\triage\strategies\__init__.py          0      0   100%
+aegis\triage\strategies\agent_tools.py     146     31    79%
+aegis\triage\strategies\cascade.py          23      0   100%
+aegis\triage\strategies\court.py            48      0   100%
+aegis\triage\strategies\pathgate.py         64      7    89%
+aegis\triage\strategies\simple.py           37      0   100%
+aegis\triage\verify.py                     277     35    87%
+aegis\variant\__init__.py                    6      0   100%
+aegis\variant\engine.py                     75     10    87%
+aegis\variant\extractor.py                 123     43    65%
+aegis\variant\matcher.py                   164     17    90%
+aegis\variant\models.py                     54      0   100%
+aegis\web\__init__.py                        0      0   100%
+aegis\web\auth.py                           56      0   100%
+aegis\web\chat.py                          221     34    85%
+aegis\web\evaluation.py                     56      1    98%
+aegis\web\legacy_report.py                 138      7    95%
+aegis\web\lifecycle.py                     126      0   100%
+aegis\web\sarif_export.py                   30      1    97%
+aegis\web\scan_service.py                  278     45    84%
+aegis\web\server.py                       1659    466    72%
+aegis\web\upload.py                         86     10    88%
+aegis\witness\__init__.py                    0      0   100%
+aegis\witness\shannon.py                    67     39    42%
+aegis\workdir.py                            32      2    94%
+------------------------------------------------------------
+TOTAL                                    10720   2321    78%
+=========================== short test summary info ===========================
+FAILED tests_v3/test_web.py::test_scan_depth_changes_evidence_and_missing_engines_are_reported
+1 failed, 268 passed, 1 skipped in 1016.65s (0:16:56)
+EXIT=1

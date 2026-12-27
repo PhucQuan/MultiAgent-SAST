@@ -1,0 +1,11 @@
+9	I001 	[*] unsorted-imports
+4	E702 	[ ] multiple-statements-on-one-line-semicolon
+4	F401 	[*] unused-import
+4	F841 	[ ] unused-variable
+2	B905 	[ ] zip-without-explicit-strict
+1	UP032	[*] f-string
+1	E402 	[ ] module-import-not-at-top-of-file
+1	UP031	[ ] printf-string-formatting
+1	UP015	[*] redundant-open-modes
+Found 27 errors.
+[*] 15 fixable with `--fix` (7 unsafe fixes available with `--fix --unsafe-fixes`).
