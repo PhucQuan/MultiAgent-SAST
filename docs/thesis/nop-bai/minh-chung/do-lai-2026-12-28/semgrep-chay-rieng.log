@@ -1,0 +1,35 @@
+Bắt đầu: 2026-12-28 14:35:08
+Lệnh: semgrep --config rules/semgrep-oss-full --sarif --metrics=off --timeout 20 --jobs 4 -o semgrep-owasp-python.sarif D:/BenchmarkPython/testcode
+
+A new version of Semgrep is available. See https://semgrep.dev/docs/upgrading
+1.168.0
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 1230 files tracked by git with 404 Code rules:
+                                                                                                                        
+  Language      Rules   Files          Origin   Rules                                                                   
+ ─────────────────────────────        ────────────────                                                                  
+  python          394    1230          Custom     404                                                                   
+  <multilang>       3    1230                                                                                           
+                                                                                                                        
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 4177 (4177 blocking)
+ • Rules run: 397
+ • Targets scanned: 1230
+ • Parsed lines: ~100.0%
+ • Scan was limited to files tracked by git
+ • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
+Ran 397 rules on 1230 files: 4177 findings.
+
+real	1m59.925s
+user	0m0.031s
+sys	0m0.030s
+Kết thúc: 2026-12-28 14:37:17
