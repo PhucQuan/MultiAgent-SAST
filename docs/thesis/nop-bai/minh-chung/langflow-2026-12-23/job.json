@@ -1,0 +1,1110 @@
+{
+ "scan_id": "langflow_core_1798019734_aa7dff",
+ "status": "completed",
+ "started_at": "2026-12-23 16:55:34",
+ "finished_at": "2026-12-23 17:14:18",
+ "target": "data/langflow-core",
+ "project_id": "project_a7b9ec0ebc0914e38f04b01f",
+ "project_name": "langflow-core",
+ "source": null,
+ "enable_ai": true,
+ "language": null,
+ "git_branch": null,
+ "progress": [
+  {
+   "stage": "queued",
+   "message": "Scan queued.",
+   "level": "info",
+   "timestamp": "2026-12-23 16:55:34",
+   "node": "intake"
+  },
+  {
+   "stage": "request",
+   "message": "Target: langflow-core (2723 source files). Detected: python (2717), iac (6). Triage: Evidence-Grounded AI (S1, parallel x6).",
+   "level": "info",
+   "timestamp": "2026-12-23 16:55:43",
+   "node": "profile"
+  },
+  {
+   "stage": "detect",
+   "message": "Running Semgrep AST & taint analysis (2 rule pack(s): python (2717), iac (6))...",
+   "level": "info",
+   "timestamp": "2026-12-23 16:55:49",
+   "node": "rules_taint"
+  },
+  {
+   "stage": "detect",
+   "message": "Running complementary Polyglot Secrets & IaC scanner...",
+   "level": "info",
+   "timestamp": "2026-12-23 17:03:27",
+   "node": "secrets_iac"
+  },
+  {
+   "stage": "detect",
+   "message": "Detection finished: 1938 candidate(s) (140 bandit, 1 polyglot-iac, 1010 semgrep, 787 trace) (excluded 17229 unit-test candidate(s) for speed).",
+   "level": "info",
+   "timestamp": "2026-12-23 17:03:31",
+   "findings": 1938,
+   "node": "merge"
+  },
+  {
+   "stage": "detect",
+   "message": "Call graph: 2717 files, 27019 resolved calls, 115635 unresolved. Route candidates: 1990 (maximum 4 calls).",
+   "level": "info",
+   "timestamp": "2026-12-23 17:03:31",
+   "node": "rules_taint"
+  },
+  {
+   "stage": "detect",
+   "message": "  unknown: 908",
+   "level": "debug",
+   "timestamp": "2026-12-23 17:03:31",
+   "node": "merge"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-22: 333",
+   "level": "debug",
+   "timestamp": "2026-12-23 17:03:31",
+   "node": "merge"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-89: 200",
+   "level": "debug",
+   "timestamp": "2026-12-23 17:03:31",
+   "node": "merge"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-94: 171",
+   "level": "debug",
+   "timestamp": "2026-12-23 17:03:31",
+   "node": "merge"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-79: 94",
+   "level": "debug",
+   "timestamp": "2026-12-23 17:03:31",
+   "node": "merge"
+  },
+  {
+   "stage": "detect",
+   "message": "  CWE-259: 58",
+   "level": "debug",
+   "timestamp": "2026-12-23 17:03:31",
+   "node": "merge"
+  },
+  {
+   "stage": "verify",
+   "message": "Constant-argument check: 175 candidate(s) dismissed with proof (every value reaching the sink is a literal defined in the code).",
+   "level": "info",
+   "timestamp": "2026-12-23 17:03:49",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "Tiers: 88 traced route(s), 1024 other vulnerability candidate(s), 651 hotspot(s) (sink matched, no source traced).",
+   "level": "info",
+   "timestamp": "2026-12-23 17:03:49",
+   "node": "merge"
+  },
+  {
+   "stage": "triage",
+   "message": "Prioritizing top 80 candidate(s) for AI triage (traced routes first); 1683 lower-priority candidate(s) queued for manual review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:03:49"
+  },
+  {
+   "stage": "evidence",
+   "message": "Building evidence packs for 80 candidate(s)...",
+   "level": "info",
+   "timestamp": "2026-12-23 17:03:49",
+   "node": "evidence"
+  },
+  {
+   "stage": "evidence",
+   "message": "Evidence packs ready: 80.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:05:21",
+   "node": "evidence"
+  },
+  {
+   "stage": "triage",
+   "message": "AI Triage: verifying exploitability with real code citations.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:05:21",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "Route verifier: 40 traced route(s) reviewed by an independent critic agent that reads the call chain and tries to disprove each one.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:05:21",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[1/80] CWE-22 src/backend/base/langflow/agentic/api/files_router.py:158 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:29",
+   "triaged": 1,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[2/80] CWE-22 src/backend/base/langflow/agentic/api/files_router.py:157 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:29",
+   "triaged": 2,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[3/80] CWE-79 src/backend/base/langflow/agentic/api/files_router.py:193 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:31",
+   "triaged": 3,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[4/80] CWE-22 src/backend/base/langflow/agentic/api/files_router.py:151 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:32",
+   "triaged": 4,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[5/80] CWE-79 src/backend/base/langflow/agentic/api/files_router.py:198 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:32",
+   "triaged": 5,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[6/80] CWE-79 src/backend/base/langflow/api/log_router.py:72 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:05:35",
+   "triaged": 6,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[7/80] CWE-601 src/backend/base/langflow/api/v1/connections.py:635 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:38",
+   "triaged": 7,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[8/80] CWE-79 src/backend/base/langflow/api/v1/audits.py:444 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:39",
+   "triaged": 8,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[9/80] CWE-22 src/backend/base/langflow/api/utils/kb_helpers.py:466 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:40",
+   "triaged": 9,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[10/80] CWE-79 src/backend/base/langflow/api/v1/chat.py:1079 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:40",
+   "triaged": 10,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[11/80] CWE-79 src/backend/base/langflow/api/v1/connections.py:853 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:41",
+   "triaged": 11,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[12/80] CWE-79 src/backend/base/langflow/api/v1/evaluations.py:312 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:44",
+   "triaged": 12,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[13/80] CWE-79 src/backend/base/langflow/api/v1/datasets.py:278 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:47",
+   "triaged": 13,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[14/80] CWE-22 src/backend/base/langflow/api/v1/files.py:127 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:47",
+   "triaged": 14,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[15/80] CWE-22 src/backend/base/langflow/api/v1/files.py:128 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:48",
+   "triaged": 15,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[16/80] CWE-22 src/backend/base/langflow/api/v1/files.py:134 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:49",
+   "triaged": 16,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[17/80] CWE-79 src/backend/base/langflow/api/v1/files.py:438 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:51",
+   "triaged": 17,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[18/80] CWE-22 src/backend/base/langflow/api/v1/files.py:527 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:05:56",
+   "triaged": 18,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[19/80] CWE-79 src/backend/base/langflow/api/v1/files.py:501 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:05:56",
+   "triaged": 19,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[20/80] CWE-22 src/backend/base/langflow/api/v1/files.py:530 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:05:59",
+   "triaged": 20,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[21/80] CWE-22 src/backend/base/langflow/api/v1/files.py:531 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:06:02",
+   "triaged": 21,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[22/80] CWE-22 src/backend/base/langflow/api/v1/files.py:540 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:06:04",
+   "triaged": 22,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[23/80] CWE-79 src/backend/base/langflow/api/v1/files.py:402 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:06:04",
+   "triaged": 23,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[24/80] CWE-22 src/backend/base/langflow/api/v1/files.py:541 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:06:05",
+   "triaged": 24,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[25/80] CWE-22 src/backend/base/langflow/api/v1/files.py:484 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:06",
+   "triaged": 25,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[26/80] CWE-22 src/backend/base/langflow/api/v1/files.py:500 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:06:12",
+   "triaged": 26,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[27/80] CWE-601 src/backend/base/langflow/api/v1/folders.py:69 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:06:13",
+   "triaged": 27,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[28/80] CWE-22 src/backend/base/langflow/api/v1/files.py:493 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:14",
+   "triaged": 28,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[29/80] CWE-601 src/backend/base/langflow/api/v1/folders.py:78 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:06:15",
+   "triaged": 29,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[30/80] CWE-601 src/backend/base/langflow/api/v1/folders.py:60 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:06:16",
+   "triaged": 30,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[31/80] CWE-601 src/backend/base/langflow/api/v1/folders.py:87 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:06:17",
+   "triaged": 31,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[32/80] CWE-22 src/backend/base/langflow/api/v1/knowledge_bases.py:729 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:20",
+   "triaged": 32,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[33/80] CWE-22 src/backend/base/langflow/api/v1/knowledge_bases.py:846 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:22",
+   "triaged": 33,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[34/80] CWE-22 src/backend/base/langflow/api/v1/knowledge_bases.py:737 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:22",
+   "triaged": 34,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[35/80] CWE-22 src/backend/base/langflow/api/v1/mcp_projects.py:1114 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:24",
+   "triaged": 35,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[36/80] CWE-79 src/backend/base/langflow/api/v1/migration.py:829 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:25",
+   "triaged": 36,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[37/80] CWE-22 src/backend/base/langflow/api/v1/mcp_projects.py:1126 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:27",
+   "triaged": 37,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[38/80] CWE-22 src/backend/base/langflow/api/v1/migration.py:1628 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:28",
+   "triaged": 38,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[39/80] CWE-79 src/backend/base/langflow/api/v1/trigger_ingress.py:234 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:28",
+   "triaged": 39,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[40/80] CWE-79 src/backend/base/langflow/api/v1/trigger_ingress.py:334 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:29",
+   "triaged": 40,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[45/80] CWE-78 src/backend/base/langflow/langflow_launcher.py:57 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:06:34",
+   "triaged": 45,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[50/80] CWE-79 src/backend/base/langflow/services/connection/service.py:707 -> needs review",
+   "level": "info",
+   "timestamp": "2026-12-23 17:06:37",
+   "triaged": 50,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[55/80] CWE-79 src/backend/base/langflow/services/data_subjects/requests.py:240 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:41",
+   "triaged": 55,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[60/80] CWE-79 src/lfx/src/lfx/base/models/decisions/runtime.py:125 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:46",
+   "triaged": 60,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[65/80] CWE-79 src/lfx/src/lfx/components/llm_operations/llm_conditional_router.py:877 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:49",
+   "triaged": 65,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[70/80] CWE-79 src/lfx/src/lfx/components/models_and_agents/agent_helpers/placeholder_corrective_middleware.py:59 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:53",
+   "triaged": 70,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[75/80] CWE-79 src/lfx/src/lfx/components/models_and_agents/agent_helpers/tool_approval.py:199 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:06:56",
+   "triaged": 75,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[80/80] CWE-79 src/lfx/src/lfx/services/connection/env_resolver.py:154 -> dismissed",
+   "level": "success",
+   "timestamp": "2026-12-23 17:07:00",
+   "triaged": 80,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "verify",
+   "message": "PoC witness: running 15 traced route(s) with a canary payload in Docker (no network, read-only, 512 MB).",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:01",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 1/15] CWE-79 src/backend/base/langflow/api/log_router.py:72 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:02",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 2/15] CWE-79 src/backend/base/langflow/api/v1/files.py:402 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:03",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 3/15] CWE-22 src/backend/base/langflow/api/v1/files.py:500 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:04",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 4/15] CWE-22 src/backend/base/langflow/api/v1/files.py:527 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:06",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 5/15] CWE-22 src/backend/base/langflow/api/v1/files.py:530 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:07",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 6/15] CWE-22 src/backend/base/langflow/api/v1/files.py:531 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:08",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 7/15] CWE-22 src/backend/base/langflow/api/v1/files.py:540 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:09",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 8/15] CWE-22 src/backend/base/langflow/api/v1/files.py:541 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:11",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 9/15] CWE-601 src/backend/base/langflow/api/v1/folders.py:60 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:11",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 10/15] CWE-601 src/backend/base/langflow/api/v1/folders.py:69 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:11",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 11/15] CWE-601 src/backend/base/langflow/api/v1/folders.py:78 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:11",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 12/15] CWE-601 src/backend/base/langflow/api/v1/folders.py:87 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:12",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 13/15] CWE-79 src/backend/base/langflow/api/v1/trigger_ingress.py:370 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:13",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 14/15] CWE-78 src/backend/base/langflow/langflow_launcher.py:57 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:14",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "[PoC 15/15] CWE-79 src/backend/base/langflow/services/background_execution/worker.py:152 -> inconclusive (harness produced no result: Error response from daemon: Docker Desktop is unable to start)",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:15",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "PoC witness finished: 0 of 15 route(s) confirmed with a payload reaching the sink.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:15",
+   "node": "evidence"
+  },
+  {
+   "stage": "triage",
+   "message": "Coverage triage: the model reviews the remaining 1683 candidate(s) in batches of 8 (about 211 call(s)), each with its own code context and citation check.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:07:15",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 10/271] so far: 48 dismissed with citations, 0 confirmed, 4 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:08:33",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 20/271] so far: 107 dismissed with citations, 0 confirmed, 8 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:08:40",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 30/271] so far: 173 dismissed with citations, 0 confirmed, 15 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:08:46",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 40/271] so far: 251 dismissed with citations, 0 confirmed, 15 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:08:55",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 50/271] so far: 304 dismissed with citations, 0 confirmed, 23 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:09:05",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 60/271] so far: 358 dismissed with citations, 0 confirmed, 28 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:09:11",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 70/271] so far: 406 dismissed with citations, 0 confirmed, 30 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:09:20",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 80/271] so far: 445 dismissed with citations, 0 confirmed, 35 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:09:28",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 90/271] so far: 506 dismissed with citations, 0 confirmed, 39 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:10:37",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 100/271] so far: 548 dismissed with citations, 0 confirmed, 46 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:10:44",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 110/271] so far: 606 dismissed with citations, 0 confirmed, 49 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:10:53",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 120/271] so far: 675 dismissed with citations, 1 confirmed, 50 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:11:00",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 130/271] so far: 730 dismissed with citations, 1 confirmed, 57 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:11:10",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 140/271] so far: 786 dismissed with citations, 1 confirmed, 64 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:11:19",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 150/271] so far: 852 dismissed with citations, 1 confirmed, 67 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:11:27",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 160/271] so far: 899 dismissed with citations, 1 confirmed, 73 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:11:36",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 170/271] so far: 946 dismissed with citations, 2 confirmed, 87 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:11:50",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 180/271] so far: 992 dismissed with citations, 2 confirmed, 96 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:11:59",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 190/271] so far: 1031 dismissed with citations, 2 confirmed, 104 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:12:05",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 200/271] so far: 1091 dismissed with citations, 2 confirmed, 110 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:12:18",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 210/271] so far: 1144 dismissed with citations, 2 confirmed, 122 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:12:30",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 220/271] so far: 1192 dismissed with citations, 4 confirmed, 137 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:12:39",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 230/271] so far: 1264 dismissed with citations, 5 confirmed, 138 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:12:48",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 240/271] so far: 1284 dismissed with citations, 19 confirmed, 164 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:13:11",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 250/271] so far: 1354 dismissed with citations, 19 confirmed, 171 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:13:21",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 260/271] so far: 1412 dismissed with citations, 19 confirmed, 185 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:13:30",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 270/271] so far: 1463 dismissed with citations, 19 confirmed, 195 need review.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:13:42",
+   "node": "ai"
+  },
+  {
+   "stage": "triage",
+   "message": "[batch 271/271] so far: 1467 dismissed with citations, 19 confirmed, 197 need review.",
+   "level": "success",
+   "timestamp": "2026-12-23 17:13:42",
+   "node": "ai"
+  },
+  {
+   "stage": "verify",
+   "message": "Dismissal audit: executing 30 dismissed finding(s) with payload variants to check that the guard the model cited really stops them.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:13:42",
+   "node": "evidence"
+  },
+  {
+   "stage": "verify",
+   "message": "Dismissal audit finished: 0 of 30 dismissal(s) overturned by execution.",
+   "level": "success",
+   "timestamp": "2026-12-23 17:14:15",
+   "node": "evidence"
+  },
+  {
+   "stage": "triage",
+   "message": "Triage finished: 241 kept, 1697 dismissed.",
+   "level": "info",
+   "timestamp": "2026-12-23 17:14:15",
+   "triaged": 80,
+   "total": 80,
+   "node": "ai"
+  },
+  {
+   "stage": "complete",
+   "node": "report",
+   "level": "success",
+   "timestamp": "2026-12-23 17:14:18",
+   "message": "Done: 1938 finding(s), 241 kept, 1697 dismissed. Reports written (SARIF, Markdown, JSON)."
+  }
+ ],
+ "result": {
+  "summary": {
+   "target": "data/langflow-core",
+   "duration_seconds": 1112.34,
+   "files_scanned": 2723,
+   "total_vulnerabilities": 89,
+   "hotspots": 152,
+   "by_severity": {
+    "critical": 9,
+    "high": 24,
+    "medium": 19,
+    "low": 37
+   },
+   "errors": []
+  },
+  "insights": {
+   "top_cwe": [
+    [
+     "CWE-79",
+     14
+    ],
+    [
+     "CWE-22",
+     9
+    ],
+    [
+     "CWE-94",
+     7
+    ],
+    [
+     "CWE-78",
+     5
+    ],
+    [
+     "CWE-601",
+     4
+    ],
+    [
+     "CWE-95",
+     4
+    ]
+   ],
+   "top_files": [
+    {
+     "path": "src/lfx/src/lfx/custom/validate.py",
+     "count": 14,
+     "severity": "critical"
+    },
+    {
+     "path": "src/lfx/src/lfx/services/mcp_composer/service.py",
+     "count": 3,
+     "severity": "critical"
+    },
+    {
+     "path": "src/lfx/src/lfx/components/llm_operations/lambda_filter.py",
+     "count": 3,
+     "severity": "critical"
+    },
+    {
+     "path": "src/backend/base/langflow/langflow_launcher.py",
+     "count": 1,
+     "severity": "critical"
+    },
+    {
+     "path": "src/backend/base/langflow/api/v1/files.py",
+     "count": 7,
+     "severity": "high"
+    },
+    {
+     "path": "src/lfx/src/lfx/components/models_and_agents/agent_helpers/placeholder_corrective_middleware.py",
+     "count": 3,
+     "severity": "high"
+    },
+    {
+     "path": "src/lfx/src/lfx/components/models_and_agents/agent_helpers/single_tool_call_middleware.py",
+     "count": 2,
+     "severity": "high"
+    },
+    {
+     "path": "src/lfx/src/lfx/components/models_and_agents/agent_helpers/tool_call_id_middleware.py",
+     "count": 2,
+     "severity": "high"
+    }
+   ],
+   "languages": {
+    "python": 87,
+    "iac": 2
+   }
+  },
+  "ai": {
+   "requested": true,
+   "enabled": true,
+   "error": null
+  },
+  "health": {
+   "status": "complete",
+   "reasons": [],
+   "detectors": {
+    "ran": [
+     "semgrep",
+     "bandit"
+    ],
+    "failed": {}
+   },
+   "triage": {
+    "strategy": "S1_single",
+    "total": 40,
+    "rule_decided": 0,
+    "model_calls_ok": 40,
+    "errors": 0
+   }
+  },
+  "languages": [
+   "iac",
+   "python"
+  ],
+  "workflow_metadata": {
+   "scan_profile": "aegis-v3",
+   "framework_hints": [],
+   "triage_summary": {
+    "confirmed": 0,
+    "needs-review": 222,
+    "likely": 19,
+    "suppressed": 1697
+   },
+   "route_summary": {
+    "evidence-grounded-triage": 1938
+   },
+   "scan_engine_requested": "semgrep",
+   "scan_engine_used": "semgrep+polyglot+trace-routes",
+   "scan_fallback": false,
+   "rule_profile": "semgrep-oss-full",
+   "max_analysis_depth": 4,
+   "poc": {
+    "runner": "docker",
+    "skipped_reason": null,
+    "by_status": {
+     "inconclusive": 40
+    }
+   },
+   "skipped": {},
+   "scan_health": {
+    "status": "complete",
+    "reasons": [],
+    "detectors": {
+     "ran": [
+      "semgrep",
+      "bandit"
+     ],
+     "failed": {}
+    },
+    "triage": {
+     "strategy": "S1_single",
+     "total": 40,
+     "rule_decided": 0,
+     "model_calls_ok": 40,
+     "errors": 0
+    }
+   }
+  },
+  "counts": {
+   "total": 1938,
+   "kept": 241,
+   "dropped": 1697,
+   "traditional_alerts": 1010
+  },
+  "by_triage": {
+   "confirmed": 0,
+   "likely": 19,
+   "needs-review": 222,
+   "untriaged": 0,
+   "suppressed": 1697
+  }
+ },
+ "error": null,
+ "config": {
+  "max_analysis_depth": 4
+ }
+}

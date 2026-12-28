@@ -37,3 +37,11 @@ Bản ghi quét VCNAPP có đồng hồ ở mức giây: bắt đầu 10:36:21, 
 - Báo cáo kiểm tra trùng lặp của Khoa (Phụ lục I).
 - ~~Quét khóa bí mật trên lịch sử Git~~: đã có (cập nhật 26/12). Job gitleaks của CI quét toàn bộ lịch sử commit và đạt từ lần chạy 19 đến 28.
 - Tỷ lệ thay đổi qua Pull Request và tỷ lệ tuần có commit chưa đạt ngưỡng tham chiếu của Mẫu 4.
+
+## Bổ sung 28/12/2026: dẫn chứng cho Bảng 6.4 và Phụ lục F
+
+| Số liệu | Lệnh | Tệp kết quả |
+|---|---|---|
+| Bốn dòng Python của Bảng 6.4 và bảng theo nhóm lỗi (Bảng F.3) | `python -I -X utf8 docs/thesis/nop-bai/minh-chung/cham-lai-owasp.py --bench <thư mục OWASP Python> --sarif docs/thesis/nop-bai/minh-chung/do-lai-2026-12-28/semgrep-owasp-python.sarif.gz` | `ketqua-owasp/python-test-findings.json.gz` (4.211 cảnh báo kèm kết luận S1, lượt 25/11), kết quả in ra ở `ketqua-owasp/CHAM-LAI-OWASP.md` |
+| Semgrep chạy độc lập: 104/150/218/415, F1 0,361 | `semgrep --config rules/semgrep-oss-full --sarif --metrics=off --timeout 20 --jobs 4 -o <tệp> <thư mục OWASP>/testcode` | `do-lai-2026-12-28/semgrep-owasp-python.sarif.gz`, `semgrep-chay-rieng.log` (1 phút 59 giây, 4.177 cảnh báo) |
+| Langflow 1.938 / 241 / 1.697, 18 phút 44 giây | quét qua giao diện Web ngày 23/12 | `langflow-2026-12-23/job.json` (nhật ký phiên), `aegis-report.md` |
