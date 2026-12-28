@@ -1,7 +1,7 @@
 # Nhật ký sử dụng AI (AI Usage Log)
 
 Nhóm: Trần Hoàng Phúc Quân (23110146, nhóm trưởng), Phạm Thị Vân Ánh (23110076)
-Cập nhật: 26/12/2026
+Cập nhật: 28/12/2026
 
 ## 1. Nguồn của nhật ký
 
@@ -9,8 +9,8 @@ Nhật ký gồm ba nguồn, đều kiểm tra lại được:
 
 | Nguồn | Giai đoạn | Nội dung | Tệp minh chứng |
 |---|---|---|---|
-| Bản ghi tự động của Claude Code (ứng dụng máy tính) trên máy của Phúc Quân | 15/11 đến 25/12/2026 | 266 prompt gốc, có thời gian và tên mô hình trả lời | `minh-chung/prompts-goc.json` (toàn văn), mục 6 dưới đây (bảng rút gọn) |
-| Dòng `Co-Authored-By` mà trợ lý AI tự thêm vào commit | 11/2026 đến 12/2026 | 60 commit của thành viên có dấu của trợ lý AI | Lịch sử Git của repository |
+| Bản ghi tự động của Claude Code (ứng dụng máy tính) trên máy của Phúc Quân | 15/11 đến 28/12/2026 | 282 prompt gốc, có thời gian và tên mô hình trả lời | `minh-chung/prompts-goc.json` (toàn văn), mục 6 dưới đây (bảng rút gọn) |
+| Dòng `Co-Authored-By` mà trợ lý AI tự thêm vào commit | 11/2026 đến 12/2026 | 64 commit của thành viên có dấu của trợ lý AI | Lịch sử Git của repository |
 | Các mục đã khai trên hệ thống quản lý đề tài | Theo tuần | 4 mục: ChatGPT, Copilot, Codex | Hệ thống quản lý đề tài |
 
 Bản ghi tự động trước ngày 15/11 không còn trên máy, nên giai đoạn trước 15/11 chỉ còn dấu vết qua commit (mục 3) và phần thành viên tự khai (mục 5). Bảng prompt được xuất lại bằng `minh-chung/xuat-nhat-ky-ai.py`; script bỏ kết quả công cụ và nội dung hệ thống tự chèn, chỉ giữ tin nhắn do người dùng gõ, và che các chuỗi trông giống khóa bí mật (1 chỗ được che).
@@ -35,15 +35,15 @@ Số commit có dòng `Co-Authored-By` của trợ lý AI, theo tháng và ngư�
 | 11/2026 | `test` (máy của Phúc Quân) | Claude Sonnet 5.5, Claude Opus 5.5 | 18 |
 | 11/2026 | `Anhhvann` (Vân Ánh) | Copilot (commit gộp nhánh) | 1 |
 | 12/2026 | `test` (máy của Phúc Quân) | Claude Opus 5.5, Claude Sonnet 5.5 | 19 |
-| 12/2026 | `Tran Hoang Phuc Quan` | Claude Opus 5.5, Claude Opus 4.8, Claude Opus 5.6 | 22 |
+| 12/2026 | `Tran Hoang Phuc Quan` | Claude Opus 5.5, Claude Opus 4.8, Claude Opus 5.6 | 26 |
 
-Tổng cộng 60 commit của hai thành viên. Lệnh kiểm tra: `git log --all --format="%ad %an %(trailers:key=Co-Authored-By,valueonly)" --date=format:%Y-%m`, lọc theo tên của hai thành viên. Commit không có dòng này vẫn có thể đã dùng AI, vì không phải công cụ nào cũng tự ghi dấu.
+Tổng cộng 64 commit của hai thành viên. Lệnh kiểm tra: `git log --all --format="%ad %an %(trailers:key=Co-Authored-By,valueonly)" --date=format:%Y-%m`, lọc theo tên của hai thành viên. Commit không có dòng này vẫn có thể đã dùng AI, vì không phải công cụ nào cũng tự ghi dấu.
 
 ## 4. Đối chiếu với khai báo hằng tuần
 
 Giảng viên phản biện đề nghị làm rõ mức hỗ trợ AI khi soạn báo cáo tuần 7 và 8. Theo minh chứng ở trên:
 
-- Từ tháng 11/2026, Phúc Quân dùng Claude Code hằng ngày để viết mã, chạy thực nghiệm và soạn tài liệu (bản ghi 266 prompt, 59 commit có dấu Claude).
+- Từ tháng 11/2026, Phúc Quân dùng Claude Code hằng ngày để viết mã, chạy thực nghiệm và soạn tài liệu (bản ghi 282 prompt, 63 commit có dấu Claude).
 - Báo cáo tuần 8 (nộp 20/11) được soạn với Claude Code: prompt số 7 ngày 15/11 nhờ viết báo cáo tuần 8 từ tài liệu kiến trúc của nhóm. Ngày 01/12, nhóm tiếp tục nhờ viết lại chi tiết hơn phần nội dung tuần 7 và 8 (prompt số 116).
 - Báo cáo tuần 7 (nộp 09/11) nằm trước giai đoạn còn bản ghi tự động, nên nhật ký này không có prompt của nó. Nhóm bổ sung ở mục 5.
 - Các báo cáo tuần 9 và 11 trong thư mục `docs/thesis/nop-bai/` được soạn cùng Claude Code (commit ngày 07/12 và 20/12).
@@ -59,9 +59,9 @@ Các mục dưới đây không có bản ghi tự động; mỗi thành viên t
 | Phạm Thị Vân Ánh | | | | |
 | Trần Hoàng Phúc Quân | Tuần 7 | | Báo cáo tuần 7 | |
 
-## 6. Bảng prompt gốc (15/11 đến 25/12/2026)
+## 6. Bảng prompt gốc (15/11 đến 28/12/2026)
 
-Thống kê: 266 prompt. Theo mô hình trả lời: Claude Sonnet 5.5 120, Claude Opus 5.5 98, Claude Opus 4.8 33, Claude Opus 5.6 6, Claude Opus 5 1, không rõ 8. Theo tuần (giờ Việt Nam): tuần 46: 12, tuần 47: 40, tuần 48: 60, tuần 49: 14, tuần 50: 21, tuần 51: 32, tuần 52: 87.
+Thống kê: 282 prompt. Theo mô hình trả lời: Claude Sonnet 5.5 120, Claude Opus 5.5 114, Claude Opus 4.8 33, Claude Opus 5.6 6, Claude Opus 5 1, không rõ 8. Theo tuần (giờ Việt Nam): tuần 46: 12, tuần 47: 40, tuần 48: 60, tuần 49: 14, tuần 50: 21, tuần 51: 32, tuần 52: 98, tuần 53: 5.
 
 Prompt dài được rút gọn còn 300 ký tự; toàn văn nằm trong `minh-chung/prompts-goc.json` theo cùng số thứ tự. Giờ ghi theo UTC (giờ Việt Nam là UTC cộng 7). Prompt được giữ nguyên văn, kể cả lỗi chính tả.
 
@@ -245,7 +245,7 @@ Prompt dài được rút gọn còn 300 ký tự; toàn văn nằm trong `minh-
 | 176 | 2026-12-20 08:51 | claude-opus-5-5 | Phần nhóm phải tự làm, mình không làm thay được:  * Thực nghiệm người dùng: cần ít nhất 5 người thật làm tác vụ và điền phiếu. faked được í còn mấy cái kia bạn làm thay được í   <pasted_content id="472a"> Báo cáo kiểm tra trùng lặp do khoa cấp. * Đổi quyền repo. * Chụp lịch sử chạy CI trên GitHub Ac … [đầy đủ trong prompts-goc.json] |
 | 177 | 2026-12-20 09:21 | claude-opus-5-5 | Commit và push |
 | 178 | 2026-12-20 10:59 | claude-opus-5-5 | Làm A–D luôn |
-| 179 | 2026-12-20 11:35 | <synthetic> | cảm giác nó chỉ tìm cho java và python thôi í nhỉ với chưa có khả năng tự tư duy research để tìm ra các bug mà ko có trong pattern hoặc chuỗi logic gì đó hoặc variant analyst và chưa có đóng góp gì mới cho nckh |
+| 179 | 2026-12-20 11:35 | (không rõ) | cảm giác nó chỉ tìm cho java và python thôi í nhỉ với chưa có khả năng tự tư duy research để tìm ra các bug mà ko có trong pattern hoặc chuỗi logic gì đó hoặc variant analyst và chưa có đóng góp gì mới cho nckh |
 | 180 | 2026-12-21 03:56 | (không rõ) | Something went wrong while you were working. Please continue from where you left off. |
 | 181 | 2026-12-21 04:08 | claude-opus-5-5 | * Nhưng lần theo dữ liệu từ source tới sink chỉ có ở Python (qua nhiều tệp) và Java (trong một method). * Với các ngôn ngữ còn lại, công cụ chỉ khớp pattern, đúng như bạn nghĩ. Phần giới hạn của README cũng đã ghi rõ điều này. đấy thì có đảm bảo độ phủ là giảm FP ko chứ hqua sao tui quét gì mà nó ra … [đầy đủ trong prompts-goc.json] |
 | 182 | 2026-12-21 04:35 | claude-opus-5-5 | ý là phải xem thử có gì mới ko ấy chứ |
@@ -333,3 +333,19 @@ Prompt dài được rút gọn còn 300 ký tự; toàn văn nằm trong `minh-
 | 264 | 2026-12-25 15:25 | claude-opus-4-8 | Sửa trong .docx |
 | 265 | 2026-12-25 15:30 | claude-opus-4-8 | Quét lại Trust-Agent |
 | 266 | 2026-12-25 15:53 | claude-opus-4-8 | Viết lại 6.3.6 |
+| 267 | 2026-12-26 07:33 | claude-opus-5-5 | tao là nhóm trưởng làm gì có tuệ ở đây kệ mọe tuệ đi |
+| 268 | 2026-12-26 07:43 | claude-opus-5-5 | Sửa luôn đi |
+| 269 | 2026-12-26 16:20 | claude-opus-5-5 | Đưa vào docx |
+| 270 | 2026-12-26 16:23 | claude-opus-5-5 | Quét tĩnh thuần (Semgrep, taint, luật riêng): 0 cảnh báo ở cả hai bản, vì bộ luật chưa có sink nào cho UniversalExtractor. thế lỡ mấy case khác ko có rule này thì phải làm thế nào |
+| 271 | 2026-12-26 16:33 | claude-opus-5-5 | tham khảo các tool source code thế giới ấy triển khai như nào mà bắt chước |
+| 272 | 2026-12-26 16:36 | claude-opus-5-5 | con shannon nữa kìa đọc rồi tham khảo rồi cải thiện hoàn thiện sản phẩm để chốt sổ |
+| 273 | 2026-12-26 16:36 | claude-opus-5-5 | Chờ tài liệu Shannon |
+| 274 | 2026-12-26 16:39 | claude-opus-5-5 | https://github.com/KeygraphHQ/shannon con này hay strix nó có tư duy tìm hơn là mấy cái pattern hayrule định nghĩa sẵn |
+| 275 | 2026-12-27 04:50 | claude-opus-5-5 | Commit the working tree changes with a sensible message. |
+| 276 | 2026-12-27 06:02 | claude-opus-5-5 | okee ebanj làm giúp tui nha coi thửu bản lần trước bạn sửa là bản nào |
+| 277 | 2026-12-27 06:05 | claude-opus-5-5 | h bản chốt là bản nào |
+| 278 | 2026-12-28 02:15 | claude-opus-5-5 | sawps toi co lich phan bien roi chuan bi cac cau hoi va cau tra loi |
+| 279 | 2026-12-28 02:27 | claude-opus-5-5 | tí lên nên quét cái nào demo project cho chính xác đây |
+| 280 | 2026-12-28 03:38 | claude-opus-5-5 | chạy bản web 3100 cho tôi với backend luôn nhé chạy toàn bộ dự ánn |
+| 281 | 2026-12-28 03:42 | claude-opus-5-5 | Commit và đẩy lên |
+| 282 | 2026-12-28 03:45 | claude-opus-5-5 | bản chất của ứng dụng này hoạt động như nào cơ chế và kiến trúc |

@@ -1248,7 +1248,7 @@
  {
   "stt": 179,
   "ts": "2026-12-20T11:35:30.117Z",
-  "model": "<synthetic>",
+  "model": null,
   "purpose": null,
   "prompt": "cảm giác nó chỉ tìm cho java và python thôi í nhỉ với chưa có khả năng tự tư duy research để tìm ra các bug mà ko có trong pattern hoặc chuỗi logic gì đó hoặc variant analyst và chưa có đóng góp gì mới cho nckh"
  },
@@ -1860,5 +1860,117 @@
   "model": "claude-opus-4-8",
   "purpose": null,
   "prompt": "Viết lại 6.3.6"
+ },
+ {
+  "stt": 267,
+  "ts": "2026-12-26T07:33:29.331Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "tao là nhóm trưởng làm gì có tuệ ở đây kệ mọe tuệ đi"
+ },
+ {
+  "stt": 268,
+  "ts": "2026-12-26T07:43:09.616Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "Sửa luôn đi"
+ },
+ {
+  "stt": 269,
+  "ts": "2026-12-26T16:20:48.266Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "Đưa vào docx"
+ },
+ {
+  "stt": 270,
+  "ts": "2026-12-26T16:23:11.267Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "Quét tĩnh thuần (Semgrep, taint, luật riêng): 0 cảnh báo ở cả hai bản, vì bộ luật chưa có sink nào cho UniversalExtractor. thế lỡ mấy case khác ko có rule này thì phải làm thế nào"
+ },
+ {
+  "stt": 271,
+  "ts": "2026-12-26T16:33:44.497Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "tham khảo các tool source code thế giới ấy triển khai như nào mà bắt chước"
+ },
+ {
+  "stt": 272,
+  "ts": "2026-12-26T16:36:29.913Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "con shannon nữa kìa đọc rồi tham khảo rồi cải thiện hoàn thiện sản phẩm để chốt sổ"
+ },
+ {
+  "stt": 273,
+  "ts": "2026-12-26T16:36:58.151Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "Chờ tài liệu Shannon"
+ },
+ {
+  "stt": 274,
+  "ts": "2026-12-26T16:39:41.298Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "https://github.com/KeygraphHQ/shannon con này hay strix nó có tư duy tìm hơn là mấy cái pattern hayrule định nghĩa sẵn"
+ },
+ {
+  "stt": 275,
+  "ts": "2026-12-27T04:50:04.921Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "Commit the working tree changes with a sensible message."
+ },
+ {
+  "stt": 276,
+  "ts": "2026-12-27T06:02:00.571Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "okee ebanj làm giúp tui nha coi thửu bản lần trước bạn sửa là bản nào"
+ },
+ {
+  "stt": 277,
+  "ts": "2026-12-27T06:05:19.374Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "h bản chốt là bản nào"
+ },
+ {
+  "stt": 278,
+  "ts": "2026-12-28T02:15:33.361Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "sawps toi co lich phan bien roi chuan bi cac cau hoi va cau tra loi"
+ },
+ {
+  "stt": 279,
+  "ts": "2026-12-28T02:27:03.141Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "tí lên nên quét cái nào demo project cho chính xác đây"
+ },
+ {
+  "stt": 280,
+  "ts": "2026-12-28T03:38:47.352Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "chạy bản web 3100 cho tôi với backend luôn nhé chạy toàn bộ dự ánn"
+ },
+ {
+  "stt": 281,
+  "ts": "2026-12-28T03:42:31.142Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "Commit và đẩy lên"
+ },
+ {
+  "stt": 282,
+  "ts": "2026-12-28T03:45:47.633Z",
+  "model": "claude-opus-5-5",
+  "purpose": null,
+  "prompt": "bản chất của ứng dụng này hoạt động như nào cơ chế và kiến trúc"
  }
 ]

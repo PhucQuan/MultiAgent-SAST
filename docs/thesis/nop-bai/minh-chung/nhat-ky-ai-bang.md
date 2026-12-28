@@ -178,7 +178,7 @@
 | 176 | 2026-12-20 08:51 | claude-opus-5-5 | Phần nhóm phải tự làm, mình không làm thay được:  * Thực nghiệm người dùng: cần ít nhất 5 người thật làm tác vụ và điền phiếu. faked được í còn mấy cái kia bạn làm thay được í   <pasted_content id="472a"> Báo cáo kiểm tra trùng lặp do khoa cấp. * Đổi quyền repo. * Chụp lịch sử chạy CI trên GitHub Ac … [đầy đủ trong prompts-goc.json] |
 | 177 | 2026-12-20 09:21 | claude-opus-5-5 | Commit và push |
 | 178 | 2026-12-20 10:59 | claude-opus-5-5 | Làm A–D luôn |
-| 179 | 2026-12-20 11:35 | <synthetic> | cảm giác nó chỉ tìm cho java và python thôi í nhỉ với chưa có khả năng tự tư duy research để tìm ra các bug mà ko có trong pattern hoặc chuỗi logic gì đó hoặc variant analyst và chưa có đóng góp gì mới cho nckh |
+| 179 | 2026-12-20 11:35 | (không rõ) | cảm giác nó chỉ tìm cho java và python thôi í nhỉ với chưa có khả năng tự tư duy research để tìm ra các bug mà ko có trong pattern hoặc chuỗi logic gì đó hoặc variant analyst và chưa có đóng góp gì mới cho nckh |
 | 180 | 2026-12-21 03:56 | (không rõ) | Something went wrong while you were working. Please continue from where you left off. |
 | 181 | 2026-12-21 04:08 | claude-opus-5-5 | * Nhưng lần theo dữ liệu từ source tới sink chỉ có ở Python (qua nhiều tệp) và Java (trong một method). * Với các ngôn ngữ còn lại, công cụ chỉ khớp pattern, đúng như bạn nghĩ. Phần giới hạn của README cũng đã ghi rõ điều này. đấy thì có đảm bảo độ phủ là giảm FP ko chứ hqua sao tui quét gì mà nó ra … [đầy đủ trong prompts-goc.json] |
 | 182 | 2026-12-21 04:35 | claude-opus-5-5 | ý là phải xem thử có gì mới ko ấy chứ |
@@ -266,3 +266,19 @@
 | 264 | 2026-12-25 15:25 | claude-opus-4-8 | Sửa trong .docx |
 | 265 | 2026-12-25 15:30 | claude-opus-4-8 | Quét lại Trust-Agent |
 | 266 | 2026-12-25 15:53 | claude-opus-4-8 | Viết lại 6.3.6 |
+| 267 | 2026-12-26 07:33 | claude-opus-5-5 | tao là nhóm trưởng làm gì có tuệ ở đây kệ mọe tuệ đi |
+| 268 | 2026-12-26 07:43 | claude-opus-5-5 | Sửa luôn đi |
+| 269 | 2026-12-26 16:20 | claude-opus-5-5 | Đưa vào docx |
+| 270 | 2026-12-26 16:23 | claude-opus-5-5 | Quét tĩnh thuần (Semgrep, taint, luật riêng): 0 cảnh báo ở cả hai bản, vì bộ luật chưa có sink nào cho UniversalExtractor. thế lỡ mấy case khác ko có rule này thì phải làm thế nào |
+| 271 | 2026-12-26 16:33 | claude-opus-5-5 | tham khảo các tool source code thế giới ấy triển khai như nào mà bắt chước |
+| 272 | 2026-12-26 16:36 | claude-opus-5-5 | con shannon nữa kìa đọc rồi tham khảo rồi cải thiện hoàn thiện sản phẩm để chốt sổ |
+| 273 | 2026-12-26 16:36 | claude-opus-5-5 | Chờ tài liệu Shannon |
+| 274 | 2026-12-26 16:39 | claude-opus-5-5 | https://github.com/KeygraphHQ/shannon con này hay strix nó có tư duy tìm hơn là mấy cái pattern hayrule định nghĩa sẵn |
+| 275 | 2026-12-27 04:50 | claude-opus-5-5 | Commit the working tree changes with a sensible message. |
+| 276 | 2026-12-27 06:02 | claude-opus-5-5 | okee ebanj làm giúp tui nha coi thửu bản lần trước bạn sửa là bản nào |
+| 277 | 2026-12-27 06:05 | claude-opus-5-5 | h bản chốt là bản nào |
+| 278 | 2026-12-28 02:15 | claude-opus-5-5 | sawps toi co lich phan bien roi chuan bi cac cau hoi va cau tra loi |
+| 279 | 2026-12-28 02:27 | claude-opus-5-5 | tí lên nên quét cái nào demo project cho chính xác đây |
+| 280 | 2026-12-28 03:38 | claude-opus-5-5 | chạy bản web 3100 cho tôi với backend luôn nhé chạy toàn bộ dự ánn |
+| 281 | 2026-12-28 03:42 | claude-opus-5-5 | Commit và đẩy lên |
+| 282 | 2026-12-28 03:45 | claude-opus-5-5 | bản chất của ứng dụng này hoạt động như nào cơ chế và kiến trúc |

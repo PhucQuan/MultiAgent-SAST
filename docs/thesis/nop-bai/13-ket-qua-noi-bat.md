@@ -38,6 +38,8 @@ Công cụ dừng ở mức chỉ đúng chỗ và đúng nguyên nhân. Việc 
 
 Trong lần chạy lại này nhóm cũng tìm ra và sửa hai lỗi của tác tử. Một là đọc tệp chỉ được một dòng khi mô hình không ghi dòng kết thúc. Hai là bước khám phá bỏ qua câu yêu cầu của người dùng. Ảnh chụp, kết quả JSON và cách chạy lại nằm ở `minh-chung/cve-2026-59344/`.
 
+Vì viết luật cho từng thư viện thì không bao giờ phủ hết, ngày 27/12 nhóm bổ sung cho tác tử bước tìm ranh giới tin cậy, học theo cách làm của CodeQL, IRIS và Shannon. Bước này lần theo dữ liệu từ các API công khai của thư viện tới mọi lời gọi sang thư viện bên ngoài, rồi để LLM gán nhãn mỗi API bên ngoài một lần và lưu lại cho các lần sau. Chạy lại trên bản 2.0.2, công cụ tìm được 25 chỗ dữ liệu đi vào 23 API bên ngoài; lớp `UniversalExtractor` được gán là sink CWE-470 và dòng lỗi trở thành ứng viên cần xem lại, còn ba nhãn sink do LLM gán nhầm được tác tử điều tra loại bỏ. Ở bản 2.0.3, chỗ tương ứng cũng bị loại vì khóa đã đi vào lớp của chính dự án. Câu hỏi gửi LLM được chỉnh thêm một nguyên tắc chung về reflection sau khi nhóm thấy ca này, nên kết quả này chỉ là minh họa, chưa phải đánh giá độc lập.
+
 ## 2. Sản phẩm nghiên cứu đang chuẩn bị
 
 | Sản phẩm | Tình trạng | Minh chứng |
